@@ -2434,7 +2434,7 @@ function _bracketOperationsDisplayGroup(m, t, allMatches, seriesGroup) {
   if (official) return official;
   var index = Number(m.monarchGroup);
   var officialNames = t && t.officialGroupNamesByCategory && t.officialGroupNamesByCategory[m.category];
-  if (m.isMonarch === true && Number.isInteger(index) && index >= 0 &&
+  if (m.isMonarch === true && m.monarchGroup != null && Number.isInteger(index) && index >= 0 &&
       Array.isArray(officialNames) && String(officialNames[index] || '').trim())
     return String(officialNames[index]).trim();
   var groupSource = m.groupName || m.monarchGroup == null ? m : (allMatches || []).find(function (item) { return item && item.groupName &&

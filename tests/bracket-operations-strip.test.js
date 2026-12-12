@@ -56,6 +56,9 @@ assert.equal(operationGroupLabel({ isMonarch:true, category:'Fem A', monarchGrou
 assert.equal(operationGroupLabel({ isMonarch:true, category:'Fem A', monarchGroup:0,
   scheduledGroupLabel:'A' },
   { officialGroupNamesByCategory:{ 'Fem A':['Grupo 1'] } }, []), 'Grupo 1');
+assert.equal(operationGroupLabel({ isMonarch:true, category:'Fem A', scheduledGroupLabel:'B' },
+  { officialGroupNamesByCategory:{ 'Fem A':['Grupo 1'] } }, []), 'Grupo B',
+  'sem índice de grupo não usa o nome oficial do primeiro grupo');
 assert.equal(operationGroupLabel({ isMonarch:true, scheduledGroupLabel:'', monarchGroup:0 }, {}, [],
   { matches:[{ scheduledGroupLabel:'1' }] }), 'Grupo 1');
 assert.equal(operationGroupLabel({ isMonarch:true, officialGroupLabel:'G1', scheduledGroupLabel:'A' }, {}, []), 'G1');
