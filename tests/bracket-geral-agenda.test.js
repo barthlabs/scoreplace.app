@@ -867,16 +867,20 @@ function trecho(inicio, fim) {
   const nameSizes=[];
   for (const width of [500,1440]) {
     await page.setViewportSize({width,height:900});
-    nameSizes.push(await page.evaluate(() => {
-      document.body.innerHTML='<div class="bracket-general-rounds-track" style="width:min(100%,480px)"><article class="sp-match-card"><div class="sp-mc-box"><span class="sp-name-fit" data-fitted="1" style="font-size:8px">FERNANDA ROTELLA DE ALBUQUERQUE</span></div></article></div>';
-      const box=document.querySelector('.sp-mc-box');
-      const name=document.querySelector('.sp-name-fit');
-      return {size:getComputedStyle(name).fontSize,boxHeight:box.getBoundingClientRect().height,
-        nameHeight:name.getBoundingClientRect().height,overflow:box.scrollWidth>box.clientWidth};
-    }));
+    for (const theme of ['dark','light']) for (const lane of ['geral','categoria','rei']) {
+      nameSizes.push(await page.evaluate(({theme,lane}) => {
+        document.documentElement.setAttribute('data-theme',theme);
+        document.body.innerHTML='<div class="'+(lane==='geral'?'bracket-general-rounds-track':lane==='rei'?'monarch-group':'bracket-scroll-container')+'" '+
+          (lane==='geral'?'':'data-sp-operational-card-lane="1"')+' style="width:min(100%,480px)"><article class="sp-match-card"><div class="sp-mc-box"><span class="sp-name-fit" data-fitted="1" style="font-size:8px">FERNANDA ROTELLA DE ALBUQUERQUE</span></div></article></div>';
+        const box=document.querySelector('.sp-mc-box');
+        const name=document.querySelector('.sp-name-fit');
+        return {theme,lane,size:getComputedStyle(name).fontSize,boxHeight:box.getBoundingClientRect().height,
+          nameHeight:name.getBoundingClientRect().height,overflow:box.scrollWidth>box.clientWidth};
+      },{theme,lane}));
+    }
   }
   ok(nameSizes.every(item=>item.size==='15px'&&item.boxHeight>=item.nameHeight&&!item.overflow),
-    'nomes da Geral usam 15px e cabem nos cards a 500px e 1440px');
+    'nomes da Geral, categoria e Rei/Rainha usam 15px e cabem a 500px e 1440px nos dois temas');
 
   await browser.close();
   console.log('\n' + (fail ? '❌' : '✅') + ' bracket-geral-agenda: ' + pass + ' ok, ' + fail + ' falharam');

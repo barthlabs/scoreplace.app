@@ -71,6 +71,33 @@ async function visibleState(page) {
 }
 
 test.describe('Busca nas chaves — Rei/Rainha (navegador real)', () => {
+  test('nome legível e busca salta para o primeiro horário da atleta', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'load' });
+    await renderMonarch(page);
+    const setup = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.sp-match-card[data-players]')]
+        .filter(card => (card.getAttribute('data-players') || '').toLowerCase().includes('kelly'));
+      if (cards.length !== 3) return {count:cards.length};
+      cards[0].setAttribute('data-bracket-scheduled-at','3000');
+      cards[1].setAttribute('data-bracket-scheduled-at','1000');
+      cards[2].setAttribute('data-bracket-scheduled-at','');
+      const original = window._bracketSearchTarget;
+      window._bracketSearchTarget = function (matches, visibleOnly, root) {
+        const target=original(matches,visibleOnly,root);
+        if (visibleOnly) window.__firstSearchTarget=target && target.id;
+        return target;
+      };
+      const name=cards[1].querySelector('.sp-mc-box .sp-name-fit');
+      return {count:cards.length,first:cards[1].id,size:name && getComputedStyle(name).fontSize,
+        lane:!!cards[1].closest('[data-sp-operational-card-lane="1"]')};
+    });
+    expect(setup.count).toBe(3);
+    expect(setup.lane).toBe(true);
+    expect(parseFloat(setup.size)).toBeGreaterThanOrEqual(15);
+    await typeSearch(page,'Kelly');
+    expect(await page.evaluate(() => window.__firstSearchTarget)).toBe(setup.first);
+  });
+
   test('filtra por trecho de nome: só os jogos da pessoa e só o grupo dela ficam', async ({ page }) => {
     await page.goto('/', { waitUntil: 'load' });
     const info = await renderMonarch(page);
@@ -187,16 +214,16 @@ test.describe('Busca nas chaves — Pontos Corridos/Liga (navegador real)', () =
     expect(st.cards).toBe(info.cards);
     const detsWithCards = st.dets;
 
-    // o contador do <details> acompanha o filtro (não pode anunciar "(3)" mostrando 1)
-    const summaryCount = () => page.evaluate(() => {
+    // O resumo da seção conserva o rótulo canônico durante o filtro.
+    const summaryLabel = () => page.evaluate(() => {
       const d = Array.from(document.querySelectorAll('details')).find((x) => x.querySelector('[data-players]'));
       if (!d) return null;
-      const m = /\((\d+)\)\s*$/.exec((d.querySelector('summary').textContent || '').trim());
-      return m ? Number(m[1]) : null;
+      return (d.querySelector('summary').textContent || '').trim();
     });
-    const beforeN = await summaryCount();
+    const beforeLabel = await summaryLabel();
+    expect(beforeLabel).toBeTruthy();
 
-    // busca por alguém DE DENTRO do <details>: o contador passa a dizer quantos sobraram
+    // Busca por alguém DE DENTRO do <details> sem reescrever o total da seção.
     const oneName = await page.evaluate(() => {
       const d = Array.from(document.querySelectorAll('details')).find((x) => x.querySelector('[data-players]'));
       return (d.querySelector('[data-players]').getAttribute('data-players') || '').split(/\s*,\s*|\s*\/\s*/)[0];
@@ -205,11 +232,11 @@ test.describe('Busca nas chaves — Pontos Corridos/Liga (navegador real)', () =
     const partial = await page.evaluate(() => {
       const d = Array.from(document.querySelectorAll('details')).find((x) => x.querySelector('[data-players]'));
       const inside = Array.from(d.querySelectorAll('[data-players]'));
-      const m = /\((\d+)\)\s*$/.exec((d.querySelector('summary').textContent || '').trim());
-      return { vis: inside.filter((c) => c.style.display !== 'none').length, label: m ? Number(m[1]) : null };
+      return { vis: inside.filter((c) => c.style.display !== 'none').length,
+        label: (d.querySelector('summary').textContent || '').trim() };
     });
     expect(partial.vis).toBeGreaterThan(0);
-    expect(partial.label, 'contador do <details> = jogos que sobraram').toBe(partial.vis);
+    expect(partial.label, 'resumo do <details> conserva o total da seção').toBe(beforeLabel);
 
     await typeSearch(page, 'zzzznaoexiste');
     st = await countVisible();
@@ -220,6 +247,6 @@ test.describe('Busca nas chaves — Pontos Corridos/Liga (navegador real)', () =
     st = await countVisible();
     expect(st.cards).toBe(info.cards);
     expect(st.detsVisible).toBe(detsWithCards);
-    expect(await summaryCount(), 'contador volta ao original ao limpar').toBe(beforeN);
+    expect(await summaryLabel(), 'resumo volta ao original ao limpar').toBe(beforeLabel);
   });
 });

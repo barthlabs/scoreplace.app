@@ -182,6 +182,8 @@ manualTabSandbox.window._bracketCompactSelectCode('torneio','C');
 ok(manualInput.value==='' && manualTabSandbox.window._filterBarState.chaves.search==='' && manualClear.style.display==='none',
   'clique na aba compacta de categoria também limpa a busca');
 const i=src.indexOf('window._bracketNorm = function');
+vm.runInContext(src.slice(src.indexOf('function _bracketSchedulePosition('),
+  src.indexOf('function _bracketGroupsInOrder(')),sandbox,{filename:'bracket-schedule-position'});
 vm.runInContext(src.slice(i),sandbox,{filename:'bracket-filter'});
 const F=sandbox.window._bracketApplyFilter;
 const emptyRoot={querySelector:(sel)=>sel==='[data-chave-lote]'?{}:null};
@@ -303,6 +305,24 @@ cards[0].getBoundingClientRect=()=>({top:300,left:200});
 cards[1].getBoundingClientRect=()=>({top:300,left:20});
 ok(sandbox.window._bracketSearchTarget(cards,true,null)===cards[0],
   'mesmo com colunas em posições visuais diferentes, prevalece a primeira ocorrência da agenda');
+searchAttrs[0]['data-bracket-scheduled-at']='3000';
+searchAttrs[1]['data-bracket-scheduled-at']='1000';
+searchAttrs[2]['data-bracket-scheduled-at']='';
+ok(sandbox.window._bracketSearchTarget(cards,false,null)===cards[1],
+  'horário escolhe o primeiro jogo mesmo quando o DOM apresenta outro card antes');
+searchAttrs[1]['data-bracket-scheduled-at']='';
+searchAttrs[1]['data-official-call-order']='5';
+searchAttrs[2]['data-official-call-order']='1';
+ok(sandbox.window._bracketSearchTarget(cards,false,null)===cards[0],
+  'jogo sem horário fica depois de qualquer jogo agendado');
+searchAttrs[0]['data-bracket-scheduled-at']='';
+searchAttrs[0]['data-match-num']='9';
+ok(sandbox.window._bracketSearchTarget(cards,false,null)===cards[2],
+  'sem horário, a ordem oficial escolhe o primeiro jogo');
+searchAttrs[2]['data-official-call-order']='';
+searchAttrs[2]['data-scheduled-game-number']='2';
+ok(sandbox.window._bracketSearchTarget(cards,false,null)===cards[2],
+  'número programado desempata jogos sem ordem oficial');
 cards[2].hidden=false;
 cards.forEach((c,i)=>{c.getAttribute=originalAttributes[i];});
 delete sandbox.window.getComputedStyle;
@@ -460,6 +480,24 @@ ok(JSON.stringify(selectedTabs)==='[["tour_search","22/10","Fem Light","1"]]',
   'aba de data usa o dia do jogo, não o gênero');
 selectedTabs=[]; input.value='jose'; F('input');
 ok(selectedTabs.length===0,'resultado já visível não altera a aba');
+const previousSecondSearchCard=cards[1].getAttribute;
+cards[0].getAttribute=(key)=>({
+  'data-players':'José Silva','data-match-num':'167','data-bracket-scheduled-at':'3000',
+  'data-bracket-tab-gender':'fem','data-bracket-tab-day':'22/10',
+  'data-bracket-tab-category':'Fem Light','data-bracket-tab-round':'1'
+})[key];
+cards[1].getAttribute=(key)=>({
+  'data-players':'José Silva','data-match-num':'168','data-bracket-scheduled-at':'1000',
+  'data-bracket-tab-gender':'masc','data-bracket-tab-day':'23/10',
+  'data-bracket-tab-category':'Masc Power','data-bracket-tab-round':'2'
+})[key];
+dateTabs='0'; selectedTabs=[]; cards[0].hidden=false; cards[1].hidden=true;
+sandbox.window._bracketTabState.tour_search={gender:'fem',category:'Fem Light',round:'1'};
+F('input');
+ok(JSON.stringify(selectedTabs)==='[["tour_search","masc","Masc Power","2"]]',
+  'com dois jogos da mesma pessoa, a busca abre a aba do primeiro horário, não a primeira no DOM');
+cards[1].getAttribute=previousSecondSearchCard;
+selectedTabs=[];
 input.value='ninguém'; F('input');
 ok(selectedTabs.length===0,'busca sem resultado não troca a aba');
 let hydratedName='';

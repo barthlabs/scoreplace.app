@@ -645,13 +645,15 @@ summary::-webkit-details-marker { display: none; }
 }
 .bracket-geral-quarteto .sp-mc-head { margin-bottom:5px; padding-bottom:3px; }
 .bracket-geral-quarteto .sp-mc-vs { padding:1px 0; }
-.bracket-general-rounds-track .sp-mc-box {
+.bracket-general-rounds-track .sp-mc-box,
+[data-sp-operational-card-lane="1"] .sp-match-card .sp-mc-box {
   height:auto;
   min-height:34px;
   overflow:visible;
   line-height:1.25;
 }
-.bracket-general-rounds-track .sp-mc-box .sp-name-fit {
+.bracket-general-rounds-track .sp-mc-box .sp-name-fit,
+[data-sp-operational-card-lane="1"] .sp-match-card .sp-mc-box .sp-name-fit {
   font-size:15px!important;
   line-height:1.25;
   white-space:normal!important;

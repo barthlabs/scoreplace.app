@@ -10025,7 +10025,7 @@ function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx) {
       _tardioPendenteHtml(bracketKey, color) +
       '<div class="bracket-round-reveal-scope" data-bracket-round-reveal-scope>' +
         _bracketPreviousRoundButtonHtml() +
-        '<div class="bracket-scroll-container" data-hscroll="tier:' + _hsKey(bracketKey) + '" style="display:flex;gap:32px;overflow-x:auto;padding-bottom:8px;flex:1;min-width:0;"><div class="bracket-columns-track" data-bracket-phase-index="' + curPhase + '" style="display:flex;gap:32px;min-width:max-content;">' + colsHtml + '<div style="min-width:120px;flex-shrink:0;">&nbsp;</div></div></div>' +
+        '<div class="bracket-scroll-container" data-sp-operational-card-lane="1" data-hscroll="tier:' + _hsKey(bracketKey) + '" style="display:flex;gap:32px;overflow-x:auto;padding-bottom:8px;flex:1;min-width:0;"><div class="bracket-columns-track" data-bracket-phase-index="' + curPhase + '" style="display:flex;gap:32px;min-width:max-content;">' + colsHtml + '<div style="min-width:120px;flex-shrink:0;">&nbsp;</div></div></div>' +
       '</div>' +
       // A chave vem antes; a classificação é consulta e fica recolhível abaixo.
       (showClassif === false ? '' : _tierClassifHtml(bracketKey, color)) +
@@ -13193,7 +13193,7 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
         sg.superEightLetters.map(function (entry) {
           return '<span style="padding:3px 7px;border-radius:6px;background:rgba(99,102,241,.12);font-size:.7rem;color:var(--text-main);"><b>' + window._safeHtml(entry.letter) + '</b> · ' + window._safeHtml(entry.name) + '</span>';
         }).join('') + '</div>' : '';
-    html += '<div data-group-box="1" data-monarch-group="1"' + (_isSuperEightMon ? ' data-super-eight-round="1"' : '') + (_groupCodeMatch ? ' data-group-code="' + _groupCodeMatch[1] + '"' : '') + (_largeMonarch ? ' data-monarch-large="1" data-monarch-category="' + window._safeHtml(_monarchCategories[gi]) + '" hidden' : '') + (_isMineMon ? ' data-my-group="1"' : '') + ' data-group-label="' + window._safeHtml(window._grpKey(sg.name)) + '" style="box-sizing:border-box;width:100%;' + (_isSuperEightMon ? 'max-width:none;' : 'max-width:380px;') + 'scroll-margin-top:var(--scroll-anchor,120px);background:var(--bg-card);border:1px solid var(--border-color);border-left:4px solid ' + window._spCor((opts && opts.showHistoricalFullStandings ? '#818cf8' : groupDone ? '#4ade80' : (_isMineMon ? '#22d3ee' : '#fbbf24')), 'borda') + ';border-radius:12px;padding:1.25rem;margin-bottom:1.5rem;">' +
+    html += '<div data-group-box="1" data-monarch-group="1" data-sp-operational-card-lane="1"' + (_isSuperEightMon ? ' data-super-eight-round="1"' : '') + (_groupCodeMatch ? ' data-group-code="' + _groupCodeMatch[1] + '"' : '') + (_largeMonarch ? ' data-monarch-large="1" data-monarch-category="' + window._safeHtml(_monarchCategories[gi]) + '" hidden' : '') + (_isMineMon ? ' data-my-group="1"' : '') + ' data-group-label="' + window._safeHtml(window._grpKey(sg.name)) + '" style="box-sizing:border-box;width:100%;' + (_isSuperEightMon ? 'max-width:none;' : 'max-width:380px;') + 'scroll-margin-top:var(--scroll-anchor,120px);background:var(--bg-card);border:1px solid var(--border-color);border-left:4px solid ' + window._spCor((opts && opts.showHistoricalFullStandings ? '#818cf8' : groupDone ? '#4ade80' : (_isMineMon ? '#22d3ee' : '#fbbf24')), 'borda') + ';border-radius:12px;padding:1.25rem;margin-bottom:1.5rem;">' +
       '<div class="sp-monarch-group-heading" style="display:flex;flex-direction:column;align-items:stretch;gap:7px;margin-bottom:0.45rem;">' +
         (_isSuperEightMon ? '' : '<div class="sp-monarch-group-title-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">' +
           '<h3 style="margin:0;font-size:1.1rem;line-height:1.2;white-space:normal;overflow-wrap:anywhere;color:' + window._spCor((_isMineMon ? '#22d3ee' : 'var(--text-bright)'), 'color') + ';">' + window._safeHtml(window._grpRotuloCurto(window._bracketMonarchGroupLabel(t, sg), true)) + '</h3>' +
@@ -13497,7 +13497,7 @@ function renderGroupStage(t, isOrg, canEnterResult, opts) {
         </div>`;
     }).join('');
     const matchesHtml = allRoundsColumns ? `
-      <div class="bracket-scroll-container" data-hscroll="groups:${_hsKey(sg.name || gi)}" style="display:flex;gap:24px;overflow-x:auto;overflow-y:visible;padding:8px 0 12px;max-width:100%;">
+      <div class="bracket-scroll-container" data-sp-operational-card-lane="1" data-hscroll="groups:${_hsKey(sg.name || gi)}" style="display:flex;gap:24px;overflow-x:auto;overflow-y:visible;padding:8px 0 12px;max-width:100%;">
         <div class="bracket-columns-track" style="display:flex;align-items:flex-start;gap:24px;min-width:max-content;">${allRoundsColumns}</div>
       </div>` : '';
 
@@ -14762,7 +14762,7 @@ function renderStandings(t, isOrg, canEnterResult, readyBannerHtml, progressBarH
           // o convite pendente aparece UMA vez só no card de controle (_ligaCtrl) e
           // o substituto convidado já surge nos cards de jogo (via _pendingSub).
           // _woName já foi calculado acima.
-          return '<div data-group-box="1"' + (isMyGroup ? ' data-my-group="1"' : '') + ' data-group-label="' + window._safeHtml(window._grpKey(g.name)) + '" style="scroll-margin-top:var(--scroll-anchor,120px);background:' + window._spCor(groupBg, 'background') + ';border:1px solid ' + window._spCor(groupBorder, 'borda') + ';border-left:3px solid ' + window._spCor(groupBorderLeft, 'borda') + ';border-radius:10px;padding:1rem;margin-bottom:1rem;">' +
+          return '<div data-group-box="1" data-sp-operational-card-lane="1"' + (isMyGroup ? ' data-my-group="1"' : '') + ' data-group-label="' + window._safeHtml(window._grpKey(g.name)) + '" style="scroll-margin-top:var(--scroll-anchor,120px);background:' + window._spCor(groupBg, 'background') + ';border:1px solid ' + window._spCor(groupBorder, 'borda') + ';border-left:3px solid ' + window._spCor(groupBorderLeft, 'borda') + ';border-radius:10px;padding:1rem;margin-bottom:1rem;">' +
             // Cabeçalho do grupo: título e identificadores na primeira linha;
             // ações em uma linha própria abaixo, para não se sobreporem em telas estreitas.
             '<div style="display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:0.75rem;">' +
@@ -15774,9 +15774,10 @@ function _uidsDoCard(c) {
   }
   return (c._spUids = out.length ? out : _SEM_UIDS);
 }
-// A busca começa pela primeira ocorrência na ordem da chave; as seguintes
-// ficam abaixo dela para leitura natural. Marcadores de classificação não são jogos.
+// A busca começa pelo primeiro jogo agendado da pessoa, mesmo quando o DOM
+// foi remontado em outra ordem. Marcadores de classificação não são jogos.
 window._bracketSearchTarget = function (cards, visibleOnly, root) {
+  var matches = [];
   for (var i = 0; i < cards.length; i++) {
     var card = cards[i];
     if (!card || !card.getAttribute || card.getAttribute('data-fb-marker') === '1' ||
@@ -15788,9 +15789,15 @@ window._bracketSearchTarget = function (cards, visibleOnly, root) {
       }
       if (!visible || card.offsetParent === null || card.offsetHeight <= 0) continue;
     }
-    return card;
+    var at = Number(card.getAttribute('data-bracket-scheduled-at'));
+    var number = Number(card.getAttribute('data-official-call-order')) ||
+      Number(card.getAttribute('data-scheduled-game-number')) ||
+      Number(card.getAttribute('data-match-num'));
+    matches.push({ card:card, at:at > 0 && Number.isFinite(at) ? at : Infinity,
+      number:number > 0 && Number.isFinite(number) ? number : Infinity, index:i });
   }
-  return null;
+  matches.sort(_bracketSchedulePosition);
+  return matches.length ? matches[0].card : null;
 };
 window._bracketApplyFilter = function (origin) {
   /* ⭐ ANTES de mexer em qualquer `display`: é esta posição que tem que sobreviver ao filtro.
@@ -16216,19 +16223,25 @@ window._bracketApplyFilter = function (origin) {
       }
       return true;
     };
-    var _preferredSearchCard = window._bracketSearchTarget(_searchTabCandidates, false, root);
+    var _tabTournament = _tBusca || window._currentBracketTournament;
+    var _tabTid = _tabTournament && String(_tabTournament.id || '');
+    var _tabRoot = _tabTid && Array.prototype.find.call(document.querySelectorAll('[data-bracket-tabs-root]'), function (node) {
+      return node.getAttribute('data-tournament-id') === _tabTid;
+    });
+    var _dateTabs = _tabRoot && _tabRoot.getAttribute('data-bracket-date-tabs') === '1';
+    var _eligibleSearchCards = _searchTabCandidates.filter(function (card) {
+      return card.getAttribute(_dateTabs ? 'data-bracket-tab-day' : 'data-bracket-tab-gender') !== null &&
+        !!card.getAttribute('data-bracket-tab-category');
+    });
+    var _preferredSearchCard = window._bracketSearchTarget(_eligibleSearchCards, false, root);
+    var _preferredBundle = _preferredSearchCard && _preferredSearchCard.closest?.('.bracket-geral-quarteto');
+    if (_preferredBundle && _preferredBundle._bracketSelectionKey) {
+      var _bundleCards = Array.prototype.slice.call(_preferredBundle.querySelectorAll(':scope > .sp-match-card'));
+      _bracketGeneralShowGame(_preferredBundle, _bundleCards.indexOf(_preferredSearchCard));
+    }
     if (_preferredSearchCard && !_searchCardVisible(_preferredSearchCard)) {
-      var _tabTournament = _tBusca || window._currentBracketTournament;
-      var _tabTid = _tabTournament && String(_tabTournament.id || '');
-      var _tabRoot = _tabTid && Array.prototype.find.call(document.querySelectorAll('[data-bracket-tabs-root]'), function (node) {
-        return node.getAttribute('data-tournament-id') === _tabTid;
-      });
       if (_tabRoot) {
-        var _dateTabs = _tabRoot.getAttribute('data-bracket-date-tabs') === '1';
-        var _target = window._bracketSearchTarget(_searchTabCandidates.filter(function (card) {
-          return card.getAttribute(_dateTabs ? 'data-bracket-tab-day' : 'data-bracket-tab-gender') !== null &&
-            !!card.getAttribute('data-bracket-tab-category');
-        }), false, root);
+        var _target = window._bracketSearchTarget(_eligibleSearchCards, false, root);
         if (_target) {
           var _tabGender = _target.getAttribute(_dateTabs ? 'data-bracket-tab-day' : 'data-bracket-tab-gender') || '';
           var _tabCategory = _target.getAttribute('data-bracket-tab-category');
