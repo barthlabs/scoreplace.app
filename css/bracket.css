@@ -645,6 +645,47 @@ summary::-webkit-details-marker { display: none; }
 }
 .bracket-geral-quarteto .sp-mc-head { margin-bottom:5px; padding-bottom:3px; }
 .bracket-geral-quarteto .sp-mc-vs { padding:1px 0; }
+.bracket-general-rounds-track .sp-mc-box {
+  height:auto;
+  min-height:34px;
+  overflow:visible;
+  line-height:1.25;
+}
+.bracket-general-rounds-track .sp-mc-box .sp-name-fit {
+  font-size:15px!important;
+  line-height:1.25;
+  white-space:normal!important;
+  text-wrap:wrap!important;
+  overflow-wrap:anywhere;
+}
+.bracket-geral-quarteto .sp-match-card.sp-geral-jogo-inativo { display:none!important; }
+.bracket-geral-jogos-nav {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin:0 0 8px;
+  padding:4px;
+  border:1px solid var(--border-color);
+  border-radius:10px;
+  background:var(--bg-card);
+  color:var(--text-bright);
+  font-size:.78rem;
+  font-weight:800;
+}
+.bracket-geral-jogos-nav button {
+  min-width:38px;
+  min-height:38px;
+  border:1px solid var(--border-color);
+  border-radius:8px;
+  background:var(--primary-color);
+  color:#fff;
+  font:inherit;
+  font-size:1.35rem;
+  cursor:pointer;
+}
+.bracket-geral-jogos-nav button:disabled { opacity:.45;cursor:default; }
+.bracket-geral-jogos-nav button:focus-visible { outline:2px solid var(--text-bright);outline-offset:2px; }
 [data-theme="light"] .bracket-general-rounds-track .sp-match-card[data-bracket-phase-label]::before,
 [data-theme="light"] .bracket-geral-quarteto[data-bracket-phase-label]::before { color:#075985; }
 [data-tv-live-button]::before { content:""; display:inline-block; width:.55em; height:.55em; margin-right:.4em; border-radius:50%; background:#7f1d1d; vertical-align:middle; }

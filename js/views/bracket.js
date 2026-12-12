@@ -1339,10 +1339,18 @@ function _bracketBundleMonarchInGeneral(tournament, onlyReady) {
 
 // Uma rodada é a enésima ocupação de cada quadra no mesmo dia. O número
 // impresso no confronto identifica o jogo, mas não define a rodada.
-function _bracketCourtRoundOrdinals(tournament, entries, zone) {
+function _bracketDayInZone(at, zone) {
+  var parts = {};
+  new Intl.DateTimeFormat('en-GB', { timeZone:zone, year:'numeric', month:'2-digit', day:'2-digit' })
+    .formatToParts(new Date(at)).forEach(function (part) { parts[part.type] = part.value; });
+  return parts.year + '-' + parts.month + '-' + parts.day;
+}
+
+function _bracketCourtRoundOrdinals(tournament, entries, zone, monarchSessions) {
   var all = [];
   var seen = new Set();
   var names = tournament?.courtNames || [];
+  var grouped = monarchSessions && monarchSessions.byId || {};
   function add(id, at, court, num) {
     at = Number(at);
     court = String(court || '').trim();
@@ -1351,14 +1359,12 @@ function _bracketCourtRoundOrdinals(tournament, entries, zone) {
     var numbered = court.match(/^(?:quadra\s*)?0*(\d+)$/i);
     var courtKey = numbered ? 'quadra:' + Number(numbered[1]) : court.toLocaleLowerCase('pt-BR');
     seen.add(id);
-    var dateParts = {};
-    new Intl.DateTimeFormat('en-GB', { timeZone:zone, year:'numeric', month:'2-digit', day:'2-digit' })
-      .formatToParts(new Date(at)).forEach(function (part) { dateParts[part.type] = part.value; });
-    var day = dateParts.year + '-' + dateParts.month + '-' + dateParts.day;
+    var day = _bracketDayInZone(at, zone);
     all.push({ id:id, at:at, court:courtKey, num:Number(num) || 0, day:day });
   }
   var matches = window._collectAllMatches?.(tournament) || tournament?.matches || [];
   matches.forEach(function (m) {
+    if (grouped[String(m.id)]) return;
     var at = typeof _matchCardTimestamp === 'function' ? _matchCardTimestamp(m.scheduledAt) : Date.parse(m.scheduledAt);
     add(m.id, at, m.court, m.officialCallOrder || m.scheduledGameNumber || m.number);
   });
@@ -1367,7 +1373,12 @@ function _bracketCourtRoundOrdinals(tournament, entries, zone) {
     add('projection:' + String(game.id || (game.category + ':' + (game.officialNumber || game.number))), game.scheduledAt,
       names[game.court - 1] || 'Quadra ' + game.court, game.officialNumber || game.number);
   });
-  entries.forEach(function (entry) { add(entry.id, entry.actualAt, entry.court, entry.num); });
+  (monarchSessions && monarchSessions.anchors || []).forEach(function (anchor) {
+    add(anchor.id, anchor.actualAt, anchor.court, anchor.num);
+  });
+  entries.forEach(function (entry) {
+    if (!grouped[String(entry.id)]) add(entry.id, entry.actualAt, entry.court, entry.num);
+  });
   var byCourt = {};
   all.forEach(function (game) {
     var key = game.day + '|' + game.court;
@@ -1378,8 +1389,75 @@ function _bracketCourtRoundOrdinals(tournament, entries, zone) {
     byCourt[key].sort(function (a, b) { return a.at - b.at || a.num - b.num || a.id.localeCompare(b.id); });
     byCourt[key].forEach(function (game, index) { ordinals[game.id] = index + 1; });
   });
+  Object.keys(grouped).forEach(function (id) {
+    var anchorId = grouped[id];
+    if (ordinals[anchorId]) ordinals[id] = ordinals[anchorId];
+  });
   return ordinals;
 }
+
+function _bracketMonarchSessionsFromCards(cards, zone) {
+  var bySource = new Map();
+  (cards || []).forEach(function (card, position) {
+    var source = card.parentNode && card.parentNode.closest?.('[data-group-box="1"][data-monarch-group="1"]');
+    if (!source || source.hasAttribute('data-super-eight-round') ||
+        source.querySelectorAll('.sp-match-card').length !== 3) return;
+    var at = Number(card.getAttribute('data-bracket-scheduled-at'));
+    if (!Number.isFinite(at) || at <= 0) return;
+    var id = String(card.id || '').replace(/^card-/, '');
+    if (!id) return;
+    var day = _bracketDayInZone(at, zone);
+    var category = card.getAttribute('data-bracket-tab-category') || '';
+    var key = day + '|' + category;
+    if (!bySource.has(source)) bySource.set(source, new Map());
+    var sessions = bySource.get(source);
+    if (!sessions.has(key)) sessions.set(key, []);
+    sessions.get(key).push({ id:id, actualAt:at, court:card.getAttribute('data-bracket-court') || '',
+      num:Number(card.getAttribute('data-official-call-order')) || Number(card.getAttribute('data-scheduled-game-number')) || Number(card.getAttribute('data-match-num')) || 0,
+      position:position, day:day, category:category, source:source });
+  });
+  var byId = {}, anchors = [];
+  bySource.forEach(function (sessions) {
+    sessions.forEach(function (members) {
+      if (members.length !== 3 || new Set(members.map(function (member) { return member.id; })).size !== 3) return;
+      members.sort(function (a, b) { return a.actualAt - b.actualAt || a.num - b.num ||
+        a.position - b.position || a.id.localeCompare(b.id); });
+      var anchor = members[0];
+      if (!anchor || !anchor.court) return;
+      anchors.push(anchor);
+      members.forEach(function (member) { byId[member.id] = anchor.id; });
+    });
+  });
+  return { byId:byId, anchors:anchors };
+}
+
+function _bracketGeneralShowGame(bundle, index) {
+  if (!bundle) return;
+  var cards = Array.prototype.slice.call(bundle.querySelectorAll(':scope > .sp-match-card'));
+  if (!cards.length) return;
+  index = Math.max(0, Math.min(cards.length - 1, Number(index) || 0));
+  cards.forEach(function (card, i) {
+    card.classList.toggle('sp-geral-jogo-inativo', i !== index);
+  });
+  bundle.setAttribute('data-geral-jogo-atual', String(index));
+  var label = bundle.querySelector('[data-geral-jogo-label]');
+  if (label) label.textContent = 'Jogo ' + (index + 1) + ' de ' + cards.length;
+  var previous = bundle.querySelector('[data-geral-jogo-anterior]');
+  var next = bundle.querySelector('[data-geral-jogo-proximo]');
+  if (previous) previous.disabled = index === 0;
+  if (next) next.disabled = index === cards.length - 1;
+  var root = bundle._bracketRoot;
+  if (root && bundle._bracketSelectionKey) {
+    (root._bracketGeneralSelectedGames ||= {})[bundle._bracketSelectionKey] = cards[index].id;
+  }
+}
+
+window._bracketGeneralStepGame = function (button, direction) {
+  var bundle = button && button.closest?.('.bracket-geral-quarteto');
+  if (!bundle) return;
+  _bracketGeneralShowGame(bundle,
+    Number(bundle.getAttribute('data-geral-jogo-atual')) + Number(direction));
+};
 
 // Atalhos de operação da chave. A seleção é calculada sempre do torneio
 // completo; abas, busca e dia visível não podem fazer um jogo sumir daqui.
@@ -3997,6 +4075,7 @@ function _bracketRestoreGeneralEntries(root) {
   for (var r = 0; r < entries.length; r++) {
     var old = entries[r];
     if (old.card && old.card.style) old.card.style.minHeight = '';
+    if (old.card) old.card.classList.remove('sp-geral-jogo-inativo');
     if (old.placeholder && old.placeholder.parentNode && old.wrapper) old.placeholder.parentNode.replaceChild(old.wrapper, old.placeholder);
   }
   var oldSources = root._bracketGeneralSources || [];
@@ -4075,6 +4154,8 @@ function _bracketGeneralView(root, show, gender, onlyReady, focusNextGame, categ
     view.innerHTML = '';
     return true;
   }
+  zone = typeof _matchCardTimeZone === 'function'
+    ? _matchCardTimeZone(window._currentBracketTournament || {}) : 'America/Sao_Paulo';
   // Trocar Geral ↔ Próximos jogos não pode reutilizar wrappers do modo anterior:
   // devolve cada card primeiro e monta a outra visão a partir da chave canônica.
   var requestedMode = onlyReady ? 'upcoming' : 'general';
@@ -4087,10 +4168,15 @@ function _bracketGeneralView(root, show, gender, onlyReady, focusNextGame, categ
     _bracketGeneralView(root, false, gender);
     entries = root._bracketGeneralEntries || [];
   }
+  root._bracketGeneralSessionMap = null;
   if (!entries.length) {
     var cards = _bracketOperationalCards(root, scope).filter(function (card) {
       return card.hasAttribute('data-bracket-scheduled-at') && !card.hasAttribute('data-bracket-projection');
     });
+    if (_bracketBundleMonarchInGeneral(window._currentBracketTournament, onlyReady) &&
+        typeof window._collectAllMatches === 'function') {
+      root._bracketGeneralSessionMap = _bracketMonarchSessionsFromCards(cards, zone);
+    }
     // A agenda operacional é do torneio inteiro. Filtrar pelo primeiro dia
     // encontrado deixava os jogos seguintes (e, em alguns eventos, TODOS os
     // jogos da categoria) fora da tela: a aba parecia vazia mesmo com partidas
@@ -4194,15 +4280,17 @@ function _bracketGeneralView(root, show, gender, onlyReady, focusNextGame, categ
         // respectiva rodada; jamais antecipe um jogo para o dia anterior.
         var sessions = new Map();
         members.forEach(function (entry) {
-          var day = entry.card.getAttribute('data-bracket-tab-day') || new Date(entry.actualAt).toISOString().slice(0, 10);
+          if (!Number.isFinite(entry.actualAt)) return;
+          var day = _bracketDayInZone(entry.actualAt, zone);
           var category = entry.card.getAttribute('data-bracket-tab-category') || '';
           var sessionKey = day + '|' + category;
           if (!sessions.has(sessionKey)) sessions.set(sessionKey, []);
           sessions.get(sessionKey).push(entry);
         });
         sessions.forEach(function (sessionMembers) {
-          sessionMembers.sort(function (a, b) { return a.num - b.num || a.position - b.position; });
-          var anchor = sessionMembers.reduce(function (best, entry) { return entry.actualAt < best.actualAt ? entry : best; }, sessionMembers[0]);
+          sessionMembers.sort(function (a, b) { return a.actualAt - b.actualAt || a.num - b.num ||
+            a.position - b.position || String(a.id).localeCompare(String(b.id)); });
+          var anchor = sessionMembers[0];
           sessionMembers.forEach(function (entry) {
             entry.monarchSource = sourceGroup;
             entry.monarchAnchor = anchor;
@@ -4252,8 +4340,6 @@ function _bracketGeneralView(root, show, gender, onlyReady, focusNextGame, categ
   // [[regression_general_round_columns]]
   var groups = {};
   var daySlots = {};
-  var zone = typeof _matchCardTimeZone === 'function'
-    ? _matchCardTimeZone(window._currentBracketTournament || {}) : 'America/Sao_Paulo';
   var slotFormatter = new Intl.DateTimeFormat('en-GB', {
     timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
@@ -4266,7 +4352,9 @@ function _bracketGeneralView(root, show, gender, onlyReady, focusNextGame, categ
     if (!daySlots[day]) daySlots[day] = [];
     if (daySlots[day].indexOf(hour) === -1) daySlots[day].push(hour);
   });
-  var ordinals = _bracketCourtRoundOrdinals(window._currentBracketTournament, entries, zone);
+  var ordinals = _bracketCourtRoundOrdinals(window._currentBracketTournament, entries, zone,
+    _bracketBundleMonarchInGeneral(window._currentBracketTournament, onlyReady)
+      ? root._bracketGeneralSessionMap : null);
   entries.forEach(function (entry) {
     var parts = {};
     slotFormatter.formatToParts(new Date(entry.at)).forEach(function (part) { parts[part.type] = part.value; });
@@ -4328,6 +4416,23 @@ function _bracketGeneralView(root, show, gender, onlyReady, focusNextGame, categ
       var memberEntries = groups[key].filter(function (member) { return member.monarchAnchor === entry; });
       memberEntries.sort(function (a, b) { return a.num - b.num || a.position - b.position; });
       memberEntries.forEach(function (member) { bundle.appendChild(member.wrapper); });
+      if (!entry.monarchSource.hasAttribute('data-super-eight-round') &&
+          memberEntries.length > 1 && memberEntries.length <= 3) {
+        var selectionKey = [groupCode || entry.monarchSource.getAttribute('data-group-label') || '',
+          entry.card.getAttribute('data-bracket-tab-category') || '', slotParts[0], entry.id].join('|');
+        bundle._bracketRoot = root;
+        bundle._bracketSelectionKey = selectionKey;
+        var controls = document.createElement('nav');
+        controls.className = 'bracket-geral-jogos-nav';
+        controls.setAttribute('aria-label', 'Jogos deste grupo');
+        controls.innerHTML = '<button type="button" data-geral-jogo-anterior aria-label="Jogo anterior do grupo" onclick="window._bracketGeneralStepGame(this,-1)">‹</button>' +
+          '<span data-geral-jogo-label aria-live="polite"></span>' +
+          '<button type="button" data-geral-jogo-proximo aria-label="Próximo jogo do grupo" onclick="window._bracketGeneralStepGame(this,1)">›</button>';
+        bundle.insertBefore(controls, memberEntries[0].wrapper);
+        var savedId = (root._bracketGeneralSelectedGames || {})[selectionKey];
+        var savedIndex = memberEntries.findIndex(function (member) { return member.card.id === savedId; });
+        _bracketGeneralShowGame(bundle, savedIndex < 0 ? 0 : savedIndex);
+      }
       grid.appendChild(bundle);
     });
     group.appendChild(grid);
@@ -4362,6 +4467,11 @@ function _bracketGeneralView(root, show, gender, onlyReady, focusNextGame, categ
         entry.card.getAttribute('data-bracket-complete') !== '1';
     });
     if (nextEntry && nextEntry.card) {
+      var nextBundle = nextEntry.card.closest('.bracket-geral-quarteto');
+      if (nextBundle && nextBundle._bracketSelectionKey) {
+        var nextCards = Array.prototype.slice.call(nextBundle.querySelectorAll(':scope > .sp-match-card'));
+        _bracketGeneralShowGame(nextBundle, nextCards.indexOf(nextEntry.card));
+      }
       // A montagem da agenda move os cards reais entre contêineres. `scrollTo`
       // isolado pode ser ignorado enquanto esse reflow ainda está em curso;
       // escrevemos diretamente nos dois scrollports e repetimos uma vez depois

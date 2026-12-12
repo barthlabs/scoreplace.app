@@ -67,6 +67,24 @@ const mixedCourt=context._bracketCourtRoundOrdinals({matches:[
   {id:'n2',scheduledAt:new Date(start+30*60000).toISOString(),court:'Quadra 2',scheduledGameNumber:2}
 ]},[],'America/Sao_Paulo');
 assert.equal(mixedCourt.n2,2,'quadra numérica e rótulo Quadra N formam uma só sequência');
+const seriesMatches = [
+  {id:'g1a',scheduledAt:new Date(start).toISOString(),court:'Quadra 1',scheduledGameNumber:1},
+  {id:'g1b',scheduledAt:new Date(start+30*60000).toISOString(),court:'Quadra 2',scheduledGameNumber:2},
+  {id:'g1c',scheduledAt:new Date(start+60*60000).toISOString(),court:'Quadra 1',scheduledGameNumber:3},
+  {id:'g2a',scheduledAt:new Date(start+90*60000).toISOString(),court:'Quadra 1',scheduledGameNumber:4},
+  {id:'g2b',scheduledAt:new Date(start+120*60000).toISOString(),court:'Quadra 1',scheduledGameNumber:5},
+  {id:'g2c',scheduledAt:new Date(start+150*60000).toISOString(),court:'Quadra 1',scheduledGameNumber:6},
+  {id:'free',scheduledAt:new Date(start+45*60000).toISOString(),court:'Quadra 2',scheduledGameNumber:7}
+];
+const sessions={byId:{g1a:'g1a',g1b:'g1a',g1c:'g1a',g2a:'g2a',g2b:'g2a',g2c:'g2a'},anchors:[
+  {id:'g1a',actualAt:start,court:'Quadra 1',num:1},
+  {id:'g2a',actualAt:start+90*60000,court:'Quadra 1',num:4}
+]};
+const seriesRounds=context._bracketCourtRoundOrdinals({matches:seriesMatches},[], 'America/Sao_Paulo',sessions);
+assert.deepStrictEqual([seriesRounds.g1a,seriesRounds.g1b,seriesRounds.g1c,seriesRounds.g2a,seriesRounds.g2b,seriesRounds.g2c,seriesRounds.free],
+  [1,1,1,2,2,2,1], 'quarteto ocupa uma rodada; jogo remanejado não consome outra quadra');
+assert.equal(context._bracketCourtRoundOrdinals({matches:seriesMatches},[], 'America/Sao_Paulo').g2a,3,
+  'sem mapa, próximos jogos conserva ordinais individuais');
 const sixCourts=[];
 const morning=Date.parse('2026-10-22T09:00:00-03:00');
 for(let round=0;round<20;round++) for(let court=1;court<=6;court++) {

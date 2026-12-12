@@ -419,6 +419,17 @@ function trecho(inicio, fim) {
       noDuplicate: ['card-r1', 'card-r2', 'card-r3', 'standings-original'].every(id => document.querySelectorAll('#' + id).length === 1),
       oneScorePerGame: view.querySelectorAll('.bracket-geral-quarteto input').length === 3
     };
+    const bundle = view.querySelector('.bracket-geral-quarteto');
+    const shownGame = () => [...bundle.querySelectorAll(':scope > .sp-match-card')]
+      .filter(card => !card.classList.contains('sp-geral-jogo-inativo')).map(card => card.id);
+    first.navigation = {initial:shownGame(), label:bundle.querySelector('[data-geral-jogo-label]')?.textContent};
+    bundle.querySelector('[data-geral-jogo-proximo]').click();
+    first.navigation.second = shownGame();
+    first.navigation.secondLabel = bundle.querySelector('[data-geral-jogo-label]')?.textContent;
+    bundle.querySelector('[data-geral-jogo-proximo]').click();
+    first.navigation.third = shownGame();
+    bundle.querySelector('[data-geral-jogo-anterior]').click();
+    first.navigation.back = shownGame();
     document.querySelector('#standings-original tbody tr td:last-child').textContent = '7';
     _bracketGeneralRefreshStandings(view);
     first.updatedStanding = view.querySelector('.bracket-geral-quarteto-standings table').textContent.includes('7');
@@ -430,6 +441,12 @@ function trecho(inicio, fim) {
     window._bracketTabsApply = originalApply;
     _bracketGeneralView(root, false, 'fem');
     first.restored = [...document.querySelectorAll('#monarch-source [data-monarch-large] .sp-match-card')].map(c => c.id).join(',') === 'card-r1,card-r2,card-r3';
+    first.restoredVisible = [...document.querySelectorAll('#monarch-source [data-monarch-large] .sp-match-card')]
+      .every(card => !card.classList.contains('sp-geral-jogo-inativo'));
+    _bracketGeneralView(root, true, 'fem', false, false);
+    first.navigation.reopened = [...view.querySelectorAll('.bracket-geral-quarteto > .sp-match-card')]
+      .filter(card => !card.classList.contains('sp-geral-jogo-inativo')).map(card => card.id);
+    _bracketGeneralView(root, false, 'fem');
     _bracketGeneralView(root, true, 'fem', true, false);
     first.upcomingSeparate = view.querySelectorAll('.bracket-geral-quarteto').length === 0 && view.querySelectorAll('.sp-match-card').length === 3;
     return first;
@@ -438,6 +455,11 @@ function trecho(inicio, fim) {
     'Geral reúne os três cards reais e seus placares num único quarteto');
   ok(monarchBundle.headings.length === 1 && monarchBundle.labels.length === 0,
     'os cards mostram o número canônico sem um segundo Jogo N acima de cada partida');
+  ok(monarchBundle.navigation.initial.join(',') === 'card-r1' && monarchBundle.navigation.label === 'Jogo 1 de 3' &&
+    monarchBundle.navigation.second.join(',') === 'card-r2' && monarchBundle.navigation.secondLabel === 'Jogo 2 de 3' &&
+    monarchBundle.navigation.third.join(',') === 'card-r3' && monarchBundle.navigation.back.join(',') === 'card-r2' &&
+    monarchBundle.navigation.reopened.join(',') === 'card-r2' && monarchBundle.restoredVisible,
+    'setas navegam entre os três jogos reais e a saída restaura todos os cards visíveis');
   ok(monarchBundle.controls.map(control => control.court).join(',') === 'Quadra 1,Quadra 1,Quadra 1' &&
     monarchBundle.controls.map(control => control.approximateTime).join(',') === '≈ 08:00,≈ 08:20,≈ 08:40',
     'quadra selecionável e horário aproximado permanecem nos cards abaixo dos números');
@@ -445,6 +467,37 @@ function trecho(inicio, fim) {
     'classificação aparece sem IDs duplicados e reflete o cálculo atualizado do grupo');
   ok(monarchBundle.revealed && monarchBundle.restored && monarchBundle.upcomingSeparate,
     'buscar card movido revela a categoria, restaura os três jogos e mantém Próximos jogos individual');
+
+  const monarchRounds = await page.evaluate(() => {
+    const start = Date.UTC(2026, 10, 13, 11);
+    const spec = [
+      ['a1',0,1,'A'],['a2',20,2,'A'],['a3',40,1,'A'],
+      ['b1',60,1,'B'],['b2',80,1,'B'],['b3',100,1,'B'],['free',45,2,'']
+    ];
+    const html = item => '<article class="sp-match-card" id="card-' + item[0] + '" data-bracket-tab-category="Fem Teste" data-bracket-tab-gender="fem" data-bracket-tab-day="2026-11-13" data-bracket-scheduled-at="' + (start + item[1]*60000) + '" data-bracket-court="Quadra ' + item[2] + '" data-match-num="' + (item[1]+1) + '">Jogo ' + item[0] + '</article>';
+    const box = code => '<div data-group-box="1" data-monarch-group="1" data-group-code="' + code + '"><h3>Grupo ' + code + '</h3><div class="standings-scroll"><table><tr><td>Grupo ' + code + '</td></tr></table></div>' + spec.filter(item => item[3] === code).map(html).join('') + '</div>';
+    document.body.innerHTML = '<main id="view-container"><nav id="rounds-root" data-bracket-tabs-root="1" data-tournament-id="rounds"></nav><section class="bracket-scroll-container">' + box('A') + box('B') + html(spec[6]) + '</section></main>';
+    const root = document.getElementById('rounds-root');
+    root._bracketTabsScope = document.getElementById('view-container');
+    window._currentBracketTournament = {id:'rounds',matches:spec.map(item => ({id:item[0],scheduledAt:new Date(start+item[1]*60000).toISOString(),court:'Quadra '+item[2],category:'Fem Teste'}))};
+    window._collectAllMatches = t => t.matches;
+    window._matchCardTimestamp = value => Date.parse(value);
+    _bracketGeneralView(root,true,'fem',false,false);
+    const view = root._bracketGeneralView;
+    const read = () => [...view.querySelectorAll('.bracket-general-round-column')].map(col => ({
+      title:col.querySelector('h4')?.textContent.trim(),
+      games:[...col.querySelectorAll('.sp-match-card')].map(card => card.id)
+    }));
+    const first = read();
+    _bracketGeneralView(root,true,'fem',false,false);
+    return {first,again:read(),mapped:root._bracketGeneralSessionMap?.byId};
+  });
+  ok(monarchRounds.first.some(col => col.title.startsWith('Rodada 1') && col.games.includes('card-a1')) &&
+    monarchRounds.first.some(col => col.title.startsWith('Rodada 2') && col.games.includes('card-b1')) &&
+    monarchRounds.first.some(col => col.title.startsWith('Rodada 1') && col.games.includes('card-free')) &&
+    monarchRounds.mapped.a2 === 'a1' && monarchRounds.mapped.b3 === 'b1' &&
+    JSON.stringify(monarchRounds.first) === JSON.stringify(monarchRounds.again),
+    'a série Rei/Rainha ocupa uma rodada, remanejamento não cria ocupação e remontagem conserva as colunas');
 
   const groupedSchedule = await page.evaluate(() => {
     const at = (minutes) => Date.UTC(2026, 10, 13, 12, 40 + minutes);
@@ -808,6 +861,22 @@ function trecho(inicio, fim) {
   },eight);
   ok(eightView.shown&&eightView.bundles===6&&eightView.sourceHidden&&eightView.tables.every(n=>n===8)&&eightView.games.every(n=>n===14),
     'Geral Super8 usa renderer real: seis tabelas únicas de oito atletas e todos os 14 jogos de cada grupo: '+JSON.stringify(eightView));
+
+  await page.addStyleTag({path:path.join(ROOT,'css/components.css')});
+  await page.addStyleTag({path:path.join(ROOT,'css/bracket.css')});
+  const nameSizes=[];
+  for (const width of [500,1440]) {
+    await page.setViewportSize({width,height:900});
+    nameSizes.push(await page.evaluate(() => {
+      document.body.innerHTML='<div class="bracket-general-rounds-track" style="width:min(100%,480px)"><article class="sp-match-card"><div class="sp-mc-box"><span class="sp-name-fit" data-fitted="1" style="font-size:8px">FERNANDA ROTELLA DE ALBUQUERQUE</span></div></article></div>';
+      const box=document.querySelector('.sp-mc-box');
+      const name=document.querySelector('.sp-name-fit');
+      return {size:getComputedStyle(name).fontSize,boxHeight:box.getBoundingClientRect().height,
+        nameHeight:name.getBoundingClientRect().height,overflow:box.scrollWidth>box.clientWidth};
+    }));
+  }
+  ok(nameSizes.every(item=>item.size==='15px'&&item.boxHeight>=item.nameHeight&&!item.overflow),
+    'nomes da Geral usam 15px e cabem nos cards a 500px e 1440px');
 
   await browser.close();
   console.log('\n' + (fail ? '❌' : '✅') + ' bracket-geral-agenda: ' + pass + ' ok, ' + fail + ' falharam');
