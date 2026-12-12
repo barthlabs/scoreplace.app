@@ -397,6 +397,8 @@ console.log('\n== Contraste nos DOIS temas ==');
   ok(/\.sp-operations-next\s*\{[^}]*border-color:\s*var\(--sp-c-fbbf24/.test(css), 'próximo a chamar usa contorno dourado do tema');
   ok(/\.sp-operations-replica > \.sp-match-card \{/.test(css) && /\.sp-set-inp\{[^}]*color:var\(--text-bright\)/.test(components), 'réplica usa o card e o placar canônicos');
   ok(/\.sp-operations-court-free span \{ color: var\(--text-muted\)/.test(css), 'quadra livre usa texto secundário do tema');
+  ok(/\.sp-operations-awaiting-queue\s*\{[^}]*color:var\(--text-bright\)/.test(css),
+    'estado de espera usa o token de texto já verificado em ambos os temas');
   ok(/\.sp-operations-label \{ color:\s*var\(--sp-c-fbbf24/.test(css), 'rótulo próximo usa dourado do tema');
   for (const [theme, card, fieldBg, text, muted, green, gold, call, warm, game, overdue] of [
     ['escuro', '#2c2c2e', '#111114', '#f2f2f7', '#98989d', '#22c55e', '#fbbf24', '#38bdf8', '#fbbf24', '#4ade80', '#f87171'],

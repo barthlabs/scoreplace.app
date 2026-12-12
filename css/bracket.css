@@ -139,7 +139,7 @@
 /* Na faixa operacional do celular, os nomes precisam continuar legíveis mesmo
    quando o ajuste automático tenta comprimir uma dupla na caixa de altura fixa. */
 @media (max-width: 640px) {
-  .sp-operations-replica .sp-mc-box { height:auto;min-height:34px;overflow:visible;line-height:1.25; }
+  .sp-operations-replica .sp-mc-box { height:auto;min-height:24px;overflow:visible;line-height:1.25; }
   .sp-operations-replica .sp-mc-box .sp-name-fit { font-size:15px!important;line-height:1.25;white-space:normal!important;text-wrap:wrap!important;overflow-wrap:anywhere; }
 }
 mark[data-bracket-search-highlight] { background:rgba(34,197,94,.25);color:#86efac;border-radius:3px;font-weight:900; }
@@ -1076,3 +1076,5 @@ summary::-webkit-details-marker { display: none; }
 }
 .sp-operations-active-court-picker { display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--text-main);font-size:.85rem;font-weight:700; }
 .sp-operations-active-court-picker select { min-height:38px;max-width:100%;padding:5px 8px;border:1px solid var(--sp-c-38bdf8,#38bdf8);border-radius:8px;background:var(--bg-card);color:var(--text-main);font:inherit; }
+
+.sp-operations-awaiting-queue { display:block;margin:2px 0 8px;color:var(--text-bright);font-size:.72rem;font-weight:700; }

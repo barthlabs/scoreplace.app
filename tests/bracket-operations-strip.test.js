@@ -50,6 +50,25 @@ assert.equal(operationStageLabel({ isMonarch:true, monarchGroup:5, category:'Fem
 const operationGroupLabel = new Function(source.slice(stageStart, futureStart) + '\nreturn _bracketOperationsDisplayGroup;')();
 assert.equal(operationGroupLabel({ isMonarch:true, groupName:'R1 Grupo F' }, {}, []), 'Grupo F');
 assert.equal(operationGroupLabel({ scheduledGroupLabel:'A' }, {}, []), 'Grupo A');
+assert.equal(operationGroupLabel({ isMonarch:true, category:'Fem A', monarchGroup:0,
+  officialGroupLabel:'Grupo 1', scheduledGroupLabel:'A' },
+  { officialGroupNamesByCategory:{ 'Fem A':['Grupo 2'] } }, []), 'Grupo 1');
+assert.equal(operationGroupLabel({ isMonarch:true, category:'Fem A', monarchGroup:0,
+  scheduledGroupLabel:'A' },
+  { officialGroupNamesByCategory:{ 'Fem A':['Grupo 1'] } }, []), 'Grupo 1');
+assert.equal(operationGroupLabel({ isMonarch:true, scheduledGroupLabel:'', monarchGroup:0 }, {}, [],
+  { matches:[{ scheduledGroupLabel:'1' }] }), 'Grupo 1');
+assert.equal(operationGroupLabel({ isMonarch:true, officialGroupLabel:'G1', scheduledGroupLabel:'A' }, {}, []), 'G1');
+assert.equal(operationGroupLabel({ isMonarch:true, scheduledGroupLabel:'G1' }, {}, []), 'Grupo G1');
+const navStart = source.indexOf('function _bracketOperationsNavHtml(');
+const navEnd = source.indexOf('function _bracketOperationsStandingsHtml(', navStart);
+const operationsNav = new Function('window', source.slice(navStart, navEnd) +
+  '\nreturn _bracketOperationsNavHtml;')({ _safeHtml:value => String(value) });
+const officialNav = operationsNav({ key:'id-1|id-2|id-3', name:'R1 Grupo A',
+  matches:[{ _gameNum:1 }, { _gameNum:7 }, { _gameNum:13 }] }, 3, 'next:1', 'Grupo 1');
+assert.match(officialNav, /sp-operations-nav-title">Grupo 1</);
+assert.match(officialNav, /Jogo anterior do Grupo 1/);
+assert.match(officialNav, /data-operations-group="id-1\|id-2\|id-3"/);
 const categoryHtml = new Function('window', source.slice(source.indexOf('window._bracketOperationalCategoryHtml = function'), stageStart) +
   '\nreturn window._bracketOperationalCategoryHtml;')({ _safeHtml: value => String(value) });
 assert.equal(categoryHtml('', 'Fem C · Grupo A', 'Fem C'),
@@ -1600,6 +1619,7 @@ assert.equal(visibleDateTime(at, { scheduleWindow: { days: [{ day: '2026-11-13' 
       seriesCourt?.querySelector('[data-operations-nav="prev"]')?.click();
       await new Promise(resolve => setTimeout(resolve, 0));
       const seriesPreviousGame = strip.querySelector('.sp-operations-court-slot--active [data-operations-match]')?.getAttribute('data-operations-match');
+      const navigatedCourtActionsAbsent = !strip.querySelector('.sp-operations-court-slot--active [data-operations-action="block"], .sp-operations-court-slot--active [data-series-match-id], .sp-operations-court-slot--active [data-active-court-change]');
       const uniqueIds = ![...strip.querySelectorAll('[id]')].some((node, i, nodes) =>
         nodes.findIndex(other => other.id === node.id) !== i);
       seriesProbe.matches[2].court = 'Quadra 4';
@@ -1609,7 +1629,9 @@ assert.equal(visibleDateTime(at, { scheduleWindow: { days: [{ day: '2026-11-13' 
       window._bracketOperationsRefresh(seriesProbe, root);
       const oneCardPerCourt = strip.querySelectorAll('.sp-operations-court-slot--active [data-operations-match]').length;
       const individualPending = !strip.querySelector('.sp-operations-pending [data-operations-nav]');
-      const enabledBlock = !strip.querySelector('[data-operations-end-mode="block"]').disabled;
+      root._bracketOperationsNav = {};
+      window._bracketOperationsRefresh(seriesProbe, root);
+      const enabledBlock = !strip.querySelector('[data-operations-end-mode="block"]')?.disabled;
       window._bracketCourtReleaseCache.sb_test.released[seriesIds[1]] = '2026-11-13T11:40:00Z';
       seriesProbe.matches[2].court = 'Quadra 4';
       seriesProbe.matches[2].courtCalledAt = '2026-11-13T11:40:00Z';
@@ -1740,7 +1762,7 @@ assert.equal(visibleDateTime(at, { scheduleWindow: { days: [{ day: '2026-11-13' 
         groupChecks: { numeric: numeric?.name, distinct: distinct?.name, missing: !!missing,
           tieBreak: !!tieBreak, nonMonarch: !!nonMonarch, refs: refs?.matches.map(m => m.id),
           canonicalScore: roundCanonical?.matches[0].scoreP1, onlyRounds: onlyRounds?.matches.length, extra: !!extra },
-        series: { ids: seriesIds, uniqueIds, oneCardPerCourt, individualPending, enabledBlock, first: seriesAfterFirst, second: seriesAfterSecond, third: seriesAfterThird,
+        series: { ids: seriesIds, uniqueIds, oneCardPerCourt, individualPending, enabledBlock, navigatedCourtActionsAbsent, first: seriesAfterFirst, second: seriesAfterSecond, third: seriesAfterThird,
           visibleGame: seriesVisibleGame, previousGame: seriesPreviousGame },
         camis: { ids: camisGroup?.matches.map(m => m.id), otherIds: camisOther?.matches.map(m => m.id),
           labels: [camisGroup?.name, camisOther?.name, camisPrata?.name, nextRoundLabel],
@@ -1753,8 +1775,9 @@ assert.equal(visibleDateTime(at, { scheduleWindow: { days: [{ day: '2026-11-13' 
     assert.equal(carousel.series.oneCardPerCourt, 1);
     assert.deepEqual([carousel.activeCourtMatchId, carousel.activeCourtValue], ['group-1', 'Quadra 6'],
       'card em quadra usa a quadra chamada, mesmo com cópia antiga na chave');
-    assert(carousel.series.individualPending && carousel.series.enabledBlock && carousel.series.uniqueIds,
-      'pendente individual, Bloco disponível e IDs únicos ao navegar até ele na quadra');
+    assert(carousel.series.individualPending && carousel.series.enabledBlock && carousel.series.uniqueIds &&
+      carousel.series.navigatedCourtActionsAbsent,
+      'pendente individual, Bloco disponível no jogo ativo, sem ações na cópia navegada e IDs únicos');
     assert.deepEqual(carousel.series.first, { active: [carousel.series.ids[1]], pending: [carousel.series.ids[0]] },
       'após jogo 1, seu placar fica pendente enquanto jogo 2 ocupa a quadra');
     assert.deepEqual(carousel.series.second, { active: [carousel.series.ids[2]], pending: carousel.series.ids.slice(0, 2) },
@@ -1762,7 +1785,7 @@ assert.equal(visibleDateTime(at, { scheduleWindow: { days: [{ day: '2026-11-13' 
     assert.deepEqual(carousel.series.third, { active: [], pending: carousel.series.ids },
       'após jogo 3, os três placares sem resultado ficam pendentes');
     assert.equal(carousel.series.visibleGame, carousel.series.ids[1], 'card da quadra avança para jogo 2');
-    assert.equal(carousel.series.previousGame, carousel.series.ids[0], 'seta volta ao jogo 1 para lançar placar');
+    assert.equal(carousel.series.previousGame, carousel.series.ids[0], 'seta volta ao jogo 1 para consultar o confronto');
     assert(carousel.states.every(item => JSON.stringify(item.navStyle) === JSON.stringify(carousel.states[3].navStyle)),
       'jogos e classificação compartilham a cor, o peso e o tamanho do título do grupo');
     assert.deepEqual(carousel.states.map(item => item.match), ['group-1', 'group-9', 'group-17', 'group-1', 'group-1', 'group-1']);
@@ -1853,7 +1876,7 @@ assert.equal(visibleDateTime(at, { scheduleWindow: { days: [{ day: '2026-11-13' 
       narrowCall.arrowLeft >= narrowCall.cardLeft + 2 && narrowCall.groupSelectVisible && narrowCall.groupButtonVisible,
       'a faixa de chamada não pode cortar os controles em 320px: ' + JSON.stringify(narrowCall));
     assert.equal(carousel.liveMatch, 'group-17');
-    assert(!carousel.multiDayHasNav && !carousel.incompleteHasNav);
+    assert(carousel.multiDayHasNav && !carousel.incompleteHasNav);
     assert.deepEqual(carousel.called, ['sb_test', 'm1', 'Quadra 5'], 'navegar não pode fazer nova chamada');
     const tieNavigation = await page.evaluate(() => {
       const t = window._findTournamentById();

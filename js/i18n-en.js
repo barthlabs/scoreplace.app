@@ -1,5 +1,6 @@
 // ─── English translations ───────────────────────────────────────────────────
 window._translations['en'] = {
+  'bracket.operations.awaitingQueue': 'Waiting in the queue',
   'scheduleOrder.title': 'Category order',
   'scheduleOrder.hint': 'Choose which category starts or finishes before another on the same day.',
   'scheduleOrder.day': 'Day',

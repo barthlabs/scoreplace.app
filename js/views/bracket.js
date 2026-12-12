@@ -2061,19 +2061,20 @@ function _bracketOperationsGroup(t, m, allMatches, onCourt) {
     roster: roster, matches: matches };
 }
 
-function _bracketOperationsNavHtml(group, index, slot) {
+function _bracketOperationsNavHtml(group, index, slot, operationsGroupTitle) {
   var safe = window._safeHtml || function (s) { return String(s); };
   var number = index < 3 ? Number(group.matches[index]._gameNum || group.matches[index].scheduledGameNumber) : 0;
-  var name = index === 3 ? String(group.name).replace(/^R\d+\s+/i, '') :
+  var groupTitle = operationsGroupTitle ? String(operationsGroupTitle) : String(group.name).replace(/^R\d+\s+/i, '');
+  var name = index === 3 ? groupTitle :
     'JOGO' + (Number.isInteger(number) && number > 0 ? ' ' + number : '') + ' (' + (index + 1) + '/3)';
   var prefix = 'operations-' + slot.replace(/[^a-zA-Z0-9_-]/g, '-');
   return '<span class="sp-operations-game-nav" data-operations-group="' + safe(group.key) + '" data-operations-slot="' + safe(slot) + '">' +
-    '<button type="button" id="' + prefix + '-prev" class="sp-operations-nav-arrow" data-operations-nav="prev" aria-label="Jogo anterior do ' + safe(group.name) + '" title="Anterior"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><polygon points="17,2 3,10 17,18"/></svg></button>' +
+    '<button type="button" id="' + prefix + '-prev" class="sp-operations-nav-arrow" data-operations-nav="prev" aria-label="Jogo anterior do ' + safe(groupTitle) + '" title="Anterior"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><polygon points="17,2 3,10 17,18"/></svg></button>' +
     '<span class="sp-operations-nav-title">' + safe(name) + '</span>' +
-    '<button type="button" id="' + prefix + '-next" class="sp-operations-nav-arrow" data-operations-nav="next" aria-label="Próximo jogo ou classificação do ' + safe(group.name) + '" title="Próximo"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><polygon points="3,2 17,10 3,18"/></svg></button></span>';
+    '<button type="button" id="' + prefix + '-next" class="sp-operations-nav-arrow" data-operations-nav="next" aria-label="Próximo jogo ou classificação do ' + safe(groupTitle) + '" title="Próximo"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><polygon points="3,2 17,10 3,18"/></svg></button></span>';
 }
 
-function _bracketOperationsStandingsHtml(group, t, slot, courtHtml, categoryLabel, navHtml) {
+function _bracketOperationsStandingsHtml(group, t, slot, courtHtml, categoryLabel, navHtml, operationsGroupTitle) {
   var safe = window._safeHtml || function (s) { return String(s); };
   var roster = group.roster;
   var standings = typeof window._computeMonarchStandings === 'function' ? window._computeMonarchStandings({
@@ -2087,7 +2088,7 @@ function _bracketOperationsStandingsHtml(group, t, slot, courtHtml, categoryLabe
   return '<article class="sp-match-card sp-operations-standings-card"><div class="sp-mc-head">' +
     (navHtml || _bracketOperationsNavHtml(group, 3, slot)) + '</div>' +
     '<span class="sp-operations-standings-category">' + (window._showTournamentCategoryLabels && !window._showTournamentCategoryLabels(t) ? '' : safe(categoryLabel || '') + ' · ') +
-      safe(String(group.name).replace(/^R\d+\s+/i, '').replace(/^Grupo\s+/i, '')) + '</span>' +
+      safe((operationsGroupTitle ? String(operationsGroupTitle) : String(group.name).replace(/^R\d+\s+/i, '')).replace(/^Grupo\s+/i, '')) + '</span>' +
     '<div class="sp-operations-standings-status">' +
     (finished ? 'CLASSIFICAÇÃO' : 'CLASSIFICAÇÃO PARCIAL') + '</div>' +
     '<div class="sp-operations-standings-body"><table class="sp-operations-standings"><thead><tr><th>#</th><th>Atleta</th><th>V</th><th>Saldo de games</th></tr></thead><tbody>' +
@@ -2429,12 +2430,26 @@ function _bracketOperationsStageLabel(m, t, allMatches) {
 
 function _bracketOperationsDisplayGroup(m, t, allMatches, seriesGroup) {
   if (!m || m.isTieBreak) return '';
+  var official = String(m.officialGroupLabel || '').trim();
+  if (official) return official;
+  var index = Number(m.monarchGroup);
+  var officialNames = t && t.officialGroupNamesByCategory && t.officialGroupNamesByCategory[m.category];
+  if (m.isMonarch === true && Number.isInteger(index) && index >= 0 &&
+      Array.isArray(officialNames) && String(officialNames[index] || '').trim())
+    return String(officialNames[index]).trim();
   var groupSource = m.groupName || m.monarchGroup == null ? m : (allMatches || []).find(function (item) { return item && item.groupName &&
     Number(item.monarchGroup) === Number(m.monarchGroup) && Number(item.phaseIndex || 0) === Number(m.phaseIndex || 0) &&
     String(item.category || '') === String(m.category || ''); }) || m;
-  var group = String(m.scheduledGroupLabel || (seriesGroup && seriesGroup.name) || groupSource.groupName || '').replace(/^R\d+\s+/i, '').trim();
+  var group = String(m.scheduledGroupLabel || '').trim();
+  if (!group && seriesGroup && Array.isArray(seriesGroup.matches)) {
+    var scheduled = seriesGroup.matches.find(function (item) { return item && String(item.scheduledGroupLabel || '').trim(); });
+    if (scheduled) group = String(scheduled.scheduledGroupLabel).trim();
+  }
+  if (!group) group = String((seriesGroup && seriesGroup.name) || groupSource.groupName || '').trim();
+  group = group.replace(/^R\d+\s+/i, '').trim();
   if (!group && m.monarchGroup != null) group = 'Grupo ' + String.fromCharCode(65 + Number(m.monarchGroup));
-  if (/^[A-Z]\d*$/i.test(group)) group = 'Grupo ' + group.toUpperCase();
+  if (/^\d+$/.test(group)) group = 'Grupo ' + group;
+  else if (/^[A-Z]\d*$/i.test(group)) group = 'Grupo ' + group.toUpperCase();
   return group;
 }
 
@@ -2745,7 +2760,9 @@ function _bracketOperationsReplica(m, t, role, label, availability, root, allMat
       '" data-tie-decision="' + safe(String(m.decisionId || '')) + '" data-operations-base-match="' + safe(String(m.id || '')) + '">' +
       '<span class="sp-operations-label">' + safe(label) + stage + '</span>' + (availability || '') + tieFinalNotice + tieHtml + '</div>';
   }
-  var group = role.pending ? null : _bracketOperationsGroup(t, m, allMatches, role.active);
+  var days = t && t.scheduleWindow && t.scheduleWindow.days;
+  var group = role.pending ? null : _bracketOperationsGroup(t, m, allMatches,
+    role.active || (Array.isArray(days) && days.length > 1));
   var nav = root._bracketOperationsNav || (root._bracketOperationsNav = {});
   var saved = group && nav[slot];
   var defaultIndex = group ? group.matches.findIndex(function (match) { return String(match.id) === String(m.id); }) : 0;
@@ -2760,15 +2777,17 @@ function _bracketOperationsReplica(m, t, role, label, availability, root, allMat
   // o estado ativo é a fonte da quadra efetivamente chamada.
   if (role.active && String(selected.id) === String(m.id)) selected = m;
   var selectedNumber = Number(selected._gameNum || selected.scheduledGameNumber);
-  var canEnter = !role.readOnly && !!(role.canCall || (typeof window._resultEntryIncludes === 'function' &&
+  var selectedActionable = String(selected.id) === String(m.id) && !role.readOnly;
+  var canEnter = selectedActionable && !!(role.canCall || (typeof window._resultEntryIncludes === 'function' &&
     (window._resultEntryIncludes(t, 'players') || window._resultEntryIncludes(t, 'referee'))));
+  var operationsGroupTitle = group ? _bracketOperationsDisplayGroup(m, t, allMatches, group) : '';
   var standingsCourtHtml = '';
   var standingsCategoryLabel = '';
   if (group && index === 3 && typeof window.renderMatchCard === 'function') {
     var callCard = document.createElement('template');
     callCard.innerHTML = window.renderMatchCard(selected, canEnter, t.id,
       Number.isInteger(selectedNumber) && selectedNumber > 0 ? selectedNumber : null,
-      false, null, { readOnly:!!role.readOnly, forcePresence:true,
+      false, null, { readOnly:!selectedActionable, suppressCourtActions:!selectedActionable, forcePresence:true,
         preferFirstFreeCourt: !!role.preferFirstFreeCourt, preferredCourt: role.preferredCourt || '' });
     var callRow = callCard.content.querySelector('.sp-match-operational');
     var callCategory = callCard.content.querySelector('[data-match-time-status]');
@@ -2779,12 +2798,23 @@ function _bracketOperationsReplica(m, t, role, label, availability, root, allMat
     }
   }
   var html = group && index === 3
-    ? _bracketScopeReplicaHtml(_bracketOperationsStandingsHtml(group, t, slot, standingsCourtHtml, standingsCategoryLabel), 'operations-standings-' + slot)
+    ? _bracketScopeReplicaHtml(_bracketOperationsStandingsHtml(group, t, slot, standingsCourtHtml, standingsCategoryLabel,
+        _bracketOperationsNavHtml(group, 3, slot, operationsGroupTitle), operationsGroupTitle), 'operations-standings-' + slot)
     : typeof window.renderMatchCard === 'function'
     ? window.renderMatchCard(selected, canEnter, t.id, Number.isInteger(selectedNumber) && selectedNumber > 0 ? selectedNumber : null,
-      false, null, { idScope: 'operations-' + slot + '-' + String(selected.id || ''), readOnly:!!role.readOnly,
+      false, null, { idScope: 'operations-' + slot + '-' + String(selected.id || ''), readOnly:!selectedActionable, suppressCourtActions:!selectedActionable,
         forcePresence:true,
         preferFirstFreeCourt: !!role.preferFirstFreeCourt, preferredCourt: role.preferredCourt || '' }) : '';
+  if (group && index === 3 && !selectedActionable && html) {
+    var waitingHost = document.createElement('template');
+    waitingHost.innerHTML = html;
+    var waitingCard = waitingHost.content.querySelector('.sp-operations-standings-card');
+    var waitingStatus = waitingCard && waitingCard.querySelector('.sp-operations-standings-status');
+    if (waitingStatus) waitingStatus.insertAdjacentHTML('afterend',
+      '<small class="sp-operations-awaiting-queue">' +
+      window._safeHtml(typeof window._t === 'function' ? window._t('bracket.operations.awaitingQueue') : 'Aguardando a fila') + '</small>');
+    html = waitingHost.innerHTML;
+  }
   if (!selected.isTieBreak && html && typeof window._super8StandingsGroups === 'function') {
     var seriesGroup = window._super8StandingsGroups(t, allMatches).find(function (entry) {
       return entry.matches.some(function (game) { return String(game.id) === String(selected.id); });
@@ -2808,16 +2838,16 @@ function _bracketOperationsReplica(m, t, role, label, availability, root, allMat
     var head = card && card.querySelector('.sp-mc-head');
     if (head) {
       var title = head.querySelector('span');
-      if (title && /^JOGO\s*\d+/i.test(title.textContent.trim())) title.outerHTML = _bracketOperationsNavHtml(group, index, slot);
+      if (title && /^JOGO\s*\d+/i.test(title.textContent.trim())) title.outerHTML = _bracketOperationsNavHtml(group, index, slot, operationsGroupTitle);
       else if (head.firstChild && head.firstChild.nodeType === 3) {
         head.firstChild.textContent = '';
-        head.insertAdjacentHTML('afterbegin', _bracketOperationsNavHtml(group, index, slot));
+        head.insertAdjacentHTML('afterbegin', _bracketOperationsNavHtml(group, index, slot, operationsGroupTitle));
       }
     }
     html = card.outerHTML;
   }
   if (html && !selected.isTieBreak) {
-    var displayGroup = _bracketOperationsDisplayGroup(selected, t, allMatches, group);
+    var displayGroup = group ? operationsGroupTitle : _bracketOperationsDisplayGroup(selected, t, allMatches, group);
     if (displayGroup) {
       var categoryHost = document.createElement('template');
       categoryHost.innerHTML = html;
@@ -2852,7 +2882,7 @@ function _bracketOperationsReplica(m, t, role, label, availability, root, allMat
       header.insertAdjacentHTML('beforeend', '<small class="sp-operations-presence-warning">Aguardando presença</small>');
     html = headerHost.innerHTML;
   }
-  if ((role.active || role.pending) && html) {
+  if ((role.pending || (role.active && selectedActionable)) && html) {
     var activeHost = document.createElement('template');
     activeHost.innerHTML = html;
     var activeCard = activeHost.content.firstElementChild;
@@ -11941,7 +11971,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   var _canCheckInFromBracket = _canOperateCourt &&
     (!(t && (t.isSandbox === true || String(tId).indexOf('sb_') === 0)) ||
       !!(window._isUserOrgOrCoHost && window._isUserOrgOrCoHost(t, window.AppStore && window.AppStore.currentUser)));
-  var _canChangeCardCourt = !!(_isConcentratedEvent && t && _canOperateCourt && !_releasedForCard[String(m.id)] && !_matchAlreadyInPlay && !isByeMatch && !m.isSitOut && _withinCallWindow);
+  var _canChangeCardCourt = !!(_isConcentratedEvent && t && _canOperateCourt && !(opts && opts.suppressCourtActions) && !_releasedForCard[String(m.id)] && !_matchAlreadyInPlay && !isByeMatch && !m.isSitOut && _withinCallWindow);
   var _playerInAnotherCourt = false;
   if (_isConcentratedEvent && t && !m.winner && window.ScoreplaceCourtOccupancy && window.ScoreplaceNextMatch &&
       typeof window._collectAllMatches === 'function') {

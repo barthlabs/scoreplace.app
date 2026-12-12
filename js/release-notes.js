@@ -1,3 +1,4 @@
+// Próximo corte web — A faixa operacional Rei/Rainha permite percorrer os três jogos do mesmo grupo pelas setas também na agenda de vários dias. Os cards mostram o nome oficial do grupo e aproximam os nomes da mesma dupla; jogos consultados não oferecem comandos de quadra.
 // 2.7.188 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.187 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.186 — Atualização consolidada de produção com as correções validadas desde a última publicação.
