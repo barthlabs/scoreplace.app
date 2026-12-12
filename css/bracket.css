@@ -648,7 +648,7 @@ summary::-webkit-details-marker { display: none; }
 .bracket-general-rounds-track .sp-mc-box,
 [data-sp-operational-card-lane="1"] .sp-match-card .sp-mc-box {
   height:auto;
-  min-height:34px;
+  min-height:24px;
   overflow:visible;
   line-height:1.25;
 }
