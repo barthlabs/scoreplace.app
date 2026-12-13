@@ -34,3 +34,26 @@ assert.deepEqual(bound.map(tile=>tile.assignment.label),['A','B','C','D','E','F'
 const source=fs.readFileSync('js/views/bracket.js','utf8'),context=vm.createContext({window:{}});
 vm.runInContext(source.slice(source.indexOf('window._bracketMonarchGroupLabel = function'),source.indexOf('function _bracketOperationsGroup(')),context);
 for(const label of ['A','B','C','D','E','F'])assert.equal(context.window._bracketMonarchGroupLabel({}, {name:'technical',matches:[{scheduledGroupLabel:label,monarchGroup:27}]}),label);
+assert.equal(context.window._bracketMonarchGroupLabel({officialGroupNamesByCategory:{'Categoria A':['Grupo 1']}},
+  {name:'Grupo A',category:'Categoria A',matches:[{category:'Categoria A',monarchGroup:0,scheduledGroupLabel:'A'}]}),'Grupo 1',
+  'nome oficial por categoria vence o código agendado');
+assert.equal(context.window._bracketMonarchGroupLabel({officialGroupNamesByCategory:{'Categoria A':['Grupo 1']}},
+  {name:'Grupo A',category:'Categoria A',matches:[{category:'Categoria A',monarchGroup:0,scheduledGroupLabel:'A'}]},true),'A',
+  'modo legado preserva o código técnico separado do título');
+const quartet={phases:[{classification:{structure:'groups',partnerRotation:'groups'}}]};
+const quartetMatch={isMonarch:true,phaseIndex:0,category:'Categoria A',monarchGroup:2,scheduledGroupLabel:'C2'};
+assert.equal(context.window._bracketMonarchGroupLabel(quartet,
+  {name:'Grupo C',category:'Categoria A',matches:[quartetMatch]}),'Grupo 3',
+  'quarteto sem mapa oficial usa o número na categoria, não o código agendado');
+assert.equal(context.window._bracketMonarchGroupLabel(quartet,
+  {name:'Grupo C',category:'Categoria A',matches:[quartetMatch]},true),'C2',
+  'modo legado ainda devolve o código técnico');
+assert.equal(context.window._bracketMonarchGroupLabel(quartet,
+  {name:'R1 Grupo 5',category:'Categoria A',matches:[{...quartetMatch,groupName:'R1 Grupo 5'}]}),'Grupo 5',
+  'nome numérico salvo pelo organizador vence o índice técnico');
+assert.equal(context.window._bracketMonarchGroupLabel({...quartet,officialGroupNamesByCategory:{'Categoria A':['','','Grupo oficial']}},
+  {name:'Grupo C',category:'Categoria A',matches:[quartetMatch]}),'Grupo oficial',
+  'mapa oficial vence o fallback numérico');
+assert.equal(context.window._bracketMonarchGroupLabel({...quartet,superEight:true},
+  {name:'Grupo C',category:'Categoria A',matches:[quartetMatch]}),'C2',
+  'Super 8 mantém seu rótulo');

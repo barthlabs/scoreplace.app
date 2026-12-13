@@ -402,7 +402,11 @@ function trecho(inicio, fim) {
     document.body.innerHTML = '<main id="view-container"><nav id="monarch-root" data-bracket-tabs-root="1" data-tournament-id="monarch"></nav><section class="bracket-scroll-container" id="monarch-source"><div data-group-box="1" data-monarch-group="1" data-monarch-large="1" data-monarch-category="Fem Diamante" data-group-label="Grupo 1"><h3>Grupo 1</h3><div class="standings-scroll"><table id="standings-original"><thead><tr><th>Jogador</th><th>Pontos</th></tr></thead><tbody><tr><td>Ana</td><td>6</td></tr><tr><td>Bia</td><td>4</td></tr></tbody></table></div><div>' + game(1, 0) + game(2, 20) + game(3, 40) + '</div></div></section></main>';
     const root = document.getElementById('monarch-root');
     root._bracketTabsScope = document.getElementById('view-container');
-    window._currentBracketTournament = { id: 'monarch', matches: [] };
+    window._currentBracketTournament = { id: 'monarch',
+      phases:[{classification:{structure:'groups',partnerRotation:'groups'}}],
+      matches:[0,20,40].map((offset,i)=>({id:'r'+(i+1),isMonarch:true,monarchGroup:0,
+        category:'Fem Diamante',scheduledAt:new Date(start+offset*60000).toISOString(),court:'Quadra 1',
+        team1Uids:['a','b'],team2Uids:['c','d']})) };
     window._bracketTabGender = () => 'fem';
     _bracketGeneralView(root, true, 'fem', false, false);
     const view = root._bracketGeneralView;
@@ -479,7 +483,10 @@ function trecho(inicio, fim) {
     document.body.innerHTML = '<main id="view-container"><nav id="rounds-root" data-bracket-tabs-root="1" data-tournament-id="rounds"></nav><section class="bracket-scroll-container">' + box('A') + box('B') + html(spec[6]) + '</section></main>';
     const root = document.getElementById('rounds-root');
     root._bracketTabsScope = document.getElementById('view-container');
-    window._currentBracketTournament = {id:'rounds',matches:spec.map(item => ({id:item[0],scheduledAt:new Date(start+item[1]*60000).toISOString(),court:'Quadra '+item[2],category:'Fem Teste'}))};
+    window._currentBracketTournament = {id:'rounds',phases:[{classification:{structure:'groups',partnerRotation:'groups'}}],
+      matches:spec.map(item => ({id:item[0],scheduledAt:new Date(start+item[1]*60000).toISOString(),
+        court:'Quadra '+item[2],category:'Fem Teste',isMonarch:!!item[3],monarchGroup:item[3]==='A'?0:item[3]==='B'?1:null,
+        team1Uids:item[3]?['a'+item[3],'b'+item[3]]:[],team2Uids:item[3]?['c'+item[3],'d'+item[3]]:[]}))};
     window._collectAllMatches = t => t.matches;
     window._matchCardTimestamp = value => Date.parse(value);
     _bracketGeneralView(root,true,'fem',false,false);

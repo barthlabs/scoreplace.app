@@ -34,6 +34,18 @@ vm.runInContext(fs.readFileSync(path.join(root, 'js/views/super-eight-core.js'),
 vm.runInContext(fs.readFileSync(path.join(root, 'js/domain/scheduled-elimination-preview.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(root, 'js/domain/group-alternation.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(root, 'js/views/tv-live.js'), 'utf8'), context);
+const tvSource=fs.readFileSync(path.join(root,'js/views/tv-live.js'),'utf8');
+const monarchGroupName=new Function(tvSource.slice(tvSource.indexOf('  function monarchGroupName('),
+  tvSource.indexOf('  function rankingSections(',tvSource.indexOf('  function monarchGroupName(')))+
+  '\nreturn monarchGroupName;')();
+const quartetTv={phases:[{classification:{structure:'groups',partnerRotation:'groups'}}]};
+for(const category of ['Categoria A','Categoria B'])
+  assert.equal(monarchGroupName(quartetTv,{isMonarch:true,phaseIndex:0,category,monarchGroup:0,scheduledGroupLabel:'C2'}),
+    'Grupo 1','cada categoria reinicia a numeração visual do quarteto');
+assert.equal(monarchGroupName(quartetTv,{isMonarch:true,phaseIndex:0,category:'Categoria A',monarchGroup:2,scheduledGroupLabel:'C2'}),
+  'Grupo 3','código técnico não vira nome da TV');
+assert.equal(monarchGroupName({...quartetTv,superEight:true},{isMonarch:true,phaseIndex:0,monarchGroup:2,scheduledGroupLabel:'C2'}),
+  'C2','Super 8 conserva o rótulo agendado');
 window._isNeonTournament = tournament => tournament.id === 'tour_1790628592058_c342a1e8f5068424887f1702a1633a44';
 
 const teams = ['VORTEX', 'BLAST', 'ECLIPSE', 'VENOM', 'PANIC', 'PHANTOM', 'VOLT', 'BLACKOUT']

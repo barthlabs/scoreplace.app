@@ -2983,7 +2983,8 @@ function renderDashboard(container) {
       var _scheduledRound = _ngIsTeamSchedule ? window._dashboardScheduledRoundLabel(_ngT, _ngM) : '';
       _meta.push(_scheduledRound || _namedRound || (_rnum != null ? 'Rodada ' + _rnum : ''));
       if (!_ngIsTeamSchedule && _ngT && window._isMultiPhase && window._isMultiPhase(_ngT) && _ngM.phaseIndex != null) {
-        var _phN = (_ngT.phases && _ngT.phases[_ngM.phaseIndex] && _ngT.phases[_ngM.phaseIndex].name) || ('Fase ' + ((Number(_ngM.phaseIndex) || 0) + 1));
+        var _phN = window._openingPhaseDisplayName?.(_ngT, Number(_ngM.phaseIndex), 'Fase ' + ((Number(_ngM.phaseIndex) || 0) + 1)) ||
+          ((_ngT.phases && _ngT.phases[_ngM.phaseIndex] && _ngT.phases[_ngM.phaseIndex].name) || ('Fase ' + ((Number(_ngM.phaseIndex) || 0) + 1)));
         _meta.push(_phN);
       } else if (!_ngIsTeamSchedule && _ngT && _ngT.format) {
         // Fase única: o "nome da fase" é o próprio formato (rótulo de exibição —

@@ -3364,7 +3364,8 @@
     // v3.1: fase anterior é LIGA (tabela única) → 1 grupo com a classificação geral.
     var leagueMs = pm.filter(function (m) { return m.bracket === 'league'; });
     if (leagueMs.length) {
-      var lname = (t.phases[phaseIdx] && t.phases[phaseIdx].name) || ('Fase ' + (phaseIdx + 1));
+      var lname = window._openingPhaseDisplayName?.(t, phaseIdx, 'Fase ' + (phaseIdx + 1)) ||
+        (t.phases[phaseIdx] && t.phases[phaseIdx].name) || ('Fase ' + (phaseIdx + 1));
       // Liga incremental em forma REI/RAINHA: pontuação é INDIVIDUAL (parceiro rotativo a
       // cada rodada), então a classificação ranqueia PESSOAS — nunca as duplas efêmeras de
       // cada rodada. Sem este ramo o feed-forward usava _groupTeamStandings e devolvia
@@ -3438,7 +3439,8 @@
       var rest = _tierTeamNames(tierMatches).filter(function (nm) { return !used[nm]; });
       rest.sort(function (a, b) { return _tierExitRound(b, tierMatches) - _tierExitRound(a, tierMatches); });
       rest.forEach(push);
-      var pname = (t.phases[phaseIdx] && t.phases[phaseIdx].name) || ('Fase ' + (phaseIdx + 1));
+      var pname = window._openingPhaseDisplayName?.(t, phaseIdx, 'Fase ' + (phaseIdx + 1)) ||
+        (t.phases[phaseIdx] && t.phases[phaseIdx].name) || ('Fase ' + (phaseIdx + 1));
       return [{ name: pname, standings: order }];
     }
 
@@ -3897,7 +3899,7 @@
       if (window._rerenderBracket) window._rerenderBracket(tId);
       var current = window._findTournamentById && window._findTournamentById(tId);
       var phase = current && current.phases && current.phases[out.phaseIndex];
-      if (window.showNotification) window.showNotification('Avançou para ' + ((phase && phase.name) || ('Fase ' + (Number(out.phaseIndex) + 1))),
+      if (window.showNotification) window.showNotification('Avançou para ' + (window._openingPhaseDisplayName?.(current, Number(out.phaseIndex), 'Fase ' + (Number(out.phaseIndex) + 1)) || (phase && phase.name) || ('Fase ' + (Number(out.phaseIndex) + 1))),
         out.seedChoiceAccepted ? 'Ordem atual congelada pela organização; ' + out.ignoredPendingCount + ' jogo(s) ficaram pendentes.' :
         out.ignoredPendingCount ? 'Fase confirmada; ' + out.ignoredPendingCount + ' jogo(s) sem impacto na classificação ficaram pendentes.' :
           'Fase confirmada pelo servidor.', 'success');

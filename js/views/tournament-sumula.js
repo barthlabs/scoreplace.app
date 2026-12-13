@@ -199,7 +199,18 @@
         number:Number(m.scheduledGameNumber) || plannedNumbers[text(m.id)] || matchNumber(m),
         displayNumber:Number(m.officialGameNumber) || Number(m.scheduledGameNumber) || plannedNumbers[text(m.id)] || matchNumber(m),
         category: text(m.category || m.categoryName),
-        groupLabel:text(m.officialGroupLabel || m.scheduledGroupLabel || (t.scheduleWindow?.interleavedPlan?.groupAssignments?.length && m.groupName) || ''),
+        groupLabel:text(m.officialGroupLabel || (m.isMonarch && m.monarchGroup != null &&
+          t.officialGroupNamesByCategory?.[m.category]?.[Number(m.monarchGroup)]) ||
+          (function () {
+            var index = Number(m.monarchGroup), phase = (t.phases || [])[Number(m.phaseIndex || 0)];
+            if (m.isMonarch !== true || m.monarchGroup == null || !Number.isInteger(index) || index < 0 ||
+                !phase || !phase.classification || phase.classification.structure !== 'groups' ||
+                phase.classification.partnerRotation !== 'groups' ||
+                t.superEight || (phase && phase.superEight) || m.superEightGroup) return '';
+            var saved = String(m.groupName || '').replace(/^R\d+\s+/i, '').trim();
+            return /^Grupo [1-9][0-9]*$/i.test(saved) ? saved : 'Grupo ' + (index + 1);
+          })() || m.scheduledGroupLabel ||
+          (t.scheduleWindow?.interleavedPlan?.groupAssignments?.length && m.groupName) || ''),
         round: m.round == null ? '' : String(m.round), bracket:text(m.bracket || 'main'),
         elimination: typeof root._isEliminationPhase === 'function' && root._isEliminationPhase(t, Number(m.phaseIndex) || 0),
         isThirdPlace:!!m.isThirdPlace, nextMatchId:text(m.nextMatchId), nextSlot:text(m.nextSlot),

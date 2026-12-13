@@ -300,7 +300,7 @@ function sameGroup(ns) { var pre = ns.map(function (n) { return n[0]; }); return
   var malicious = '<img onerror=alert(1)>';
   var phase = F.compileToPhases(cfg({ eliminatoria: { ativa: true, nome: malicious } }), { sport: 'Beach Tennis' }).phases[0];
   ok(phase.name === malicious, '(3) compilador preserva o nome como dado textual');
-  ok(/var phaseTitle = window\._safeHtml\(phaseCfg\.name/.test(bracket) &&
+  ok(/var phaseTitle = window\._safeHtml\(window\._openingPhaseDisplayName\(t, curPhase,/.test(bracket) &&
      /\+ phaseTitle \+ '<\/span>'/.test(bracket), '(3) cabeçalho público da chave escapa phase.name antes do HTML');
   ok(/_sf\(_metaStr \|\| 'Próximo jogo'\)/.test(dashboard),
     '(3) dashboard escapa o rótulo da fase na linha do próximo jogo');

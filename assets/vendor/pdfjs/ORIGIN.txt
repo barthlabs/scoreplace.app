@@ -1,0 +1,7 @@
+Mozilla PDF.js distribution, pdfjs-dist 6.5.438
+Source: https://github.com/mozilla/pdf.js
+Package: https://www.npmjs.com/package/pdfjs-dist/v/6.5.438
+License: Apache-2.0 (full text in LICENSE)
+Files: build/pdf.min.mjs and build/pdf.worker.min.mjs, saved locally as pdf.mjs and pdf.worker.mjs, plus LICENSE from the official npm tarball.
+SHA-256 pdf.mjs: 3a88402882cfa3e7e72c2c9b5149f52f0f88baf1c5b62aa11a41abdbc2072440
+SHA-256 pdf.worker.mjs: 1e64c8240e54735ec5913b37acd5134747799cb8c6bb3777c70adbc01232d2aa

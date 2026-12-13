@@ -1937,6 +1937,17 @@ window._tProgEstimateEndMs = function(now, actualStart, plan, fallbackEnd) {
   return now + (now - actualStart) * (total - done) / done;
 };
 
+// Nome legado de fase: compatibilidade apenas de leitura. A rodada operacional
+// é a ocupação da quadra e não o nome desta fase inteira.
+window._openingPhaseDisplayName = function(t, index, fallback) {
+  var phase = t && t.phases && t.phases[index];
+  var name = String(phase && phase.name || fallback || '');
+  var classification = phase && phase.classification;
+  return index === 0 && name === 'Rodada de abertura' && classification &&
+    classification.structure === 'groups' && classification.partnerRotation === 'groups'
+    ? 'Classificatória Rei/Rainha' : name;
+};
+
 window._buildProgressInner = function(t, barsOnly) {
   var prog = window._getTournamentProgress(t);
   var dayStages = window._tProgByDay(t);
@@ -2078,7 +2089,7 @@ window._buildProgressInner = function(t, barsOnly) {
   var _labelSchedStart = 'início programado', _labelSchedEnd = 'final programado';
   var _labelHead = _mp && t.phases && t.phases[_cp]
     ? (t.phases[_cp].name || 'Fase atual') : 'Progresso do Torneio';
-  if (/^Rodada de abertura$/i.test(_labelHead)) _labelHead = 'Rodada 1';
+  _labelHead = window._openingPhaseDisplayName(t, _cp, _labelHead);
   var _labelActualStart = 'início real';
   if (_isLiga) {
     var _ri = t.rounds.length - 1;

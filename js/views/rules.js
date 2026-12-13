@@ -12,13 +12,22 @@
       '<p data-regulation-status role="status" aria-live="polite"></p></div>';
   };
   let activeBlob = null;
+  let activePdf = null;
   window._releaseRegulationBlob = function(container) {
+    if (activePdf && (!container || activePdf.container === container)) {
+      const state = activePdf;
+      activePdf = null;
+      state.cancelled = true;
+      if (state.observer) state.observer.disconnect();
+      for (const task of state.renderTasks) task.cancel();
+      if (state.loadingTask) Promise.resolve(state.loadingTask.destroy()).catch(() => {});
+    }
     if (activeBlob && (!container || activeBlob.container === container)) {
       URL.revokeObjectURL(activeBlob.url); activeBlob = null;
     }
   };
   if (window.addEventListener) window.addEventListener('hashchange', () => {
-    if (activeBlob && activeBlob.hash !== window.location.hash) window._releaseRegulationBlob();
+    if ((activeBlob && activeBlob.hash !== window.location.hash) || (activePdf && activePdf.hash !== window.location.hash)) window._releaseRegulationBlob();
   });
   window._validRegulationAttachment = function(t, r) {
     if (!r || r.version !== 1 || !uuid.test(r.revision || '') || !['application/pdf','image/jpeg'].includes(r.contentType)) return false;
@@ -26,6 +35,79 @@
     return !r.url && r.storagePath === 'tournamentRegulations/' + t.id + '/' + r.revision + '.' + ext &&
       Number.isInteger(r.sizeBytes) && r.sizeBytes > 0 && r.sizeBytes <= 5 * 1024 * 1024 && /^[0-9a-f]{64}$/.test(r.sha256 || '');
   };
+  const regulationVerificationError = message => Object.assign(new Error(message), {regulationVerification: true});
+  async function verifiedRegulationBytes(r, result) {
+    if (typeof result.base64 !== 'string' || result.base64.length > 6990520) throw regulationVerificationError('O arquivo do regulamento é inválido.');
+    const bytes = Uint8Array.from(atob(result.base64), c => c.charCodeAt(0));
+    if (bytes.length !== r.sizeBytes) throw regulationVerificationError('O arquivo do regulamento está incompleto.');
+    if (!crypto.subtle) throw regulationVerificationError('Não foi possível conferir o arquivo neste dispositivo.');
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2,'0')).join('');
+    if (hash !== r.sha256) throw regulationVerificationError('O arquivo não passou na conferência.');
+    return bytes;
+  }
+  async function renderRegulationPdf(reader, data, container) {
+    const state = {container, hash:window.location.hash, cancelled:false, renderTasks:new Set(), observer:null, document:null, loadingTask:null};
+    activePdf = state;
+    const current = () => !state.cancelled && activePdf === state && reader.isConnected;
+    const pdfjs = await import('/assets/vendor/pdfjs/pdf.mjs');
+    if (!current()) return;
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('/assets/vendor/pdfjs/pdf.worker.mjs', location.origin).href;
+    state.loadingTask = pdfjs.getDocument({data:data.slice(), stopAtErrors:true});
+    const pdf = await state.loadingTask.promise;
+    if (!current()) { await state.loadingTask.destroy(); return; }
+    state.document = pdf;
+    reader.replaceChildren();
+    reader.removeAttribute('role');
+    reader.style.cssText = 'display:grid;justify-items:center;gap:20px;max-width:100%;';
+    const sheets = Array.from({length:pdf.numPages}, (_, index) => {
+      const sheet = document.createElement('div');
+      sheet.dataset.regulationPage = String(index + 1);
+      sheet.setAttribute('aria-label', 'Página ' + (index + 1) + ' de ' + pdf.numPages);
+      sheet.style.cssText = 'width:100%;max-width:1100px;min-height:120px;background:#fff;border:1px solid #b7c4d1;box-shadow:0 3px 14px rgba(0,0,0,.2);box-sizing:border-box;';
+      reader.append(sheet);
+      return sheet;
+    });
+    let queue = Promise.resolve();
+    const renderPage = async index => {
+      const sheet = sheets[index];
+      if (!current() || sheet.dataset.rendering) return;
+      sheet.dataset.rendering = '1';
+      const page = await pdf.getPage(index + 1);
+      if (!current()) return;
+      const base = page.getViewport({scale:1});
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = Math.min(reader.clientWidth || 850, 1100);
+      const scale = Math.min(width / base.width, Math.sqrt(4000000 / (base.width * base.height)) / dpr);
+      const viewport = page.getViewport({scale});
+      const canvas = document.createElement('canvas');
+      canvas.dataset.regulationDocument = '';
+      canvas.width = Math.max(1, Math.floor(viewport.width * dpr));
+      canvas.height = Math.max(1, Math.floor(viewport.height * dpr));
+      canvas.style.cssText = 'display:block;width:100%;height:auto;background:#fff;';
+      sheet.replaceChildren(canvas);
+      sheet.style.minHeight = '0';
+      const task = page.render({canvas, canvasContext:canvas.getContext('2d'), viewport, transform:[dpr,0,0,dpr,0,0]});
+      state.renderTasks.add(task);
+      try { await task.promise; if (current()) sheet.dataset.rendered = '1'; }
+      finally { state.renderTasks.delete(task); page.cleanup(); }
+    };
+    await renderPage(0);
+    if (!current()) return;
+    if (window.IntersectionObserver) {
+      state.observer = new IntersectionObserver(entries => entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        state.observer.unobserve(entry.target);
+        const index = sheets.indexOf(entry.target);
+        queue = queue.then(() => renderPage(index)).catch(() => {
+          if (current()) entry.target.textContent = 'Não foi possível mostrar esta página. Abra o PDF original.';
+        });
+      }), {rootMargin:'500px'});
+      sheets.slice(1).forEach(sheet => state.observer.observe(sheet));
+    } else {
+      for (let index = 1; index < sheets.length; index++) queue = queue.then(() => renderPage(index));
+      queue.catch(() => {});
+    }
+  }
   window._renderRegulationAttachment = function(container, t, regulation, controls) {
     window._releaseRegulationBlob();
     const header = window._renderBackHeader({ href:'#tournaments/' + t.id, label:'Voltar' });
@@ -40,25 +122,26 @@
     window.FirestoreDB.loadTournamentRegulationFile(t.id, regulation.revision).then(async result => {
       if (container.querySelector('[data-regulation-reader]') !== reader) return;
       const r = result && result.regulation;
-      if (!window._validRegulationAttachment(t, r) || r.revision !== regulation.revision || r.sha256 !== regulation.sha256 || typeof result.base64 !== 'string' || result.base64.length > 6990520) throw new Error('Arquivo do regulamento inválido.');
-      const text = atob(result.base64), bytes = Uint8Array.from(text, c => c.charCodeAt(0));
-      if (bytes.length !== r.sizeBytes) throw new Error('Arquivo do regulamento incompleto.');
-      if (crypto.subtle) {
-        const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2,'0')).join('');
-        if (hash !== r.sha256) throw new Error('O arquivo não passou na conferência.');
-      }
+      if (!window._validRegulationAttachment(t, r) || r.revision !== regulation.revision || r.sha256 !== regulation.sha256) throw regulationVerificationError('Arquivo do regulamento inválido.');
+      const bytes = await verifiedRegulationBytes(r, result);
       if (container.querySelector('[data-regulation-reader]') !== reader) return;
       const url = URL.createObjectURL(new Blob([bytes], {type:r.contentType}));
       window._releaseRegulationBlob(); activeBlob = {container,url,hash:window.location.hash};
-      const view = r.contentType === 'application/pdf'
-        ? '<iframe data-regulation-document title="Regulamento do torneio" src="' + url + '#toolbar=1" style="display:block;width:100%;height:78vh;min-height:550px;border:1px solid var(--border-color);border-radius:12px;"></iframe>'
-        : '<img data-regulation-document alt="Regulamento do torneio" src="' + url + '" style="display:block;width:100%;height:auto;">';
       reader.removeAttribute('role');
       reader.innerHTML = '<p><a class="btn btn-primary" href="' + url + '" target="_blank" rel="noopener">Abrir original</a> ' +
-        '<a class="btn btn-secondary" href="' + url + '" download="' + esc(r.fileName || 'Regulamento') + '">Baixar arquivo</a></p>' + view;
-    }).catch(() => {
+        '<a class="btn btn-secondary" href="' + url + '" download="' + esc(r.fileName || 'Regulamento') + '">Baixar arquivo</a></p>' +
+        (r.contentType === 'application/pdf' ? '<div data-regulation-pages role="status">Preparando páginas…</div>' : '<img data-regulation-document alt="Regulamento do torneio" src="' + url + '" style="display:block;width:100%;height:auto;">');
+      if (r.contentType === 'application/pdf') {
+        const pages = reader.querySelector('[data-regulation-pages]');
+        try { await renderRegulationPdf(pages, bytes, container); }
+        catch (error) {
+          if (container.querySelector('[data-regulation-reader]') !== reader) return;
+          pages.setAttribute('role','alert'); pages.textContent = 'Não foi possível mostrar as páginas. Abra ou baixe o PDF original.';
+        }
+      }
+    }).catch(error => {
       if (container.querySelector('[data-regulation-reader]') !== reader) return;
-      reader.setAttribute('role','alert'); reader.innerHTML = '<p>Não foi possível abrir o regulamento. Recarregue para conferir a versão atual.</p><button class="btn btn-secondary" type="button" data-regulation-retry>Tentar novamente</button>';
+      reader.setAttribute('role','alert'); reader.innerHTML = '<p>' + (error && error.regulationVerification ? esc(error.message) : 'Não foi possível abrir o regulamento. Recarregue para conferir a versão atual.') + '</p><button class="btn btn-secondary" type="button" data-regulation-retry>Tentar novamente</button>';
       reader.querySelector('[data-regulation-retry]').onclick = () => renderRules(container, t.id);
     });
   };
@@ -82,11 +165,8 @@
     ]).then(async ([markup,result]) => {
       if (container.querySelector('[data-regulation-reader]') !== reader) return;
       const r = result && result.regulation;
-      if (!window._validRegulationAttachment(t,r) || r.revision !== regulation.revision || r.sha256 !== regulation.sha256 || typeof result.base64 !== 'string') throw new Error('Arquivo inválido.');
-      const bytes = Uint8Array.from(atob(result.base64), c => c.charCodeAt(0));
-      if (bytes.length !== r.sizeBytes) throw new Error('Arquivo incompleto.');
-      const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)), b => b.toString(16).padStart(2,'0')).join('');
-      if (hash !== r.sha256) throw new Error('O arquivo não passou na conferência.');
+      if (!window._validRegulationAttachment(t,r) || r.revision !== regulation.revision || r.sha256 !== regulation.sha256) throw regulationVerificationError('Arquivo inválido.');
+      const bytes = await verifiedRegulationBytes(r, result);
       if (container.querySelector('[data-regulation-reader]') !== reader) return;
       const doc = new DOMParser().parseFromString(markup,'text/html');
       const article = doc.querySelector('article.regulation-document');
@@ -413,7 +493,7 @@ function renderRules(container, tournamentId, regulationState) {
       const s = sc.setsToWin || 1, g = sc.gamesPerSet || 6;
       return (s === 1) ? (g + ' games') : ((s * 2 - 1) + ' sets de ' + g + ' games');
     };
-    const nomeFase = (ph, i) => window._safeHtml(ph.name || ('Fase ' + (i + 1)));
+    const nomeFase = (ph, i) => window._safeHtml(window._openingPhaseDisplayName?.(t, i, 'Fase ' + (i + 1)) || ph.name || ('Fase ' + (i + 1)));
     const linhas = proprias.map(x => `
       <li style="padding:0.6rem 0;border-bottom:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;">
         <span style="color:var(--text-muted);font-size:0.85rem;">${nomeFase(x.p, x.i)}</span>
@@ -512,8 +592,18 @@ function renderRules(container, tournamentId, regulationState) {
           <a class="btn btn-secondary" href="${pdfUrl}" download="Regulamento_NEON_NIGHTMARE_2026.pdf">Baixar PDF</a>
         </div>
       </div>
-      <iframe data-neon-regulation title="Regulamento oficial NEON NIGHTMARE 2026" src="${pdfUrl}#toolbar=1" style="display:block;width:100%;height:min(78vh,1100px);min-height:600px;border:1px solid var(--border-color);border-radius:12px;background:#fff;"></iframe>`;
+      <p class="text-muted">Documento oficial disponível no aplicativo.</p>
+      <div data-neon-regulation role="status">Preparando páginas…</div>`;
     window._bindRegulationUpload(container, t, regulation);
+    const pages = container.querySelector('[data-neon-regulation]');
+    fetch(pdfUrl).then(async response => {
+      if (!response.ok) throw new Error('PDF indisponível.');
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (!pages.isConnected) return;
+      await renderRegulationPdf(pages, bytes, container);
+    }).catch(() => {
+      if (pages.isConnected) { pages.setAttribute('role','alert'); pages.textContent = 'Não foi possível mostrar as páginas. Abra ou baixe o PDF original.'; }
+    });
     return;
   }
 

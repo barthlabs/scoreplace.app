@@ -63,6 +63,15 @@ assert.equal(operationGroupLabel({ isMonarch:true, scheduledGroupLabel:'', monar
   { matches:[{ scheduledGroupLabel:'1' }] }), 'Grupo 1');
 assert.equal(operationGroupLabel({ isMonarch:true, officialGroupLabel:'G1', scheduledGroupLabel:'A' }, {}, []), 'G1');
 assert.equal(operationGroupLabel({ isMonarch:true, scheduledGroupLabel:'G1' }, {}, []), 'Grupo G1');
+const quartetConfig={phases:[{classification:{structure:'groups',partnerRotation:'groups'}}]};
+assert.equal(operationGroupLabel({isMonarch:true,phaseIndex:0,monarchGroup:2,scheduledGroupLabel:'C2',groupName:'R1 Grupo C'},quartetConfig,[]),
+  'Grupo 3','quarteto usa número da categoria antes do código técnico');
+assert.equal(operationGroupLabel({isMonarch:true,phaseIndex:0,monarchGroup:2,scheduledGroupLabel:'',groupName:''},quartetConfig,[]),
+  'Grupo 3','índice ainda fornece o nome quando não há rótulo');
+assert.equal(operationGroupLabel({isMonarch:true,phaseIndex:0,monarchGroup:0,groupName:'R1 Grupo 3'},quartetConfig,[]),
+  'Grupo 3','nome numérico salvo vence o índice');
+assert.equal(operationGroupLabel({isMonarch:true,phaseIndex:0,monarchGroup:2,scheduledGroupLabel:'C2',groupName:'Grupo C'},
+  {...quartetConfig,superEight:true},[]),'Grupo C2','Super 8 preserva o rótulo próprio');
 const navStart = source.indexOf('function _bracketOperationsNavHtml(');
 const navEnd = source.indexOf('function _bracketOperationsStandingsHtml(', navStart);
 const operationsNav = new Function('window', source.slice(navStart, navEnd) +

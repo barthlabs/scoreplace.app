@@ -24,13 +24,13 @@ const browser = {
   _renderBackHeader: () => '',
   AppStore: {},
 };
-const context = vm.createContext({ window: browser });
+const context = vm.createContext({ window: browser, fetch: () => Promise.reject(new Error('offline')) });
 vm.runInContext(helper[0], context);
 vm.runInContext(rules, context);
 
 function page(data) {
   tournament = data;
-  const container = { innerHTML: '' };
+  const container = { innerHTML: '', querySelector: () => ({isConnected:false}) };
   context.renderRules(container, data.id);
   return container.innerHTML;
 }
@@ -45,13 +45,13 @@ assert(!browser._isNeonTournament({ id: 'sb_' + neonId, name: neonName, isSandbo
 const html = page({ id: neonId, name: neonName });
 assert(html.includes('data-neon-regulation'), 'regulamento aparece no Neon');
 assert(html.includes('<h2 style="margin:0;">Regulamento</h2>'));
-assert(html.includes('src="/assets/regulamento-neon-nightmare-2026.pdf#toolbar=1"'));
+assert(!html.includes('<iframe'), 'PDF aparece sem leitor nativo');
 assert(html.includes('download="Regulamento_NEON_NIGHTMARE_2026.pdf"'));
 assert(!html.includes('rules.currentParams'), 'sem parâmetros genéricos junto ao PDF original');
 assert(!html.includes('A inscrição implica'), 'sem transcrição divergente do documento');
 const sandboxHtml = page(sandbox);
 assert(sandboxHtml.includes('data-neon-regulation'), 'sandbox mostra o mesmo PDF oficial');
-assert(sandboxHtml.includes('src="/assets/regulamento-neon-nightmare-2026.pdf#toolbar=1"'));
+assert(!sandboxHtml.includes('<iframe'), 'sandbox também usa páginas sem leitor nativo');
 assert(page({ id:neonId, name:'Outro torneio' }).includes('data-neon-regulation'), 'documento histórico renomeado conserva o PDF');
 const pdf = fs.readFileSync(path.join(root, 'assets/regulamento-neon-nightmare-2026.pdf'));
 assert(pdf.subarray(0, 5).toString() === '%PDF-', 'arquivo PDF válido');

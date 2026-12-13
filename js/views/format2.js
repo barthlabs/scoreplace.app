@@ -1136,7 +1136,7 @@
   function _applyOpeningGroupRules(phase, rules, fromClassification) {
     if (!Array.isArray(rules) || !rules.length) return phase;
     return Object.assign(phase, {
-      name:fromClassification ? 'Formação dos classificados' : 'Rodada de abertura',
+      name:fromClassification ? 'Formação dos classificados' : 'Classificatória Rei/Rainha',
       classification:{structure:'groups',partnerRotation:'groups',rotationCategoryRules:rules},
       formatCode:'classification_groups',drawMode:'sorteio',reiRainha:false,fixedPairs:false
     });

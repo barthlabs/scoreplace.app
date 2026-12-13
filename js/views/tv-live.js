@@ -137,8 +137,20 @@
         latestUpdate: String(game.id || '') === latestUpdateId };
     });
   }
-  function monarchGroupName(match) {
+  function monarchGroupName(t, match) {
     if (match.officialGroupLabel) return match.officialGroupLabel;
+    var names = t.officialGroupNamesByCategory?.[match.category];
+    var index = Number(match.monarchGroup);
+    if (match.isMonarch === true && match.monarchGroup != null && Number.isInteger(index) && index >= 0 &&
+        Array.isArray(names) && String(names[index] || '').trim()) return String(names[index]).trim();
+    var phase = (t.phases || [])[Number(match.phaseIndex || 0)];
+    if (match.isMonarch === true && match.monarchGroup != null && Number.isInteger(index) && index >= 0 &&
+        phase && phase.classification && phase.classification.structure === 'groups' &&
+        phase.classification.partnerRotation === 'groups' &&
+        !t.superEight && !(phase && phase.superEight) && !match.superEightGroup) {
+      var saved = String(match.groupName || '').replace(/^R\d+\s+/i, '').trim();
+      return /^Grupo [1-9][0-9]*$/i.test(saved) ? saved : 'Grupo ' + (index + 1);
+    }
     if (match.scheduledGroupLabel) return match.scheduledGroupLabel;
     var label = String(match.groupName || '').replace(/^R\d+\s+/i, '').trim();
     if (!label && match.monarchGroup != null) label = 'Grupo ' + String.fromCharCode(65 + Number(match.monarchGroup));
@@ -424,7 +436,7 @@
         Number(item.monarchGroup) === Number(m.monarchGroup) && Number(item.phaseIndex || 0) === Number(m.phaseIndex || 0) &&
         String(item.category || '') === String(m.category || ''); }) || m;
       var category = String(m.category || m.tierLabel || '');
-      var groupLabel = monarchGroupName(groupSource);
+      var groupLabel = monarchGroupName(t, groupSource);
       if (category && groupLabel.indexOf(category + ' · ') === 0) groupLabel = groupLabel.slice(category.length + 3);
       return { name: name, number: m._gameNum || m.scheduledGameNumber || m.matchNumber || '', officialNumber:m.officialGameNumber, category: category, phase: phase + (phase === 'Classificatória' && groupLabel ? ' · ' + groupLabel : ''), phaseName: phase, groupName: groupLabel,
         latest: !!latestUpdateId && String(m.id || '') === latestUpdateId,
@@ -862,7 +874,8 @@
         game.blocked=!!game.blocked || fast8.check(source).reason==='fast8-player-busy' || !!(window.ScoreplaceNextMatch && window.ScoreplaceNextMatch.conflictsWithActive(source,activePlayers));
         return;
       }
-      if (source?.officialGroupLabel || source?.scheduledGroupLabel) game.groupName=source.officialGroupLabel || source.scheduledGroupLabel;
+      if (source?.isMonarch) game.groupName=monarchGroupName(t, source);
+      else if (source?.officialGroupLabel || source?.scheduledGroupLabel) game.groupName=source.officialGroupLabel || source.scheduledGroupLabel;
       if (!source || !source.isMonarch || source.monarchGroup == null || independentRotation(t,source)) return;
       var peers = matches.filter(function (m) { return m && m.isMonarch && !m.isTieBreak && !occupancy.isFinished(m) &&
         String(m.category || '') === String(source.category || '') &&
@@ -870,7 +883,7 @@
         String(m.round) === String(source.round) &&
         String(m.monarchGroup) === String(source.monarchGroup); });
       if (!peers.length) return;
-      game.groupName = monarchGroupName(source);
+      game.groupName = monarchGroupName(t, source);
       game.series = peers.sort(function (a, b) { return Number(a._gameNum || a.scheduledGameNumber || 0) - Number(b._gameNum || b.scheduledGameNumber || 0); })
         .map(function (m) { return { number:m._gameNum || m.scheduledGameNumber || m.matchNumber || '', officialNumber:m.officialGameNumber,
           a:sideName(t, m, 'p1'), b:sideName(t, m, 'p2') }; });
@@ -999,7 +1012,7 @@
           : 'Horário indisponível';
         var hasScore = !m.wo && ended > 0 && ((m.scoreP1 != null && m.scoreP2 != null) ||
           (Array.isArray(m.sets) && m.sets.some(function (set) { return set && set.gamesP1 != null && set.gamesP2 != null; })));
-        var resultGroup = String(m.officialGroupLabel || m.scheduledGroupLabel || (m.isMonarch ? monarchGroupName(m) : '') || '').trim();
+        var resultGroup = String(m.isMonarch ? monarchGroupName(t, m) : (m.officialGroupLabel || m.scheduledGroupLabel || '')).trim();
         if (/^[A-Z]\d*$/i.test(resultGroup)) resultGroup = 'Grupo ' + resultGroup.toUpperCase();
         return { id: String(m.id || ''), resultAt: ended, hasScore: hasScore, number: m._gameNum || m.scheduledGameNumber || m.matchNumber || '', officialNumber:m.officialGameNumber, phaseIndex:Number(m.phaseIndex || 0), time: resultTime, category: String(m.category || ''), stage: courtPhase(m), groupName: resultGroup, seriesPosition: seriesPosition, a: sideName(t, m, 'p1'), b: sideName(t, m, 'p2'),
           ta: teamFor(m, 1, teams), tb: teamFor(m, 2, teams), scoreA: m.wo ? 'W.O.' : gameScore(m, 1, true), scoreB: m.wo ? 'W.O.' : gameScore(m, 2, true), duration: duration };
@@ -1014,7 +1027,7 @@
     var matchChoices = matches.filter(function (m) { return m && m.id && !m.isBye && !m.isSitOut; }).map(function (m) {
       var label = m.officialGameNumber != null
         ? ['JOGO ' + m.officialGameNumber, String(m.category || m.bracket || ''),
-          String(m.officialGroupLabel || m.scheduledGroupLabel || ''),
+          String(m.isMonarch ? monarchGroupName(t, m) : (m.officialGroupLabel || m.scheduledGroupLabel || '')),
           m.isThirdPlace ? '3º lugar' : ''].filter(Boolean).join(' · ')
         : 'JOGO ' + (m._gameNum ?? m.scheduledGameNumber ?? m.matchNumber ?? '') +
           ' · ' + String(m.bracket || m.category || '') + (m.isThirdPlace ? ' · 3º lugar' : '');

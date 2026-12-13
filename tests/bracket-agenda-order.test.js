@@ -14,6 +14,15 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(source.slice(begin, end), context);
+const utilSource=fs.readFileSync(path.join(root,'js/views/tournaments-utils.js'),'utf8');
+vm.runInContext(utilSource.slice(utilSource.indexOf('window._openingPhaseDisplayName = function'),
+  utilSource.indexOf('window._buildProgressInner = function')),context);
+assert.equal(context.window._openingPhaseDisplayName({phases:[{name:'Rodada de abertura',
+  classification:{structure:'groups',partnerRotation:'groups'}}]},0),'Classificatória Rei/Rainha',
+  'nome legado é corrigido apenas na leitura');
+assert.equal(context.window._openingPhaseDisplayName({phases:[{name:'Rodada de abertura',
+  classification:{structure:'round_robin'}}]},0),'Rodada de abertura',
+  'outra estrutura conserva o nome salvo');
 
 assert.strictEqual(context._bracketBundleMonarchInGeneral({externalOfficialDraw:{schema:1}},false),false,
   'sorteio externo mantém cada jogo na rodada da hora e quadra agendadas');
@@ -96,6 +105,41 @@ const whole=context._bracketCourtRoundOrdinals({matches:sixCourts},[], 'America/
 assert.equal(sixCourts.length,116);
 assert.deepStrictEqual([whole.r0c1,whole.r0c6,whole.r1c1,whole.r1c6,whole.r19c1,whole.r19c2],
   [1,1,2,2,20,20],'os 116 confrontos ocupam 20 rodadas independentemente dos números impressos');
+
+const quartetPhase={classification:{structure:'groups',partnerRotation:'groups'}};
+const groupGames=(group,court,offset)=>[0,1,2].map((n)=>({
+  id:'q'+group+'-'+n,isMonarch:true,phaseIndex:0,category:'Categoria A',monarchGroup:group,
+  scheduledAt:new Date(morning+offset*60000+n*20*60000).toISOString(),court:'Quadra '+court,
+  scheduledGameNumber:group*3+n+1,team1Uids:['u'+group+'a','u'+group+'b'],team2Uids:['u'+group+'c','u'+group+'d']
+}));
+const quartetMatches=Array.from({length:12},(_,i)=>groupGames(i,i%6+1,i<6?0:90)).flat();
+const quartetTournament={phases:[quartetPhase],matches:quartetMatches};
+const quartetSessions=context._bracketMonarchSessionsFromAll(quartetTournament,'America/Sao_Paulo');
+const quartetRounds=context._bracketCourtRoundOrdinals(quartetTournament,[], 'America/Sao_Paulo',quartetSessions);
+assert.equal(quartetSessions.anchors.length,12);
+for(let court=0;court<6;court++) {
+  for(let game=0;game<3;game++) {
+    assert.equal(quartetRounds['q'+court+'-'+game],1,'primeiro quarteto ocupa Rodada 1');
+    assert.equal(quartetRounds['q'+(court+6)+'-'+game],2,'segundo quarteto ocupa Rodada 2');
+  }
+}
+assert.equal(context._bracketCourtRoundOrdinals(quartetTournament,[{id:'q6-2',actualAt:morning+130*60000,court:'Quadra 1',num:21}],
+  'America/Sao_Paulo',quartetSessions)['q6-2'],2,'filtro não renumera a agenda completa');
+assert.equal(context._bracketMonarchSessionsFromAll({...quartetTournament,externalOfficialDraw:{schema:1}},'America/Sao_Paulo').anchors.length,0,
+  'sorteio externo conserva os horários individuais');
+assert.equal(context._bracketMonarchSessionsFromAll({...quartetTournament,superEight:true},'America/Sao_Paulo').anchors.length,0,
+  'Super 8 não forma trinca operacional');
+const withoutHour=groupGames(20,1,0);delete withoutHour[0].scheduledAt;
+assert.equal(context._bracketMonarchSessionsFromAll({phases:[quartetPhase],matches:withoutHour},'America/Sao_Paulo').anchors.length,0,
+  'trinca sem horário fica fora do mapa');
+const withoutCourt=groupGames(21,1,0);withoutCourt[0].court='';
+assert.equal(context._bracketMonarchSessionsFromAll({phases:[quartetPhase],matches:withoutCourt},'America/Sao_Paulo').anchors.length,0,
+  'trinca sem quadra âncora fica fora do mapa');
+const movedCourt=groupGames(22,1,0);movedCourt[1].court='Quadra 2';
+const movedSessions=context._bracketMonarchSessionsFromAll({phases:[quartetPhase],matches:movedCourt},'America/Sao_Paulo');
+assert.equal(movedSessions.byId['q22-1'],'q22-0','jogo remanejado permanece no bloco do quarteto');
+assert.equal(context._bracketCourtRoundOrdinals({phases:[quartetPhase],matches:movedCourt},[],
+  'America/Sao_Paulo',movedSessions)['q22-1'],1);
 
 const split = require(path.join(root, 'js/views/tournament-split-core.js'));
 const matches = Array.from({ length: 96 }, (_, i) => ({

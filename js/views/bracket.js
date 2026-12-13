@@ -1431,6 +1431,54 @@ function _bracketMonarchSessionsFromCards(cards, zone) {
   return { byId:byId, anchors:anchors };
 }
 
+// A rodada operacional vem do torneio inteiro, inclusive dos jogos ainda não
+// exibidos em Próximos jogos. Só uma série comprovada de quatro atletas ocupa
+// uma única entrada de quadra; Super 8 e sorteio externo seguem por partida.
+function _bracketMonarchSessionsFromAll(tournament, zone) {
+  var byId = {}, anchors = [], groups = new Map();
+  if (!tournament || tournament.externalOfficialDraw) return { byId:byId, anchors:anchors };
+  var matches = window._collectAllMatches?.(tournament) || tournament.matches || [];
+  matches.forEach(function (match) {
+    if (!match || match.isMonarch !== true || match.isTieBreak || match.monarchGroup == null || !match.id) return;
+    var phaseIndex = Number(match.phaseIndex || 0);
+    var phase = (tournament.phases || [])[phaseIndex];
+    var classification = phase && phase.classification;
+    if (!classification || classification.structure !== 'groups' || classification.partnerRotation !== 'groups' ||
+        tournament.superEight || phase.superEight || classification.partnerRotation === 'unique_8') return;
+    var at = typeof _matchCardTimestamp === 'function' ? _matchCardTimestamp(match.scheduledAt) : Date.parse(match.scheduledAt);
+    var day = Number.isFinite(at) && at > 0 ? _bracketDayInZone(at, zone) : 'unscheduled';
+    var key = [phaseIndex, String(match.category || ''), String(match.monarchGroup), day].join('|');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ match:match, id:String(match.id), actualAt:at,
+      court:String(match.court || ''), num:Number(match.officialCallOrder || match.scheduledGameNumber || match.number) || 0 });
+  });
+  groups.forEach(function (members) {
+    if (members.length !== 3 || new Set(members.map(function (member) { return member.id; })).size !== 3 ||
+        members.some(function (member) { return !Number.isFinite(member.actualAt) || member.actualAt <= 0; })) return;
+    var identities = new Set();
+    members.forEach(function (member) {
+      var match = member.match;
+      [1, 2].forEach(function (side) {
+        var ids = match['team' + side + 'Uids'] || [];
+        var slots = match['team' + side + 'SlotIds'] || [];
+        var names = match['team' + side] || [];
+        for (var i = 0; i < Math.max(ids.length, slots.length, names.length); i++) {
+          var identity = ids[i] ? 'uid:' + ids[i] : slots[i] ? 'slot:' + slots[i] :
+            names[i] ? 'name:' + String(names[i]).trim().toLocaleLowerCase('pt-BR') : '';
+          if (identity) identities.add(identity);
+        }
+      });
+    });
+    if (identities.size !== 4) return;
+    members.sort(function (a, b) { return a.actualAt - b.actualAt || a.num - b.num || a.id.localeCompare(b.id); });
+    var anchor = members[0];
+    if (!anchor.court) return;
+    anchors.push({ id:anchor.id, actualAt:anchor.actualAt, court:anchor.court, num:anchor.num });
+    members.forEach(function (member) { byId[member.id] = anchor.id; });
+  });
+  return { byId:byId, anchors:anchors };
+}
+
 function _bracketGeneralShowGame(bundle, index) {
   if (!bundle) return;
   var cards = Array.prototype.slice.call(bundle.querySelectorAll(':scope > .sp-match-card'));
@@ -1936,10 +1984,29 @@ function _bracketScopeReplicaHtml(html, scope) {
 // Rótulo de apresentação estável por torneio: o mesmo índice A/B/C pode existir
 // em várias categorias ou rodadas. O sufixo identifica o contexto sem alterar
 // groupName, IDs, chaves de W.O. ou os vínculos persistidos.
-window._bracketMonarchGroupLabel = function (t, group) {
+window._bracketMonarchGroupLabel = function (t, group, legacy) {
   var original = String(group && group.name || '');
   var first = group && group.matches && group.matches[0];
   if (!first) return original;
+  if (!legacy) {
+    var official = String(first.officialGroupLabel || '').trim();
+    if (official) return official;
+    var category = String(group.category || first.category || '');
+    var index = Number(first.monarchGroup != null ? first.monarchGroup : group.groupIdx);
+    var names = t && t.officialGroupNamesByCategory && t.officialGroupNamesByCategory[category];
+    if (!Array.isArray(names) && window._currentBracketTournament && window._currentBracketTournament.id === t.id)
+      names = window._currentBracketTournament.officialGroupNamesByCategory?.[category];
+    if (Number.isInteger(index) && index >= 0 && Array.isArray(names) && String(names[index] || '').trim())
+      return String(names[index]).trim();
+    var phase = t && (t.phases || [])[Number(first.phaseIndex || 0)];
+    if (first.isMonarch === true && Number.isInteger(index) && index >= 0 &&
+        phase && phase.classification && phase.classification.structure === 'groups' &&
+        phase.classification.partnerRotation === 'groups' &&
+        !(t && t.superEight) && !(phase && phase.superEight) && !first.superEightGroup) {
+      var saved = String(first.groupName || group.name || '').replace(/^R\d+\s+/i, '').trim();
+      return /^Grupo [1-9][0-9]*$/i.test(saved) ? saved : 'Grupo ' + (index + 1);
+    }
+  }
   if (first.scheduledGroupLabel) return first.scheduledGroupLabel;
   var source = window._currentBracketTournament && window._currentBracketTournament.id === t.id
     ? window._currentBracketTournament : t;
@@ -2452,6 +2519,14 @@ function _bracketOperationsDisplayGroup(m, t, allMatches, seriesGroup) {
   if (m.isMonarch === true && m.monarchGroup != null && Number.isInteger(index) && index >= 0 &&
       Array.isArray(officialNames) && String(officialNames[index] || '').trim())
     return String(officialNames[index]).trim();
+  var phase = t && (t.phases || [])[Number(m.phaseIndex || 0)];
+  if (m.isMonarch === true && m.monarchGroup != null && Number.isInteger(index) && index >= 0 &&
+      phase && phase.classification && phase.classification.structure === 'groups' &&
+      phase.classification.partnerRotation === 'groups' &&
+      !(t && t.superEight) && !(phase && phase.superEight) && !m.superEightGroup) {
+    var saved = String(m.groupName || '').replace(/^R\d+\s+/i, '').trim();
+    return /^Grupo [1-9][0-9]*$/i.test(saved) ? saved : 'Grupo ' + (index + 1);
+  }
   var groupSource = m.groupName || m.monarchGroup == null ? m : (allMatches || []).find(function (item) { return item && item.groupName &&
     Number(item.monarchGroup) === Number(m.monarchGroup) && Number(item.phaseIndex || 0) === Number(m.phaseIndex || 0) &&
     String(item.category || '') === String(m.category || ''); }) || m;
@@ -4213,15 +4288,11 @@ function _bracketGeneralView(root, show, gender, onlyReady, focusNextGame, categ
     _bracketGeneralView(root, false, gender);
     entries = root._bracketGeneralEntries || [];
   }
-  root._bracketGeneralSessionMap = null;
+  root._bracketGeneralSessionMap = _bracketMonarchSessionsFromAll(window._currentBracketTournament, zone);
   if (!entries.length) {
     var cards = _bracketOperationalCards(root, scope).filter(function (card) {
       return card.hasAttribute('data-bracket-scheduled-at') && !card.hasAttribute('data-bracket-projection');
     });
-    if (_bracketBundleMonarchInGeneral(window._currentBracketTournament, onlyReady) &&
-        typeof window._collectAllMatches === 'function') {
-      root._bracketGeneralSessionMap = _bracketMonarchSessionsFromCards(cards, zone);
-    }
     // A agenda operacional é do torneio inteiro. Filtrar pelo primeiro dia
     // encontrado deixava os jogos seguintes (e, em alguns eventos, TODOS os
     // jogos da categoria) fora da tela: a aba parecia vazia mesmo com partidas
@@ -4398,8 +4469,7 @@ function _bracketGeneralView(root, show, gender, onlyReady, focusNextGame, categ
     if (daySlots[day].indexOf(hour) === -1) daySlots[day].push(hour);
   });
   var ordinals = _bracketCourtRoundOrdinals(window._currentBracketTournament, entries, zone,
-    _bracketBundleMonarchInGeneral(window._currentBracketTournament, onlyReady)
-      ? root._bracketGeneralSessionMap : null);
+    root._bracketGeneralSessionMap);
   entries.forEach(function (entry) {
     var parts = {};
     slotFormatter.formatToParts(new Date(entry.at)).forEach(function (part) { parts[part.type] = part.value; });
@@ -6710,7 +6780,7 @@ function renderBracket(container, tournamentId, isInline) {
             : 'Aplicada a ordem do sorteio original');
         const result = decision.status === 'complete' && Array.isArray(decision.order)
           ? '<div>Ordem definida: ' + decision.order.map(k => window._safeHtml(labels[k] || String(k).replace(/^name:/, ''))).join(' → ') + '</div>' : '';
-        const phaseName = t.phases && t.phases[Number(phaseIndex)] && t.phases[Number(phaseIndex)].name || ('Fase ' + (Number(phaseIndex) + 1));
+        const phaseName = window._openingPhaseDisplayName(t, Number(phaseIndex), 'Fase ' + (Number(phaseIndex) + 1));
         const manage = isOrg && Number(phaseIndex) === Number(t.currentPhaseIndex || 0) &&
           (decision.status === 'pending' || decision.status === 'review')
           ? '<button type="button" class="btn btn-primary btn-sm no-print" style="margin-top:8px;" onclick="window._phaseTiePanelForExisting(\'' +
@@ -10136,7 +10206,7 @@ function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx) {
     return renderTier(bk, tierTitle(bk, _fallback), color, showClassif);
   }
 
-  var phaseTitle = window._safeHtml(phaseCfg.name || ('Fase ' + (curPhase + 1)));
+  var phaseTitle = window._safeHtml(window._openingPhaseDisplayName(t, curPhase, 'Fase ' + (curPhase + 1)));
   var header = '<div style="margin-bottom:1rem;padding:10px 14px;background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.25);border-radius:12px;">' +
     '<span style="font-size:0.7rem;font-weight:700;color:var(--sp-c-818cf8,#818cf8);text-transform:uppercase;letter-spacing:1px;">Fase ' + (curPhase + 1) + '</span>' +
     '<span style="font-weight:700;color:var(--text-bright);margin-left:8px;">' + phaseTitle + '</span>' +
@@ -13267,7 +13337,7 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
     var _mineBadgeMon = _isMineMon && !_isSuperEightMon
       ? '<span style="font-size:0.6rem;padding:2px 8px;border-radius:5px;background:rgba(34,211,238,0.15);color:var(--sp-c-22d3ee,#22d3ee);font-weight:700;">SEU GRUPO</span>'
       : '';
-    var _groupCodeMatch = String(sg.superEightGroup ? 'Grupo '+sg.label : window._bracketMonarchGroupLabel(t, sg)).toUpperCase().match(/\bGRUPO\s+([A-Z]{1,3}\d*)\b/);
+    var _groupCodeMatch = String(sg.superEightGroup ? 'Grupo '+sg.label : window._bracketMonarchGroupLabel(t, sg, true)).toUpperCase().match(/\bGRUPO\s+([A-Z]{1,3}\d*)\b/);
     var _eightLettersHtml = _isSuperEightMon && Array.isArray(sg.superEightLetters)
       ? '<div aria-label="Sorteio das letras do grupo" style="display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 8px;">' +
         sg.superEightLetters.map(function (entry) {

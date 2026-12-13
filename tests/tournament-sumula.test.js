@@ -36,6 +36,14 @@ delete globalThis._souOrganizador;
 delete globalThis.showNotification;
 delete globalThis.AppStore;
 const core = globalThis.ScoreplaceSumula;
+const quartetSumula={phases:[{classification:{structure:'groups',partnerRotation:'groups'}}]};
+const quartetGames=[{id:'quartet-1',isMonarch:true,phaseIndex:0,category:'Categoria A',monarchGroup:2,
+  scheduledGroupLabel:'C2',groupName:'Grupo C',scheduledAt:'2026-12-19T09:00:00-03:00',
+  court:'Quadra 4',p1:'A / B',p2:'C / D'}];
+assert.strictEqual(core.collect(quartetSumula,quartetGames).matches[0].groupLabel,'Grupo 3',
+  'súmula usa a numeração da categoria antes do código técnico');
+assert.strictEqual(core.collect({...quartetSumula,superEight:true},quartetGames).matches[0].groupLabel,'C2',
+  'súmula do Super 8 preserva o rótulo próprio');
 assert.strictEqual(globalThis._documentGenerationStamp(new Date('2026-11-27T15:04:05Z')),
   'Gerado em 27/11/2026 às 12:04:05 (Brasília)');
 const officialModel = core.collect({ id:'camis-test', name:'CAMIS', camisOfficialGroups:{

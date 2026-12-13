@@ -236,7 +236,10 @@
           (typeof window._getCreateFormCategoryData === 'function' && (window._getCreateFormCategoryData() || {}).combinedCategories) ||
           (window._editingTournament && window._editingTournament.combinedCategories) || [] }).phases || phases;
     } catch (e) { /* o formato ainda pode estar sendo editado */ }
-    return phases.map(function (phase, i) { return String(phase && phase.name || 'Fase ' + (i + 1)); });
+    return phases.map(function (phase, i) {
+      var display = window._openingPhaseDisplayName && window._openingPhaseDisplayName({phases:phases}, i, 'Fase ' + (i + 1));
+      return String(display || phase && phase.name || 'Fase ' + (i + 1));
+    });
   }
   function sourceChoices(t, snapshotData) {
     if (snapshotData) return { matches: snapshotData.matchChoices || [], lines: snapshotData.lineChoices || [] };
