@@ -6,6 +6,7 @@ const root = path.join(__dirname, '..');
 const browser = require('../js/tv-layout-core');
 const server = require('../functions-autodraw/tv-layout-core');
 const callable = require('../functions/vendor/tv-layout-core');
+const alternation = require('../js/domain/group-alternation');
 assert.deepEqual(browser.defaults(), server.defaults());
 assert.deepEqual(browser.defaults(), callable.defaults());
 const rotation = { enabled:true, mode:'interleaved', mainDurationSeconds:1, slides:[
@@ -16,6 +17,22 @@ rotation.slides[0].assets = [maxURL, 'https://storage.googleapis.com/scoreplace-
 for (const core of [browser,server,callable]) {
   assert.equal(core.isGroupVariant(core.eventDayPreset()),false);
   assert.equal(core.isGroupVariant(core.groupVariantPreset()),true);
+  const phase={kind:'classification',classification:{structure:'groups',partnerRotation:'groups',
+    rotationCategoryRules:[{category:'Fem B',groupFormation:{mode:'size',value:4},rounds:3}]}};
+  const quartet={fmt2:{parceria:'fixa'},phases:[phase,
+    {kind:'elimination',source:{type:'previous_phase',scope:'per_group'}}]};
+  assert.equal(core.quartetGroupVariant(quartet,alternation),true,'quarteto inicial recebe o painel central');
+  assert.equal(core.quartetGroupVariant({...quartet,fmt2:{...quartet.fmt2,rotationCategoryRules:[]}},alternation),false,
+    'array vazio de fmt2 prevalece sobre regras da fase');
+  assert.equal(core.quartetGroupVariant({...quartet,fmt2:{...quartet.fmt2,
+    rotationCategoryRules:[{category:'Fem B',groupFormation:{mode:'size',value:8}}]}},alternation),false,
+    'regra divergente do fmt2 prevalece');
+  assert.equal(core.quartetGroupVariant({...quartet,fmt2:{...quartet.fmt2,
+    rotationCategoryRules:[{category:'Fem B',groupFormation:{mode:'size',value:4},groupAlternation:true}]}},alternation),false,
+    'alternância explícita não vira quarteto');
+  assert.equal(core.quartetGroupVariant({...quartet,fmt2:{parceria:'rotation_groups'}},alternation),false);
+  assert.equal(core.quartetGroupVariant({...quartet,phases:[{kind:'elimination'},phase,quartet.phases[1]]},alternation),false,
+    'classificatória fora da primeira fase não usa regras da fase zero');
   const group = { ...rotation, placement:'group', slides:[{ ...rotation.slides[0], target:'standing' }] };
   assert.deepEqual(core.normalizeRotation(group,'torneio'),group);
   assert.throws(()=>core.normalizeRotation({ ...group, slides:[{ ...group.slides[0], target:undefined }] },'torneio'));

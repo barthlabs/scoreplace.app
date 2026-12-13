@@ -87,6 +87,30 @@
     layout.sections.rankings = { visible:true, x:33.5, y:7, w:33.5, h:89.5 };
     return normalize(layout);
   }
+  // Formato da vitrine central, independente do nome ou ID do torneio.
+  // A fase inicial de quartetos alimenta uma eliminatória por grupo.
+  function quartetGroupVariant(t, alternation, category) {
+    var phase = t && t.phases && t.phases[0], next = t && t.phases && t.phases[1];
+    if (!phase || phase.kind !== 'classification' || phase.classification?.structure !== 'groups' ||
+        phase.classification.partnerRotation !== 'groups' || !next || next.kind !== 'elimination' ||
+        next.source?.type !== 'previous_phase' || next.source.scope !== 'per_group' ||
+        t.fmt2?.parceria === 'rotation_groups' || !alternation ||
+        typeof alternation.categoryRules !== 'function' ||
+        (typeof alternation.enabled === 'function' && alternation.enabled(t))) return false;
+    var rules = alternation.categoryRules(t, 0);
+    return Array.isArray(rules) && rules.some(function (rule) {
+      if (!rule || rule.groupAlternation === true ||
+          (category != null && String(rule.category || '') !== String(category))) return false;
+      var formation = rule.groupFormation || {}, size = Number(formation.value);
+      var four = formation.mode === 'size' && size === 4;
+      if (formation.mode === 'count' && Number.isInteger(size) && size > 0) {
+        var people = Number(t.maxParticipantsByCategory?.[rule.category]);
+        four = Number.isInteger(people) && people === size * 4;
+      }
+      return four && !(typeof alternation.phaseEight === 'function' &&
+        alternation.phaseEight(t, {phaseIndex:0, category:rule.category}));
+    });
+  }
   function isGroupVariant(input) {
     var layout;
     try { layout = normalize(input); } catch (error) { return false; }
@@ -241,5 +265,6 @@
     normalizeRotation: normalizeRotation, rotationDefaults: rotationDefaults,
     forPhase: forPhase, defaults: defaults, eventDayPreset:eventDayPreset,
     groupVariantPreset:groupVariantPreset, isGroupVariant:isGroupVariant,
+    quartetGroupVariant:quartetGroupVariant,
     finalsPreset: finalsPreset, snapBox: snapBox };
 });

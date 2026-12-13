@@ -770,7 +770,10 @@
       var editField = document.getElementById('edit-tournament-id');
       if (window._editingTournament && (!editField || String(editField.value || '') === String(window._editingTournament.id || ''))) {
         try { resetRotation(window._editingTournament.tvRotation, window._editingTournament.id);
-          setState(window._editingTournament.tvLayout || null, window._editingTournament.tvScreens || null);
+          var tournament = window._editingTournament;
+          var automaticGroups = !tournament.tvLayout && !tournament.tvScreens &&
+            Core.quartetGroupVariant && Core.quartetGroupVariant(tournament, window.ScoreplaceGroupAlternation);
+          setState(tournament.tvLayout || (automaticGroups ? Core.groupVariantPreset() : null), tournament.tvScreens || null);
           setResultPolicy(window._editingTournament.tvResultVisibility, window._editingTournament);
           activeLiveScreen = savedActiveLiveScreen = Number.isInteger(window._editingTournament.tvActiveScreen) ? window._editingTournament.tvActiveScreen : null; }
         catch (e) { setState(null, null); }

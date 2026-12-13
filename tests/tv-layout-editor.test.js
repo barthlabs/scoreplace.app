@@ -679,6 +679,23 @@ const { chromium } = require('@playwright/test');
     await page.setViewportSize({width:390,height:844});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true,
       'a seleção de resultados cabe na largura de 390 px');
+    const quartetPage=await browser.newPage({viewport:{width:1400,height:900}});
+    await quartetPage.setContent('<div id="form"><details id="tv-personalization"><summary>Personalização</summary><div id="tv-layout-editor"></div></details><div id="fase1-box"></div></div>');
+    await quartetPage.addScriptTag({path:source('domain/tv-result-visibility.js')});
+    await quartetPage.addScriptTag({path:source('domain/group-alternation.js')});
+    await quartetPage.addScriptTag({path:source('tv-layout-core.js')});
+    await quartetPage.evaluate(() => { window._editingTournament={id:'outro-torneio',name:'Quartetos',
+      fmt2:{parceria:'fixa'},courtCount:6,combinedCategories:['Fem B'],
+      phases:[{kind:'classification',classification:{structure:'groups',partnerRotation:'groups',
+        rotationCategoryRules:[{category:'Fem B',groupFormation:{mode:'size',value:4}}]}},
+        {kind:'elimination',source:{type:'previous_phase',scope:'per_group'}}]}; });
+    await quartetPage.addScriptTag({path:source('views/tv-layout-editor.js')});
+    await quartetPage.waitForSelector('[data-tv-box="rankings"]',{state:'attached'});
+    assert.equal(await quartetPage.evaluate(() => window.ScoreplaceTvLayout.isGroupVariant(window._tvEditorReadLayout())),true,
+      'editor sem layout salvo abre na mesma variante central da TV');
+    assert.deepEqual(await quartetPage.evaluate(() => window._tvEditorReadEffectiveResultVisibility()),{version:1,hidden:[]},
+      'sem escolha editorial, resultados do quarteto permanecem visíveis');
+    await quartetPage.close();
     console.log('✓ editor TV: dados reais, layout, upload múltiplo, prévia, ordem e configuração persistida');
   } finally { await browser.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });

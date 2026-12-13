@@ -458,15 +458,15 @@
       ? window.ScoreplaceGroupAlternation.selection(t,matches,released,{lastReleasedByCourt:(window._bracketCourtReleaseCache?.[String(t.id)] || {}).lastReleasedByCourt}) : null;
     var fast8Queue=!t.externalOfficialDraw && fast8;
     var quartetSessions = [], quartetById = new Map();
-    if (typeof window._bracketOperationsGroup === 'function' &&
-        (t.phases || []).some(function (phase) { return phase && phase.classification &&
-          phase.classification.pairing && phase.classification.pairing.strategy === 'monarch_groups' &&
-          phase.classification.partnerRotation === 'groups'; })) {
-      matches.filter(function (game) { return game && game.isMonarch && !game.isTieBreak; }).forEach(function (game) {
+    var quartetFormat = !!(window.ScoreplaceTvLayout?.quartetGroupVariant &&
+      window.ScoreplaceTvLayout.quartetGroupVariant(t, window.ScoreplaceGroupAlternation));
+    if (quartetFormat && typeof window._bracketOperationsGroup === 'function') {
+      matches.filter(function (game) { return game && game.isMonarch && !game.isTieBreak &&
+        Number(game.phaseIndex || 0) === 0 && window.ScoreplaceTvLayout.quartetGroupVariant(
+          t, window.ScoreplaceGroupAlternation, game.category); }).forEach(function (game) {
         var group = window._bracketOperationsGroup(t, game, matches, true);
         if (!group || !group.roster || (group.roster.players || []).length !== 4 ||
-            (window.ScoreplaceGroupAlternation && window.ScoreplaceGroupAlternation.phaseEight(t,
-              {phaseIndex:Number(game.phaseIndex || 0),category:game.category})) ||
+            group.matches.length !== 3 ||
             quartetSessions.some(function (entry) { return entry.key === group.key; })) return;
         quartetSessions.push(group);
         group.matches.forEach(function (member) { quartetById.set(String(member.id), group); });
@@ -695,17 +695,62 @@
       courtCards[0].moveerAt = now;
     }
     if (groupQuartetOnAir && groupVariant) {
-      var activeQuartets = [];
+      var quartetPlannedCourts = {};
+      if (typeof window._operationalSchedulePlan === 'function') {
+        try { (window._operationalSchedulePlan(t)?.items || []).forEach(function (item) {
+          quartetPlannedCourts[String(item.matchId)] = String(item.court || '');
+        }); } catch (error) { /* sem plano, só a quadra gravada no jogo */ }
+      }
+      var courtFor = function (game) {
+        return String(game?.court || game?.scheduledCourt || quartetPlannedCourts[String(game?.id)] || '');
+      };
+      var activeByCourt = new Map();
+      allActive.forEach(function (game) {
+        var court = courtFor(game);
+        if (court) activeByCourt.set(court, game);
+      });
+      var candidates = [];
       allActive.forEach(function (game) {
         var group = quartetById.get(String(game.id));
-        if (group && activeQuartets.indexOf(group) < 0) activeQuartets.push(group);
+        var court = courtFor(game);
+        if (group && courtNames.includes(court)) candidates.push({group:group,court:court,priority:0,nextAt:0,gameNumber:0});
       });
-      moveerRows = activeQuartets.map(function (group) {
+      quartetSessions.forEach(function (group) {
+        if (candidates.some(function (entry) { return entry.group.key === group.key; })) return;
+        var games = group.matches.slice().sort(function (a,b) {
+          return Number(a._gameNum || a.scheduledGameNumber || 0)-Number(b._gameNum || b.scheduledGameNumber || 0);
+        });
+        var nextIndex = games.findIndex(function (game) { return !occupancy.isFinished(game); });
+        if (nextIndex < 0) return;
+        var next = games[nextIndex], previous = nextIndex > 0 ? games[nextIndex-1] : null;
+        var court = courtFor(next);
+        if (!court || !courtNames.includes(court) || activeByCourt.has(court)) return;
+        var betweenGames = previous && occupancy.isFinished(previous) && courtFor(previous) === court;
+        candidates.push({group:group,court:court,priority:betweenGames ? 1 : 2,
+          nextAt:timestamp(next.scheduledAt) || Infinity,
+          gameNumber:Number(next._gameNum || next.scheduledGameNumber || Infinity)});
+      });
+      candidates.sort(function (a,b) {
+        return a.priority-b.priority || a.nextAt-b.nextAt || a.gameNumber-b.gameNumber ||
+          courtNames.indexOf(a.court)-courtNames.indexOf(b.court);
+      });
+      var byCourt = new Map(), usedGroups = new Set();
+      candidates.forEach(function (entry) {
+        if (!byCourt.has(entry.court) && !usedGroups.has(entry.group.key)) {
+          byCourt.set(entry.court, entry.group); usedGroups.add(entry.group.key);
+        }
+      });
+      moveerRows = courtNames.map(function (court) { return byCourt.get(court); }).filter(Boolean).slice(0,6).map(function (group) {
         var category = String(group.matches[0].category || '');
         var standings = typeof window._computeMonarchStandings === 'function'
           ? window._computeMonarchStandings(Object.assign({}, group.roster, { matches:group.matches }), t, category) || [] : [];
         var finished = group.matches.filter(function (game) { return occupancy.isFinished(game); }).length;
-        return { label:group.name, category:category, completedRound:finished, rounds:3,
+        var categoryRules = window.ScoreplaceGroupAlternation?.categoryRules?.(t,0) || [];
+        var rule = categoryRules.find(function (item) {
+          return item.category === category;
+        });
+        return { label:group.name, category:category, completedRound:finished,
+          rounds:Number(rule?.rounds) || group.matches.length,
           cutoff:typeof window._phaseClassifiedCount === 'function'
             ? window._phaseClassifiedCount(t, standings.length, category, Number(group.matches[0].phaseIndex || 0)) : 0,
           standings:standings.map(function (person) { return { name:person.name, wins:person.wins || 0,

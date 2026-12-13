@@ -78,8 +78,9 @@ window._computeMonarchStandings = () => quartet.roster.players.map((name,index)=
   wins:0,losses:0,played:0,gamesWon:0,gamesLost:0}));
 const quartetBoard = window._tvLiveBuildSnapshot({...t,id:'quartet-tv',teamCompetition:{enabled:false},
   courtNames:['Quadra 1','Quadra 2'],matches:quartetGames,
-  phases:[{kind:'classification',classification:{partnerRotation:'groups',pairing:{strategy:'monarch_groups'},
-    rotationCategoryRules:[{category:'Fem B',groupFormation:{mode:'size',value:4}}]}}]},
+  phases:[{kind:'classification',classification:{structure:'groups',partnerRotation:'groups',
+    rotationCategoryRules:[{category:'Fem B',groupFormation:{mode:'size',value:4},rounds:3}]}},
+    {kind:'elimination',source:{type:'previous_phase',scope:'per_group'}}]},
   Date.parse('2026-10-22T21:02:10Z'),{moveerOnAir:true});
 assert.equal(quartetBoard.groupQuartetOnAir,true,'quarteto em quadra seleciona painel de grupos');
 assert.equal(quartetBoard.moveerRows.length,1,'o centro contém somente o grupo chamado');
@@ -90,10 +91,69 @@ assert.doesNotMatch(window._tvLiveBodyHtml(quartetBoard),/tv-moveer-idle-court[\
   'quadra livre do quarteto não recebe arte de patrocinador');
 const countBoard = window._tvLiveBuildSnapshot({...t,id:'quartet-tv-count',teamCompetition:{enabled:false},
   courtNames:['Quadra 1','Quadra 2'],matches:quartetGames,maxParticipantsByCategory:{'Fem B':4},
-  phases:[{kind:'classification',classification:{partnerRotation:'groups',pairing:{strategy:'monarch_groups'},
-    rotationCategoryRules:[{category:'Fem B',groupFormation:{mode:'count',value:1}}]}}]},
+  phases:[{kind:'classification',classification:{structure:'groups',partnerRotation:'groups',
+    rotationCategoryRules:[{category:'Fem B',groupFormation:{mode:'count',value:1},rounds:3}]}},
+    {kind:'elimination',source:{type:'previous_phase',scope:'per_group'}}]},
   Date.parse('2026-10-22T21:02:10Z'),{moveerOnAir:true});
 assert.equal(countBoard.moveerRows.length,1,'formação por quantidade de grupos também mostra quarteto ativo');
+const priorQuartetCutoff=window._phaseClassifiedCount;
+window._phaseClassifiedCount=()=>2;
+const sixGroups=Array.from({length:6},(_,index)=>{
+  const category='Categoria '+(index+1),court='Quadra '+(index+1);
+  const games=Array.from({length:3},(_,game)=>({id:'six-'+index+'-'+game,_gameNum:index+1+game*6,
+    scheduledGameNumber:index+1+game*6,category,phaseIndex:0,round:1,monarchGroup:0,
+    isMonarch:true,groupName:'Grupo 1',court,scheduledAt:'2026-10-22T21:00:00Z',
+    team1:['Pessoa 1','Pessoa 2'],team2:['Pessoa 3','Pessoa 4'],
+    ...(game===0?{courtCalledAt:'2026-10-22T21:00:00Z'}:{})}));
+  return {key:'six-'+index,name:'Grupo 1',roster:{players:['Pessoa 1','Pessoa 2','Pessoa 3','Pessoa 4']},matches:games};
+});
+window._bracketOperationsGroup=(_t,game)=>sixGroups.find(group=>group.matches.some(item=>item.id===game.id))||null;
+window._computeMonarchStandings=group=>group.players.map((name,index)=>({name:name+' '+index,key:String(index),
+  wins:0,losses:0,played:0,gamesWon:0,gamesLost:0}));
+const sixTournament={...t,id:'six-quartet-tv',teamCompetition:{enabled:false},
+  courtNames:Array.from({length:6},(_,index)=>'Quadra '+(index+1)),
+  matches:sixGroups.flatMap(group=>group.matches),
+  officialGroupNamesByCategory:Object.fromEntries(sixGroups.map((group,index)=>['Categoria '+(index+1),['Grupo 1']])),
+  phases:[{kind:'classification',classification:{structure:'groups',partnerRotation:'groups',
+    rotationCategoryRules:sixGroups.map((group,index)=>({category:'Categoria '+(index+1),
+      groupFormation:{mode:'size',value:4},rounds:3}))}},
+    {kind:'elimination',source:{type:'previous_phase',scope:'per_group'}}]};
+const sixBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:02:10Z'),{moveerOnAir:true});
+assert.equal(sixBoard.groupVariant,true,'seis quartetos ativam o desenho de três colunas');
+assert.equal(sixBoard.moveerRows.length,6,'a coluna central mostra os seis grupos em quadra');
+assert(sixBoard.moveerRows.every(group=>group.standings.length===4 && group.cutoff===2 && group.rounds===3),
+  'cada tabela tem quatro atletas, duas vagas e três jogos');
+const sixHtml=window._tvLiveBodyHtml(sixBoard);
+assert.equal((sixHtml.match(/class="tv-fast8-standing"/g)||[]).length,6,'o HTML contém seis tabelas');
+assert.doesNotMatch(sixHtml,/tv-moveer-standing-brand|data-tv-brand="standing"|tv-moveer-idle-court[\s\S]*?tv-moveer-brand/,
+  'quartetos não exibem patrocinadores');
+sixGroups.forEach(group=>delete group.matches[0].courtCalledAt);
+const beforeCallBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T20:59:00Z'));
+assert.equal(beforeCallBoard.groupVariant,true,'sem layout salvo a TV escolhe o mesmo painel de grupos do editor');
+assert.equal(beforeCallBoard.moveerRows.length,6,'as seis classificações aparecem antes da primeira chamada');
+assert(beforeCallBoard.moveerRows.every(group=>group.completedRound===0),'antes da chamada os três jogos estão pendentes');
+sixGroups.forEach(group=>group.matches[0].courtCalledAt='2026-10-22T21:00:00Z');
+sixGroups[0].matches[0].resultAt='2026-10-22T21:09:00Z';
+sixGroups[0].matches[0].winner='p1';
+const betweenBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:10:00Z'),{moveerOnAir:true});
+assert.equal(betweenBoard.moveerRows.length,6,'a classificação não desaparece entre jogos da trinca');
+assert.equal(betweenBoard.moveerRows[0].completedRound,1,'o progresso segue os jogos canônicos concluídos');
+sixGroups[0].matches[1].court='Quadra 2';
+const changedCourtBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:10:00Z'),{moveerOnAir:true});
+assert.equal(changedCourtBoard.moveerRows.length,5,'o grupo não fica preso à quadra antiga quando o próximo jogo muda de quadra');
+sixGroups[0].matches[1].court='Quadra 1';
+sixGroups[0].matches.forEach(game=>{game.resultAt='2026-10-22T21:09:00Z';game.winner='p1';});
+const nextGroup={key:'six-next',name:'Grupo 2',roster:{players:['Pessoa 1','Pessoa 2','Pessoa 3','Pessoa 4']},
+  matches:Array.from({length:3},(_,index)=>({id:'six-next-'+index,_gameNum:37+index,scheduledGameNumber:37+index,
+    category:'Categoria 1',phaseIndex:0,round:1,monarchGroup:1,isMonarch:true,groupName:'Grupo 2',
+    scheduledCourt:'Quadra 1',scheduledAt:'2026-10-22T22:00:00Z',
+    team1:['Pessoa 1','Pessoa 2'],team2:['Pessoa 3','Pessoa 4']}))};
+sixGroups.push(nextGroup);
+sixTournament.matches.push(...nextGroup.matches);
+const nextWaveBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:10:00Z'),{moveerOnAir:true});
+assert.equal(nextWaveBoard.moveerRows.length,6,'grupo seguinte ocupa a tabela da quadra após a trinca terminar');
+assert.equal(nextWaveBoard.moveerRows[0].label,'Grupo 2','a tabela nova usa o nome oficial do grupo');
+window._phaseClassifiedCount=priorQuartetCutoff;
 window._bracketOperationsGroup=priorQuartetGroup;
 window._computeMonarchStandings=priorQuartetStandings;
 const officialTv = window._tvLiveBuildSnapshot({ ...t, teamCompetition:{ enabled:false },
