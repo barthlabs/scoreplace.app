@@ -73,7 +73,7 @@
       if (!current() || sheet.dataset.rendering) return;
       sheet.dataset.rendering = '1';
       const page = await pdf.getPage(index + 1);
-      if (!current()) return;
+      if (!current()) { page.cleanup(); return; }
       const base = page.getViewport({scale:1});
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.min(reader.clientWidth || 850, 1100);
