@@ -2078,6 +2078,7 @@ window._buildProgressInner = function(t, barsOnly) {
   var _labelSchedStart = 'início programado', _labelSchedEnd = 'final programado';
   var _labelHead = _mp && t.phases && t.phases[_cp]
     ? (t.phases[_cp].name || 'Fase atual') : 'Progresso do Torneio';
+  if (/^Rodada de abertura$/i.test(_labelHead)) _labelHead = 'Rodada 1';
   var _labelActualStart = 'início real';
   if (_isLiga) {
     var _ri = t.rounds.length - 1;

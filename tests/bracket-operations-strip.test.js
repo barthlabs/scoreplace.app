@@ -153,6 +153,30 @@ const at = Date.parse('2026-11-13T11:00:00Z');
 assert.equal(visibleDateTime(at, { scheduleWindow: { days: [{ day: '2026-11-13' }] } }, true), '08:00');
 assert.equal(visibleDateTime(at, { scheduleWindow: { days: [{ day: '2026-11-13' }, { day: '2026-11-14' }] } }, true), '13/11 08:00');
 assert.equal(visibleDateTime(at, { scheduleWindow: { days: [{ day: '2026-11-13' }] } }, false), '13/11 08:00');
+const daySource = source.slice(source.indexOf('window._bracketMatchCallDayStatus = function'),
+  source.indexOf('\n// Evento concentrado é uma decisão', source.indexOf('window._bracketMatchCallDayStatus = function')));
+const dayWindow = { ScoreplaceMatchDay:require('../js/domain/match-day.js') };
+new Function('window', daySource)(dayWindow);
+const testDayTournament = {testModeEnabled:true,scheduleWindow:{days:[{day:'2026-12-19'},{day:'2026-12-20'}]}};
+const laterGame = {scheduledAt:'2026-12-20T12:00:00-03:00'};
+assert.deepEqual(dayWindow._bracketMatchCallDayStatus(testDayTournament,laterGame,Date.parse('2026-12-12T20:00:00Z')),
+  {currentDay:'2026-12-19',matchDay:'2026-12-20',simulated:true,otherDay:true,future:true},
+  'teste compara o segundo dia com o primeiro, sem transformar a data real em data de gravação');
+assert.equal(dayWindow._bracketMatchCallDayStatus({...testDayTournament,testModeEnabled:false},laterGame,
+  Date.parse('2026-12-21T20:00:00Z')).future,false,'fora do teste, a referência é o dia real');
+const callStart = source.indexOf('window._confirmMatchCourtCall = function');
+const callEnd = source.indexOf('\nwindow._adjustMatchCourtClock = function',callStart);
+const callWindow = {_findTournamentById:()=>({...testDayTournament,matches:[{id:'later',...laterGame}]}),
+  _collectAllMatches:t=>t.matches,_bracketMatchCallDayStatus:dayWindow._bracketMatchCallDayStatus,
+  _callCF:()=>{throw Error('cancelamento não pode chamar o servidor');}};
+let confirmText='';
+new Function('window','_matchCourtKey','_matchCourtEdits','_confirmCourtOperation','_beginCourtOperation',
+  source.slice(callStart,callEnd))(callWindow,(_t,id)=>id,new Map(),
+  (_t,_id,_action,_title,message)=>{confirmText=message;return Promise.resolve(null);},
+  ()=>{throw Error('cancelamento não inicia operação');});
+callWindow._confirmMatchCourtCall({closest:()=>({querySelector:()=>({value:'Quadra 1'})})},'sb_test','later');
+assert.match(confirmText,/amanhã.*Quer chamar mesmo assim.*horário real de agora/,
+  'chamada futura pede confirmação antes de qualquer escrita');
 
 (async () => {
   const browser = await chromium.launch({ ignoreDefaultArgs:['--hide-scrollbars'] });
@@ -924,6 +948,25 @@ assert.equal(visibleDateTime(at, { scheduleWindow: { days: [{ day: '2026-11-13' 
           clean: !b.querySelector('[onclick],[oninput],[onchange]') };
       }, names);
       assert.deepEqual(rendered, { sameTeams: true, sameStructure: true, operational: true, scoped: true, clean: true });
+      const pencil = await real.evaluate(() => {
+        const tournament = {id:'sb_real',matches:[]};
+        window._findTournamentById = () => tournament;
+        window._souOrganizador = () => true;
+        let edits = 0, opens = 0;
+        window._openTournamentAthleteEditor = () => { edits++; };
+        window._bracketOperationsOpen = () => { opens++; };
+        const host = document.createElement('div');
+        host.innerHTML = _bracketScopeReplicaHtml('<article id="card-edit"><button type="button" class="sp-athlete-edit" data-athlete-edit-slot="1" data-tournament="sb_real" data-manual-id="manual-a" data-category="Fem Light" data-name="Pessoa A" onclick="window._openTournamentAthleteEditor()">✎</button></article>','edit-replica');
+        host.setAttribute('data-operations-open', '1');
+        host.addEventListener('click', () => { opens++; });
+        document.body.appendChild(host);
+        const button = host.querySelector('.sp-athlete-edit');
+        const marked = button?.hasAttribute('data-athlete-edit-slot') && !button.hasAttribute('data-operations-open');
+        button?.click(); host.remove();
+        return {marked,edits,opens};
+      });
+      assert.deepEqual(pencil,{marked:true,edits:1,opens:0},
+        'lápis na réplica abre o editor da pessoa sem saltar para a chave');
       const plannedRenderer = await real.evaluate(() => {
         const originals = { _t:window._t, _endMatchOnCourt:window._endMatchOnCourt,
           _saveResultInline:window._saveResultInline, _callCF:window._callCF, fetch:window.fetch };

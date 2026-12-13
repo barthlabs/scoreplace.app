@@ -1924,7 +1924,7 @@ function _bracketScopeReplicaHtml(html, scope) {
     Array.prototype.slice.call(node.attributes).forEach(function (attr) {
       if (/^on/i.test(attr.name)) node.removeAttribute(attr.name);
     });
-    if (clickHandler && !node.hasAttribute('data-operations-action') && !node.matches('select, option, input, textarea, [data-confirm-for], .sp-match-confirm, .sp-match-clock-action')) {
+    if (clickHandler && !node.hasAttribute('data-athlete-edit-slot') && !node.hasAttribute('data-operations-action') && !node.matches('select, option, input, textarea, [data-confirm-for], .sp-match-confirm, .sp-match-clock-action')) {
       node.setAttribute('data-operations-open', '1');
       node.setAttribute('title', (node.getAttribute('title') || '').trim() + ' · Abrir jogo na chave para esta ação');
     }
@@ -2060,6 +2060,7 @@ function _bracketOperationsGroup(t, m, allMatches, onCourt) {
     name: window._bracketMonarchGroupLabel(t, { name: m.groupName || ('Grupo ' + String.fromCharCode(65 + Number(m.monarchGroup))), matches: matches, category: m.category }),
     roster: roster, matches: matches };
 }
+window._bracketOperationsGroup = _bracketOperationsGroup;
 
 function _bracketOperationsNavHtml(group, index, slot, operationsGroupTitle) {
   var safe = window._safeHtml || function (s) { return String(s); };
@@ -2306,6 +2307,20 @@ if (typeof document!=='undefined' && !window._formedAthleteClickInstalled) {
     if(d.uid||d.manualId) window._openTournamentAthleteEditor?.(d.tournament,d.uid||'',d.manualId||'',d.category,d.name);
     else window._openOfficialGroupVacancyEditor?.(d.tournament,d.category,Number(d.group),Number(d.slot),d.name);
   });
+}
+
+if (typeof document !== 'undefined' && !window._athleteSlotClickInstalled) {
+  window._athleteSlotClickInstalled = true;
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest?.('[data-athlete-edit-slot]');
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    var d = button.dataset;
+    var t = window._findTournamentById?.(String(d.tournament || ''));
+    if (!t || typeof window._souOrganizador !== 'function' || !window._souOrganizador(t)) return;
+    window._openTournamentAthleteEditor?.(d.tournament, d.uid || '', d.manualId || '', d.category || '', d.name || '');
+  }, true);
 }
 
 function _bracketOperationsAllStandingsHtml(t, matches) {
@@ -6762,7 +6777,7 @@ function renderBracket(container, tournamentId, isInline) {
             '<div style="font-weight:700;line-height:1.4;">' + side('p2') + '</div></div>';
         }).join('');
         return '<div style="min-width:210px;flex:1;"><strong style="font-size:.78rem;">' +
-          (round === 1 ? 'Primeira rodada' : 'Rodada ' + round) + '</strong>' + cards + '</div>';
+          'Rodada ' + round + '</strong>' + cards + '</div>';
       }).join('');
       return '<section style="margin-top:12px;"><h4 style="margin:0 0 8px;">' + esc(cat) +
         '</h4><div style="display:flex;gap:14px;overflow-x:auto;align-items:flex-start;">' + columns + '</div></section>';
@@ -7617,7 +7632,7 @@ function _beginCourtOperation(button, tId, matchId) {
 
 // A confirmação grava quadra e instante na mesma transação. O relógio é derivado
 // desse instante, para sobreviver a reload e coincidir em todas as telas.
-window._confirmMatchCourtCall = function(button, tId, matchId) {
+window._confirmMatchCourtCall = function(button, tId, matchId, dayConfirmed) {
   tId = String(tId);
   var key = _matchCourtKey(tId, matchId);
   var edit = _matchCourtEdits.get(key);
@@ -7628,6 +7643,19 @@ window._confirmMatchCourtCall = function(button, tId, matchId) {
   if (!court) {
     if (typeof showNotification === 'function') showNotification('Escolha a quadra', 'Selecione uma quadra antes de chamar o jogo.', 'error');
     return;
+  }
+  var dayTournament = typeof window._findTournamentById === 'function' && window._findTournamentById(tId);
+  var dayMatch = dayTournament && typeof window._collectAllMatches === 'function' &&
+    window._collectAllMatches(dayTournament).find(function (item) { return item && String(item.id) === String(matchId); });
+  var callDay = typeof window._bracketMatchCallDayStatus === 'function'
+    ? (window._bracketMatchCallDayStatus(dayTournament, dayMatch) || { future:false }) : { future:false };
+  if (callDay.future && !dayConfirmed) {
+    var nextDay = Date.parse(callDay.currentDay + 'T00:00:00Z') + 86400000 === Date.parse(callDay.matchDay + 'T00:00:00Z');
+    var when = nextDay ? 'amanhã' : 'em ' + callDay.matchDay.slice(8, 10) + '/' + callDay.matchDay.slice(5, 7);
+    return _confirmCourtOperation(tId, matchId, 'future-day-call', 'Jogo de outro dia',
+      'Esse jogo é de ' + when + ', não está programado para hoje. Quer chamar mesmo assim?' +
+      (callDay.simulated ? ' A chamada e o relógio usarão o horário real de agora.' : ''),
+      function () { return window._confirmMatchCourtCall(button, tId, matchId, true); });
   }
   if (typeof window._callCF !== 'function') return;
   var operation = _beginCourtOperation(button, tId, matchId);
@@ -10920,7 +10948,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
     }
     const _canEditAthlete=!!(t?.id && typeof window._souOrganizador==='function' && window._souOrganizador(t));
     const _swapAttrs='';
-    const _editAthleteButton=_canEditAthlete ? '<button type="button" class="sp-athlete-edit" aria-label="Editar atleta '+window._safeHtml(name || 'da vaga')+'" '+
+    const _editAthleteButton=_canEditAthlete ? '<button type="button" class="sp-athlete-edit" aria-label="Editar atleta '+window._safeHtml(name || 'da vaga')+'" data-athlete-edit-slot="1" data-tournament="'+window._safeHtml(String(t.id))+'" data-uid="'+window._safeHtml(_slotUid)+'" data-manual-id="'+window._safeHtml(_slotManualId)+'" data-category="'+window._safeHtml(String(_sideObj?.categoryId || m?.categoryId || m?.category || ''))+'" data-name="'+window._safeHtml(name)+'" '+
       'onclick="event.preventDefault();event.stopPropagation();window._openTournamentAthleteEditor('+[t.id,_slotUid,_slotManualId,_sideObj?.categoryId || m?.categoryId || m?.category || '',name].map(value=>window._safeHtml(JSON.stringify(String(value || '')))).join(',')+')">'+
       (window._editPencilHtml?window._editPencilHtml():'<span class="sp-edit-pencil">✏️</span>')+'</button>' : '';
     // v2.4.65: durante W.O. pendente, o slot do ausente exibe o substituto
@@ -11194,6 +11222,25 @@ function _matchCardVisibleDateTime(ms, t, concentrated) {
   return concentrated && Array.isArray(days) && days.length === 1
     ? formatted.replace(/^\d{1,2}\/\d{1,2}\s*/, '') : formatted;
 }
+
+// Evento concentrado usa o dia planejado de abertura enquanto está em teste;
+// a chamada efetiva continua gravando o horário real.
+window._bracketMatchCallDayStatus = function (t, m, now) {
+  var api = window.ScoreplaceMatchDay;
+  if (!t || !m || !api) return { currentDay:'', matchDay:'', otherDay:false, future:false, simulated:false };
+  var zone = api.eventZone(t);
+  var realDay = api.localDay(now == null ? Date.now() : now, zone);
+  var days = t.scheduleWindow && t.scheduleWindow.days;
+  var firstDay = Array.isArray(days) && days.find(function (item) {
+    return item && /^\d{4}-\d{2}-\d{2}$/.test(String(item.day || '').slice(0, 10));
+  });
+  var simulated = t.testModeEnabled === true && !!firstDay;
+  var currentDay = simulated ? String(firstDay.day).slice(0, 10) : realDay;
+  var matchDay = api.matchDay(m, zone);
+  return { currentDay:currentDay, matchDay:matchDay, simulated:simulated,
+    otherDay:!!(currentDay && matchDay && matchDay !== currentDay),
+    future:!!(currentDay && matchDay && matchDay > currentDay) };
+};
 
 // Evento concentrado é uma decisão explícita do planejamento: cada dia ganhou
 // uma janela operacional no pré-sorteio. Não inferir isso por título, duração ou
@@ -11987,6 +12034,8 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   // `scheduledKind: estimate` vem do planejador; o ≈ deixa explícito que a
   // organização pode ajustar o chamado dos jogos ao longo do evento.
   var _scheduledMs = _isConcentratedEvent ? _matchCardTimestamp(m.scheduledAt) : null;
+  var _callDayStatus = _isConcentratedEvent && typeof window._bracketMatchCallDayStatus === 'function'
+    ? (window._bracketMatchCallDayStatus(t, m) || { otherDay:false }) : { otherDay:false };
   var _callAllowedToday = true, _callDayMessage = '';
   // A data da grade é estimativa enquanto a organização testa o fluxo.
   // A Function ainda valida ordem de fase, atletas e quadras ocupadas.
@@ -12712,6 +12761,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
       ${_courtCardHtml}
       ${_cardFooterChips(t, m, { semCabecalhoDeGrupo: _dashConsensus })}
     </div>`;
+  if (_callDayStatus.otherDay) _matchHtml = _matchHtml.replace('class="sp-match-card"', 'class="sp-match-card sp-match-other-day"');
   return opts && opts.idScope ? _bracketScopeReplicaHtml(_matchHtml, String(opts.idScope)) : _matchHtml;
 }
 
@@ -16474,12 +16524,21 @@ window._bracketApplyFilter = function (origin) {
           ? Array.prototype.find.call(document.querySelectorAll('[data-bracket-tabs-root][data-bracket-operational-view="1"]'), function (tabs) {
               return tabs._bracketGeneralView && tabs._bracketGeneralView.contains(_alvoBusca);
             }) : null;
-        var _topoSeguro = _operationalTabs
-          ? _bracketOperationalSafeTop(_operationalTabs, _alvoBusca)
-          : _vpTopo + _ancora + 8;
-        if (Math.abs(_rc.top - _topoSeguro) > 2) {
-          var _destinoY = Math.max(0, (window.scrollY || 0) + _rc.top - _topoSeguro);
-          window.scrollTo({ top: _destinoY, behavior: 'auto' });
+        if (_operationalTabs && _alvoBusca.classList.contains('sp-match-card')) {
+          _bracketFocusOperationalCard(_operationalTabs, _alvoBusca, 'instant');
+          // Os cabeçalhos de rodada são portais fixos: um paint depois de montar
+          // a Geral pode alterar a altura reservada. Reaplicar só para a mesma
+          // consulta iniciada pela pessoa, sem afetar rolagem manual posterior.
+          if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(function () {
+            if (_alvoBusca.isConnected && inp && window._bracketNorm(inp.value).trim() === q &&
+                !window._travaRolagemDaChave) _bracketFocusOperationalCard(_operationalTabs, _alvoBusca, 'instant');
+          });
+        } else {
+          var _topoSeguro = _vpTopo + _ancora + 8;
+          if (Math.abs(_rc.top - _topoSeguro) > 2) {
+            var _destinoY = Math.max(0, (window.scrollY || 0) + _rc.top - _topoSeguro);
+            window.scrollTo({ top: _destinoY, behavior: 'auto' });
+          }
         }
       }
     } catch (_es) {}

@@ -1884,7 +1884,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       if (!cfg.classifAtiva) {
         // v4.4.33: ELIMINAÇÃO DIRETA (sem classificatória) — todos os inscritos entram no bracket
         // por sorteio. A disputa e a formação das duplas moram AQUI (o início da eliminatória).
-        eb += '<div style="font-size:0.74rem;color:var(--sp-c-fbbf24,#fbbf24);background:rgba(251,191,36,0.08);border-radius:8px;padding:8px 10px;margin-bottom:12px;">Sem classificatória anterior — os inscritos entram '+(e.openReiRainha?'na rodada de abertura da eliminatória.':'direto na chave eliminatória.')+'</div>';
+        eb += '<div style="font-size:0.74rem;color:var(--sp-c-fbbf24,#fbbf24);background:rgba(251,191,36,0.08);border-radius:8px;padding:8px 10px;margin-bottom:12px;">Sem classificatória anterior — os inscritos entram '+(e.openReiRainha?'na rodada 1 da eliminatória.':'direto na chave eliminatória.')+'</div>';
       } else {
         // COM classificatória: escopo (2+ grupos) + Nº de classificados + resumo.
         var effectiveGroups = _effectiveGroupCount(cfg, _groupInfo(cfg));

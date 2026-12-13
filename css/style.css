@@ -53,6 +53,9 @@
    seletores legados; `light` não é mais selecionado pelo aplicativo. */
 
 :root, [data-theme="dark"] {
+  --sp-match-other-day-bg: #532331;
+  --sp-match-other-day-fg: #ffe4e6;
+  --sp-match-other-day-border: #fb7185;
   --sp-blue-top: #348dbb;
   --sp-blue-mid: #287cad;
   --sp-blue-deep: #1e6b9a;
@@ -113,6 +116,9 @@
 }
 
 [data-theme="light"] {
+  --sp-match-other-day-bg: #fff1f2;
+  --sp-match-other-day-fg: #881337;
+  --sp-match-other-day-border: #be123c;
   /* CLARO — Apple Light Mode */
   --bg-darker: #f2f2f7;        /* systemGray6 */
   --bg-dark: #ffffff;          /* systemBackground */
@@ -174,6 +180,15 @@
   --placar-tarja-neutra: rgba(0,0,0,0.22);
   --ratio-verde: #15803d;
 
+}
+
+.sp-match-card.sp-match-other-day {
+  background: var(--sp-match-other-day-bg) !important;
+  outline: 3px solid var(--sp-match-other-day-border);
+  outline-offset: -3px;
+}
+.sp-match-card.sp-match-other-day .sp-match-estimated-time {
+  color: var(--sp-match-other-day-fg) !important;
 }
 
 [data-theme="light"] .sp-match-court select.sp-court-placeholder-busy,

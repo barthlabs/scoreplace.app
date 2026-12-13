@@ -53,6 +53,37 @@ const t = { id: 'neon-test', name: 'NEON NIGHTMARE', logo: 'logo.png', courtName
     match(7, 'Quadra 7', 'PHANTOM', 'VORTEX', { winner: 'p2', scoreP1: 1, scoreP2: 6, resultAt: '2026-10-22T19:00:00Z' })
   ] };
 const snapshot = window._tvLiveBuildSnapshot(t, Date.parse('2026-10-22T21:02:10Z'));
+const quartetGames = [1,2,3].map((number) => ({id:'quartet-'+number,_gameNum:number,
+  scheduledGameNumber:number,category:'Fem B',phaseIndex:0,round:1,monarchGroup:0,
+  isMonarch:true,groupName:'Grupo 1',team1:['Atleta 1','Atleta 2'],team2:['Atleta 3','Atleta 4'],
+  court:'Quadra 1',...(number===1?{courtCalledAt:'2026-10-22T21:00:00Z'}:{})}));
+const quartet = {key:'quartet',name:'Grupo 1',matches:quartetGames,
+  roster:{players:['Atleta 1','Atleta 2','Atleta 3','Atleta 4'],matches:quartetGames}};
+const priorQuartetGroup = window._bracketOperationsGroup;
+const priorQuartetStandings = window._computeMonarchStandings;
+window._bracketOperationsGroup = (_t,game) => quartetGames.some(item=>item.id===game.id)?quartet:null;
+window._computeMonarchStandings = () => quartet.roster.players.map((name,index)=>({name,key:String(index),
+  wins:0,losses:0,played:0,gamesWon:0,gamesLost:0}));
+const quartetBoard = window._tvLiveBuildSnapshot({...t,id:'quartet-tv',teamCompetition:{enabled:false},
+  courtNames:['Quadra 1','Quadra 2'],matches:quartetGames,
+  phases:[{kind:'classification',classification:{partnerRotation:'groups',pairing:{strategy:'monarch_groups'},
+    rotationCategoryRules:[{category:'Fem B',groupFormation:{mode:'size',value:4}}]}}]},
+  Date.parse('2026-10-22T21:02:10Z'),{moveerOnAir:true});
+assert.equal(quartetBoard.groupQuartetOnAir,true,'quarteto em quadra seleciona painel de grupos');
+assert.equal(quartetBoard.moveerRows.length,1,'o centro contém somente o grupo chamado');
+assert.equal(quartetBoard.moveerRows[0].standings.length,4,'a tabela contém as quatro pessoas do grupo');
+assert.doesNotMatch(window._tvLiveBodyHtml(quartetBoard),/tv-moveer-standing-brand|data-tv-brand="standing"/,
+  'o painel de quarteto não mostra patrocinadores');
+assert.doesNotMatch(window._tvLiveBodyHtml(quartetBoard),/tv-moveer-idle-court[\s\S]*?tv-moveer-brand/,
+  'quadra livre do quarteto não recebe arte de patrocinador');
+const countBoard = window._tvLiveBuildSnapshot({...t,id:'quartet-tv-count',teamCompetition:{enabled:false},
+  courtNames:['Quadra 1','Quadra 2'],matches:quartetGames,maxParticipantsByCategory:{'Fem B':4},
+  phases:[{kind:'classification',classification:{partnerRotation:'groups',pairing:{strategy:'monarch_groups'},
+    rotationCategoryRules:[{category:'Fem B',groupFormation:{mode:'count',value:1}}]}}]},
+  Date.parse('2026-10-22T21:02:10Z'),{moveerOnAir:true});
+assert.equal(countBoard.moveerRows.length,1,'formação por quantidade de grupos também mostra quarteto ativo');
+window._bracketOperationsGroup=priorQuartetGroup;
+window._computeMonarchStandings=priorQuartetStandings;
 const officialTv = window._tvLiveBuildSnapshot({ ...t, teamCompetition:{ enabled:false },
   matches:[
     match(77, 'Quadra 4', 'VORTEX', 'BLAST', { category:'Fem A', officialGameNumber:1,

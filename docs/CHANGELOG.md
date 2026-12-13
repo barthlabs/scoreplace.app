@@ -2,6 +2,9 @@
 
 - O organizador encontra o botão de tela cheia ao lado do atalho para os controles do torneio, também em janelas estreitas. O mesmo botão permite sair da tela cheia; navegadores sem suporte mostram o aviso existente.
 - Nos cards operacionais em telas estreitas, o indicador de presença fica centralizado verticalmente ao lado do avatar de cada atleta.
+- O lápis no card operacional abre a substituição do atleta no próprio contexto. A busca alinha o primeiro jogo agendado da pessoa abaixo dos controles fixos.
+- A agenda de Rei/Rainha conta a rodada por ocupação da quadra: os três jogos do quarteto compartilham a rodada. Em teste, jogos previstos para outro dia ficam vermelhos e exigem confirmação antes da chamada.
+- Quartetos sem layout de TV salvo passam a usar a grade de quadras e a classificação dos grupos em quadra na tela No Ar, sem patrocinadores. O título da primeira rodada é “Rodada 1”.
 
 ## 2.7.176 — 11/dez/2026 (quartetos oficiais na ficha)
 

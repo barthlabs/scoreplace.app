@@ -1,4 +1,4 @@
-// Próximo corte web — A faixa operacional Rei/Rainha permite percorrer os três jogos do mesmo grupo pelas setas também na agenda de vários dias. Os cards mostram o nome oficial do grupo e aproximam os nomes da mesma dupla; jogos consultados não oferecem comandos de quadra.
+// 2.7.189 — Na operação Rei/Rainha, as setas percorrem os três jogos do quarteto, os cards usam o nome oficial do grupo e aproximam os nomes da dupla. O lápis abre a substituição no próprio card; a busca leva ao primeiro jogo da pessoa. Jogos de outro dia ficam vermelhos e pedem confirmação antes da chamada. A tela No Ar mostra a classificação dos quartetos em quadra, sem patrocinadores.
 // 2.7.188 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.187 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.186 — Atualização consolidada de produção com as correções validadas desde a última publicação.

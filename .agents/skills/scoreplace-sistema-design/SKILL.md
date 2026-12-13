@@ -23,6 +23,8 @@ Preveja decisões condicionais para refazer grupos a cada rodada classificatóri
 
 Comece pelos tokens, estilos e componentes do repositório. `css/style.css` define a paleta azul ativa e fontes; `css/components.css` contém componentes compartilhados. `data-theme='dark'` é uma chave interna herdada, não uma opção de tema ao usuário. Antes de mudar uma cor, fonte ou dimensão, encontre onde ela é definida e quais telas a consomem. Reutilize `scoreplace-interface-canonica` para geometria e comportamento já aprovados. Consulte `docs/auditoria-tema-unico-e-digest.md` ao atravessar perfil e e-mail.
 
+Em agendas com vários dias, o card previsto para outro dia usa os tokens temáticos `--sp-match-other-day-bg`, `--sp-match-other-day-fg` e `--sp-match-other-day-border`; traduza os três explicitamente no tema claro e mantenha contraste de nomes, horário e controles dentro do card vermelho.
+
 Ao organizar ações lado a lado, modele os botões efetivos e seus grupos de atualização, não apenas a classe do ancestral. A regra de altura aprovada só alcança filhos diretos de `.btn-row`; veja `docs/auditoria-altura-botoes-dashboard.md` para a lacuna no card de próximo jogo. A medição deve incluir texto quebrado, escala e estados alternados.
 
 Quando o organizador precisar escolher cores, fontes ou identidade de um torneio, implemente a opção no editor, persista um conjunto limitado e validado de valores, aplique-o aos consumidores pertinentes e faça o template preservar a escolha. Separe a identidade do torneio da aparência única do aplicativo. Mantenha um padrão legível quando não houver configuração. Não suponha que uma variável CSS existente já é uma opção disponível ao organizador.
