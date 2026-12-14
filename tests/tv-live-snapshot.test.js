@@ -174,12 +174,23 @@ const crowdedBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10
 assert.equal(crowdedBoard.moveerRows.length,13,'todos os 13 quartetos do dia permanecem na fonte da TV');
 assert(!crowdedBoard.moveerRows.some(row=>row.label==='Grupo 9'),'grupo de outro dia não entra');
 const crowdedHtml=window._tvLiveBodyHtml(crowdedBoard);
-assert.equal((crowdedHtml.match(/class="tv-fast8-standing"/g)||[]).length,12,'a tela mostra doze tabelas por vez');
+assert.equal((crowdedHtml.match(/class="tv-fast8-standing"/g)||[]).length,13,'a tela mantém todos os grupos visíveis em ordem fixa');
 assert.equal((crowdedHtml.match(/class="tv-standing-category-title"/g)||[]).length,6,
   'categoria aparece uma vez no box que contém seus grupos');
 assert.equal(crowdedBoard.moveerRows.filter(row=>row.visible).length,13,
-  'fonte mantém os treze grupos visíveis, com rodízio só dos pendentes');
+  'fonte mantém os treze grupos visíveis para rolagem contínua');
+assert.equal(JSON.stringify(crowdedBoard.moveerRows.filter(row=>row.visible).map(row=>row.category+' / '+row.label)),
+  JSON.stringify([...crowdedBoard.moveerRows.filter(row=>row.visible)].sort((a,b)=>
+    Number(a.category.replace('Categoria ',''))-Number(b.category.replace('Categoria ','')) ||
+    Number(a.label.replace('Grupo ',''))-Number(b.label.replace('Grupo ','')))
+    .map(row=>row.category+' / '+row.label)),
+  'categoria e número oficial mantêm a posição independentemente do estado');
 const afterHour=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T22:10:01Z'));
+assert.equal(JSON.stringify(afterHour.moveerRows.filter(row=>row.visible).map(row=>row.category+' / '+row.label)),
+  JSON.stringify(crowdedBoard.moveerRows.filter(row=>row.visible).filter(row=>row.label!=='Grupo 1'||row.category!=='Categoria 1')
+    .filter(row=>afterHour.moveerRows.some(later=>later.category===row.category&&later.label===row.label&&later.visible))
+    .map(row=>row.category+' / '+row.label)),
+  'a saída de um grupo da janela preserva a posição relativa dos demais');
 assert.equal(afterHour.moveerRows.find(row=>row.category==='Categoria 1'&&row.label==='Grupo 1').visible,false,
   'classificação encerrada sai após uma hora do último resultado');
 const onHour=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T22:09:00Z'));
@@ -210,7 +221,7 @@ const calledWithoutTime=window._tvLiveBuildSnapshot(sixTournament,Date.parse('20
 assert.equal(calledWithoutTime.moveerRows.find(row=>row.label==='Grupo 2').visible,true,
   'grupo sem horário aparece depois de chamado no dia');
 delete nextGroup.matches[0].courtCalledAt;
-assert.match(crowdedHtml,/--tv-standing-rows:6/,'doze grupos ocupam seis fileiras compactas');
+assert.match(crowdedHtml,/--tv-standing-rows:7/,'treze grupos permanecem em sete fileiras para rolagem');
 assert.match(crowdedHtml,/tv-quartet-variant/,'a densidade é exclusiva do Rei/Rainha');
 if(process.env.SP_TV_CAPTURE_QUARTET) fs.writeFileSync(process.env.SP_TV_CAPTURE_QUARTET,
   window._tvLivePreviewDocument(crowdedBoard));
@@ -1797,12 +1808,12 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
   assert.equal((html.match(/class="tv-fast8-rankings"/g)||[]).length,0,'quadras não contêm segunda classificação');
   assert.match(html,/data-tv-autoscroll="rankings"/,'classificação central mantém rolagem');
   assert.equal(board.tvLayout.sections.courts.x,0);
-  assert.equal(board.tvLayout.sections.courts.w,33.5);
-  assert.equal(board.tvLayout.sections.rankings.x,33.5);
-  assert.equal(board.tvLayout.sections.rankings.w,33.5);
-  assert.deepEqual([board.tvLayout.sections.results.x,board.tvLayout.sections.results.y,board.tvLayout.sections.results.w,board.tvLayout.sections.results.h],[67,7,31.5,44]);
-  assert.deepEqual([board.tvLayout.sections.upcoming.x,board.tvLayout.sections.upcoming.y,board.tvLayout.sections.upcoming.w,board.tvLayout.sections.upcoming.h],[67,52,23.5,44.5]);
-  assert.deepEqual([board.tvLayout.sections.qr.x,board.tvLayout.sections.qr.y,board.tvLayout.sections.qr.w,board.tvLayout.sections.qr.h],[90.5,64,8,32.5]);
+  assert.equal(board.tvLayout.sections.courts.w,33);
+  assert.equal(board.tvLayout.sections.rankings.x,33.4);
+  assert.equal(board.tvLayout.sections.rankings.w,34.2);
+  assert.deepEqual([board.tvLayout.sections.results.x,board.tvLayout.sections.results.y,board.tvLayout.sections.results.w,board.tvLayout.sections.results.h],[68,7,32,44]);
+  assert.deepEqual([board.tvLayout.sections.upcoming.x,board.tvLayout.sections.upcoming.y,board.tvLayout.sections.upcoming.w,board.tvLayout.sections.upcoming.h],[68,52,22.7,44.5]);
+  assert.deepEqual([board.tvLayout.sections.qr.x,board.tvLayout.sections.qr.y,board.tvLayout.sections.qr.w,board.tvLayout.sections.qr.h],[91.1,64,8.9,32.5]);
   const upcomingBox=html.match(/class="tv-custom-box tv-custom-upcoming" style="left:([\d.]+)%;top:([\d.]+)%;width:([\d.]+)%/);
   const qrBox=html.match(/class="tv-custom-box tv-custom-qr" style="left:([\d.]+)%;top:([\d.]+)%;width:([\d.]+)%/);
   assert(upcomingBox && qrBox,'próximos jogos e QR são renderizados');
@@ -1843,7 +1854,7 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
     'janela No ar usa o QR do modelo CULT');
   const savedBoard=window._tvLiveBuildSnapshot({...moveer,tvLayout:editorDraft},Date.parse('2026-10-22T21:02:10Z'),{moveerOnAir:true});
   assert.equal(savedBoard.tvLayout.sections.live1.visible,false,'No ar usa seis quadras mesmo com layout salvo');
-  assert.equal(savedBoard.tvLayout.sections.rankings.x,33.5,'No ar conserva a configuração salva para edição');
+  assert.equal(savedBoard.tvLayout.sections.rankings.x,33.4,'No ar conserva a configuração salva para edição');
   assert.equal(Object.hasOwn(moveer,'_tvMoveerOnAir'),false,'opção de apresentação não altera o torneio');
   const layoutCore=window.ScoreplaceTvLayout;
   window.ScoreplaceTvLayout=null;
@@ -1992,7 +2003,7 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
   const noGroupsOnAir=window._tvLiveBuildSnapshot({...moveer,scheduleWindow:{}},Date.parse('2026-10-22T21:02:10Z'),{moveerOnAir:true});
   assert.equal(noGroupsOnAir.moveerRows.length,5,'uma chamada mostra a classificação mesmo sem plano de quadras');
   assert.equal(noGroupsOnAir.groupVariant,true,'template MOVEER mantém seis quadras e espaço de marca antes de montar os grupos');
-  assert.equal(noGroupsOnAir.tvLayout.sections.rankings.x,33.5,'MOVEER sem grupos mantém coluna central salva');
+  assert.equal(noGroupsOnAir.tvLayout.sections.rankings.x,33.4,'MOVEER sem grupos mantém coluna central configurada');
   assert.match(window._tvLiveBodyHtml(noGroupsOnAir),/tv-moveer-standing-brand/);
   assert.match(window._tvLiveBodyHtml(noGroupsOnAir),/Grupo 1/,'classificação usa os grupos dos jogos canônicos');
   const otherBeforeDraw=window._tvLiveBuildSnapshot({...moveer,id:'tour-outro',logo:'logo.png',scheduleWindow:{},

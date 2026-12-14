@@ -83,9 +83,27 @@
   }
   function groupVariantPreset() {
     var layout = eventDayPreset();
-    layout.sections.courts.w = 33.5;
-    layout.sections.rankings = { visible:true, x:33.5, y:7, w:33.5, h:89.5 };
+    layout.sections.courts.w = 33;
+    layout.sections.rankings = { visible:true, x:33.4, y:7, w:34.2, h:89.5 };
+    layout.sections.results.x = 68;
+    layout.sections.results.w = 32;
+    layout.sections.upcoming.x = 68;
+    layout.sections.upcoming.w = 22.7;
+    layout.sections.qr.x = 91.1;
+    layout.sections.qr.w = 8.9;
     return normalize(layout);
+  }
+  function isCanonicalGroupPreset(input) {
+    var layout;
+    try { layout = normalize(input); } catch (error) { return false; }
+    if (!layout) return false;
+    var expected = groupVariantPreset().sections;
+    return ['header','courts','rankings','results','upcoming','qr'].every(function (id) {
+      var a = layout.sections[id], b = expected[id];
+      return a && a.visible && ['x','y','w','h'].every(function (key) {
+        return Math.abs(a[key] - b[key]) <= .05;
+      });
+    });
   }
   // Formato da vitrine central, independente do nome ou ID do torneio.
   // A fase inicial de quartetos alimenta uma eliminatória por grupo.
@@ -265,6 +283,7 @@
     normalizeRotation: normalizeRotation, rotationDefaults: rotationDefaults,
     forPhase: forPhase, defaults: defaults, eventDayPreset:eventDayPreset,
     groupVariantPreset:groupVariantPreset, isGroupVariant:isGroupVariant,
+    isCanonicalGroupPreset:isCanonicalGroupPreset,
     quartetGroupVariant:quartetGroupVariant,
     finalsPreset: finalsPreset, snapBox: snapBox };
 });

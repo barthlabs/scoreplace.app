@@ -749,15 +749,26 @@
         var dayVisibility = groupDayVisibility(games, operationalDay, operationalClockMs,
           now, zoneForGroups, occupancy.isFinished, activeGroupIds);
         if (!dayVisibility.days.length && !games.some(function (game) { return activeGroupIds.has(String(game.id)); })) return null;
-        return { group:group, dayVisibility:dayVisibility,
-          state:dayVisibility.active ? 0 : dayVisibility.finished ? 3 : dayVisibility.started ? 1 : 2,
-          sortAt:dayVisibility.sortAt };
+        return { group:group, dayVisibility:dayVisibility };
       }).filter(Boolean);
+      var categoryKey = function (value) { return String(value || '').trim().toLocaleLowerCase('pt-BR'); };
+      var configuredCategories = typeof window._getTournamentCategories === 'function'
+        ? window._getTournamentCategories(t) || [] : t.combinedCategories || [];
+      if (typeof window._sortCategoriesBySkillOrder === 'function' && t.skillCategories?.length)
+        configuredCategories = window._sortCategoriesBySkillOrder(configuredCategories, t.skillCategories);
+      var categoryOrder = [];
+      var addCategory = function (value) {
+        var key = categoryKey(value);
+        if (key && categoryOrder.indexOf(key) < 0) categoryOrder.push(key);
+      };
+      configuredCategories.forEach(addCategory);
+      (t.fmt2?.rotationCategoryRules || t.phases?.[0]?.classification?.rotationCategoryRules || []).forEach(function (rule) {
+        addCategory(rule.category);
+      });
+      quartetSessions.forEach(function (group) { addCategory(group.matches[0]?.category); });
       eligibleGroups.sort(function (a,b) {
-        var at = a.sortAt, bt = b.sortAt;
-        var timeOrder = at === bt ? 0 : at === Infinity ? 1 : bt === Infinity ? -1 : at-bt;
-        return a.state-b.state || timeOrder ||
-          String(a.group.matches[0].category || '').localeCompare(String(b.group.matches[0].category || ''),'pt-BR') ||
+        return categoryOrder.indexOf(categoryKey(a.group.matches[0].category)) -
+          categoryOrder.indexOf(categoryKey(b.group.matches[0].category)) ||
           Number(a.group.matches[0].monarchGroup || 0)-Number(b.group.matches[0].monarchGroup || 0) ||
           String(a.group.key).localeCompare(String(b.group.key));
       });
@@ -1550,7 +1561,8 @@
   function bodyHtml(snapshot) {
     var theme = snapshot.theme || { background: '#060d1a', primary: '#0d1b2e', secondary: '#0d1b2e', title: '#ffffff' };
     var logoRadius = /^(?:[0-9]|[1-4][0-9]|50)%$/.test(String(snapshot.logoRadius || '')) ? snapshot.logoRadius : '14%';
-    var frame = '<div class="tv-theme' + (snapshot.logoShape === 'circle' ? ' tv-logo-circle' : '') + (snapshot.moveerEvent ? ' tv-moveer-theme' : '') + (snapshot.groupVariant ? ' tv-group-variant' : '') + (snapshot.groupQuartetOnAir ? ' tv-quartet-variant' : '') +
+    var canonicalQuartet = snapshot.groupVariant && window.ScoreplaceTvLayout?.isCanonicalGroupPreset?.(snapshot.tvLayout);
+    var frame = '<div class="tv-theme' + (snapshot.logoShape === 'circle' ? ' tv-logo-circle' : '') + (snapshot.moveerEvent ? ' tv-moveer-theme' : '') + (snapshot.groupVariant ? ' tv-group-variant' : '') + (snapshot.groupQuartetOnAir ? ' tv-quartet-variant' : '') + (canonicalQuartet ? ' tv-quartet-preset' : '') +
       '" style="--tv-logo-radius:' + logoRadius + ';--tv-primary:' + esc(theme.primary) + ';--tv-secondary:' + esc(theme.secondary) +
       ';--tv-title:' + esc(theme.title) + ';background:' + esc(theme.background) + '">';
     if (snapshot.tvLayout) return frame + customBodyHtml(snapshot) + '</div>';
@@ -1594,15 +1606,7 @@
   function quartetRowsForScreen(snapshot) {
     var rows = snapshot.moveerRows || [];
     if (snapshot.groupQuartetOnAir && snapshot.groupVariant) rows = rows.filter(function (row) { return row.visible; });
-    if (!snapshot.groupQuartetOnAir || rows.length <= 12) return rows;
-    var active = rows.filter(function (row) { return row.active || row.started && !row.finished; });
-    var other = rows.filter(function (row) { return !(row.active || row.started && !row.finished); });
-    var slots = Math.max(0, 12 - active.length);
-    if (!slots || !other.length) return active;
-    var start = Math.floor(Number(snapshot.moveerAt || Date.now()) / 20000) * slots % other.length;
-    var page = [];
-    for (var i = 0; i < slots && i < other.length; i++) page.push(other[(start + i) % other.length]);
-    return active.concat(page);
+    return rows;
   }
   function quartetCategoryHtml(rows) {
     var categories = [];
@@ -1659,7 +1663,7 @@
     }
     var standingRows = quartetRowsForScreen(snapshot);
     var ranking = '<section class="tv-rankings"><h2>CLASSIFICAÇÃO</h2>' +
-      (snapshot.groupVariant ? '<div class="tv-moveer-standings-grid'+(snapshot.groupQuartetOnAir && standingRows.length>12?' tv-standing-dense':'')+(!snapshot.groupQuartetOnAir && standingRows.length>5?' tv-standing-overflow':'')+'" style="--tv-standing-rows:'+Math.max(1,Math.ceil((standingRows.length+(snapshot.groupQuartetOnAir?0:1))/2))+'">'+(standingRows.length ?
+      (snapshot.groupVariant ? '<div class="tv-moveer-standings-grid'+(!snapshot.groupQuartetOnAir && standingRows.length>5?' tv-standing-overflow':'')+'" style="--tv-standing-rows:'+Math.max(1,Math.ceil((standingRows.length+(snapshot.groupQuartetOnAir?0:1))/2))+'">'+(standingRows.length ?
         (snapshot.groupQuartetOnAir ? quartetCategoryHtml(standingRows) : fast8StandingsHtml(standingRows)) :
         '<p>'+(snapshot.moveerAllFinished ? 'Classificações encerradas — veja Últimos resultados' :
           snapshot.moveerStarted ? 'Classificação em andamento' : 'Classificação em formação')+'</p>')+
@@ -2093,6 +2097,18 @@
     '.tv-quartet-variant .tv-fast8-standing th,.tv-quartet-variant .tv-fast8-standing td{padding:.06vw .02vw;line-height:1.06;border-bottom:0}' +
     '.tv-quartet-variant .tv-custom-rankings .tv-fast8-qualifying{color:#4ade80;background:#204131}' +
     '.tv-quartet-variant .tv-standing-name{display:inline-block;width:max-content;max-width:none;white-space:nowrap;line-height:1.06;transform-origin:left center}' +
+    '.tv-quartet-variant .tv-custom-rankings>.tv-rankings{height:100%;min-height:0;max-height:100%;overflow-y:auto}' +
+    '.tv-quartet-variant .tv-moveer-standings-grid{display:flex;flex:none;flex-direction:column;height:auto;min-height:0;overflow:visible;grid-template-columns:none!important;grid-template-rows:none!important;grid-auto-rows:auto}' +
+    '.tv-quartet-variant .tv-standing-category{display:block;flex:none;grid-row:auto;overflow:visible}' +
+    '.tv-quartet-variant .tv-standing-category-grid{display:grid;flex:none;grid-template-rows:none;grid-auto-rows:auto;overflow:visible}' +
+    '.tv-quartet-variant .tv-standing-category-grid>.tv-fast8-standing{overflow:visible}' +
+    '.tv-quartet-variant .tv-fast8-standing td:first-child{font-size:.78em;color:#b8c0ca}' +
+    '.tv-quartet-preset .tv-custom-board,.tv-quartet-preset .tv-custom-board-event{margin-left:0;width:100%}' +
+    '.tv-quartet-preset .tv-custom-box>.tv-header{padding-left:0}' +
+    '.tv-quartet-preset .tv-custom-courts>.tv-courts{width:100%}' +
+    '.tv-quartet-preset.tv-group-variant .tv-moveer-courts{gap:.4vw}' +
+    '.tv-quartet-preset .tv-custom-results>.tv-results,.tv-quartet-preset .tv-custom-upcoming>.tv-upcoming{width:100%;margin-left:0}' +
+    '.tv-quartet-preset .tv-custom-board-event .tv-qr-event .tv-qr-code,.tv-quartet-preset .tv-custom-board-event .tv-qr-event .tv-qr-brand{width:calc(100% - .4vw);max-width:calc(100% - .4vw);margin-left:0;margin-right:0;transform:none;justify-self:end}' +
     '</style>');
   // O editor usa exatamente o HTML e o CSS da janela No ar. O iframe não
   // executa childScript: relógios e hora recebem o valor deste instante.

@@ -17,6 +17,14 @@ rotation.slides[0].assets = [maxURL, 'https://storage.googleapis.com/scoreplace-
 for (const core of [browser,server,callable]) {
   assert.equal(core.isGroupVariant(core.eventDayPreset()),false);
   assert.equal(core.isGroupVariant(core.groupVariantPreset()),true);
+  assert.equal(core.isCanonicalGroupPreset(core.groupVariantPreset()),true);
+  const oldGroupPreset=core.groupVariantPreset();
+  oldGroupPreset.sections.courts.w=33.5;
+  oldGroupPreset.sections.rankings.x=33.5;
+  oldGroupPreset.sections.rankings.w=33.5;
+  assert.equal(core.isGroupVariant(oldGroupPreset),true);
+  assert.equal(core.isCanonicalGroupPreset(oldGroupPreset),false,
+    'layout salvo antigo não recebe o CSS geométrico novo');
   const phase={kind:'classification',classification:{structure:'groups',partnerRotation:'groups',
     rotationCategoryRules:[{category:'Fem B',groupFormation:{mode:'size',value:4},rounds:3}]}};
   const quartet={fmt2:{parceria:'fixa'},phases:[phase,

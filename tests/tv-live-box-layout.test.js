@@ -171,10 +171,10 @@ const { chromium } = require('@playwright/test');
       const leftGap=moveerBoxes.rankingsLeft-moveerBoxes.courtsRight;
       const rightGap=moveerBoxes.resultsLeft-moveerBoxes.rankingsRight;
       const qrGap=moveerBoxes.qrLeft-moveerBoxes.upcomingRight;
-      assert(leftGap>8 && Math.abs(leftGap-rightGap)<1 && Math.abs(rightGap-qrGap)<1,
-        'quadras, classificação, coluna direita e QR têm folgas iguais');
+      assert(Math.abs(leftGap-1920*.004)<1 && Math.abs(leftGap-rightGap)<1 && Math.abs(rightGap-qrGap)<1,
+        'quadras, classificação, coluna direita e QR têm folgas iguais '+JSON.stringify({leftGap,rightGap,qrGap}));
       assert(moveerBoxes.resultsBottom<moveerBoxes.upcomingTop &&
-        qrGap>8,'resultados ficam acima de próximos jogos e QR tem vão próprio');
+        qrGap>6,'resultados ficam acima de próximos jogos e QR tem vão próprio');
       assert(moveerBoxes.upcomingWidth>400 && moveerBoxes.qrImageWidth>150 &&
         Math.abs(moveerBoxes.qrImageRight-moveerBoxes.qrRight)<10 &&
         Math.abs(moveerBoxes.qrBrandRight-moveerBoxes.qrRight)<10,
@@ -238,7 +238,7 @@ const { chromium } = require('@playwright/test');
           nameWrap:[...document.querySelectorAll('.tv-quartet-variant .tv-standing-name')]
             .filter(name=>name.getClientRects().length>1).length};
       });
-      assert.equal(quartetGeometry.count,12,'doze classificações do mesmo dia cabem no painel central');
+      assert.equal(quartetGeometry.count,13,'todas as classificações do mesmo dia permanecem no painel central');
       assert.equal(quartetGeometry.categories,6,'cada categoria tem um único título de bloco');
       assert.equal(quartetGeometry.overflow,0,'nenhuma classificação excede seu card');
       assert.equal(quartetGeometry.arrowOverlap,0,'setas cabem na coluna de variação');
@@ -251,12 +251,19 @@ const { chromium } = require('@playwright/test');
         await quartetPage.setContent(fs.readFileSync(variant.path,'utf8'),{waitUntil:'domcontentloaded'});
         const sizes=await quartetPage.evaluate(()=>{
           const cards=[...document.querySelectorAll('.tv-quartet-variant .tv-fast8-standing')];
+          const panel=document.querySelector('.tv-quartet-variant .tv-custom-rankings>.tv-rankings');
+          const before=panel.scrollTop;
+          panel.scrollTop=panel.scrollHeight;
+          const lastVisible=cards.at(-1).getBoundingClientRect().bottom<=panel.getBoundingClientRect().bottom+2;
           return {count:cards.length,overflow:cards.filter(card=>card.scrollHeight>card.clientHeight+2).length,
-            categories:document.querySelectorAll('.tv-standing-category').length};
+            categories:document.querySelectorAll('.tv-standing-category').length,
+            scrollable:panel.scrollHeight>panel.clientHeight+2,scrolled:panel.scrollTop>before,lastVisible};
         });
         assert.equal(sizes.count,variant.count,`${variant.count} grupos protegidos ficam na tela`);
         assert.equal(sizes.overflow,0,`${variant.count} grupos não cortam as tabelas`);
         assert(sizes.categories>0,'grupos continuam dentro de blocos de categoria');
+        if(variant.count>12) assert(sizes.scrollable && sizes.scrolled && sizes.lastVisible,
+          `${variant.count} grupos permanecem alcançáveis por rolagem contínua`);
       }
       await quartetPage.close();
       const camisPage = await browser.newPage({ viewport: { width: 1920, height: 1080 } });

@@ -542,7 +542,7 @@ const { chromium } = require('@playwright/test');
       'modelo CULT conserva a área de quadras e o encerramento automático');
     await page.locator('[data-tv-template-list]').selectOption('builtin-moveer');
     await page.locator('[data-tv-load-template]').click();
-    assert.equal(await page.evaluate(() => window._tvEditorReadLayout().sections.rankings.w),33.5);
+    assert.equal(await page.evaluate(() => window._tvEditorReadLayout().sections.rankings.w),34.2);
     assert.equal(await page.locator('[data-rotation-placement]').inputValue(),'group');
     await page.evaluate(() => window._tvEditorSetLayout(null));
     await page.evaluate(() => {
