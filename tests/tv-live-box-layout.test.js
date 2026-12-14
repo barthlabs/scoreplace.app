@@ -223,12 +223,18 @@ const { chromium } = require('@playwright/test');
         'o último grupo do Mover fica legível ao rolar a classificação');
       await moveerOverflowPage.close();
       const quartetPage=await browser.newPage({viewport:{width:1920,height:1080}});
+      const quartetRenderStarted=performance.now();
       await quartetPage.setContent(fs.readFileSync(quartetCapture,'utf8'),{waitUntil:'domcontentloaded'});
+      const quartetRenderMs=performance.now()-quartetRenderStarted;
       const quartetGeometry=await quartetPage.evaluate(()=>{
         const cards=[...document.querySelectorAll('.tv-quartet-variant .tv-fast8-standing')];
         const first=cards[0],table=first.querySelector('table'),row=first.querySelector('tbody tr');
         const arrows=[...document.querySelectorAll('.tv-quartet-variant .tv-fast8-standing th:nth-child(3)')];
+        const header=document.querySelector('.tv-quartet-preset .tv-custom-header').getBoundingClientRect();
+        const title=document.querySelector('.tv-quartet-preset .tv-header h1').getBoundingClientRect();
+        const clock=document.querySelector('.tv-quartet-preset .tv-header time').getBoundingClientRect();
         return {count:cards.length,categories:document.querySelectorAll('.tv-standing-category-title').length,
+          headerLeft:header.left,headerRight:header.right,titleLeft:title.left,clockRight:clock.right,
           cardHeight:first.getBoundingClientRect().height,
           tableHeight:table.getBoundingClientRect().height,rowHeight:row.getBoundingClientRect().height,
           overflow:cards.filter(card=>card.scrollHeight>card.clientHeight+2).length,
@@ -246,6 +252,11 @@ const { chromium } = require('@playwright/test');
         'a tabela não estica quatro atletas pela altura toda do card');
       assert.equal(quartetGeometry.qualifying,'rgb(74, 222, 128)','a faixa de avanço é verde');
       assert.equal(quartetGeometry.nameWrap,0,'nomes ficam em uma linha');
+      assert(quartetGeometry.titleLeft<=quartetGeometry.headerLeft+2 &&
+        quartetGeometry.clockRight>=1918 && quartetGeometry.headerRight>=1918,
+        'título e relógio ocupam as bordas esquerda e direita do cabeçalho');
+      assert(Number.isFinite(quartetRenderMs),'tempo de montagem dos 13 grupos medido');
+      process.stdout.write(`TV: 13 grupos montados em ${Math.round(quartetRenderMs)} ms\n`);
       if(process.env.SP_TV_QUARTET_SCREENSHOT) await quartetPage.screenshot({path:process.env.SP_TV_QUARTET_SCREENSHOT});
       for (const variant of quartetVariants) {
         await quartetPage.setContent(fs.readFileSync(variant.path,'utf8'),{waitUntil:'domcontentloaded'});

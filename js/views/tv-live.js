@@ -33,7 +33,7 @@
   var eventZone = dayCore.eventZone;
   var matchDay = dayCore.matchDay;
   var dayTimeMs = dayCore.dayTimeMs;
-  function groupDayVisibility(games, day, clockMs, now, zone, isFinished, activeIds) {
+  function groupDayVisibility(games, day, clockMs, now, zone, isFinished, activeIds, keepPendingOfDay) {
     var dayGames = games.filter(function (game) { return matchDay(game, zone) === day; });
     var started = dayGames.some(function (game) { return isFinished(game) || !!(game.courtCalledAt || game.startedAt); });
     var finished = dayGames.length > 0 && dayGames.every(isFinished);
@@ -46,7 +46,8 @@
     var hasUndatedFinish = resultTimes.some(function (value) { return !value; });
     var visible = dayGames.length > 0 && (finished
       ? hasUndatedFinish || !lastResultAt || now <= lastResultAt + 3600000
-      : active || started || (firstAt !== null && Number.isFinite(clockMs) &&
+      : active || started || (keepPendingOfDay && dayGames.some(function (game) { return !isFinished(game); })) ||
+        (firstAt !== null && Number.isFinite(clockMs) &&
         firstAt >= clockMs - 3600000 && firstAt <= clockMs + 1800000));
     return { days:dayGames.length ? [day] : [], started:started,
       finished:finished, active:active, firstAt:firstAt, sortAt:firstAt === null ? Infinity : firstAt,
@@ -747,7 +748,7 @@
       var eligibleGroups = quartetSessions.map(function (group) {
         var games = group.matches;
         var dayVisibility = groupDayVisibility(games, operationalDay, operationalClockMs,
-          now, zoneForGroups, occupancy.isFinished, activeGroupIds);
+          now, zoneForGroups, occupancy.isFinished, activeGroupIds, true);
         if (!dayVisibility.days.length && !games.some(function (game) { return activeGroupIds.has(String(game.id)); })) return null;
         return { group:group, dayVisibility:dayVisibility };
       }).filter(Boolean);
@@ -766,9 +767,56 @@
         addCategory(rule.category);
       });
       quartetSessions.forEach(function (group) { addCategory(group.matches[0]?.category); });
+      // A agenda define levas visuais; cada intervalo agrega todos os grupos
+      // da categoria, mesmo os que ainda não estão na janela de classificação.
+      var phaseConfig = t.phases?.[0], scoring = phaseConfig?.scoring || t.scoring;
+      var expectedSets = window._setsEsperadosDe?.(scoring?.setsToWin) ||
+        window._setsEsperadosDaFase?.(t, phaseConfig) || 1;
+      var matchMinutes = Math.max(1, Math.round((Number(phaseConfig?.gameDuration || t.gameDuration) || 30) * expectedSets));
+      var intervals = new Map();
+      quartetSessions.forEach(function (group) {
+        group.matches.forEach(function (game) {
+          if (matchDay(game, zoneForGroups) !== operationalDay) return;
+          var at = timestamp(game.scheduledAt);
+          if (!at) return;
+          var key = categoryKey(game.category), span = intervals.get(key);
+          if (!span) intervals.set(key, { start:at, end:at + matchMinutes * 60000 });
+          else { span.start = Math.min(span.start, at); span.end = Math.max(span.end, at + matchMinutes * 60000); }
+        });
+      });
+      function categoryGender(key) {
+        var label = String(configuredCategories.find(function (category) { return categoryKey(category) === key; }) ||
+          quartetSessions.find(function (group) { return categoryKey(group.matches[0]?.category) === key; })?.matches[0]?.category || '');
+        var prefix = typeof window._getCategoryGenderPrefix === 'function' ? window._getCategoryGenderPrefix(label) : '';
+        if (prefix === 'Fem' || prefix === 'Masc') return prefix;
+        if (/^Fem(?:\b|\s|[+\-])/i.test(label)) return 'Fem';
+        if (/^Masc(?:\b|\s|[+\-])/i.test(label)) return 'Masc';
+        return '';
+      }
+      var visibleCategoryKeys = categoryOrder.filter(function (key) {
+        return eligibleGroups.some(function (entry) { return categoryKey(entry.group.matches[0].category) === key; });
+      });
+      var visualCategoryOrder = visibleCategoryKeys.slice();
+      for (var start = 0; start < visibleCategoryKeys.length;) {
+        var end = start + 1;
+        while (end < visibleCategoryKeys.length) {
+          var previous = visibleCategoryKeys[end - 1], next = visibleCategoryKeys[end];
+          var a = intervals.get(previous), b = intervals.get(next);
+          if (!categoryGender(previous) || !categoryGender(next) || !a || !b ||
+              !(a.start < b.end && b.start < a.end)) break;
+          end++;
+        }
+        if (end - start > 1) {
+          var wave = visibleCategoryKeys.slice(start, end);
+          visualCategoryOrder.splice.apply(visualCategoryOrder, [start, wave.length].concat(
+            wave.filter(function (key) { return categoryGender(key) === 'Fem'; }),
+            wave.filter(function (key) { return categoryGender(key) === 'Masc'; })));
+        }
+        start = end;
+      }
       eligibleGroups.sort(function (a,b) {
-        return categoryOrder.indexOf(categoryKey(a.group.matches[0].category)) -
-          categoryOrder.indexOf(categoryKey(b.group.matches[0].category)) ||
+        return visualCategoryOrder.indexOf(categoryKey(a.group.matches[0].category)) -
+          visualCategoryOrder.indexOf(categoryKey(b.group.matches[0].category)) ||
           Number(a.group.matches[0].monarchGroup || 0)-Number(b.group.matches[0].monarchGroup || 0) ||
           String(a.group.key).localeCompare(String(b.group.key));
       });
@@ -2104,7 +2152,8 @@
     '.tv-quartet-variant .tv-standing-category-grid>.tv-fast8-standing{overflow:visible}' +
     '.tv-quartet-variant .tv-fast8-standing td:first-child{font-size:.78em}' +
     '.tv-quartet-preset .tv-custom-board,.tv-quartet-preset .tv-custom-board-event{margin-left:0;width:100%}' +
-    '.tv-quartet-preset .tv-custom-box>.tv-header{padding-left:0}' +
+    '.tv-quartet-preset .tv-custom-header{width:100%!important}' +
+    '.tv-quartet-preset .tv-custom-box>.tv-header{padding-left:0;padding-right:0}' +
     '.tv-quartet-preset .tv-custom-courts>.tv-courts{width:100%}' +
     '.tv-quartet-preset.tv-group-variant .tv-moveer-courts{gap:.4vw}' +
     '.tv-quartet-preset .tv-custom-results>.tv-results,.tv-quartet-preset .tv-custom-upcoming>.tv-upcoming{width:100%;margin-left:0}' +
