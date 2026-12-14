@@ -40,13 +40,15 @@ assert.equal(guardContext.window.isDetachedTvWindow(verifiedPopup),false,
     await cdp.send('Browser.setPermission', { ...permission, setting:'granted' });
     await context.route(origin + '/**', route => route.request().resourceType() === 'script'
       ? route.fulfill({ path:'js/domain/match-timing.js', contentType:'application/javascript' })
-      : route.fulfill({ contentType:'text/html', body:'<button id="tv">No ar</button>' }));
+      : route.fulfill({ contentType:'text/html', body:'<button id="tv">No ar</button><button id="fullscreen">Tela cheia controle</button>' }));
     await page.goto(origin);
     await page.evaluate(() => {
       window.ScoreplaceMatchDay = { matchDay() {}, timestamp() {}, localDay() {}, eventZone() {} };
       window._currentBracketTournament = { id:'other-format', name:'Outro torneio' };
       window._collectAllMatches = () => [];
       document.querySelector('#tv').onclick = () => window._tvLiveToggle();
+      document.querySelector('#fullscreen').onclick = () => document.fullscreenElement
+        ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     });
     await page.addScriptTag({ path:'js/views/tv-live.js' });
     async function openTv() {
@@ -76,10 +78,10 @@ assert.equal(guardContext.window.isDetachedTvWindow(verifiedPopup),false,
       'a tentativa em aba não move o painel de controle');
     assert.equal(await page.evaluate(()=>!!document.fullscreenElement),false);
     await page.evaluate(()=>{window.open=window.__realOpen;});
-    await page.evaluate(()=>Object.defineProperty(document,'fullscreenElement',{
-      configurable:true,get:()=>document.documentElement
-    }));
-    assert.equal(await page.evaluate(()=>!!document.fullscreenElement),true,'controle simula estado de tela cheia');
+    await page.bringToFront();
+    await page.locator('#fullscreen').click();
+    assert.equal(await page.evaluate(()=>document.fullscreenElement===document.documentElement),true,
+      'não verificado: o controle precisa entrar em fullscreen real antes de abrir a TV');
     const tv = await openTv();
     const tvCdp=await context.newCDPSession(tv);
     assert.notEqual((await tvCdp.send('Browser.getWindowForTarget')).windowId,originalWindow.windowId,'TV is a separate browser window, not an attached tab');
@@ -100,7 +102,9 @@ assert.equal(guardContext.window.isDetachedTvWindow(verifiedPopup),false,
       'controle permanece em tela cheia enquanto a TV ocupa o segundo monitor');
     assert.equal(new URL(page.url()).pathname, '/');
     await tv.close();
-    await page.evaluate(()=>delete document.fullscreenElement);
+    await page.locator('#fullscreen').click();
+    assert.equal(await page.evaluate(()=>!!document.fullscreenElement),false,
+      'não verificado: o controle precisa sair do fullscreen real para testar a tela manual');
     await cdp.send('Emulation.removeScreen', { screenId:screenInfo.id });
     const hotplug = await openTv();
     await hotplug.getByRole('button', { name:'Detectar novamente' }).waitFor();

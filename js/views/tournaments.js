@@ -5,6 +5,12 @@ var _t = window._t || function(k) { return k; };
 
 window._syncTournamentControlFullscreen = function () {
   var active = !!document.fullscreenElement;
+  // The TV has its own document; a fullscreen exit here belongs to the control.
+  if (!active && window._tvLiveControlFullscreenWatch && !window._tvLiveControlFullscreenWarned) {
+    window._tvLiveControlFullscreenWarned = true;
+    if (typeof window.showNotification === 'function')
+      window.showNotification('Tela cheia do controle encerrada', 'Use o botão Tela cheia do controle para retomá-la. A TV continua aberta.', 'warning');
+  }
   document.querySelectorAll('[data-tournament-control-fullscreen]').forEach(function (button) {
     button.setAttribute('aria-pressed', String(active));
     button.setAttribute('aria-label', active ? 'Sair da tela cheia' : 'Abrir tela cheia');

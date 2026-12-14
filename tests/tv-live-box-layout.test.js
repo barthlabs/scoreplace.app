@@ -369,6 +369,7 @@ const { chromium } = require('@playwright/test');
         'layout de quarteto salvo mantém título e relógio nas bordas: '+JSON.stringify(savedHeader));
       await savedLayoutPage.close();
       for (const variant of quartetVariants) {
+        if(variant.count===16) await quartetPage.setViewportSize({width:1512,height:893});
         await quartetPage.setContent(fs.readFileSync(variant.path,'utf8'),{waitUntil:'domcontentloaded'});
         const sizes=await quartetPage.evaluate(()=>{
           const cards=[...document.querySelectorAll('.tv-quartet-variant .tv-fast8-standing')];
@@ -378,7 +379,8 @@ const { chromium } = require('@playwright/test');
           const lastVisible=cards.at(-1).getBoundingClientRect().bottom<=scroller.getBoundingClientRect().bottom+2;
           return {count:cards.length,overflow:cards.filter(card=>card.scrollHeight>card.clientHeight+2).length,
             categories:document.querySelectorAll('.tv-standing-category').length,
-            scrollable:scroller.scrollHeight>scroller.clientHeight+2,scrolled:scroller.scrollTop>before,lastVisible};
+            scrollable:scroller.scrollHeight>scroller.clientHeight+2,scrolled:scroller.scrollTop>before,lastVisible,
+            repeats:scroller.querySelectorAll('[data-tv-loop-repeat]').length};
         });
         assert.equal(sizes.count,variant.count,`${variant.count} grupos protegidos ficam na tela`);
         assert.equal(sizes.overflow,0,`${variant.count} grupos não cortam as tabelas`);
@@ -386,7 +388,16 @@ const { chromium } = require('@playwright/test');
         if(variant.count===13) assert(sizes.scrollable && sizes.scrolled && sizes.lastVisible,
           'treze grupos em categorias desiguais permanecem alcançáveis por rolagem contínua');
         if(variant.count===16) assert.equal(sizes.categories,4,'dezesseis grupos ocupam quatro blocos de categoria');
-        if(variant.count===16) assert(!sizes.scrollable,'quatro categorias com quatro grupos cabem sem rolagem');
+        if(variant.count===16) {
+          assert(!sizes.scrollable && sizes.repeats===0,'16 grupos cabem sem rolagem ou duplicação em 1512×893');
+          await quartetPage.setViewportSize({width:1920,height:1080});
+          const large=await quartetPage.evaluate(()=>{
+            const scroller=document.querySelector('.tv-quartet-variant .tv-rankings-scroll');
+            return {scrollable:scroller.scrollHeight>scroller.clientHeight+2,
+              repeats:scroller.querySelectorAll('[data-tv-loop-repeat]').length};
+          });
+          assert(!large.scrollable && large.repeats===0,'16 grupos cabem sem rolagem ou duplicação em 1920×1080');
+        }
       }
       await quartetPage.close();
       const camisPage = await browser.newPage({ viewport: { width: 1920, height: 1080 } });

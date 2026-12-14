@@ -2207,6 +2207,8 @@
     '.tv-quartet-variant .tv-standing-category-grid>.tv-fast8-standing{overflow:visible}' +
     '.tv-quartet-variant .tv-fast8-standing td:first-child{font-size:.78em}' +
     '.tv-quartet-variant .tv-quartet-compact .tv-fast8-standing table{font-size:max(11px,min(.74vw,1.1vh))}' +
+    '.tv-quartet-variant .tv-quartet-compact .tv-fast8-standing th,.tv-quartet-variant .tv-quartet-compact .tv-fast8-standing td{padding-top:0;padding-bottom:0}' +
+    '.tv-quartet-variant .tv-quartet-compact .tv-standing-category{padding-top:0;padding-bottom:0}' +
     '.tv-quartet-variant .tv-quartet-compact .tv-fast8-standing-heading{font-size:max(11px,min(.82vw,1.2vh));line-height:1}' +
     '.tv-quartet-variant .tv-quartet-compact .tv-standing-category-title{font-size:max(11px,min(.95vw,1.4vh));line-height:1}' +
     '.tv-quartet-variant .tv-custom-board-event .tv-qr-event .tv-qr-tournament-logo-event{width:100%;max-width:100%;justify-self:end}' +
@@ -2474,6 +2476,8 @@
     };
   }
   function stop() {
+    window._tvLiveControlFullscreenWatch = false;
+    window._tvLiveControlFullscreenWarned = false;
     if (rotationPlayer) rotationPlayer.stop();
     rotationPlayer = null;
     dismissScreenPicker();
@@ -2620,6 +2624,9 @@
   };
   function startTv(tournament) {
     var id = String(tournament.id || ''), nextPopup;
+    var controlWasFullscreen = !!document.fullscreenElement;
+    window._tvLiveControlFullscreenWatch = controlWasFullscreen;
+    window._tvLiveControlFullscreenWarned = false;
     selectedMonitor = null;
     popupDetachedAtOpen = false;
     try {
@@ -2632,6 +2639,7 @@
     }
     catch (e) { nextPopup = null; }
     if (!nextPopup) {
+      window._tvLiveControlFullscreenWatch = false;
       syncButton();
       if (typeof window.showToast === 'function') window.showToast('Permita abrir uma janela para a TV e clique em No ar novamente.');
       return;
@@ -2639,11 +2647,20 @@
     // Logo após window.open a geometria do popup ainda pode ser zero.
     // A prova do chrome da janela já distingue uma aba anexada nessa etapa.
     if (!nextPopup.locationbar || nextPopup.locationbar.visible !== false) {
+      window._tvLiveControlFullscreenWatch = false;
       try { nextPopup.close(); } catch (error) {}
       syncButton();
       if (typeof window.showToast === 'function')
         window.showToast('Abra a TV em uma janela destacada do painel de controle e tente novamente.');
       return;
+    }
+    // A browser may synchronously leave fullscreen when it opens a window.
+    // Only this original control click can still carry the needed activation.
+    if (controlWasFullscreen && !document.fullscreenElement &&
+        document.documentElement.requestFullscreen &&
+        (!navigator.userActivation || navigator.userActivation.isActive)) {
+      try { Promise.resolve(document.documentElement.requestFullscreen()).catch(function () {}); }
+      catch (error) { /* The existing fullscreenchange listener explains how to resume. */ }
     }
     nextPopup.name = 'scoreplace-live-tv-' + id;
     if (popup && popup !== nextPopup && !popup.closed) { try { popup.close(); } catch (error) {} }
