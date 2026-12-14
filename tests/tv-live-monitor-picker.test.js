@@ -76,20 +76,31 @@ assert.equal(guardContext.window.isDetachedTvWindow(verifiedPopup),false,
       'a tentativa em aba não move o painel de controle');
     assert.equal(await page.evaluate(()=>!!document.fullscreenElement),false);
     await page.evaluate(()=>{window.open=window.__realOpen;});
+    await page.evaluate(()=>Object.defineProperty(document,'fullscreenElement',{
+      configurable:true,get:()=>document.documentElement
+    }));
+    assert.equal(await page.evaluate(()=>!!document.fullscreenElement),true,'controle simula estado de tela cheia');
     const tv = await openTv();
     const tvCdp=await context.newCDPSession(tv);
     assert.notEqual((await tvCdp.send('Browser.getWindowForTarget')).windowId,originalWindow.windowId,'TV is a separate browser window, not an attached tab');
     assert.equal(await oldTab.title(),'','old tab is left untouched');
     await oldTab.close();
+    await tv.getByRole('button', { name:/Tela principal/ }).click();
+    assert.equal(await tv.evaluate(()=>!!document.fullscreenElement),false,
+      'TV não disputa a mesma tela física do controle');
+    assert.equal(await page.evaluate(()=>!!document.fullscreenElement),true,
+      'escolher a tela principal não remove a tela cheia do controle');
     await tv.getByRole('button', { name:/HDMI virtual/ }).click();
     await tv.waitForFunction(async () => document.fullscreenElement === document.documentElement &&
       (await getScreenDetails()).currentScreen.label === 'HDMI virtual');
     assert.equal(await tv.title(), 'TV · Outro torneio');
     assert.deepEqual((await cdp.send('Browser.getWindowForTarget')).bounds,originalWindow.bounds,'control window stays on its original monitor and retains its bounds');
     await tv.locator('#tv-monitor-picker').waitFor({ state:'detached' });
-    assert.equal(await page.evaluate(() => !!document.fullscreenElement), false);
+    assert.equal(await page.evaluate(() => !!document.fullscreenElement), true,
+      'controle permanece em tela cheia enquanto a TV ocupa o segundo monitor');
     assert.equal(new URL(page.url()).pathname, '/');
     await tv.close();
+    await page.evaluate(()=>delete document.fullscreenElement);
     await cdp.send('Emulation.removeScreen', { screenId:screenInfo.id });
     const hotplug = await openTv();
     await hotplug.getByRole('button', { name:'Detectar novamente' }).waitFor();

@@ -383,8 +383,10 @@ const { chromium } = require('@playwright/test');
         assert.equal(sizes.count,variant.count,`${variant.count} grupos protegidos ficam na tela`);
         assert.equal(sizes.overflow,0,`${variant.count} grupos não cortam as tabelas`);
         assert(sizes.categories>0,'grupos continuam dentro de blocos de categoria');
-        if(variant.count>12) assert(sizes.scrollable && sizes.scrolled && sizes.lastVisible,
-          `${variant.count} grupos permanecem alcançáveis por rolagem contínua`);
+        if(variant.count===13) assert(sizes.scrollable && sizes.scrolled && sizes.lastVisible,
+          'treze grupos em categorias desiguais permanecem alcançáveis por rolagem contínua');
+        if(variant.count===16) assert.equal(sizes.categories,4,'dezesseis grupos ocupam quatro blocos de categoria');
+        if(variant.count===16) assert(!sizes.scrollable,'quatro categorias com quatro grupos cabem sem rolagem');
       }
       await quartetPage.close();
       const camisPage = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
