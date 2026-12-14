@@ -4647,6 +4647,25 @@ function _bracketGeneralRefreshStandings(container) {
   });
 }
 
+function _bracketDateTabSelection(root, requestedDay) {
+  var days = Array.prototype.map.call(root.querySelectorAll('[data-bracket-primary-tab]'), function (button) {
+    return button.getAttribute('data-bracket-primary-tab');
+  }).filter(function (day) { return /^\d{4}-\d{2}-\d{2}$/.test(day || ''); });
+  var agendaDays = Array.prototype.map.call(root.querySelectorAll('[data-bracket-subtab="__general"]'), function (button) {
+    return button.getAttribute('data-bracket-tab-gender');
+  });
+  var day = agendaDays.indexOf(requestedDay) !== -1 ? requestedDay :
+    (agendaDays.find(function (value) { return days.indexOf(value) !== -1; }) ||
+      (days.indexOf(requestedDay) !== -1 ? requestedDay : days[0]));
+  if (!day) return null;
+  if (agendaDays.indexOf(day) !== -1) return { gender: day, category: '__general' };
+  var firstCategory = Array.prototype.find.call(root.querySelectorAll('[data-bracket-subtab]'), function (button) {
+    return button.getAttribute('data-bracket-tab-gender') === day &&
+      button.getAttribute('data-bracket-subtab') !== '__upcoming';
+  });
+  return firstCategory ? { gender: day, category: firstCategory.getAttribute('data-bracket-subtab') } : null;
+}
+
 function _bracketTabsApply(tid, gender, category, requestedRound, forceCanonical) {
   // IDs de torneio não devem ser interpolados em seletores CSS. Além de ser
   // mais seguro para IDs legados, a busca por atributo preserva as abas após
@@ -4658,6 +4677,14 @@ function _bracketTabsApply(tid, gender, category, requestedRound, forceCanonical
   if (!root) return;
   var usesRoundTabs = root.getAttribute('data-bracket-round-tabs') === '1';
   var usesDateTabs = root.getAttribute('data-bracket-date-tabs') === '1';
+  // Uma seleção antiga de Geral global nunca pode atravessar a fronteira do dia.
+  // Resolver antes de persistir estado e antes do filtro dos cards.
+  if (usesDateTabs && category === '__all_categories') {
+    var daySelection = _bracketDateTabSelection(root, gender);
+    if (!daySelection) return;
+    gender = daySelection.gender;
+    category = daySelection.category;
+  }
   var roundButtons = root.querySelectorAll('[data-bracket-round-tab]');
   var availableRounds = [];
   for (var r = 0; r < roundButtons.length; r++) {
@@ -5481,7 +5508,7 @@ window._bracketCategoryTabsMount = function () {
     return '<button type="button" data-bracket-tab-gender="compact" data-bracket-subtab="' + code + '"' +
       (global ? '' : ' data-bracket-compact-code="' + code + '"') + ' onclick="' + action +
       '" style="border:1px solid;border-radius:8px;padding:6px 10px;font-size:.78rem;font-weight:750;cursor:pointer;">' + label + '</button>';
-  }).join('') : (allCats > 1 && !allScheduledCategoryTabs
+  }).join('') : (allCats > 1 && !allScheduledCategoryTabs && !dateMode
     ? '<button type="button" data-bracket-tab-gender="__all__" data-bracket-subtab="__all_categories" onclick="window._bracketManualSelectCategoryTab(\'' + String(id).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\',\'__all__\',\'__all_categories\')" style="border:1px solid;border-radius:8px;padding:6px 10px;font-size:.78rem;font-weight:750;cursor:pointer;">Geral</button>'
     : '') + order.map(function (gender) {
     var generalSubtab = isTeamSchedule && gender !== 'linhas' && generalAgendaByGender[gender]
@@ -5572,6 +5599,14 @@ window._bracketCategoryTabsMount = function () {
     if (savedAgendaGender) {
       state.gender = savedAgendaGender;
       state.category = '__general';
+    }
+  }
+  if (dateMode && (state.category === '__all_categories' ||
+      (state.category === '__general' && !generalAgendaByGender[state.gender]))) {
+    var savedDaySelection = _bracketDateTabSelection(root, state.gender);
+    if (savedDaySelection) {
+      state.gender = savedDaySelection.gender;
+      state.category = savedDaySelection.category;
     }
   }
   if (isTeamSchedule && (state.category === '__general' || state.category === '__upcoming') && byGender[state.gender] && generalAgendaByGender[state.gender]) {

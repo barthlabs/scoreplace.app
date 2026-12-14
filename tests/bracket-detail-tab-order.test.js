@@ -268,6 +268,10 @@ const { chromium } = require('@playwright/test');
     assert.equal(await dayTab.count(),1,'fixture gera abas principais por dia');
     assert.equal(await page.locator('[data-bracket-date-tabs="1"] [data-bracket-subtab="__general"]').count(),2,
       'cada dia abre sua agenda geral');
+    assert.equal(await page.locator('[data-bracket-date-tabs="1"] [data-bracket-subtab="__all_categories"]').count(),0,
+      'grade por dias não cria uma segunda aba Geral que mistura datas');
+    assert.equal(await page.locator('[data-bracket-date-tabs="1"] [data-bracket-subtab="__general"]:visible').count(),1,
+      'só a Geral do dia selecionado fica visível');
     await dayTab.click();
     assert.deepEqual(await page.evaluate(() => ({
       input:window.__input.value,state:window._filterBarState.chaves.search,
@@ -276,6 +280,40 @@ const { chromium } = require('@playwright/test');
       visible:document.getElementById('card-day-two').getClientRects().length>0
     })),{input:'',state:'',clear:'none',selected:'true',visible:true},
     'clique no dia limpa a busca e mostra o jogo da agenda geral');
+    await page.evaluate(() => window._bracketSelectCategoryTab('fixture-detail','2026-11-15','__all_categories'));
+    assert.deepEqual(await page.evaluate(() => window._bracketTabState['fixture-detail']),
+      {gender:'2026-11-15',category:'__general',round:''},
+      'seleção direta legada vira Geral do dia solicitado antes de gravar o estado');
+    assert.deepEqual(await page.evaluate(() => {
+      const text=document.querySelector('[data-bracket-general-view]').textContent;
+      return [text.includes('Dia um'),text.includes('Dia dois')];
+    }),[false,true],'Geral do segundo dia não mostra o jogo do primeiro');
+    await page.evaluate(() => window._bracketSelectCategoryTab('fixture-detail','__all__','__all_categories'));
+    assert.deepEqual(await page.evaluate(() => window._bracketTabState['fixture-detail']),
+      {gender:'2026-11-14',category:'__general',round:''},
+      'seleção global sem dia abre somente o primeiro dia agendado');
+    assert.deepEqual(await page.evaluate(() => {
+      const text=document.querySelector('[data-bracket-general-view]').textContent;
+      return [text.includes('Dia um'),text.includes('Dia dois')];
+    }),[true,false],'Geral do primeiro dia não mostra o jogo do segundo');
+    await page.evaluate(() => {
+      sessionStorage.setItem('scoreplace_bracket_tab_state_fixture-detail',
+        JSON.stringify({gender:'__all__',category:'__general'}));
+      delete window._bracketTabState['fixture-detail'];
+      window.__paint();
+    });
+    assert.deepEqual(await page.evaluate(() => window._bracketTabState['fixture-detail']),
+      {gender:'2026-11-14',category:'__general',round:''},
+      'estado salvo sem dia é recuperado para a Geral do primeiro dia');
+    await page.evaluate(() => {
+      document.querySelectorAll('[data-bracket-subtab="__general"]').forEach(button => button.remove());
+      window._bracketSelectCategoryTab('fixture-detail','2026-11-15','__all_categories');
+    });
+    assert.deepEqual(await page.evaluate(() => window._bracketTabState['fixture-detail']),
+      {gender:'2026-11-15',category:'Masc Elite',round:''},
+      'sem agenda, a guarda defensiva escolhe uma categoria do dia solicitado');
+    assert.equal(await page.locator('#card-day-one').isVisible(),false,
+      'a guarda defensiva não revela o jogo de outra data');
     console.log('✓ toolbar, operação e abas em ordem; clique limpa a busca, sticky e foco seguem corretos');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
