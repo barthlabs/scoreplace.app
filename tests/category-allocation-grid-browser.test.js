@@ -120,6 +120,37 @@ const {chromium}=require('@playwright/test');
       {targetPosition:{x:laneBox.width*5.5/6,y:48}});
     assert.deepEqual(await page.evaluate(()=>window._estimatedGameHoursState.openingsByCategory['Terceira categoria'].courts),[6],
       'a terceira categoria pode ser solta na quadra 6 com os cartões recolhidos');
+    await page.evaluate(()=>{
+      const day='2026-12-19';
+      window._getCreateFormCategoryData=()=>({combinedCategories:['Feminino B']});
+      window._estimatedGameHoursState={mode:'organizer',saved:{days:[{day,startTime:'09:00',endTime:'12:00'}],categoryWindows:[],categoryCourts:[]},
+        categoryByKey:{['Feminino B\0'+day]:{category:'Feminino B',day,startTime:'09:00',endTime:'12:00'}},
+        courtsByKey:{},globalStartBaseline:'09:00',globalEndBaseline:'12:00',locked:false};
+      window._phaseCallOrderState={tiles:['09:00','09:30','10:00'].map((startTime,index)=>({
+        id:'visual-'+index,category:'Feminino B',day,phaseIndex:0,kind:'groups',round:1,
+        groupNumber:index+1,startTime,duration:30,games:1,court:1}))};
+      window.renderGrid=()=>{document.getElementById('grid').innerHTML=window._categoryAllocationGridHtml({
+        categories:['Feminino B'],days:[day],courtCount:2,state:window._estimatedGameHoursState});};
+      window.renderGrid();
+    });
+    assert.deepEqual(await page.locator('.category-grid-block').evaluateAll(nodes=>nodes.map(node=>node.dataset.seq)),
+      ['start','middle','end'],'três horários seguidos formam um bloco visual');
+    assert.equal(await page.locator('.category-grid-block-remove').count(),1,'um X retira todo o bloco');
+    assert.equal(await page.locator('.category-grid-block[data-seq="middle"] strong').textContent(),'');
+    assert.match(await page.locator('.category-grid-block[data-seq="start"]').getAttribute('aria-label'),/3 jogos · 09:00–10:30/);
+    assert.match(await page.locator('.category-grid-block[data-seq="middle"]').getAttribute('title'),/1 jogo · 09:30–10:00/);
+    for(const theme of ['dark','light']){
+      await page.evaluate(value=>document.documentElement.dataset.theme=value,theme);
+      const geometry=await page.locator('.category-grid-block').evaluateAll(nodes=>nodes.map(node=>{
+        const rect=node.getBoundingClientRect(),style=getComputedStyle(node);
+        return {height:rect.height,top:rect.top,bottom:rect.bottom,borderTop:style.borderTopWidth,
+          borderBottom:style.borderBottomWidth,hit:document.elementFromPoint(rect.left+rect.width/2,rect.top+24)===node};
+      }));
+      assert.deepEqual(geometry.map(item=>item.height),[45,45,45],'pintura não altera a altura dos horários');
+      assert.equal(geometry[1].top-geometry[0].bottom,3,'vão de três pixels mantém hit-test atual');
+      assert.equal(geometry[0].borderBottom,'0px');assert.equal(geometry[1].borderTop,'0px');
+      assert(geometry.every(item=>item.hit),'centro de cada horário continua no próprio elemento');
+    }
     console.log('✓ Chromium: seis colunas físicas, duas livres, limite de quatro e ajuste 3+3 → 4+2.');
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

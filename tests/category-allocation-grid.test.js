@@ -262,4 +262,20 @@ assert.deepEqual(balancedCategories.map(name=>['2026-12-19','2026-12-20'].find(d
   !!balancedState.categoryByKey[name+'\0'+day])),
   ['2026-12-19','2026-12-19','2026-12-19','2026-12-20','2026-12-20','2026-12-20','2026-12-20'],
   'a primeira divisão usa carga estimada, mantendo a ordem e equilibrando os dias');
+const sequenceState={mode:'organizer',saved:{days:[{day:'2026-12-19',startTime:'09:00',endTime:'12:00'}],categoryWindows:[],categoryCourts:[]},
+  categoryByKey:{['A\0'+'2026-12-19']:{category:'A',day:'2026-12-19',startTime:'09:00',endTime:'12:00'}},
+  courtsByKey:{},globalStartBaseline:'09:00',globalEndBaseline:'12:00',locked:false};
+window._estimatedGameHoursState=sequenceState;
+window._phaseCallOrderState={tiles:['09:00','09:30','10:00','10:45'].map((startTime,index)=>({
+  id:'seq-'+index,category:'A',day:'2026-12-19',phaseIndex:0,kind:'groups',round:1,
+  groupNumber:index+1,startTime,duration:30,games:1,court:1}))};
+html=window._categoryAllocationGridHtml({categories:['A'],days:['2026-12-19'],courtCount:2,state:sequenceState});
+assert.equal((html.match(/data-seq="start"/g)||[]).length,1);
+assert.equal((html.match(/data-seq="middle"/g)||[]).length,1);
+assert.equal((html.match(/data-seq="end"/g)||[]).length,1);
+assert.equal((html.match(/data-seq="single"/g)||[]).length,1,'pausa quebra o bloco');
+assert.match(html,/aria-label="A · Rei\/Rainha · 3 jogos · 09:00–10:30"/);
+assert.match(html,/data-seq="middle"[^>]*title="A · Rei\/Rainha · 1 jogo · 09:30–10:00"/);
+assert.equal((html.match(/class="category-grid-block-remove"/g)||[]).length,0);
+assert.equal((html.match(/category-grid-block-remove/g)||[]).length,2,'um X por sequência e outro no run isolado');
 console.log('Grade de categorias: dias, arrasto/controle, duração e dados preservados');

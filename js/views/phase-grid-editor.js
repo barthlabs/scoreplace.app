@@ -591,20 +591,56 @@
       if(!sets.has(key))sets.set(key,[]);
       sets.get(key).push(tile);
     });
-    return Array.from(sets.values()).flatMap(function(group){
+    var runs=Array.from(sets.values()).flatMap(function(group){
       group.sort(function(a,b){return a.court-b.court;});
-      var runs=[];group.forEach(function(tile){var run=runs.at(-1);
-        if(run && run.at(-1).court+1===tile.court)run.push(tile);else runs.push([tile]);
+      var horizontal=[];group.forEach(function(tile){var run=horizontal.at(-1);
+        if(run && run.at(-1).court+1===tile.court)run.push(tile);else horizontal.push([tile]);
       });
-      return runs.map(function(run){
+      return horizontal.map(function(run){
         var first=run[0],at=model.minutes(first.startTime),until=at+Number(first.duration || 0);
-        var top=(at-start)*categoryPixelsPerMinute,width=run.length*100/courtCount;
-        if(top+(until-at)*categoryPixelsPerMinute<0)return '';
+        var top=(at-start)*categoryPixelsPerMinute;
+        if(top+(until-at)*categoryPixelsPerMinute<0)return null;
         var stages=Array.from(new Set(run.map(function(tile){return tile.display?.stage || names[tile.id] || 'Eliminatória';})));
         var phase=first.kind==='groups'?'Rei/Rainha':stages.length===2 && stages.includes('Final') && stages.includes('3º lugar')?
           'Final e 3º lugar':stages.length===1?stages[0]:stages.join(' e ');
         var games=run.reduce(function(total,tile){return total+Number(tile.games || 1);},0);
-        var detail=phase+' · '+games+' jogo'+(games===1?'':'s')+' · '+clock(at)+'–'+clock(until);
+        return {run:run,first:first,at:at,until:until,top:top,stages:stages,phase:phase,games:games,
+          court:run[0].court,courtCount:run.length,seq:'single',sequence:null};
+      }).filter(Boolean);
+    });
+    var byTime=runs.slice().sort(function(a,b){
+      return a.first.day.localeCompare(b.first.day) || a.first.category.localeCompare(b.first.category) ||
+        a.court-b.court || a.at-b.at;
+    });
+    var sequences=[],previous=null;
+    byTime.forEach(function(item){
+      var first=item.first,eligible=(item.until-item.at)*categoryPixelsPerMinute>=41;
+      var opening=first.kind==='groups' && item.at===Math.min.apply(null,tiles.filter(function(tile){
+        return tile.category===first.category && tile.day===day && tile.kind==='groups';
+      }).map(function(tile){return model.minutes(tile.startTime);}));
+      var hasCourtControl=opening && !state.locked && automaticCategoryCourts(state);
+      var same=previous && eligible && !hasCourtControl && previous.eligible && !previous.hasCourtControl &&
+        previous.item.first.day===first.day && previous.item.first.category===first.category &&
+        previous.item.first.phaseIndex===first.phaseIndex && previous.item.first.kind===first.kind &&
+        previous.item.first.round===first.round && previous.item.court===item.court &&
+        previous.item.courtCount===item.courtCount && previous.item.until===item.at &&
+        (first.kind==='groups' || previous.item.stages.slice().sort().join('\u0000')===item.stages.slice().sort().join('\u0000'));
+      if(same)sequences.at(-1).push(item);else sequences.push([item]);
+      previous={item:item,eligible:eligible,hasCourtControl:hasCourtControl};
+    });
+    sequences.forEach(function(sequence){
+      if(sequence.length<2)return;
+      sequence.forEach(function(item,index){
+        item.seq=index===0?'start':index===sequence.length-1?'end':'middle';item.sequence=sequence;
+      });
+    });
+    return runs.map(function(item){
+        var run=item.run,first=item.first,at=item.at,until=item.until,top=item.top;
+        var width=run.length*100/courtCount;
+        var total=item.sequence?item.sequence.reduce(function(sum,part){return sum+part.games;},0):item.games;
+        var detail=item.seq==='start'?item.phase+' · '+total+' jogo'+(total===1?'':'s')+' · '+
+          clock(item.sequence[0].at)+'–'+clock(item.sequence.at(-1).until):
+          item.phase+' · '+item.games+' jogo'+(item.games===1?'':'s')+' · '+clock(at)+'–'+clock(until);
         var encoded=encodeURIComponent(first.category),title=first.category+' · '+detail;
         var maximum=categoryCourtLimit(first.category,day,tiles,courtCount);
         var cap=categoryCourtCap(state,first.category,maximum);
@@ -616,13 +652,13 @@
           Array.from({length:maximum},function(_,index){var count=index+1;return '<option value="'+count+'"'+(count===cap?' selected':'')+'>'+count+'</option>';}).join('')+
           '</select></label>' : '';
         return '<div class="category-grid-block'+(first.kind==='elimination'?' category-grid-block-elimination':'')+'" draggable="'+(!state.locked)+'"'+
-          ' data-category="'+encoded+'" data-day="'+day+'" data-court="'+first.court+'" title="'+esc(title)+'" aria-label="'+esc(title)+'"'+
+          ' data-category="'+encoded+'" data-day="'+day+'" data-court="'+first.court+'" data-seq="'+item.seq+'" title="'+esc(title)+'" aria-label="'+esc(title)+'" role="group"'+
           ' ondragstart="window._categoryGridDragStart(event)" ondragend="window._categoryGridDragEnd()"'+
           ' style="top:'+top+'px;left:'+((first.court-1)*100/courtCount)+'%;width:'+width+'%;height:'+Math.max(38,(until-at)*categoryPixelsPerMinute-3)+
           'px;--grid-hue:'+(190+(categories.indexOf(first.category)%7)*37)+'">'+
-          '<strong>'+esc(first.category)+'</strong><span>'+esc(detail)+'</span>'+courtControl+
-          (state.locked || automaticCategoryCourts(state)?'':'<button type="button" class="cancel-x-btn category-grid-block-remove" draggable="false" title="Retirar '+esc(first.category)+' deste dia" aria-label="Retirar '+esc(first.category)+' deste dia" onclick="event.stopPropagation();window._categoryGridRemove(this)">×</button>')+'</div>';
-      });
+          '<strong>'+(item.seq==='middle'||item.seq==='end'?'':esc(first.category))+'</strong><span>'+
+          (item.seq==='middle'||item.seq==='end'?'':esc(detail))+'</span>'+courtControl+
+          (state.locked || automaticCategoryCourts(state) || item.seq==='middle' || item.seq==='end'?'':'<button type="button" class="cancel-x-btn category-grid-block-remove" draggable="false" title="Retirar '+esc(first.category)+' deste dia" aria-label="Retirar '+esc(first.category)+' deste dia" onclick="event.stopPropagation();window._categoryGridRemove(this)">×</button>')+'</div>';
     }).join('');
   }
   function categoryCard(state, category, day, courtCount, days, previewTiles, selectedCourts) {
