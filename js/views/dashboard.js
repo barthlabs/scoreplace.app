@@ -2631,7 +2631,7 @@ function renderDashboard(container) {
       var _geoMini = (typeof window._cardNomeGeo === 'function') ? window._cardNomeGeo(2) : null;
       // Um jogador (linha): avatar + nome
       function _playerRow(name, uid) {
-        var isMe = !!(uid && uid === window.AppStore.currentUser?.uid);
+        var isMe = !!(uid && uid === window.AppStore?.currentUser?.uid);
         // ⭐ PONTO ÚNICO. O nome já hidratava por uid (span interno, logo abaixo) — o ÍCONE
         // não, e era ele que nascia mudo quando o perfil ainda não tinha chegado.
         var _av = _geoMini ? _geoMini.avatar : '28px';

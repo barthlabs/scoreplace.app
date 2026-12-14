@@ -75,7 +75,9 @@ function jogo(id, label, a1, a2, b1, b2, extra) {
   return Object.assign({
     id: id, label: label, isMonarch: true, round: 0,
     p1: a1 + ' / ' + a2, p2: b1 + ' / ' + b2,
-    team1: [a1, a2], team2: [b1, b2]
+    team1: [a1, a2], team2: [b1, b2],
+    team1Uids: /^(m-Q1|m-Z1)$/.test(id) ? ['u-rb'] : [],
+    team2Uids: /^m-Q[23]$/.test(id) ? ['u-rb'] : []
   }, extra || {});
 }
 function confirmado(sc1, sc2, at) {

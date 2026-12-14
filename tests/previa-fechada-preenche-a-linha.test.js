@@ -71,7 +71,9 @@ const AGORA = Date.now();
 function jogo(id, label, a1, a2, b1, b2, extra) {
   return Object.assign({
     id: id, label: label, isMonarch: true, round: 0,
-    p1: a1 + ' / ' + a2, p2: b1 + ' / ' + b2, team1: [a1, a2], team2: [b1, b2]
+    p1: a1 + ' / ' + a2, p2: b1 + ' / ' + b2, team1: [a1, a2], team2: [b1, b2],
+    team1Uids: id === 'm-Q1' ? ['u-rb'] : [],
+    team2Uids: /^m-Q[23]$/.test(id) ? ['u-rb'] : []
   }, extra || {});
 }
 // 3 jogos MEUS do mesmo grupo (bloco dos confirmados agrupa: cabeçalho + 3 cards) e
