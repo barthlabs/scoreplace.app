@@ -2,8 +2,8 @@
   "schema": 1,
   "entries": {
     "drawRound": {
-      "backendCommit": "362c4a2bd03bd35370d641a84c29d6c93381573b",
-      "deployedAt": "2026-12-12T17:01:48.982Z",
+      "backendCommit": "00eeb892ebf5bd0f16564387714e516522022e17",
+      "deployedAt": "2026-12-14T00:44:52.999Z",
       "result": "success",
       "mode": "only"
     },
@@ -146,8 +146,8 @@
       "mode": "only"
     },
     "resetTournamentToEnrollment": {
-      "backendCommit": "6410b40509a3dfa235f67d26a349c1429da8c998",
-      "deployedAt": "2026-11-26T20:33:55.871Z",
+      "backendCommit": "00eeb892ebf5bd0f16564387714e516522022e17",
+      "deployedAt": "2026-12-14T00:44:52.999Z",
       "result": "success",
       "mode": "only"
     },
