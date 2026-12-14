@@ -2,20 +2,20 @@
   "schema": 1,
   "entries": {
     "drawRound": {
-      "backendCommit": "00eeb892ebf5bd0f16564387714e516522022e17",
-      "deployedAt": "2026-12-14T00:44:52.999Z",
+      "backendCommit": "f88d28f57b3d225a52512b30fd33e4a7c1449558",
+      "deployedAt": "2026-12-14T19:10:56.347Z",
       "result": "success",
       "mode": "only"
     },
     "updateTournamentConfiguration": {
-      "backendCommit": "50d534191b09756ca82d2aa8ed0331a67e26ddde",
-      "deployedAt": "2026-12-12T10:54:24.731Z",
+      "backendCommit": "f88d28f57b3d225a52512b30fd33e4a7c1449558",
+      "deployedAt": "2026-12-14T19:10:56.347Z",
       "result": "success",
       "mode": "only"
     },
     "resolvePendingDraw": {
-      "backendCommit": "50d534191b09756ca82d2aa8ed0331a67e26ddde",
-      "deployedAt": "2026-12-12T10:54:24.731Z",
+      "backendCommit": "f88d28f57b3d225a52512b30fd33e4a7c1449558",
+      "deployedAt": "2026-12-14T19:10:56.347Z",
       "result": "success",
       "mode": "only"
     },
@@ -146,8 +146,8 @@
       "mode": "only"
     },
     "resetTournamentToEnrollment": {
-      "backendCommit": "00eeb892ebf5bd0f16564387714e516522022e17",
-      "deployedAt": "2026-12-14T00:44:52.999Z",
+      "backendCommit": "f88d28f57b3d225a52512b30fd33e4a7c1449558",
+      "deployedAt": "2026-12-14T19:10:56.347Z",
       "result": "success",
       "mode": "only"
     },
