@@ -1413,6 +1413,8 @@ assert.match(popupHtml, /\.tv-theme \.tv-qr-brand\{background:#fff;color:#111;/,
   'legenda do QR usa texto preto sobre fundo branco mesmo com o tema do torneio');
 if (process.env.SP_TV_CAPTURE) fs.writeFileSync(process.env.SP_TV_CAPTURE,
   popupHtml.replace('<div id="tv-root"></div>', '<div id="tv-root">' + window._tvLiveBodyHtml(snapshot) + '</div>'));
+if (process.env.SP_TV_CAPTURE_QUARTET_LIVE) fs.writeFileSync(process.env.SP_TV_CAPTURE_QUARTET_LIVE,
+  popupHtml.replace('<div id="tv-root"></div>', '<div id="tv-root">' + window._tvLiveBodyHtml(crowdedBoard) + '</div>'));
 if (process.env.SP_TV_CAPTURE_CUSTOM) {
   const customTournament = { ...t, tvLayout: window.ScoreplaceTvLayout.defaults() };
   const customSnapshot = window._tvLiveBuildSnapshot(customTournament, Date.parse('2026-10-22T21:02:10Z'));

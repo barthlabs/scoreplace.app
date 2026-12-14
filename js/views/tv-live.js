@@ -1711,12 +1711,14 @@
     }
     var standingRows = quartetRowsForScreen(snapshot);
     var ranking = '<section class="tv-rankings"><h2>CLASSIFICAÇÃO</h2>' +
+      (snapshot.groupQuartetOnAir ? '<div class="tv-rankings-scroll">' : '') +
       (snapshot.groupVariant ? '<div class="tv-moveer-standings-grid'+(!snapshot.groupQuartetOnAir && standingRows.length>5?' tv-standing-overflow':'')+'" style="--tv-standing-rows:'+Math.max(1,Math.ceil((standingRows.length+(snapshot.groupQuartetOnAir?0:1))/2))+'">'+(standingRows.length ?
         (snapshot.groupQuartetOnAir ? quartetCategoryHtml(standingRows) : fast8StandingsHtml(standingRows)) :
         '<p>'+(snapshot.moveerAllFinished ? 'Classificações encerradas — veja Últimos resultados' :
           snapshot.moveerStarted ? 'Classificação em andamento' : 'Classificação em formação')+'</p>')+
         (snapshot.groupQuartetOnAir ? '' : moveerSponsorHtml(snapshot))+'</div>' :
-        (snapshot.rankings.length ? snapshot.rankings.map(function (s) { return rankingHtml(s, snapshot.rankings.length > 1); }).join('') : '<p>Classificação em formação</p>')) + '</section>';
+        (snapshot.rankings.length ? snapshot.rankings.map(function (s) { return rankingHtml(s, snapshot.rankings.length > 1); }).join('') : '<p>Classificação em formação</p>')) +
+      (snapshot.groupQuartetOnAir ? '</div>' : '') + '</section>';
     var resultBox = layout.sections.results, qrBox = layout.sections.qr;
     // Aproveita o vão vertical acima do QR sem alterar o layout salvo nem cobrir
     // outra caixa. O logo oval do CAMIS precisa dessa altura para crescer inteiro.
@@ -1784,7 +1786,9 @@
       box('header', '<header class="tv-header">' + (snapshot.moveerEvent ? '' : (snapshot.logo && !eventBoard && (!layout.sections.logo.visible || layout.sections.logo.y >= layout.sections.header.y + layout.sections.header.h) ? '<img src="' + esc(snapshot.logo) + '" alt="">' : '')) + '<h1>' + esc(snapshot.name) + '</h1>' + fullscreenActionHtml() + '<time id="tv-now"></time></header>') +
       box('courts', '<section class="tv-courts" data-tv-autoscroll="courts" style="--tv-court-rows:' + Math.ceil(snapshot.courts.length / 2) + '">' + (snapshot.tournamentComplete && !snapshot.groupVariant ? finalBoardHtml(snapshot) : courtsHtml(snapshot.courts,layout.card,snapshot.groupVariant,snapshot.moveerAt,snapshot)) + '</section>') +
       box('upcoming', nextGameHtml(snapshot.nextGames || snapshot.nextGame, snapshot.waitingForTie, snapshot.tournamentComplete, snapshot.groupVariant)) +
-      box('rankings', ranking.replace('class="tv-rankings"', 'class="tv-rankings" data-tv-autoscroll="rankings"')) + box('results', results) +
+      box('rankings', snapshot.groupQuartetOnAir ?
+        ranking.replace('class="tv-rankings-scroll"', 'class="tv-rankings-scroll" data-tv-autoscroll="rankings"') :
+        ranking.replace('class="tv-rankings"', 'class="tv-rankings" data-tv-autoscroll="rankings"')) + box('results', results) +
       (layout.bracketBoxes || []).map(function (b, index) {
         var part = (snapshot.brackets || []).find(function (entry) { return entry.category === b.category; }) ||
           { category:b.category, rounds:[], matches:[], activeRound:1, provisional:true };
@@ -2153,15 +2157,17 @@
     '.tv-quartet-variant .tv-fast8-standing th,.tv-quartet-variant .tv-fast8-standing td{padding:.06vw .02vw;line-height:1.06;border-bottom:0}' +
     '.tv-quartet-variant .tv-custom-rankings .tv-fast8-qualifying{color:#4ade80;background:#204131}' +
     '.tv-quartet-variant .tv-standing-name{display:inline-block;width:max-content;max-width:none;white-space:nowrap;line-height:1.06;transform-origin:left center}' +
-    '.tv-quartet-variant .tv-custom-rankings>.tv-rankings{height:100%;min-height:0;max-height:100%;overflow-y:auto}' +
+    '.tv-quartet-variant .tv-custom-rankings>.tv-rankings{height:100%;min-height:0;max-height:100%;display:flex;flex-direction:column;overflow:hidden}' +
+    '.tv-quartet-variant .tv-rankings>h2{position:static;flex:none;background:var(--tv-panel)}' +
+    '.tv-quartet-variant .tv-rankings-scroll{flex:1;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}' +
     '.tv-quartet-variant .tv-moveer-standings-grid{display:flex;flex:none;flex-direction:column;height:auto;min-height:0;overflow:visible;grid-template-columns:none!important;grid-template-rows:none!important;grid-auto-rows:auto}' +
     '.tv-quartet-variant .tv-standing-category{display:block;flex:none;grid-row:auto;overflow:visible}' +
     '.tv-quartet-variant .tv-standing-category-grid{display:grid;flex:none;grid-template-rows:none;grid-auto-rows:auto;overflow:visible}' +
     '.tv-quartet-variant .tv-standing-category-grid>.tv-fast8-standing{overflow:visible}' +
     '.tv-quartet-variant .tv-fast8-standing td:first-child{font-size:.78em}' +
     '.tv-quartet-preset .tv-custom-board,.tv-quartet-preset .tv-custom-board-event{margin-left:0;width:100%}' +
-    '.tv-quartet-preset .tv-custom-header{width:100%!important}' +
-    '.tv-quartet-preset .tv-custom-box>.tv-header{padding-left:0;padding-right:0}' +
+    '.tv-quartet-preset .tv-custom-header,.tv-quartet-variant .tv-custom-header{width:100%!important}' +
+    '.tv-quartet-preset .tv-custom-box>.tv-header,.tv-quartet-variant .tv-custom-box>.tv-header{padding-left:0;padding-right:0}' +
     '.tv-quartet-preset .tv-custom-courts>.tv-courts{width:100%}' +
     '.tv-quartet-preset.tv-group-variant .tv-moveer-courts{gap:.4vw}' +
     '.tv-quartet-preset .tv-custom-results>.tv-results,.tv-quartet-preset .tv-custom-upcoming>.tv-upcoming{width:100%;margin-left:0}' +
