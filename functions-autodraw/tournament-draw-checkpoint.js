@@ -2,6 +2,7 @@
 
 const { randomUUID } = require('crypto');
 const { fingerprint, projectedSize } = require('./tournament-rehearsal');
+const tournamentSplit = require('./vendor/tournament-split-core');
 
 const MAX_SAFE_BYTES = 800 * 1024;
 const MAX_TREE_DOCUMENTS = 5000;
@@ -100,6 +101,29 @@ function makeService({ db, HttpsError, loadTournament }) {
     return root;
   }
 
+  // O espelho de um evento destravado pode chegar depois da trava da captura.
+  // Aceitamos somente a inserção exata de uma linha que já estava no histórico
+  // da raiz; mudança ou remoção de qualquer documento continua sendo conflito.
+  function onlyLateHistoryMirror(root, before, after) {
+    const old = new Map(before.map(entry => [entry.path, entry.data]));
+    const current = new Map(after.map(entry => [entry.path, entry.data]));
+    const canonical = tournamentSplit.dividir(root, ['history']).history || [];
+    const expected = new Map(canonical.map(entry => [
+      `history/${entry._k}`, { _k:entry._k, item:entry.item }
+    ]));
+    let additions = 0;
+    for (const [path, data] of old) {
+      if (!current.has(path) || fingerprint(current.get(path)) !== fingerprint(data)) return false;
+    }
+    for (const [path, data] of current) {
+      if (old.has(path)) continue;
+      if (!/^history\/[^/]+$/.test(path) || !expected.has(path) ||
+          fingerprint(data) !== fingerprint(expected.get(path))) return false;
+      additions++;
+    }
+    return additions > 0;
+  }
+
   async function writeEntries(snapshot, tree) {
     const collection = snapshot.collection('entries');
     const old = await collection.get();
@@ -147,6 +171,7 @@ function makeService({ db, HttpsError, loadTournament }) {
 
   async function capture(id, epoch, options) {
     const keepLocked = !!(options && options.keepLocked);
+    const retriedMirror = !!(options && options.retriedMirror);
     const ref = rootRef(id), cpRef = checkpointRef(id), snapRef = snapshotRef(id, epoch);
     const live = await ref.get();
     const allowedStates = keepLocked ? ['capturing', 'resetting'] : ['capturing'];
@@ -170,9 +195,19 @@ function makeService({ db, HttpsError, loadTournament }) {
     await writeEntries(snapRef, tree);
     const [againRoot, againTree, entries] = await Promise.all([ref.get(), readTree(ref), readEntries(snapRef)]);
     const after = againRoot.exists ? againRoot.data() : null;
-    if (!after || !allowedStates.includes(marker(after)) || after.drawCheckpoint.epoch !== epoch ||
-        fingerprint({ root: rootForSnapshot(after), tree: againTree }) !== hash ||
-        fingerprint(entries) !== fingerprint(tree)) {
+    const sameLock = after && allowedStates.includes(marker(after)) && after.drawCheckpoint.epoch === epoch;
+    const sameRoot = sameLock && fingerprint(rootForSnapshot(after)) === fingerprint(root);
+    const sameEntries = fingerprint(entries) === fingerprint(tree);
+    if (sameLock && sameRoot && sameEntries && !retriedMirror &&
+        fingerprint(againTree) !== fingerprint(tree) &&
+        onlyLateHistoryMirror(root, tree, againTree)) {
+      checkPins(after, againTree);
+      // Regrava root/tree/hash/count e entries no mesmo snapshot e epoch.
+      // Uma segunda divergência nunca é assimilada silenciosamente.
+      return capture(id, epoch, { ...options, retriedMirror:true });
+    }
+    if (!sameRoot || fingerprint({ root: rootForSnapshot(after), tree: againTree }) !== hash ||
+        !sameEntries) {
       fail('aborted', 'Os dados mudaram durante a fotografia; o torneio permanece bloqueado para retomada.');
     }
     checkPins(after, againTree);

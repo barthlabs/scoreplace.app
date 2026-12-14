@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const admin = require('./node_modules/firebase-admin');
 const checkpoint = require('./tournament-draw-checkpoint');
+const tournamentSplit = require('./vendor/tournament-split-core');
 
 const UID = 'B17n7JCXYOfqahlcLZ0fKxGGyUu1';
 admin.initializeApp({ projectId:'demo-scoreplace-draw-checkpoint' });
@@ -12,6 +13,27 @@ const service = checkpoint.makeService({ db, HttpsError });
 const id = `tour_checkpoint_${Date.now()}_${Math.random().toString(16).slice(2)}`;
 const manifestRef = tournamentId => db.collection('tournamentDrawCheckpoints').doc(tournamentId);
 const fixtures = [];
+function captureWithLateWrite(write) {
+  let injected = false;
+  // A entrega atrasada de tournamentMirror é representada pela mesma escrita
+  // canônica em history/*, logo após a primeira persistência das entries.
+  const adapter = {
+    collection: (...args) => db.collection(...args),
+    doc: (...args) => db.doc(...args),
+    runTransaction: (...args) => db.runTransaction(...args),
+    batch: () => {
+      const batch = db.batch();
+      const commit = batch.commit.bind(batch);
+      batch.commit = async () => {
+        const result = await commit();
+        if (!injected) { injected = true; await write(); }
+        return result;
+      };
+      return batch;
+    }
+  };
+  return checkpoint.makeService({ db:adapter, HttpsError });
+}
 async function deleteRecursively(docRef) {
   for (const collection of await docRef.listCollections()) {
     const snapshot = await collection.get();
@@ -155,6 +177,49 @@ async function restore(tournamentId) {
       assert.equal(restored.currentPhaseIndex,0);
       assert.deepEqual(checkpoint.gamePins(restored,[{path:'matches/official',data:(await lateRef.collection('matches').doc('official').get()).data()}]),pins);
       assert.equal(restored.drawCheckpoint.hash,captured.hash);
+    }
+    // tournamentMirror can receive an unlocked root event after capture has
+    // begun. Its canonical history write must be absorbed exactly once.
+    const mirrorId=id+'_late_history',mirrorRef=db.collection('tournaments').doc(mirrorId);
+    fixtures.push({tournamentRef:mirrorRef,tournamentId:mirrorId});
+    const event={date:'2026-12-14T18:00:00.000Z',message:'Configuração atualizada.'};
+    const mirrorRoot={...pristine,id:mirrorId,preserveDrawOnTestReset:true,history:[event]};
+    const mirrorEpoch=checkpoint.prepareDraw(mirrorRoot);
+    Object.assign(mirrorRoot.drawCheckpoint,{expectedGames:pins,preserveBefore:false});
+    await mirrorRef.set(mirrorRoot);
+    await mirrorRef.collection('matches').doc('official').set(pristine.matches[0]);
+    const canonicalHistory=tournamentSplit.dividir(mirrorRoot,['history']).history[0];
+    const mirrorDoc={_k:canonicalHistory._k,item:canonicalHistory.item};
+    const historyRef=mirrorRef.collection('history').doc(canonicalHistory._k);
+    const mirrorService=captureWithLateWrite(()=>historyRef.set(mirrorDoc));
+    const mirrorCapture=await mirrorService.capture(mirrorId,mirrorEpoch);
+    assert(checkpoint.preserved((await mirrorRef.get()).data()));
+    const mirrorEntries=(await manifestRef(mirrorId).collection('snapshots').doc(mirrorEpoch).collection('entries').get()).docs.map(d=>d.data());
+    assert(mirrorEntries.some(entry=>entry.path===`history/${canonicalHistory._k}` &&
+      JSON.stringify(entry.data)===JSON.stringify(mirrorDoc)),'fotografia repetida contém a linha tardia exata');
+    await mirrorRef.collection('matches').doc('official').update({scoreP1:6,winner:'p1'});
+    await service.restore({auth:{uid:UID},data:{tournamentId:mirrorId}});
+    assert.deepEqual((await historyRef.get()).data(),mirrorDoc);
+    assert.equal((await mirrorRef.get()).data().drawCheckpoint.hash,mirrorCapture.hash);
+
+    for (const [kind, mutate] of [
+      ['history-update',ref=>ref.collection('history').doc(canonicalHistory._k).update({item:{...event,message:'Alterado durante a captura.'}})],
+      ['history-delete',ref=>ref.collection('history').doc(canonicalHistory._k).delete()],
+      ['root-prune',ref=>ref.update({history:[]})],
+      ['stale-game',ref=>ref.collection('matches').doc('official').update({scoreP1:6})]
+    ]) {
+      const caseId=id+'_late_'+kind,caseRef=db.collection('tournaments').doc(caseId);
+      fixtures.push({tournamentRef:caseRef,tournamentId:caseId});
+      const caseRoot={...pristine,id:caseId,preserveDrawOnTestReset:true,history:[event]};
+      const caseEpoch=checkpoint.prepareDraw(caseRoot);
+      Object.assign(caseRoot.drawCheckpoint,{expectedGames:pins,preserveBefore:false});
+      await caseRef.set(caseRoot);
+      await caseRef.collection('matches').doc('official').set(pristine.matches[0]);
+      if (kind==='history-update' || kind==='history-delete')
+        await caseRef.collection('history').doc(canonicalHistory._k).set(mirrorDoc);
+      const caseService=captureWithLateWrite(()=>mutate(caseRef));
+      await assert.rejects(caseService.capture(caseId,caseEpoch),error=>error.code==='aborted',kind+' deve recusar');
+      assert.equal((await caseRef.get()).data().drawCheckpoint.state,'capturing',kind+' mantém trava');
     }
     // A concurrent game edit invalidates a retrospective capture, then its
     // bounded abort preserves that fresh game and every other fresh field.
