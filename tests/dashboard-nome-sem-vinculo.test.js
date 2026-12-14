@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const src=fs.readFileSync('js/views/dashboard.js','utf8');
+const start=src.indexOf('function _isMe(label) {'),end=src.indexOf('// Formata o time destacando',start);
+assert(start>0&&end>start);
+const identity=vm.runInNewContext(src.slice(start,end)+'\n({isMe:_isMe,byUid:_isMeByUid})',{uid:'account-1'});
+const typed={participants:[{displayName:'Pessoa Exemplo',p1Name:'Pessoa Exemplo',p1Uid:null}]};
+assert.equal(identity.isMe('Pessoa Exemplo'),false,'nome digitado igual ao perfil não autentica atleta');
+assert.equal(identity.byUid('Pessoa Exemplo',typed),false,'sem UID o atleta não entra em jogos pessoais');
+assert.equal(identity.isMe('account-1'),true,'UID explícito identifica a conta');
+typed.participants[0].p1Uid='account-1';
+assert.equal(identity.byUid('Pessoa Exemplo',typed),true,'vínculo explícito habilita o jogo pessoal');
+console.log('✓ dashboard não atribui jogo por coincidência de nome');

@@ -2052,6 +2052,62 @@ function _assertDrawParticipantsCategorized(t) {
     `${missing.length} inscrito(s) sem categoria: ${names.join(', ')}${missing.length > 5 ? '…' : ''}. Corrija antes de sortear.`);
 }
 
+function _officialDrawProtected(t) {
+  const source=t?.fmt2?.eliminatoria?.openingGroupSource;
+  if (source==='draw' || (!t?.officialGroupsByCategory && !t?.camisOfficialGroups && source!=='formed')) return false;
+  if (!drawWindow || typeof drawWindow._officialOpeningGroups!=='function')
+    throw new HttpsError('internal','Motor dos grupos oficiais indisponível; sorteio não alterado.');
+  const groups=drawWindow._officialOpeningGroups(t);
+  return !!(groups && (Object.keys(groups).length || t?.fmt2?.eliminatoria?.openingGroupSource==='formed')) &&
+    (hasDrawnBracket(t) || Number(t && t._nJogos || 0)>0);
+}
+
+function _assertOfficialOpeningMatches(t) {
+  if (t.phases?.[0]?.classification?.partnerRotation!=='groups') return;
+  if (!drawWindow || typeof drawWindow._officialOpeningGroups!=='function')
+    throw new HttpsError('internal','Motor dos grupos oficiais indisponível; sorteio não alterado.');
+  const groups=drawWindow._officialOpeningGroups(t);
+  if (t.fmt2?.eliminatoria?.openingGroupSource==='formed' && (!groups || !Object.keys(groups).length))
+    throw new HttpsError('failed-precondition','Os grupos oficiais não foram encontrados.');
+  if (!groups || !Object.keys(groups).length) return;
+  const games=(t.matches||[]).filter(m=>m && m.phaseIndex===0 && m.isMonarch && !m.isBye && !m.isSitOut);
+  const key=s=>String(s||'').trim().normalize('NFKC').toLocaleLowerCase('pt-BR');
+  const participants=new Map((t.participants||[]).filter(p=>p&&p.displayName).map(p=>
+    [String(p.category||p.categories?.[0]||'')+'\u0000'+key(p.displayName),p]));
+  let expected=0;
+  for (const [category,rows] of Object.entries(groups)) {
+    if (!Array.isArray(rows) || !rows.length) throw new HttpsError('failed-precondition','Grupos oficiais incompletos.');
+    rows.forEach((players,groupIndex)=>{
+      if (!Array.isArray(players) || players.length!==4 || new Set(players.map(key)).size!==4)
+        throw new HttpsError('failed-precondition','Quarteto oficial inválido.');
+      const quartet=games.filter(m=>m.category===category && Number(m.groupIdx)===groupIndex);
+      if (quartet.length!==3) throw new HttpsError('failed-precondition','Trio de jogos diverge do grupo oficial.');
+      const officialName=t.officialGroupNamesByCategory?.[category]?.[groupIndex] || 'Grupo '+(groupIndex+1);
+      const displayedName=(t.combinedCategories||[]).length>1 ? category+' · '+officialName : officialName;
+      if (quartet.some(m=>m.groupName!==displayedName))
+        throw new HttpsError('failed-precondition','Nome do grupo diverge do sorteio oficial.');
+      const expectedPairs=new Set([[0,1,2,3],[0,2,1,3],[0,3,1,2]].map(pair=>
+        JSON.stringify([pair.slice(0,2).map(i=>key(players[i])).sort(),pair.slice(2).map(i=>key(players[i])).sort()].sort())));
+      quartet.forEach(m=>{
+        const a=Array.isArray(m.team1)?m.team1:[],b=Array.isArray(m.team2)?m.team2:[];
+        if (a.length!==2 || b.length!==2 || !expectedPairs.delete(JSON.stringify([a.map(key).sort(),b.map(key).sort()].sort())))
+          throw new HttpsError('failed-precondition','Confronto diverge da posição oficial.');
+        for (const [names,slots,uids] of [[a,m.team1SlotIds,m.team1Uids],[b,m.team2SlotIds,m.team2Uids]]) {
+          names.forEach((name,index)=>{
+            const participant=participants.get(category+'\u0000'+key(name));
+            if (!participant || (participant.manualParticipantId && slots?.[index]!=='manual:'+participant.manualParticipantId) ||
+                (participant.uid||null)!==(uids?.[index]||null))
+              throw new HttpsError('failed-precondition','Identidade da posição oficial diverge do elenco.');
+          });
+        }
+      });
+      if (expectedPairs.size) throw new HttpsError('failed-precondition','Falta confronto do quarteto oficial.');
+      expected+=3;
+    });
+  }
+  if (games.length!==expected) throw new HttpsError('failed-precondition','Há jogo fora dos grupos oficiais.');
+}
+
 exports.drawRound = onCall(async (request) => {
   const uid = request.auth && request.auth.uid;
   const email = request.auth && request.auth.token && request.auth.token.email;
@@ -2099,6 +2155,8 @@ exports.drawRound = onCall(async (request) => {
   if (autoStructured && (!drawWindow._autoStructuredOpeningEligible ||
       !drawWindow._autoStructuredOpeningEligible(pre.data())))
     throw new HttpsError('failed-precondition', 'Grupos, jogos e cruzamentos ainda não estão estruturados para preparar as partidas.');
+  if (allowRedraw && !sandbox && _officialDrawProtected(pre.data()))
+    throw new HttpsError('failed-precondition','O sorteio oficial já está fixado. Use a substituição de atleta na mesma vaga.');
   if (allowRedraw || !hasDrawnBracket(pre.data())) _assertDrawParticipantsCategorized(pre.data());
   // A fotografia do ensaio privado pertence ao próprio ato de sortear. Ela é
   // concluída e conferida antes da transação que cria qualquer partida.
@@ -2153,6 +2211,8 @@ exports.drawRound = onCall(async (request) => {
     if (sandbox) await _assertSandboxDrawOwner(tx, await tx.get(ref), uid);
     const t = await _leTorneio(tx, ref, tId);
     if (!t) throw new HttpsError('not-found', 'Torneio não encontrado.');
+    if (allowRedraw && !sandbox && _officialDrawProtected(t))
+      throw new HttpsError('failed-precondition','O sorteio oficial já está fixado. Use a substituição de atleta na mesma vaga.');
     if (autoStructured) {
       if (!_isTournamentAdmin(t, uid)) throw new HttpsError('permission-denied', 'Só a organização prepara os jogos.');
       if (hasDrawnBracket(t)) return { ok:true, already:true };
@@ -2233,6 +2293,7 @@ exports.drawRound = onCall(async (request) => {
       throw _drawFail('failed-precondition', 'O sorteio não gerou partidas. Confira inscritos e categorias antes de tentar novamente.',
         { tId, format:t.format, participants:(t.participants || []).length, storageCanonico:t.storageCanonico === true });
     }
+    _assertOfficialOpeningMatches(t);
     // Os quartetos formados já têm origem estável. Sorteamos os confrontos da
     // abertura e criamos a chave eliminatória real no mesmo commit, com vagas
     // pendentes vinculadas aos grupos. A fase 1 ainda não fica operacional.
@@ -2930,6 +2991,8 @@ exports.resetTournamentToEnrollment = onCall({ timeoutSeconds: 540, memory: '512
     if (!_isTournamentAdmin(t, uid)) {
       throw _drawFail('permission-denied', 'Só a organização reseta o torneio.', { tId, uid });
     }
+    if (!sandbox && _officialDrawProtected(t))
+      throw new HttpsError('failed-precondition','A chave oficial publicada não pode ser apagada. Use a substituição da vaga correspondente.');
     if (_drawCheckpoint.protectedDraw(t)) throw new HttpsError('failed-precondition', 'Este sorteio está preservado. Use o reset pós-sorteio.');
     // O modo de teste é uma configuração persistida e protegida no servidor.
     // Qualquer formato pode voltar ao pré-sorteio, inclusive após placares.

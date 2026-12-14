@@ -141,6 +141,7 @@ const context = {
     runTransaction(fn) { return fn({ delete() {}, get: async () => ({ exists: true, data: () => tournament }) }); }
   },
   _leTorneio: async () => tournament,
+  _officialDrawProtected: () => false,
   _isTournamentAdmin: (t, uid) => t.creatorUid === uid,
   _drawFail: (code, message) => Object.assign(new Error(message), { code }),
   _antesDoMotor: t => JSON.parse(JSON.stringify(t)),

@@ -1671,9 +1671,41 @@
     if (explicitFormation && nGroups > _maxGroups) throw new Error('A formação escolhida deixaria algum grupo com menos de duas unidades.');
     if (!explicitFormation && nGroups > _maxGroups) nGroups = _maxGroups;
 
+    // Grupos formados pela organização são o sorteio, não uma sugestão de seeding.
+    // A posição no quarteto define todos os três confrontos Rei/Rainha.
+    var officialRows = phaseCfg && phaseCfg._officialOpeningGroups && phaseCfg._officialOpeningGroups[phaseCfg.category];
+    var officialNames = phaseCfg && phaseCfg._officialGroupNames && phaseCfg._officialGroupNames[phaseCfg.category];
+    var officialPlaced = null;
+    if (phaseCfg && phaseCfg._officialOpeningGroups) {
+      if (!flexible || !Array.isArray(officialRows) || !officialRows.length ||
+          !Array.isArray(officialNames) || officialNames.length !== officialRows.length)
+        throw new Error('Grupos oficiais incompletos para a categoria ' + String(phaseCfg.category || '') + '.');
+      var officialKey = function (value) { return String(value || '').trim().normalize('NFKC').toLocaleLowerCase('pt-BR'); };
+      var byName = new Map();
+      pool.forEach(function (entry) {
+        var key = officialKey(typeof entry === 'string' ? entry : entry && (entry.displayName || entry.name));
+        if (!key || byName.has(key)) throw new Error('Inscrições ausentes ou ambíguas na categoria ' + String(phaseCfg.category || '') + '.');
+        byName.set(key, entry);
+      });
+      var used = new Set();
+      officialPlaced = officialRows.map(function (row) {
+        if (!Array.isArray(row) || row.length !== 4) throw new Error('Quarteto oficial incompleto.');
+        return row.map(function (name) {
+          var key = officialKey(name);
+          if (!key || used.has(key) || !byName.has(key)) throw new Error('Grupos oficiais divergem das inscrições da categoria ' + String(phaseCfg.category || '') + '.');
+          used.add(key);
+          return byName.get(key);
+        });
+      });
+      if (used.size !== byName.size || officialPlaced.length * 4 !== pool.length ||
+          officialNames.some(function (name) { return typeof name !== 'string' || !name.trim(); }))
+        throw new Error('Grupos oficiais divergem das inscrições da categoria ' + String(phaseCfg.category || '') + '.');
+      nGroups = officialPlaced.length;
+    }
+
     var groups = [];
     for (var gi = 0; gi < nGroups; gi++) groups.push({
-      name: rotationCfg && (rotationCfg.rotationTable === 'fixed_eight_ah' || rotationCfg.rotationTemplate === 'moveer-2026')
+      name: officialPlaced ? officialNames[gi] : rotationCfg && (rotationCfg.rotationTable === 'fixed_eight_ah' || rotationCfg.rotationTemplate === 'moveer-2026')
         ? 'Grupo ' + (gi + 1) : 'Grupo ' + String.fromCharCode(65 + gi),
       groupIdx: gi, players: [], matches: []
     });
@@ -1718,14 +1750,15 @@
     }
     // Serpentina: ida 0..n-1, volta n-1..0 — cabeças (pool já ordenado por força) caem
     // em grupos distintos e o equilíbrio fica melhor que blocos contíguos.
-    if (rotationCfg) {
+    if (rotationCfg && !officialPlaced) {
       var random = phaseCfg._rotationRandom || Math.random;
       for (var ri = _placePool.length - 1; ri > 0; ri--) {
         var rj = Math.floor(random() * (ri + 1));
         var rs = _placePool[ri]; _placePool[ri] = _placePool[rj]; _placePool[rj] = rs;
       }
     }
-    _placePool.forEach(function (tm, i) {
+    if (officialPlaced) officialPlaced.forEach(function (row, gi) { groups[gi].players = row.slice(); });
+    else _placePool.forEach(function (tm, i) {
       var round = Math.floor(i / nGroups);
       var pos = i % nGroups;
       var gIdx = (round % 2 === 0) ? pos : (nGroups - 1 - pos);
@@ -2396,8 +2429,24 @@
     } else cfg = projectPhaseCfg(cfg, null, 0);
     var idPrefix = ctx.idPrefix || 'gp';
     pool = (pool || []).slice();
+    if (ctx.t && (ctx.phaseIndex == null || ctx.phaseIndex === 0) &&
+        cfg && cfg.kind === 'classification' && cfg.classification?.partnerRotation === 'groups' &&
+        typeof window._officialOpeningGroups === 'function') {
+      var openingGroups = window._officialOpeningGroups(ctx.t);
+      if (openingGroups && Object.keys(openingGroups).length) {
+        cfg = Object.assign({}, cfg, {
+          _officialOpeningGroups: openingGroups,
+          _officialGroupNames: Object.fromEntries(Object.entries(openingGroups).map(function (entry) {
+            var saved = ctx.t.officialGroupNamesByCategory?.[entry[0]];
+            return [entry[0], entry[1].map(function (_, index) {
+              return Array.isArray(saved) ? saved[index] : 'Grupo ' + (index + 1);
+            })];
+          }))
+        });
+      }
+    }
     var enroll = !!(cfg && cfg.source && cfg.source.type === 'enrollment');
-    if (enroll && !ctx.ordered) {
+    if (enroll && !ctx.ordered && !cfg._officialOpeningGroups) {
       pool = _shufflePool(pool);
       pool = _seedEnrollmentPool(pool, cfg, ctx);
     }

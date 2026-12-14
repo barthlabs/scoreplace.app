@@ -46,6 +46,40 @@ const operations=vm.runInNewContext(server.slice(planStart,planEnd)+'\n({install
 assert.equal(operations.install(drawn),true);
 assert.equal(drawn.matches.filter(m=>m.phaseIndex===1).length,1,
   'a callable materializa também o card real da eliminatória futura');
+const officialDraw=structuredClone(t);
+officialDraw.participants=officialDraw.participants.map((p,i)=>({...p,uid:null,manualParticipantId:'official-slot-'+i}));
+officialDraw.officialGroupsByCategory.A[0].players=['Athlete 2','Athlete 3','Athlete 0','Athlete 1'];
+officialDraw.officialGroupNamesByCategory={A:['Grupo 1','Grupo 2']};
+assert.equal(draw.drawInitial(officialDraw,{idStamp:321}).ok,true);
+const opening=officialDraw.matches.filter(m=>m.phaseIndex===0&&m.groupIdx===0);
+assert.deepEqual(opening.map(m=>m.team1),[['Athlete 2','Athlete 3'],['Athlete 2','Athlete 0'],['Athlete 2','Athlete 1']],
+  'as posições oficiais vencem a ordem das inscrições nos três jogos');
+assert.deepEqual(opening.map(m=>m.team1SlotIds),[
+  ['manual:official-slot-2','manual:official-slot-3'],
+  ['manual:official-slot-2','manual:official-slot-0'],
+  ['manual:official-slot-2','manual:official-slot-1']],
+  'cada nome conserva a identidade manual da posição oficial');
+const officialFunctions=vm.runInNewContext(server.slice(server.indexOf('function _officialDrawProtected('),
+  server.indexOf('exports.drawRound = onCall('))+'\n({protectedDraw:_officialDrawProtected,assertMatches:_assertOfficialOpeningMatches})',{
+  drawWindow:W,hasDrawnBracket:x=>!!x.matches?.length,HttpsError:class extends Error{constructor(code,message){super(message);this.code=code;}}
+});
+assert.doesNotThrow(()=>officialFunctions.assertMatches(officialDraw));
+assert.equal(officialFunctions.protectedDraw(officialDraw),true,'chave publicada fica protegida');
+assert.equal(officialFunctions.protectedDraw({...officialDraw,matches:[],_nJogos:119}),true,
+  'contador de torneio dividido também impede novo sorteio');
+const missingMotor=vm.runInNewContext(server.slice(server.indexOf('function _officialDrawProtected('),
+  server.indexOf('function _assertOfficialOpeningMatches('))+'\n_officialDrawProtected',{drawWindow:null,
+  HttpsError:class extends Error{constructor(code,message){super(message);this.code=code;}}});
+assert.throws(()=>missingMotor(officialDraw),/Motor dos grupos oficiais indisponível/,
+  'motor ausente falha fechado antes de ressorteio');
+assert.equal(missingMotor({matches:[{id:'ordinary'}]}),false,
+  'a ausência do motor de grupos não bloqueia torneio sem grupos oficiais');
+const corrupted=structuredClone(officialDraw);corrupted.matches[0].team1[0]='Another athlete';
+assert.throws(()=>officialFunctions.assertMatches(corrupted),/Confronto diverge/);
+const wrongSlot=structuredClone(officialDraw);wrongSlot.matches[0].team1SlotIds[0]='manual:wrong';
+assert.throws(()=>officialFunctions.assertMatches(wrongSlot),/Identidade da posição/);
+const incomplete=structuredClone(officialDraw);incomplete.officialGroupsByCategory.A[0].players.pop();
+assert.equal(draw.drawInitial(incomplete,{idStamp:322}).ok,false,'quarteto oficial incompleto não produz nova chave');
 const entry=server.slice(server.indexOf('exports.drawRound = onCall('),server.indexOf('// ─── Convite de dupla',server.indexOf('exports.drawRound = onCall(')));
 const fresh=entry.indexOf('const t = await _leTorneio(tx, ref, tId);');
 const existing=entry.indexOf('if (hasDrawnBracket(t)) return { ok:true, already:true };',fresh);

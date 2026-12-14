@@ -1850,22 +1850,12 @@ function renderDashboard(container) {
     var cu = window.AppStore.currentUser;
     if (!cu) return '';
 
-    var email = cu.email ? cu.email.toLowerCase() : '';
-    var dName = (cu.displayName || '').toLowerCase();
     var uid = cu.uid || '';
     var myFullName = cu.displayName || '';
 
     function _isMe(label) {
-      if (!label) return false;
-      var l = label.toLowerCase();
-      if (uid && l === uid) return true;
-      if (email && l === email) return true;
-      // v3.0.x: match EXATO de nome. O substring bidirecional anterior fazia "Ana"
-      // casar "Ana Paula" → partidas de outra pessoa apareciam em "Meus Resultados"
-      // com botões de aprovação pendente. A pertinência a duplas já é coberta por
-      // p1Names.some(_isMe) (nome individual, exato) + _isMeByUid (dupla por uid).
-      if (dName && l === dName) return true;
-      return false;
+      // Um nome (ou email digitado) não vincula a inscrição à conta.
+      return !!(uid && label && String(label) === uid);
     }
     // Verifica se um nome individual é membro de uma dupla do usuário corrente,
     // usando p1Uid/p2Uid do participante — garante individualidade de duplas.
@@ -2165,12 +2155,12 @@ function renderDashboard(container) {
         if (m.isMonarch && Array.isArray(m.team2)) p2Names = m.team2.slice();
         // ⛔ UID PRIMEIRO. Em torneio dividido a dashboard pode ter só o espelho de
         // `results/`: ali `playerUids` geral prova que a pessoa joga, mas os UIDs de
-        // cada lado dizem qual adversário mostrar. Nome é apenas fallback legado.
+        // cada lado dizem qual adversário mostrar. Nome digitado não prova vínculo.
         // [[regressao_proximo_jogo_espelho_resolve_lado_por_uid]]
         var _p1UidsAgenda = Array.isArray(m.team1Uids) && m.team1Uids.length ? m.team1Uids : (m.p1Uid ? [m.p1Uid] : []);
         var _p2UidsAgenda = Array.isArray(m.team2Uids) && m.team2Uids.length ? m.team2Uids : (m.p2Uid ? [m.p2Uid] : []);
-        var inP1 = (uid && _p1UidsAgenda.indexOf(uid) !== -1) || p1Names.some(_isMe) || _isMe(m.p1) || p1Names.some(function(n) { return _isMeByUid(n, t); });
-        var inP2 = (uid && _p2UidsAgenda.indexOf(uid) !== -1) || p2Names.some(_isMe) || _isMe(m.p2) || p2Names.some(function(n) { return _isMeByUid(n, t); });
+        var inP1 = !!(uid && _p1UidsAgenda.indexOf(uid) !== -1) || p1Names.some(function(n) { return _isMeByUid(n, t); });
+        var inP2 = !!(uid && _p2UidsAgenda.indexOf(uid) !== -1) || p2Names.some(function(n) { return _isMeByUid(n, t); });
         // Fase/rodada para exibir no card (igual ao "Próximas Partidas" antigo).
         // ⚠️ Calculado ANTES do desvio de "não sou deste jogo": desde a seção
         // "Novidades no seu torneio" os DOIS ramos precisam deste rótulo.
@@ -2641,7 +2631,7 @@ function renderDashboard(container) {
       var _geoMini = (typeof window._cardNomeGeo === 'function') ? window._cardNomeGeo(2) : null;
       // Um jogador (linha): avatar + nome
       function _playerRow(name, uid) {
-        var isMe = _isMe(name);
+        var isMe = !!(uid && uid === window.AppStore.currentUser?.uid);
         // ⭐ PONTO ÚNICO. O nome já hidratava por uid (span interno, logo abaixo) — o ÍCONE
         // não, e era ele que nascia mudo quando o perfil ainda não tinha chegado.
         var _av = _geoMini ? _geoMini.avatar : '28px';
