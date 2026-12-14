@@ -137,10 +137,10 @@ sixGroups[0].matches[0].resultAt='2026-10-22T21:09:00Z';
 sixGroups[0].matches[0].winner='p1';
 const betweenBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:10:00Z'),{moveerOnAir:true});
 assert.equal(betweenBoard.moveerRows.length,6,'a classificação não desaparece entre jogos da trinca');
-assert.equal(betweenBoard.moveerRows[0].completedRound,1,'o progresso segue os jogos canônicos concluídos');
+assert.equal(betweenBoard.moveerRows.find(row=>row.category==='Categoria 1').completedRound,1,'o progresso segue os jogos canônicos concluídos');
 sixGroups[0].matches[1].court='Quadra 2';
 const changedCourtBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:10:00Z'),{moveerOnAir:true});
-assert.equal(changedCourtBoard.moveerRows.length,5,'o grupo não fica preso à quadra antiga quando o próximo jogo muda de quadra');
+assert.equal(changedCourtBoard.moveerRows.length,6,'remanejar a próxima quadra não remove o grupo do dia');
 sixGroups[0].matches[1].court='Quadra 1';
 sixGroups[0].matches.forEach(game=>{game.resultAt='2026-10-22T21:09:00Z';game.winner='p1';});
 const nextGroup={key:'six-next',name:'Grupo 2',roster:{players:['Pessoa 1','Pessoa 2','Pessoa 3','Pessoa 4']},
@@ -151,8 +151,25 @@ const nextGroup={key:'six-next',name:'Grupo 2',roster:{players:['Pessoa 1','Pess
 sixGroups.push(nextGroup);
 sixTournament.matches.push(...nextGroup.matches);
 const nextWaveBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:10:00Z'),{moveerOnAir:true});
-assert.equal(nextWaveBoard.moveerRows.length,6,'grupo seguinte ocupa a tabela da quadra após a trinca terminar');
-assert.equal(nextWaveBoard.moveerRows[0].label,'Grupo 2','a tabela nova usa o nome oficial do grupo');
+assert.equal(nextWaveBoard.moveerRows.length,7,'grupo encerrado permanece ao lado do grupo seguinte do mesmo dia');
+assert(nextWaveBoard.moveerRows.some(row=>row.label==='Grupo 2'),'a tabela nova usa o nome oficial do grupo');
+const extraGroups=Array.from({length:7},(_,index)=>({
+  key:'extra-'+index,name:'Grupo '+(index+3),roster:{players:['Pessoa A','Pessoa B','Pessoa C','Pessoa D']},
+  matches:Array.from({length:3},(_,game)=>({id:'extra-'+index+'-'+game,_gameNum:40+index*3+game,
+    category:'Categoria 1',phaseIndex:0,round:1,monarchGroup:index+2,isMonarch:true,
+    groupName:'Grupo '+(index+3),court:'Quadra 1',scheduledAt:index===6?'2026-10-23T21:00:00Z':'2026-10-22T22:00:00Z',
+    team1:['Pessoa A','Pessoa B'],team2:['Pessoa C','Pessoa D']}))}));
+sixGroups.push(...extraGroups);
+sixTournament.matches.push(...extraGroups.flatMap(group=>group.matches));
+const crowdedBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:10:00Z'),{moveerOnAir:true});
+assert.equal(crowdedBoard.moveerRows.length,13,'todos os 13 quartetos do dia permanecem na fonte da TV');
+assert(!crowdedBoard.moveerRows.some(row=>row.label==='Grupo 9'),'grupo de outro dia não entra');
+const crowdedHtml=window._tvLiveBodyHtml(crowdedBoard);
+assert.equal((crowdedHtml.match(/class="tv-fast8-standing"/g)||[]).length,12,'a tela mostra doze tabelas por vez');
+assert.match(crowdedHtml,/--tv-standing-rows:6/,'doze grupos ocupam seis fileiras compactas');
+assert.match(crowdedHtml,/tv-quartet-variant/,'a densidade é exclusiva do Rei/Rainha');
+if(process.env.SP_TV_CAPTURE_QUARTET) fs.writeFileSync(process.env.SP_TV_CAPTURE_QUARTET,
+  window._tvLivePreviewDocument(crowdedBoard));
 window._phaseClassifiedCount=priorQuartetCutoff;
 window._bracketOperationsGroup=priorQuartetGroup;
 window._computeMonarchStandings=priorQuartetStandings;

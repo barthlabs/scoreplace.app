@@ -291,6 +291,7 @@
   }
   function fitPreview(doc, section) {
     if (!doc || !doc.defaultView) return;
+    if (typeof window._tvFitStandingNames === 'function') window._tvFitStandingNames(doc);
     var root = section || doc;
     root.querySelectorAll('.tv-team-tag,.tv-result-team,.tv-score').forEach(function (el) {
       el.style.fontSize = '';

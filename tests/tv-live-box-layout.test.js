@@ -15,11 +15,12 @@ const { chromium } = require('@playwright/test');
   const super8Advanced=path.join(os.tmpdir(),`scoreplace-tv-super8-advanced-${process.pid}.html`);
   const super8Capture = path.join(os.tmpdir(), `scoreplace-tv-super8-${process.pid}.html`);
   const moveerCapture = path.join(os.tmpdir(), `scoreplace-tv-moveer-${process.pid}.html`);
+  const quartetCapture = path.join(os.tmpdir(), `scoreplace-tv-quartet-${process.pid}.html`);
   try {
     execFileSync(process.execPath, [path.join(__dirname, 'tv-live-snapshot.test.js')], {
       env: { ...process.env, SP_TV_CAPTURE: capture, SP_TV_CAPTURE_FAST8:fast8Capture, SP_TV_CAPTURE_CUSTOM: customCapture,
         SP_TV_CAPTURE_CAMIS: camisCapture, SP_TV_CAPTURE_SUPER8: super8Capture, SP_TV_CAPTURE_SUPER8_IDLE:super8Idle, SP_TV_CAPTURE_SUPER8_SINGLE:super8Single, SP_TV_CAPTURE_SUPER8_ADVANCED:super8Advanced,
-        SP_TV_CAPTURE_MOVEER:moveerCapture }, stdio: 'pipe'
+        SP_TV_CAPTURE_MOVEER:moveerCapture, SP_TV_CAPTURE_QUARTET:quartetCapture }, stdio: 'pipe'
     });
     const html = fs.readFileSync(capture, 'utf8').replace(/<script src="[^"]*match-timing[^>]*><\/script>/, '');
     const browser = await chromium.launch();
@@ -198,6 +199,26 @@ const { chromium } = require('@playwright/test');
       });
       assert.equal(pinnedAfterScroll,moveerBoxes.pinnedTop,'rolagem dos demais jogos não desloca o primeiro');
       await moveerPage.close();
+      const quartetPage=await browser.newPage({viewport:{width:1920,height:1080}});
+      await quartetPage.setContent(fs.readFileSync(quartetCapture,'utf8'),{waitUntil:'domcontentloaded'});
+      const quartetGeometry=await quartetPage.evaluate(()=>{
+        const cards=[...document.querySelectorAll('.tv-quartet-variant .tv-fast8-standing')];
+        const first=cards[0],table=first.querySelector('table'),row=first.querySelector('tbody tr');
+        return {count:cards.length,cardHeight:first.getBoundingClientRect().height,
+          tableHeight:table.getBoundingClientRect().height,rowHeight:row.getBoundingClientRect().height,
+          overflow:cards.filter(card=>card.scrollHeight>card.clientHeight+2).length,
+          qualifying:getComputedStyle(first.querySelector('.tv-fast8-qualifying')).color,
+          nameWrap:[...document.querySelectorAll('.tv-quartet-variant .tv-standing-name')]
+            .filter(name=>name.getClientRects().length>1).length};
+      });
+      assert.equal(quartetGeometry.count,12,'doze classificações do mesmo dia cabem no painel central');
+      assert.equal(quartetGeometry.overflow,0,'nenhuma classificação excede seu card');
+      assert(quartetGeometry.tableHeight<quartetGeometry.cardHeight*.85 && quartetGeometry.rowHeight<28,
+        'a tabela não estica quatro atletas pela altura toda do card');
+      assert.equal(quartetGeometry.qualifying,'rgb(74, 222, 128)','a faixa de avanço é verde');
+      assert.equal(quartetGeometry.nameWrap,0,'nomes ficam em uma linha');
+      if(process.env.SP_TV_QUARTET_SCREENSHOT) await quartetPage.screenshot({path:process.env.SP_TV_QUARTET_SCREENSHOT});
+      await quartetPage.close();
       const camisPage = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
       const camisLogo = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><ellipse cx="200" cy="200" rx="127" ry="196" fill="white"/></svg>');
       await camisPage.setContent(fs.readFileSync(camisCapture, 'utf8').replace(/<script src="[^"]*match-timing[^>]*><\/script>/, '')
