@@ -17,13 +17,14 @@ const { chromium } = require('@playwright/test');
   const moveerCapture = path.join(os.tmpdir(), `scoreplace-tv-moveer-${process.pid}.html`);
   const moveerOverflowCapture = path.join(os.tmpdir(), `scoreplace-tv-moveer-overflow-${process.pid}.html`);
   const quartetCapture = path.join(os.tmpdir(), `scoreplace-tv-quartet-${process.pid}.html`);
+  const seriesCapture = path.join(os.tmpdir(), `scoreplace-tv-series-${process.pid}.html`);
   const quartetVariants = [4,8,13,16].map(count=>({count,path:path.join(os.tmpdir(),`scoreplace-tv-quartet-${count}-${process.pid}.html`)}));
   try {
     execFileSync(process.execPath, [path.join(__dirname, 'tv-live-snapshot.test.js')], {
       env: { ...process.env, SP_TV_CAPTURE: capture, SP_TV_CAPTURE_FAST8:fast8Capture, SP_TV_CAPTURE_CUSTOM: customCapture,
         SP_TV_CAPTURE_CAMIS: camisCapture, SP_TV_CAPTURE_SUPER8: super8Capture, SP_TV_CAPTURE_SUPER8_IDLE:super8Idle, SP_TV_CAPTURE_SUPER8_SINGLE:super8Single, SP_TV_CAPTURE_SUPER8_ADVANCED:super8Advanced,
         SP_TV_CAPTURE_MOVEER:moveerCapture, SP_TV_CAPTURE_MOVEER_OVERFLOW:moveerOverflowCapture,
-        SP_TV_CAPTURE_QUARTET:quartetCapture,
+        SP_TV_CAPTURE_QUARTET:quartetCapture, SP_TV_CAPTURE_SERIES:seriesCapture,
         SP_TV_CAPTURE_QUARTET_4:quartetVariants[0].path,
         SP_TV_CAPTURE_QUARTET_8:quartetVariants[1].path,
         SP_TV_CAPTURE_QUARTET_13:quartetVariants[2].path,
@@ -221,7 +222,36 @@ const { chromium } = require('@playwright/test');
         'grupo excedente ativa rolagem em vez de desaparecer sob o corte');
       assert(moveerOverflow.lastBottom<=moveerOverflow.panelBottom+2,
         'o último grupo do Mover fica legível ao rolar a classificação');
+      const moveerSticky=await moveerOverflowPage.evaluate(()=>{
+        const panel=document.querySelector('.tv-custom-rankings .tv-rankings');
+        const title=panel.querySelector(':scope > h2');
+        const start=title.getBoundingClientRect().top;
+        panel.scrollTop=panel.scrollHeight/2;
+        return {start,end:title.getBoundingClientRect().top,
+          clones:panel.querySelectorAll(':scope > h2[data-tv-loop-repeat]').length,
+          grid:panel.querySelector('.tv-moveer-standings-grid:not([data-tv-loop-repeat])').getBoundingClientRect().top};
+      });
+      assert(Math.abs(moveerSticky.end-moveerSticky.start)<2,'título da classificação Mover permanece fixo');
+      assert.equal(moveerSticky.clones,0,'título não entra no ciclo de grupos do Mover');
       await moveerOverflowPage.close();
+      const seriesPage=await browser.newPage({viewport:{width:1920,height:1080}});
+      await seriesPage.setContent(fs.readFileSync(seriesCapture,'utf8'),{waitUntil:'domcontentloaded'});
+      const seriesGeometry=await seriesPage.evaluate(()=>{
+        const game=document.querySelector('.tv-quartet-variant .tv-court-series .tv-series-game');
+        const label=game.querySelector(':scope > b');
+        const names=[...game.querySelectorAll('.tv-series-player-name')];
+        const scores=[...game.querySelectorAll('.tv-series-side strong')];
+        const inside=el=>{const a=el.getBoundingClientRect(),b=game.getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1};
+        return {numberFont:parseFloat(getComputedStyle(label).fontSize),nameFont:parseFloat(getComputedStyle(names[0]).fontSize),
+          names:names.length,allInside:[...names,...scores].every(inside),
+          nameRows:[...game.querySelectorAll('.tv-series-players > span')].length};
+      });
+      assert(seriesGeometry.nameFont>seriesGeometry.numberFont+2,
+        `nomes da quadra maiores que o número do jogo: ${JSON.stringify(seriesGeometry)}`);
+      assert.equal(seriesGeometry.names,4,'os quatro atletas continuam visíveis na série');
+      assert.equal(seriesGeometry.nameRows,4,'o ajuste mantém a estrutura usada para medir nomes');
+      assert(seriesGeometry.allInside,'nomes e placares cabem no box da quadra');
+      await seriesPage.close();
       const quartetPage=await browser.newPage({viewport:{width:1920,height:1080}});
       const quartetRenderStarted=performance.now();
       await quartetPage.setContent(fs.readFileSync(quartetCapture,'utf8'),{waitUntil:'domcontentloaded'});
@@ -252,6 +282,33 @@ const { chromium } = require('@playwright/test');
         'a tabela não estica quatro atletas pela altura toda do card');
       assert.equal(quartetGeometry.qualifying,'rgb(74, 222, 128)','a faixa de avanço é verde');
       assert.equal(quartetGeometry.nameWrap,0,'nomes ficam em uma linha');
+      const quartetSticky=await quartetPage.evaluate(()=>{
+        window.dispatchEvent(new Event('resize'));
+        const panel=document.querySelector('.tv-quartet-variant .tv-custom-rankings>.tv-rankings');
+        const title=panel.querySelector(':scope > h2');
+        const start=title.getBoundingClientRect().top;
+        panel.scrollTop=panel.scrollHeight/2;
+        return {start,end:title.getBoundingClientRect().top,
+          clonedTitles:panel.querySelectorAll(':scope > h2[data-tv-loop-repeat]').length,
+          scrollable:panel.scrollHeight>panel.clientHeight+2};
+      });
+      assert(quartetSticky.scrollable && Math.abs(quartetSticky.end-quartetSticky.start)<2,
+        'título da classificação fica fixo durante a rolagem dos 13 grupos');
+      assert.equal(quartetSticky.clonedTitles,0,'o título não é duplicado no ciclo');
+      const zeroCycle=await quartetPage.evaluate(()=>{
+        const panel=document.createElement('div');
+        panel.setAttribute('data-tv-autoscroll','synthetic-cycle');
+        panel.style.cssText='position:absolute;top:-1000px;width:20px;height:3px;display:flex;overflow:auto';
+        const item=document.createElement('span');item.style.cssText='display:block;flex:none;width:10px;height:10px';
+        panel.appendChild(item);document.body.appendChild(panel);
+        const overflowing=panel.scrollHeight>panel.clientHeight+2;
+        window.dispatchEvent(new Event('resize'));
+        const clones=panel.querySelectorAll(':scope > [data-tv-loop-repeat]').length;
+        panel.remove();
+        return {overflowing,clones};
+      });
+      assert(zeroCycle.overflowing,'fixture de ciclo curto entra no ramo de overflow');
+      assert.equal(zeroCycle.clones,0,'ciclo curto limpa as cópias criadas nesta tentativa');
       assert(quartetGeometry.titleLeft<=quartetGeometry.headerLeft+2 &&
         quartetGeometry.clockRight>=1918 && quartetGeometry.headerRight>=1918,
         'título e relógio ocupam as bordas esquerda e direita do cabeçalho');
@@ -438,5 +495,5 @@ const { chromium } = require('@playwright/test');
       }
     } finally { await browser.close(); }
     console.log('✓ TV: etiquetas, placares e próximo jogo contidos nos boxes');
-  } finally { try { fs.unlinkSync(fast8Capture); } catch (_) {} try { fs.unlinkSync(capture); } catch (_) {} try { fs.unlinkSync(customCapture); } catch (_) {} try { fs.unlinkSync(camisCapture); } catch (_) {} try { fs.unlinkSync(super8Capture); } catch (_) {} try { fs.unlinkSync(super8Single); } catch (_) {} try { fs.unlinkSync(super8Idle); } catch (_) {} try { fs.unlinkSync(super8Advanced); } catch (_) {} try { fs.unlinkSync(moveerCapture); } catch (_) {} try { fs.unlinkSync(moveerOverflowCapture); } catch (_) {} quartetVariants.forEach(variant=>{try { fs.unlinkSync(variant.path); } catch (_) {}}); }
+  } finally { try { fs.unlinkSync(fast8Capture); } catch (_) {} try { fs.unlinkSync(capture); } catch (_) {} try { fs.unlinkSync(customCapture); } catch (_) {} try { fs.unlinkSync(camisCapture); } catch (_) {} try { fs.unlinkSync(super8Capture); } catch (_) {} try { fs.unlinkSync(super8Single); } catch (_) {} try { fs.unlinkSync(super8Idle); } catch (_) {} try { fs.unlinkSync(super8Advanced); } catch (_) {} try { fs.unlinkSync(moveerCapture); } catch (_) {} try { fs.unlinkSync(moveerOverflowCapture); } catch (_) {} try { fs.unlinkSync(seriesCapture); } catch (_) {} quartetVariants.forEach(variant=>{try { fs.unlinkSync(variant.path); } catch (_) {}}); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

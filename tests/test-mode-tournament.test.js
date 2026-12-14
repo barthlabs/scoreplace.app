@@ -17,12 +17,48 @@ assert.deepEqual(patch(toggle(true, true), toggle(true, true)), {});
 assert.deepEqual(patch(toggle(false, true), toggle(false, true)), { testModeEnabled:true, preserveDrawOnTestReset:true });
 assert.deepEqual(patch(toggle(true, false), toggle(true, true)), { testModeEnabled:false });
 assert.deepEqual(patch(toggle(true, false), toggle(true, false)),
-  { testModeEnabled:false, preserveDrawOnTestReset:false });
+  { testModeEnabled:false });
 assert.deepEqual(patch(toggle(true, true), toggle(true, false)), { preserveDrawOnTestReset:false });
 assert.deepEqual(patch(toggle(false, true), toggle(false, true), false), {});
 assert.deepEqual(patch(toggle(false, true), toggle(false, true), true, ''), {});
 assert.deepEqual(patch(toggle(false, true), toggle(false, true), true, 'other'), {});
 assert(form.includes('...editedTestSettings(editId),'));
+const preserveSaveStart = form.indexOf('        var testSettingsPatch = editId ? editedTestSettings(editId) : {};');
+const preserveSaveEnd = form.indexOf('        // O Salvar do topo também serve a edição da TV.', preserveSaveStart);
+assert(preserveSaveStart > 0 && preserveSaveEnd > preserveSaveStart,
+  'o comando de preservar sorteio antecede a recompilação da ficha');
+const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+const savePreserve = new AsyncFunction('editId', 'editedTestSettings', 'document', 'window',
+  'showAlertDialog', 'showNotification', form.slice(preserveSaveStart, preserveSaveEnd));
+async function verifyPreserveSave() {
+  const original = { id:'tour1', testModeEnabled:true, preserveDrawOnTestReset:false,
+    _nJogos:3, logoUrl:'https://example.test/logo.png', coverUrl:'https://example.test/cover.png' };
+  const control = { checked:true, dataset:{ initialChecked:'false' } };
+  const testControl = { checked:true };
+  const sent = [], notices = [];
+  const win = { AppStore:{ tournaments:[original], async addTournament(data) {
+    sent.push(structuredClone(data));
+    assert.deepEqual(data, { id:'tour1', preserveDrawOnTestReset:true },
+      'o comando não reenvia a grade, atletas ou imagens');
+    original.preserveDrawOnTestReset = true;
+  } } };
+  const doc = { getElementById:id => id === 'tourn-preserve-draw' ? control : testControl };
+  const run = () => savePreserve('tour1', () => control.dataset.initialChecked === String(control.checked)
+    ? {} : { preserveDrawOnTestReset:control.checked }, doc, win,
+    (...args) => notices.push(['warning',...args]), (...args) => notices.push(['success',...args]));
+  await run();
+  assert.equal(control.dataset.initialChecked, 'true', 'o estado inicial vem da resposta canônica');
+  await run();
+  assert.equal(sent.length, 1, 'segunda gravação não repete o comando');
+  assert.equal(notices[0][0], 'success');
+  original.preserveDrawOnTestReset = false;
+  control.dataset.initialChecked = 'false';
+  win.AppStore.addTournament = async () => { throw new Error('recusa do servidor'); };
+  await assert.rejects(run(), /recusa do servidor/);
+  assert.equal(control.dataset.initialChecked, 'false', 'erro não confirma um estado não salvo');
+  assert.equal(notices.length, 1, 'erro não apresenta sucesso');
+}
+verifyPreserveSave().catch(error => { console.error(error); process.exitCode = 1; });
 const visibilityButtons = ['public', 'members', 'organizers'].map(value => ({
   value, disabled:false, getAttribute:() => value
 }));

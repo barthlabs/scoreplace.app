@@ -6346,6 +6346,9 @@ function setupCreateTournamentModal() {
     var preserve = document.getElementById('tourn-preserve-draw');
     if (preserve && preserve.dataset.tournamentId === String(editId) &&
         preserve.dataset.initialChecked !== String(preserve.checked)) patch.preserveDrawOnTestReset = preserve.checked;
+    // Ao sair do teste, o servidor desliga a preservação no mesmo comando.
+    // Não reenviar a opção como uma segunda intenção independente.
+    if (patch.testModeEnabled === false) delete patch.preserveDrawOnTestReset;
     return patch;
   }
 
@@ -7527,6 +7530,32 @@ window._saveTournamentClickHandler = async function(event) {
       var createdId = null;
       try {
         const editId = document.getElementById('edit-tournament-id').value;
+        var testSettingsPatch = editId ? editedTestSettings(editId) : {};
+        var preserveControl = document.getElementById('tourn-preserve-draw');
+        var testControl = document.getElementById('tourn-test-mode');
+        if (testSettingsPatch.preserveDrawOnTestReset === true && testControl && !testControl.checked) {
+          showAlertDialog('Preservar sorteio', 'Ative o modo de teste antes de preservar o sorteio.', null, { type:'warning' });
+          return;
+        }
+        var testTournament = editId && window.AppStore.tournaments.find(function (item) { return String(item.id) === String(editId); });
+        var publishedTestGames = testTournament && (Number(testTournament._nJogos || 0) > 0 ||
+          Number(testTournament._nPartes && testTournament._nPartes.matches || 0) > 0 ||
+          (Array.isArray(testTournament.matches) && testTournament.matches.length > 0) ||
+          (Array.isArray(testTournament.rounds) && testTournament.rounds.length > 0) ||
+          (Array.isArray(testTournament.groups) && testTournament.groups.length > 0));
+        // Esta opção é um comando pós-sorteio. A ficha recompila fmt2/fases com
+        // defaults históricos; reenviá-los bloquearia a grade oficial sem necessidade.
+        if (publishedTestGames && testTournament.testModeEnabled === true &&
+            Object.prototype.hasOwnProperty.call(testSettingsPatch, 'preserveDrawOnTestReset') &&
+            !Object.prototype.hasOwnProperty.call(testSettingsPatch, 'testModeEnabled')) {
+          await window.AppStore.addTournament({ id:editId, preserveDrawOnTestReset:testSettingsPatch.preserveDrawOnTestReset });
+          var savedTestTournament = window.AppStore.tournaments.find(function (item) { return String(item.id) === String(editId); });
+          if (!savedTestTournament || savedTestTournament.preserveDrawOnTestReset !== testSettingsPatch.preserveDrawOnTestReset)
+            throw new Error('O servidor não confirmou a preservação do sorteio. Reabra a ficha antes de tentar novamente.');
+          if (preserveControl) preserveControl.dataset.initialChecked = String(savedTestTournament.preserveDrawOnTestReset === true);
+          showNotification('Preservação do sorteio salva', 'A opção de teste foi gravada. Outras alterações da ficha não foram salvas.', 'success');
+          return;
+        }
         // O Salvar do topo também serve a edição da TV. Gravar a ficha inteira
         // reenviava a grade publicada e recusava um layout visual válido.
         var brandingPatch = editId && typeof window._readTournamentBrandingPatch === 'function'

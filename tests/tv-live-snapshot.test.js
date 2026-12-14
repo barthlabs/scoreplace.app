@@ -315,6 +315,16 @@ assert.match(crowdedHtml,/--tv-standing-rows:7/,'treze grupos permanecem em sete
 assert.match(crowdedHtml,/tv-quartet-variant/,'a densidade é exclusiva do Rei/Rainha');
 if(process.env.SP_TV_CAPTURE_QUARTET) fs.writeFileSync(process.env.SP_TV_CAPTURE_QUARTET,
   window._tvLivePreviewDocument(crowdedBoard));
+if (process.env.SP_TV_CAPTURE_SERIES) {
+  const series = [1,2,3].map(number => ({ number, status:number===1?'active':'pending',
+    a:'Alessandra Feltrini Massa / Camila Rodrigues',
+    b:'Fernanda Albuquerque / Mariana Carradore', scoreA:'0', scoreB:'0' }));
+  fs.writeFileSync(process.env.SP_TV_CAPTURE_SERIES, window._tvLivePreviewDocument({
+    ...crowdedBoard, courts:[{ name:'Quadra 1', number:1, a:series[0].a, b:series[0].b,
+      category:'Fem B+ A', phase:'Classificatória', series,
+      timerStart:Date.parse('2026-10-22T21:45:00Z') },...crowdedBoard.courts.slice(1)]
+  }));
+}
 for (const [count, variable] of [[4,'SP_TV_CAPTURE_QUARTET_4'],[8,'SP_TV_CAPTURE_QUARTET_8']]) {
   if (process.env[variable]) fs.writeFileSync(process.env[variable],
     window._tvLivePreviewDocument({...crowdedBoard,moveerRows:crowdedBoard.moveerRows.filter(row=>row.visible).slice(0,count)}));
