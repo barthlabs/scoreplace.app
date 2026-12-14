@@ -1,3 +1,4 @@
+// 2.7.195 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // Próximo corte web — A TV de classificatórias por grupos separa os dias e mostra pendentes perto do horário, mantendo a classificação por uma hora após o resultado. O Rei/Rainha reúne os grupos em blocos por categoria e amplia a coluna de variação; Mover/Super 8 usam a mesma política de horário.
 // 2.7.194 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // Próximo corte web — Na grade de horários por categoria, trechos consecutivos da mesma fase e quadra formam um bloco visual contínuo. A duração, o horário e a área de arrasto de cada trecho permanecem preservados.
