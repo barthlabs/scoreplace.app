@@ -128,6 +128,13 @@ assert.equal((sixHtml.match(/class="tv-fast8-standing"/g)||[]).length,6,'o HTML 
 assert.doesNotMatch(sixHtml,/tv-moveer-standing-brand|data-tv-brand="standing"|tv-moveer-idle-court[\s\S]*?tv-moveer-brand/,
   'quartetos não exibem patrocinadores');
 sixGroups.forEach(group=>delete group.matches[0].courtCalledAt);
+const morningBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T12:00:00Z'));
+assert(morningBoard.moveerRows.every(row=>!row.visible),'grupos da tarde ficam fora da TV às 9h sem partidas iniciadas');
+assert.equal((window._tvLiveBodyHtml(morningBoard).match(/class="tv-fast8-standing"/g)||[]).length,0);
+const beforeWindow=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T20:29:59Z'));
+assert(beforeWindow.moveerRows.every(row=>!row.visible),'30 minutos e um segundo antes ainda não é a próxima leva');
+const windowStart=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T20:30:00Z'));
+assert(windowStart.moveerRows.every(row=>row.visible),'30 minutos antes os grupos previstos entram juntos');
 const beforeCallBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T20:59:00Z'));
 assert.equal(beforeCallBoard.groupVariant,true,'sem layout salvo a TV escolhe o mesmo painel de grupos do editor');
 assert.equal(beforeCallBoard.moveerRows.length,6,'as seis classificações aparecem antes da primeira chamada');
@@ -153,6 +160,8 @@ sixTournament.matches.push(...nextGroup.matches);
 const nextWaveBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:10:00Z'),{moveerOnAir:true});
 assert.equal(nextWaveBoard.moveerRows.length,7,'grupo encerrado permanece ao lado do grupo seguinte do mesmo dia');
 assert(nextWaveBoard.moveerRows.some(row=>row.label==='Grupo 2'),'a tabela nova usa o nome oficial do grupo');
+assert.doesNotMatch(window._tvLiveBodyHtml(nextWaveBoard),/Grupo 2<\/h3>/,
+  'grupo das 22h não ocupa a classificação às 21h10');
 const extraGroups=Array.from({length:7},(_,index)=>({
   key:'extra-'+index,name:'Grupo '+(index+3),roster:{players:['Pessoa A','Pessoa B','Pessoa C','Pessoa D']},
   matches:Array.from({length:3},(_,game)=>({id:'extra-'+index+'-'+game,_gameNum:40+index*3+game,
@@ -161,15 +170,63 @@ const extraGroups=Array.from({length:7},(_,index)=>({
     team1:['Pessoa A','Pessoa B'],team2:['Pessoa C','Pessoa D']}))}));
 sixGroups.push(...extraGroups);
 sixTournament.matches.push(...extraGroups.flatMap(group=>group.matches));
-const crowdedBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:10:00Z'),{moveerOnAir:true});
+const crowdedBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:45:00Z'),{moveerOnAir:true});
 assert.equal(crowdedBoard.moveerRows.length,13,'todos os 13 quartetos do dia permanecem na fonte da TV');
 assert(!crowdedBoard.moveerRows.some(row=>row.label==='Grupo 9'),'grupo de outro dia não entra');
 const crowdedHtml=window._tvLiveBodyHtml(crowdedBoard);
 assert.equal((crowdedHtml.match(/class="tv-fast8-standing"/g)||[]).length,12,'a tela mostra doze tabelas por vez');
+assert.equal((crowdedHtml.match(/class="tv-standing-category-title"/g)||[]).length,6,
+  'categoria aparece uma vez no box que contém seus grupos');
+assert.equal(crowdedBoard.moveerRows.filter(row=>row.visible).length,13,
+  'fonte mantém os treze grupos visíveis, com rodízio só dos pendentes');
+const afterHour=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T22:10:01Z'));
+assert.equal(afterHour.moveerRows.find(row=>row.category==='Categoria 1'&&row.label==='Grupo 1').visible,false,
+  'classificação encerrada sai após uma hora do último resultado');
+const onHour=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T22:09:00Z'));
+assert.equal(onHour.moveerRows.find(row=>row.category==='Categoria 1'&&row.label==='Grupo 1').visible,true,
+  'classificação encerrada permanece até o limite inclusivo de uma hora');
+const simulatedDay=window._tvLiveBuildSnapshot({...sixTournament,testModeEnabled:true,
+  scheduleWindow:{days:[{day:'2026-10-22',startTime:'09:00',endTime:'22:00'}]}},
+  Date.parse('2026-12-14T21:45:00Z'));
+assert.equal(simulatedDay.operationalDay,'2026-10-22','modo teste usa o primeiro dia configurado');
+assert.equal(simulatedDay.moveerRows.find(row=>row.label==='Grupo 2').visible,true,
+  'modo teste projeta a hora local atual no primeiro dia do torneio');
+assert.equal(simulatedDay.moveerRows.find(row=>row.category==='Categoria 1'&&row.label==='Grupo 1').visible,false,
+  'retenção de resultado no modo teste usa o instante real, já expirado');
+const nextDay=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-23T21:00:00Z'));
+assert(nextDay.moveerRows.every(row=>row.days.includes('2026-10-23')||!row.visible),
+  'o segundo dia não mostra classificações do primeiro');
+delete sixGroups[0].matches[1].resultAt;
+const undatedFinish=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T23:00:00Z'));
+assert.equal(undatedFinish.moveerRows.find(row=>row.category==='Categoria 1'&&row.label==='Grupo 1').visible,true,
+  'resultado concluído sem timestamp não faz a classificação sumir no mesmo dia');
+sixGroups[0].matches[1].resultAt='2026-10-22T21:09:00Z';
+nextGroup.matches.forEach(game=>{delete game.scheduledAt;game.requiredDay='2026-10-22';});
+const unscheduled=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:45:00Z'));
+assert.equal(unscheduled.moveerRows.find(row=>row.label==='Grupo 2').visible,false,
+  'grupo com dia mas sem horário não entra como pendente');
+nextGroup.matches[0].courtCalledAt='2026-10-22T21:45:00Z';
+const calledWithoutTime=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:45:00Z'));
+assert.equal(calledWithoutTime.moveerRows.find(row=>row.label==='Grupo 2').visible,true,
+  'grupo sem horário aparece depois de chamado no dia');
+delete nextGroup.matches[0].courtCalledAt;
 assert.match(crowdedHtml,/--tv-standing-rows:6/,'doze grupos ocupam seis fileiras compactas');
 assert.match(crowdedHtml,/tv-quartet-variant/,'a densidade é exclusiva do Rei/Rainha');
 if(process.env.SP_TV_CAPTURE_QUARTET) fs.writeFileSync(process.env.SP_TV_CAPTURE_QUARTET,
   window._tvLivePreviewDocument(crowdedBoard));
+for (const [count, variable] of [[4,'SP_TV_CAPTURE_QUARTET_4'],[8,'SP_TV_CAPTURE_QUARTET_8']]) {
+  if (process.env[variable]) fs.writeFileSync(process.env[variable],
+    window._tvLivePreviewDocument({...crowdedBoard,moveerRows:crowdedBoard.moveerRows.filter(row=>row.visible).slice(0,count)}));
+}
+if (process.env.SP_TV_CAPTURE_QUARTET_13) fs.writeFileSync(process.env.SP_TV_CAPTURE_QUARTET_13,
+  window._tvLivePreviewDocument({...crowdedBoard,moveerRows:crowdedBoard.moveerRows.filter(row=>row.visible)
+    .map(row=>({...row,started:true,finished:false}))}));
+if (process.env.SP_TV_CAPTURE_QUARTET_16) {
+  const protectedRows=crowdedBoard.moveerRows.filter(row=>row.visible).map(row=>({...row,started:true,finished:false}));
+  fs.writeFileSync(process.env.SP_TV_CAPTURE_QUARTET_16,
+    window._tvLivePreviewDocument({...crowdedBoard,moveerRows:protectedRows.concat(protectedRows.slice(-3)
+      .map((row,index)=>({...row,label:'Grupo adicional '+(index+1)})))}));
+}
 window._phaseClassifiedCount=priorQuartetCutoff;
 window._bracketOperationsGroup=priorQuartetGroup;
 window._computeMonarchStandings=priorQuartetStandings;
@@ -1706,6 +1763,14 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
   window._phaseClassifiedCount=()=>2;
   window._categoryFinalPlacements=()=>[];
   const board=window._tvLiveBuildSnapshot(moveer,Date.parse('2026-10-22T21:02:10Z'),{moveerOnAir:true});
+  const moveerFinished={...moveer,matches:games.map((game,index)=>index===0
+    ? {...game,winner:'p1',resultAt:'2026-10-22T21:09:00Z'} : game)};
+  const retainedMoveer=window._tvLiveBuildSnapshot(moveerFinished,Date.parse('2026-10-22T22:09:00Z'),{moveerOnAir:true});
+  assert(retainedMoveer.moveerRows.some(row=>row.category==='Fem C'&&row.label==='Grupo 1'),
+    'Mover mantém grupo concluído pelo prazo de uma hora, mesmo com a categoria em andamento');
+  const expiredMoveer=window._tvLiveBuildSnapshot(moveerFinished,Date.parse('2026-10-22T22:09:01Z'),{moveerOnAir:true});
+  assert(!expiredMoveer.moveerRows.some(row=>row.category==='Fem C'&&row.label==='Grupo 1'),
+    'Mover retira a classificação do grupo após uma hora');
   const html=window._tvLiveBodyHtml(board);
   assert.equal(board.courts.length,6,'MOVEER conserva seis quadras físicas');
   assert.equal(board.courts[0].phase,'Classificatória · Grupo 1','a categoria aparece uma só vez no cabeçalho da quadra');
@@ -1721,6 +1786,8 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
   assert.equal(board.courts[0].moveerGroups.length,5,'início simultâneo mostra cinco grupos de três categorias');
   assert.equal((html.match(/class="tv-fast8-standing"/g)||[]).length,5,'painel central mostra cinco classificações');
   const sixGroupsHtml=window._tvLiveBodyHtml({...board,moveerRows:board.moveerRows.concat(board.moveerRows[0])});
+  if(process.env.SP_TV_CAPTURE_MOVEER_OVERFLOW)fs.writeFileSync(process.env.SP_TV_CAPTURE_MOVEER_OVERFLOW,
+    popupHtml.replace('<div id="tv-root"></div>','<div id="tv-root">'+sixGroupsHtml+'</div>'));
   assert.equal((sixGroupsHtml.match(/class="tv-fast8-standing"/g)||[]).length,6,
     'seis grupos excepcionais continuam renderizados após a célula reservada à marca');
   assert.match(sixGroupsHtml,/tv-moveer-standings-grid[\s\S]*tv-moveer-standing-brand/);
@@ -1889,7 +1956,7 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
   const done={...moveer,matches:games.concat({id:'final-c',_gameNum:6,category:'Fem C',phaseIndex:1,
     p1:'Vencedora C',p2:'Vice C',winner:'p1',resultAt:'2026-10-22T21:10:00Z',scheduledAt:'2026-10-22T21:00:00Z'})};
   const after=window._tvLiveBuildSnapshot(done,Date.parse('2026-10-22T21:11:00Z'),{moveerOnAir:true});
-  assert.equal(after.courts[0].moveerGroups.length,4,'categoria finalizada ocupa o espaço livre no painel central');
+  assert.equal(after.courts[0].moveerGroups.length,5,'categoria finalizada ocupa o espaço livre no painel central');
   assert(after.moveerRows.some(group=>group.category==='Fem C'),
     'a classificação recém-concluída continua visível');
   assert.equal(after.results.some(result=>result.category==='Fem C' && result.phaseIndex===0),false,

@@ -32,6 +32,26 @@
   var localDay = dayCore.localDay;
   var eventZone = dayCore.eventZone;
   var matchDay = dayCore.matchDay;
+  var dayTimeMs = dayCore.dayTimeMs;
+  function groupDayVisibility(games, day, clockMs, now, zone, isFinished, activeIds) {
+    var dayGames = games.filter(function (game) { return matchDay(game, zone) === day; });
+    var started = dayGames.some(function (game) { return isFinished(game) || !!(game.courtCalledAt || game.startedAt); });
+    var finished = dayGames.length > 0 && dayGames.every(isFinished);
+    var active = dayGames.some(function (game) { return activeIds.has(String(game.id)); });
+    var times = dayGames.map(function (game) { return timestamp(game.scheduledAt); }).filter(function (value) { return value > 0; });
+    var firstAt = times.length ? Math.min.apply(null, times) : null;
+    var done = dayGames.filter(isFinished);
+    var resultTimes = done.map(function (game) { return timestamp(game.resultAt || game.completedAt); });
+    var lastResultAt = resultTimes.length ? Math.max.apply(null, resultTimes) : 0;
+    var hasUndatedFinish = resultTimes.some(function (value) { return !value; });
+    var visible = dayGames.length > 0 && (finished
+      ? hasUndatedFinish || !lastResultAt || now <= lastResultAt + 3600000
+      : active || started || (firstAt !== null && Number.isFinite(clockMs) &&
+        firstAt >= clockMs - 3600000 && firstAt <= clockMs + 1800000));
+    return { days:dayGames.length ? [day] : [], started:started,
+      finished:finished, active:active, firstAt:firstAt, sortAt:firstAt === null ? Infinity : firstAt,
+      lastResultAt:lastResultAt, hasUndatedFinish:hasUndatedFinish, visible:visible };
+  }
   function completeTournament(t) {
     if (!t || t._resumo === true || t._doCache === true || t._faltamPesados === true) return false;
     var expected = Number(t._nJogos);
@@ -495,6 +515,23 @@
     var groupVariant = !!((window.ScoreplaceTvLayout ? window.ScoreplaceTvLayout.isGroupVariant(tvLayout) :
       String(t.id) === MOVEER_FINALS_ID && options.moveerOnAir) &&
       (groupQuartetOnAir || super8Rows.length || (!t.externalOfficialDraw && fast8) || hasEightGroupRule(t)));
+    var zoneForGroups = eventZone(t);
+    var firstConfiguredDay = (t.scheduleWindow?.days || []).find(function (item) {
+      return item && /^\d{4}-\d{2}-\d{2}$/.test(String(item.day || '').slice(0,10));
+    });
+    var operationalDay = t.testModeEnabled === true && firstConfiguredDay
+      ? String(firstConfiguredDay.day).slice(0,10) : localDay(now, zoneForGroups);
+    var operationalClockMs = now;
+    if (t.testModeEnabled === true && firstConfiguredDay) {
+      var localHour = '';
+      try { localHour = new Intl.DateTimeFormat('en-GB', { timeZone:zoneForGroups, hour:'2-digit',
+        minute:'2-digit', hourCycle:'h23' }).format(new Date(now)); } catch (e) { /* invalid time zone */ }
+      if (localHour === '24:00') localHour = '00:00';
+      operationalClockMs = dayTimeMs(operationalDay, localHour, zoneForGroups);
+    }
+    // A janela dos jogos usa o primeiro dia projetado no modo teste; a retenção
+    // de resultados usa `now`, pois o resultado é registrado no instante real.
+    var activeGroupIds = new Set(allActive.map(function (game) { return String(game.id); }));
     var fast8Visual=fast8 && (!t.externalOfficialDraw || groupVariant);
     var activePlayers = occupancy.activeMatches ? occupancy.activeMatches(matches,released,t) : allActive;
     var plannedCourts = {};
@@ -654,12 +691,16 @@
         return assignment || { row: { phaseIndex:group.phaseIndex, category:group.category,
           groupNumber:Number(group.groupIdx) + 1, label:label }, games:group.matches };
       });
+      standingEntries.forEach(function (entry) {
+        entry.dayVisibility = groupDayVisibility(entry.games, operationalDay, operationalClockMs,
+          now, zoneForGroups, occupancy.isFinished, activeGroupIds);
+      });
       var visibleStandingEntries = standingEntries.filter(function (entry) {
-        return startedCategories.has(String(entry.row.category || ''));
+        return startedCategories.has(String(entry.row.category || '')) && entry.dayVisibility.visible;
       });
       visibleStandingEntries.sort(function (a, b) {
-        var aDone = moveerCompletedCategories.has(String(a.row.category || ''));
-        var bDone = moveerCompletedCategories.has(String(b.row.category || ''));
+        var aDone = a.dayVisibility.finished;
+        var bDone = b.dayVisibility.finished;
         if (aDone !== bDone) return aDone ? 1 : -1;
         if (!aDone) return 0;
         var lastResult = function (entry) { return Math.max(0, ...entry.games.map(function (game) {
@@ -667,10 +708,17 @@
         })); };
         return lastResult(b) - lastResult(a);
       });
-      var activeStandingCount = visibleStandingEntries.filter(function (entry) {
-        return !moveerCompletedCategories.has(String(entry.row.category || ''));
-      }).length;
-      moveerRows = visibleStandingEntries.slice(0, Math.min(5, Math.max(4, activeStandingCount))).map(function (entry) {
+      var protectedStandingEntries = visibleStandingEntries.filter(function (entry) {
+        var state = entry.dayVisibility;
+        return state.active || state.started && !state.finished || state.finished;
+      });
+      var pendingStandingEntries = visibleStandingEntries.filter(function (entry) {
+        return protectedStandingEntries.indexOf(entry) < 0;
+      }).sort(function (a,b) { return a.dayVisibility.sortAt-b.dayVisibility.sortAt; });
+      var visibleCount = Math.max(5, protectedStandingEntries.length);
+      var selectedStandingEntries = protectedStandingEntries.concat(pendingStandingEntries.slice(0,
+        Math.max(0, visibleCount-protectedStandingEntries.length)));
+      moveerRows = selectedStandingEntries.map(function (entry) {
         var row = entry.row, games = entry.games;
         var group = typeof window._super8StandingsGroups === 'function'
           ? window._super8StandingsGroups(t, games).find(function (item) {
@@ -685,6 +733,8 @@
           ? window._monarchStandingMovement(group, t, row.category, standings,
             completedGroupRounds(games, rounds, occupancy), occupancy.isFinished) : {};
         return { label:row.label, category:row.category, completedRound:completedGroupRounds(games, rounds, occupancy), rounds:rounds,
+          active:entry.dayVisibility.active, started:entry.dayVisibility.started,
+          finished:entry.dayVisibility.finished, visible:true,
           cutoff:typeof window._phaseClassifiedCount === 'function'
             ? window._phaseClassifiedCount(t, standings.length, row.category, row.phaseIndex) : 0,
           standings:standings.map(function (person) { return {name:person.name,wins:person.wins,losses:person.losses,
@@ -694,30 +744,19 @@
       courtCards[0].moveerAt = now;
     }
     if (groupQuartetOnAir && groupVariant) {
-      var zoneForGroups = eventZone(t);
-      var operationalDay = localDay(now, zoneForGroups);
-      var firstConfiguredDay = (t.scheduleWindow?.days || []).find(function (item) {
-        return item && /^\d{4}-\d{2}-\d{2}$/.test(String(item.day || '').slice(0,10));
-      });
-      if (t.testModeEnabled === true && firstConfiguredDay) {
-        var dayStatus = typeof window._bracketMatchCallDayStatus === 'function'
-          ? window._bracketMatchCallDayStatus(t, quartetSessions[0].matches[0], now) : null;
-        operationalDay = dayStatus?.currentDay || String(firstConfiguredDay.day).slice(0,10);
-      }
-      var activeGroupIds = new Set(allActive.map(function (game) { return String(game.id); }));
       var eligibleGroups = quartetSessions.map(function (group) {
         var games = group.matches;
-        var active = games.some(function (game) { return activeGroupIds.has(String(game.id)); });
-        if (!active && !games.some(function (game) { return matchDay(game, zoneForGroups) === operationalDay; })) return null;
-        var finished = games.every(function (game) { return occupancy.isFinished(game); });
-        var started = games.some(function (game) {
-          return occupancy.isFinished(game) || !!(game.courtCalledAt || game.startedAt);
-        });
-        return { group:group, active:active, state:active ? 0 : finished ? 3 : started ? 1 : 2,
-          firstAt:Math.min.apply(null, games.map(function (game) { return timestamp(game.scheduledAt) || Infinity; })) };
+        var dayVisibility = groupDayVisibility(games, operationalDay, operationalClockMs,
+          now, zoneForGroups, occupancy.isFinished, activeGroupIds);
+        if (!dayVisibility.days.length && !games.some(function (game) { return activeGroupIds.has(String(game.id)); })) return null;
+        return { group:group, dayVisibility:dayVisibility,
+          state:dayVisibility.active ? 0 : dayVisibility.finished ? 3 : dayVisibility.started ? 1 : 2,
+          sortAt:dayVisibility.sortAt };
       }).filter(Boolean);
       eligibleGroups.sort(function (a,b) {
-        return a.state-b.state || a.firstAt-b.firstAt ||
+        var at = a.sortAt, bt = b.sortAt;
+        var timeOrder = at === bt ? 0 : at === Infinity ? 1 : bt === Infinity ? -1 : at-bt;
+        return a.state-b.state || timeOrder ||
           String(a.group.matches[0].category || '').localeCompare(String(b.group.matches[0].category || ''),'pt-BR') ||
           Number(a.group.matches[0].monarchGroup || 0)-Number(b.group.matches[0].monarchGroup || 0) ||
           String(a.group.key).localeCompare(String(b.group.key));
@@ -732,7 +771,12 @@
         var rule = categoryRules.find(function (item) {
           return item.category === category;
         });
-        return { label:group.name, category:category, active:entry.active, completedRound:finished,
+        return { label:group.name, category:category, active:entry.dayVisibility.active,
+          started:entry.dayVisibility.started, finished:entry.dayVisibility.finished,
+          visible:entry.dayVisibility.visible, days:entry.dayVisibility.days,
+          firstAt:entry.dayVisibility.firstAt, sortAt:entry.dayVisibility.sortAt,
+          lastResultAt:entry.dayVisibility.lastResultAt,
+          hasUndatedFinish:entry.dayVisibility.hasUndatedFinish, completedRound:finished,
           rounds:Number(rule?.rounds) || group.matches.length,
           cutoff:typeof window._phaseClassifiedCount === 'function'
             ? window._phaseClassifiedCount(t, standings.length, category, Number(group.matches[0].phaseIndex || 0)) : 0,
@@ -742,6 +786,7 @@
       });
       if (courtCards.length) courtCards[0].moveerGroups = moveerRows;
     }
+    var visibleMoveerRows = groupQuartetOnAir ? moveerRows.filter(function (row) { return row.visible; }) : moveerRows;
     var nextSelection = typeof window._bracketOperationsSelect === 'function' ? window._bracketOperationsSelect(t) : null;
     var nextMatch = nextSelection ? nextSelection.next : null;
     var nextQueue = nextSelection && Array.isArray(nextSelection.queue) ? nextSelection.queue.slice() : [];
@@ -1173,8 +1218,11 @@
       matchChoices: matchChoices, selectedMatches: selectedMatches, lineChoices: lineChoices, lineStandings: lineStandings,
       brackets: bracketSections(t, matches), moveerEvent:String(t.id) === MOVEER_FINALS_ID,
       moveerOnAir:groupVariant, groupVariant:groupVariant, groupQuartetOnAir:groupQuartetOnAir,
-      moveerRows:moveerRows, moveerAt:moveerAt, tvRotation:(function(){ try { return window.ScoreplaceTvLayout.normalizeRotation(t.tvRotation,t.id,t.tvRotation); } catch(e) { return null; } })(), moveerStarted:startedCategories.size > 0,
-      moveerAllFinished:startedCategories.size > 0 && Array.from(startedCategories).every(function(category) { return moveerCompletedCategories.has(category); }),
+      moveerRows:moveerRows, moveerAt:moveerAt, operationalDay:groupVariant ? operationalDay : '',
+      operationalClockMs:groupVariant ? operationalClockMs : NaN,
+      tvRotation:(function(){ try { return window.ScoreplaceTvLayout.normalizeRotation(t.tvRotation,t.id,t.tvRotation); } catch(e) { return null; } })(),
+      moveerStarted:visibleMoveerRows.some(function (row) { return row.started || row.active || row.finished; }),
+      moveerAllFinished:visibleMoveerRows.length > 0 && visibleMoveerRows.every(function (row) { return row.finished; }),
       timing: timing };
   };
   function playerRows(label, uids, series) {
@@ -1204,9 +1252,10 @@
     return '<span class="tv-standing-movement tv-standing-' + state + '" title="' + label + '" aria-label="' + label + '">' +
       (change > 0 ? '▲' + change : '▼' + Math.abs(change)) + '</span>';
   }
-  function fast8StandingsHtml(groups) {
+  function fast8StandingsHtml(groups, compactCategory) {
     return groups.map(function(group) {
-      return '<section class="tv-fast8-standing"><header class="tv-fast8-standing-heading"><h3>Grupo '+esc(String(group.label).replace(/^Grupo\s+/i,''))+'</h3><small>· '+esc(group.category)+' ('+esc(group.completedRound)+'/'+esc(group.rounds)+')</small></header>'+
+      return '<section class="tv-fast8-standing"><header class="tv-fast8-standing-heading"><h3>Grupo '+esc(String(group.label).replace(/^Grupo\s+/i,''))+'</h3><small>'+(compactCategory ? '' : '· '+esc(group.category)+' ')+
+        '('+esc(group.completedRound)+'/'+esc(group.rounds)+')</small></header>'+
         '<table><thead><tr><th>#</th><th>Atleta</th><th title="Variação de posições desde a rodada anterior"><span class="tv-standing-arrows"><span>▲</span><span>▼</span></span></th><th>V</th><th>D</th><th title="Saldo de games">Saldo<br>games</th><th>%</th></tr></thead><tbody>'+
         group.standings.map(function(row,index) {
           var diff=Number(row.gamesWon || 0)-Number(row.gamesLost || 0),rate=gamesPercent(row);
@@ -1544,15 +1593,32 @@
   }
   function quartetRowsForScreen(snapshot) {
     var rows = snapshot.moveerRows || [];
+    if (snapshot.groupQuartetOnAir && snapshot.groupVariant) rows = rows.filter(function (row) { return row.visible; });
     if (!snapshot.groupQuartetOnAir || rows.length <= 12) return rows;
-    var active = rows.filter(function (row) { return row.active; });
-    var other = rows.filter(function (row) { return !row.active; });
+    var active = rows.filter(function (row) { return row.active || row.started && !row.finished; });
+    var other = rows.filter(function (row) { return !(row.active || row.started && !row.finished); });
     var slots = Math.max(0, 12 - active.length);
     if (!slots || !other.length) return active;
     var start = Math.floor(Number(snapshot.moveerAt || Date.now()) / 20000) * slots % other.length;
     var page = [];
     for (var i = 0; i < slots && i < other.length; i++) page.push(other[(start + i) % other.length]);
     return active.concat(page);
+  }
+  function quartetCategoryHtml(rows) {
+    var categories = [];
+    rows.forEach(function (row) {
+      var section = categories.find(function (item) { return item.category === row.category; });
+      if (!section) { section = { category:row.category, rows:[] }; categories.push(section); }
+      section.rows.push(row);
+    });
+    return categories.map(function (section) {
+      var count = Math.ceil(section.rows.length / 2);
+      var single = section.rows.length === 1;
+      return '<section class="tv-standing-category'+(single?' tv-standing-category-single':'')+'" style="--tv-category-rows:'+count+'">'+
+        '<h3 class="tv-standing-category-title">'+esc(section.category)+(single?' · '+esc(section.rows[0].label):'')+
+        ' · avançam '+esc(section.rows[0].cutoff)+'</h3>'+
+        '<div class="tv-standing-category-grid">'+fast8StandingsHtml(section.rows,true)+'</div></section>';
+    }).join('');
   }
   function customBodyHtml(snapshot) {
     var layout = snapshot.tvLayout;
@@ -1593,7 +1659,8 @@
     }
     var standingRows = quartetRowsForScreen(snapshot);
     var ranking = '<section class="tv-rankings"><h2>CLASSIFICAÇÃO</h2>' +
-      (snapshot.groupVariant ? '<div class="tv-moveer-standings-grid" style="--tv-standing-rows:'+Math.max(1,Math.ceil(standingRows.length/2))+'">'+(standingRows.length ? fast8StandingsHtml(standingRows) :
+      (snapshot.groupVariant ? '<div class="tv-moveer-standings-grid'+(snapshot.groupQuartetOnAir && standingRows.length>12?' tv-standing-dense':'')+(!snapshot.groupQuartetOnAir && standingRows.length>5?' tv-standing-overflow':'')+'" style="--tv-standing-rows:'+Math.max(1,Math.ceil((standingRows.length+(snapshot.groupQuartetOnAir?0:1))/2))+'">'+(standingRows.length ?
+        (snapshot.groupQuartetOnAir ? quartetCategoryHtml(standingRows) : fast8StandingsHtml(standingRows)) :
         '<p>'+(snapshot.moveerAllFinished ? 'Classificações encerradas — veja Últimos resultados' :
           snapshot.moveerStarted ? 'Classificação em andamento' : 'Classificação em formação')+'</p>')+
         (snapshot.groupQuartetOnAir ? '' : moveerSponsorHtml(snapshot))+'</div>' :
@@ -2010,10 +2077,19 @@
     '.tv-group-variant .tv-custom-rankings>.tv-rankings{padding:.35vw .4vw;gap:.25vw;overflow:hidden}.tv-group-variant .tv-custom-rankings>.tv-rankings>h2{flex:none;margin:0;line-height:1.05;font-size:clamp(1.2rem,1.2vw,2rem)}.tv-group-variant .tv-moveer-standings-grid{flex:1;min-height:0;height:auto;grid-template-rows:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:.35vw;overflow:hidden}.tv-group-variant .tv-moveer-standings-grid>p{font-size:clamp(1rem,1.1vw,1.5rem);line-height:1.2;margin:.4vw 0}.tv-group-variant .tv-custom-rankings .tv-fast8-standing{padding:.25vw;display:flex;flex-direction:column;gap:.1vw}.tv-group-variant .tv-custom-rankings .tv-fast8-standing table{flex:1;min-height:0}' +
     '</style>');
   styles = styles.replace('</style>',
-    '.tv-quartet-variant .tv-moveer-standings-grid{grid-template-rows:repeat(var(--tv-standing-rows),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:.18vw}' +
+    '.tv-group-variant:not(.tv-quartet-variant) .tv-custom-rankings>.tv-rankings:has(.tv-standing-overflow){overflow-y:auto}' +
+    '.tv-group-variant:not(.tv-quartet-variant) .tv-moveer-standings-grid.tv-standing-overflow{flex:none;min-height:0;grid-template-rows:repeat(var(--tv-standing-rows),minmax(23vh,auto));grid-auto-rows:minmax(23vh,auto);overflow:visible}' +
+    '.tv-quartet-variant .tv-moveer-standings-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none!important;grid-auto-rows:minmax(0,1fr);gap:.18vw}' +
+    '.tv-quartet-variant .tv-standing-category{grid-column:span 2;grid-row:span var(--tv-category-rows);display:flex;flex-direction:column;min-height:0;min-width:0;border:1px solid var(--tv-edge);border-radius:.35vw;padding:.1vw .15vw;overflow:hidden}' +
+    '.tv-quartet-variant .tv-standing-category-single{grid-column:span 1}.tv-quartet-variant .tv-standing-category-single .tv-standing-category-grid{grid-template-columns:minmax(0,1fr)}.tv-quartet-variant .tv-standing-category-single .tv-fast8-standing-heading{display:none}' +
+    '.tv-quartet-variant .tv-standing-category-title{flex:none;margin:0 0 .05vw;color:var(--tv-text,#fff);font-size:clamp(.82rem,.95vw,1.3rem);line-height:1.05}' +
+    '.tv-quartet-variant .tv-standing-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(var(--tv-category-rows),minmax(0,1fr));gap:.12vw;flex:1;min-height:0}' +
+    '.tv-quartet-variant .tv-standing-category-grid>.tv-fast8-standing{min-height:0;overflow:hidden}' +
+    '.tv-quartet-variant .tv-standing-category-grid>.tv-fast8-standing>small{display:none}' +
     '.tv-quartet-variant .tv-custom-rankings .tv-fast8-standing{padding:.14vw;gap:0}' +
-    '.tv-quartet-variant .tv-custom-rankings .tv-fast8-standing table{flex:none;height:auto;min-height:0;font-size:clamp(.7rem,.9vw,1.2rem)}' +
-    '.tv-quartet-variant .tv-fast8-standing th:first-child{width:6%}.tv-quartet-variant .tv-fast8-standing th:nth-child(2),.tv-quartet-variant .tv-fast8-standing td:nth-child(2){width:50%}.tv-quartet-variant .tv-fast8-standing th:nth-child(3){width:5%}.tv-quartet-variant .tv-fast8-standing th:nth-child(4),.tv-quartet-variant .tv-fast8-standing th:nth-child(5){width:5%}.tv-quartet-variant .tv-fast8-standing th:nth-child(6){width:16%}.tv-quartet-variant .tv-fast8-standing th:nth-child(7){width:13%}' +
+    '.tv-quartet-variant .tv-custom-rankings .tv-fast8-standing table{flex:none;height:auto;min-height:0;font-size:clamp(.6rem,.74vw,1rem)}' +
+    '.tv-quartet-variant .tv-fast8-standing th:first-child{width:6%}.tv-quartet-variant .tv-fast8-standing th:nth-child(2),.tv-quartet-variant .tv-fast8-standing td:nth-child(2){width:50%}.tv-quartet-variant .tv-fast8-standing th:nth-child(3){width:9%}.tv-quartet-variant .tv-fast8-standing th:nth-child(4),.tv-quartet-variant .tv-fast8-standing th:nth-child(5){width:5%}.tv-quartet-variant .tv-fast8-standing th:nth-child(6){width:12%;font-size:.68em;line-height:1}.tv-quartet-variant .tv-fast8-standing th:nth-child(7){width:13%}' +
+    '.tv-quartet-variant .tv-standing-dense .tv-fast8-standing table{font-size:clamp(.5rem,.58vw,.8rem)}.tv-quartet-variant .tv-standing-dense .tv-fast8-standing-heading{font-size:clamp(.5rem,.6vw,.8rem);line-height:1}.tv-quartet-variant .tv-standing-dense .tv-fast8-standing th,.tv-quartet-variant .tv-standing-dense .tv-fast8-standing td{padding:0;line-height:1}' +
     '.tv-quartet-variant .tv-fast8-standing th,.tv-quartet-variant .tv-fast8-standing td{padding:.06vw .02vw;line-height:1.06;border-bottom:0}' +
     '.tv-quartet-variant .tv-custom-rankings .tv-fast8-qualifying{color:#4ade80;background:#204131}' +
     '.tv-quartet-variant .tv-standing-name{display:inline-block;width:max-content;max-width:none;white-space:nowrap;line-height:1.06;transform-origin:left center}' +
