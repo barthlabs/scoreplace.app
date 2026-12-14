@@ -1,14 +1,11 @@
 {
   "schema": 1,
-  "backendCommit": "50d534191b09756ca82d2aa8ed0331a67e26ddde",
-  "scopeNote": "Cruzamentos das categorias e ordem dos tr\u00eas jogos Rei/Rainha: valida\u00e7\u00e3o e gera\u00e7\u00e3o nas sete Functions declaradas antes do Hosting.",
+  "backendCommit": "f88d28f57b3d225a52512b30fd33e4a7c1449558",
+  "scopeNote": "Captura e restauração pós-sorteio: quatro Functions que usam o checkpoint atualizado.",
   "functions": [
-    "createTournament",
-    "updateTournamentConfiguration",
     "drawRound",
-    "advanceTournamentPhase",
-    "resolvePendingDraw",
-    "setPendingInitialSchedule",
-    "autoDraw"
+    "resetTournamentToEnrollment",
+    "updateTournamentConfiguration",
+    "resolvePendingDraw"
   ]
 }
