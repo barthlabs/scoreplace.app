@@ -1,3 +1,4 @@
+// 2.7.198 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.197 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.196 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.195 — Atualização consolidada de produção com as correções validadas desde a última publicação.
