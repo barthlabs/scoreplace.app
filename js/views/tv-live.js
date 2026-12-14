@@ -2102,7 +2102,7 @@
     '.tv-quartet-variant .tv-standing-category{display:block;flex:none;grid-row:auto;overflow:visible}' +
     '.tv-quartet-variant .tv-standing-category-grid{display:grid;flex:none;grid-template-rows:none;grid-auto-rows:auto;overflow:visible}' +
     '.tv-quartet-variant .tv-standing-category-grid>.tv-fast8-standing{overflow:visible}' +
-    '.tv-quartet-variant .tv-fast8-standing td:first-child{font-size:.78em;color:#b8c0ca}' +
+    '.tv-quartet-variant .tv-fast8-standing td:first-child{font-size:.78em}' +
     '.tv-quartet-preset .tv-custom-board,.tv-quartet-preset .tv-custom-board-event{margin-left:0;width:100%}' +
     '.tv-quartet-preset .tv-custom-box>.tv-header{padding-left:0}' +
     '.tv-quartet-preset .tv-custom-courts>.tv-courts{width:100%}' +
