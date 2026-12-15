@@ -362,22 +362,39 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
         const courtNames=await livePage.evaluate(()=>{
           const card=document.querySelector('.tv-quartet-variant .tv-court-active');
           if(!card) return null;
-          const examples=['MARCO STRICAGNOLO','ARNALDO MENEZES','RICARDO PETENNA','DADA CAVALCANTE'];
+          const examples=['CAROL VARALLI','MARCO STRICAGNOLO','ARNALDO MENEZES','DADA CAVALCANTE'];
           card.querySelectorAll('.tv-player-text').forEach((el,index)=>{el.textContent=examples[index%examples.length];});
           window._tvFitSingleCourtNames(document);
           const h2=card.querySelector('.tv-court-top h2').getBoundingClientRect();
           const phase=card.querySelector('.tv-court-phase').getBoundingClientRect();
           const texts=[...card.querySelectorAll('.tv-player-text')].map(el=>{
             const style=getComputedStyle(el),rect=el.getBoundingClientRect(),parent=el.parentElement.getBoundingClientRect();
+            const base=el.parentElement.style.fontSize;
+            el.parentElement.style.fontSize='';
+            const standard=parseFloat(getComputedStyle(el.parentElement).fontSize);
+            el.parentElement.style.fontSize=base;
             return {lines:el.scrollHeight/parseFloat(style.lineHeight),width:el.scrollWidth-el.clientWidth,
-              inside:rect.left>=parent.left-1&&rect.right<=parent.right+1,font:parseFloat(style.fontSize)};
+              inside:rect.left>=parent.left-1&&rect.right<=parent.right+1,font:parseFloat(style.fontSize),
+              height:el.scrollHeight,standard,oneLineHeight:Math.ceil(standard*1.1),
+              lineHeight:parseFloat(style.lineHeight),clamped:el.classList.contains('tv-player-text-clamped')};
           });
-          return {alignment:Math.abs(h2.left-phase.left),texts};
+          const boxes=[...card.querySelectorAll('.tv-players')].map(box=>({
+            used:[...box.querySelectorAll(':scope > span')].reduce((sum,row)=>sum+row.scrollHeight,0),
+            available:box.clientHeight
+          }));
+          return {alignment:Math.abs(h2.left-phase.left),texts,boxes};
         });
         assert(courtNames&&courtNames.texts.length,'card ativo de quarteto tem nomes medíveis');
         assert(courtNames.alignment<=2,'fase alinha com número da quadra: '+JSON.stringify(courtNames));
         assert(courtNames.texts.every(item=>item.lines<=2.1&&item.width<=2&&item.inside),
           'nomes longos cabem em até duas linhas sem corte: '+JSON.stringify(courtNames));
+        assert(courtNames.texts.every(item=>!item.clamped && item.height<=1.2*item.oneLineHeight+2 &&
+          Math.abs(item.lineHeight-item.font*1.1)<=1),
+          'nomes quebrados têm altura compacta e mesma entrelinha medida/renderizada: '+JSON.stringify(courtNames));
+        assert(courtNames.texts.some(item=>item.lines>1.3),
+          'fixture exercita ao menos um nome realmente quebrado: '+JSON.stringify(courtNames));
+        assert(courtNames.boxes.every(box=>box.used<=box.available+2),
+          'duas atletas cabem na altura da caixa: '+JSON.stringify(courtNames));
       }
       await livePage.setViewportSize({width:1512,height:982});
       const liveLogoAlignment=await livePage.evaluate(()=>{

@@ -3,8 +3,9 @@
 (function () {
   'use strict';
   var popup = null, popupDetachedAtOpen = false, tick = null, lastMarkup = '', wakeSentinel = null, wakePending = false;
-  var popupCourtResizeObserver = null;
+  var popupCourtResizeObserver = null, popupCourtObservedSize = '';
   var screenPicker = null, selectedMonitor = null, screenPickerRequest = 0, pickerPending = false;
+  var cachedControlScreenDetails = null;
   var popupTournamentId = '', popupGeneration = 0, lastHeartbeatAt = 0, lastHeartbeatVisible = false;
   var highestGenerationById = Object.create(null);
   var lastCompleteTournament = null, lastTournamentLogo = null, loadingTournament = false, lastLoadAttempt = 0;
@@ -1958,35 +1959,92 @@
       var boxes = Array.from(card.querySelectorAll('.tv-players'));
       var names = boxes.flatMap(function (box) { return Array.from(box.querySelectorAll(':scope > span')); });
       var texts = names.map(function (name) { return name.querySelector('.tv-player-text'); }).filter(Boolean);
-      names.forEach(function (name) { name.style.fontSize = ''; name.style.maxHeight = 'none'; });
-      texts.forEach(function (name) { name.style.fontSize = ''; name.classList.remove('tv-player-text-clamped'); });
-      if (!names.length || boxes.some(function (box) { return !box.clientHeight; })) return;
-      var size = Math.min(32, parseFloat(doc.defaultView.getComputedStyle(names[0]).fontSize) || 20);
+      names.forEach(function (name) {
+        name.style.fontSize = ''; name.style.lineHeight = ''; name.style.whiteSpace = '';
+        name.style.maxHeight = ''; name.style.overflow = '';
+      });
+      texts.forEach(function (text) {
+        text.style.fontSize = ''; text.style.lineHeight = ''; text.style.whiteSpace = '';
+        text.style.maxHeight = ''; text.style.overflow = '';
+        text.classList.remove('tv-player-text-clamped');
+      });
+      if (!texts.length || boxes.some(function (box) { return !box.clientHeight; })) return;
+      var base = Math.min(32, parseFloat(doc.defaultView.getComputedStyle(names[0]).fontSize) || 20);
+      var chosen = new Map();
       try {
-        texts.forEach(function (name) { name.style.maxHeight = 'none'; name.style.overflow = 'visible'; });
-        function fits() {
-          return boxes.every(function (box) {
-            var children = Array.from(box.querySelectorAll(':scope > span'));
-            return children.reduce(function (height, name) { return height + name.scrollHeight; }, 0) <= box.clientHeight + 2 &&
-              children.every(function (name) {
-                var text = name.querySelector('.tv-player-text');
-                if (!text) return name.scrollWidth <= name.clientWidth + 2;
-                var lineHeight = parseFloat(doc.defaultView.getComputedStyle(text).lineHeight) || 1.2 * size;
-                return text.scrollHeight <= 2 * lineHeight + 2 && text.scrollWidth <= text.clientWidth + 2;
-              });
+        texts.forEach(function (text) {
+          text.style.maxHeight = 'none'; text.style.overflow = 'visible';
+          text.style.lineHeight = '1.1';
+        });
+        var sample = texts[0];
+        sample.style.fontSize = base + 'px'; sample.style.whiteSpace = 'nowrap';
+        var oneLineHeight = sample.scrollHeight;
+        texts.forEach(function (text) {
+          var outer = text.parentElement;
+          var picked = null;
+          for (var size = base; size >= base * .75 - .01; size -= .5) {
+            text.style.fontSize = size + 'px'; outer.style.fontSize = size + 'px';
+            text.style.whiteSpace = 'nowrap';
+            if (text.scrollHeight <= oneLineHeight + 2 && text.scrollWidth <= text.clientWidth + 2) {
+              picked = { size:size, wrap:false, clamp:false }; break;
+            }
+          }
+          if (!picked) {
+            for (var wrappedSize = base * .75; wrappedSize >= base * .5 - .01; wrappedSize -= .5) {
+              text.style.fontSize = wrappedSize + 'px'; outer.style.fontSize = wrappedSize + 'px';
+              text.style.whiteSpace = 'normal';
+              if (text.scrollHeight <= oneLineHeight * 1.2 + 1 &&
+                  text.scrollHeight <= 2 * wrappedSize * 1.1 + 2 &&
+                  text.scrollWidth <= text.clientWidth + 2) {
+                picked = { size:wrappedSize, wrap:true, clamp:false }; break;
+              }
+            }
+          }
+          if (!picked) picked = { size:10, wrap:true, clamp:true };
+          text.style.fontSize = picked.size + 'px'; outer.style.fontSize = picked.size + 'px';
+          text.style.whiteSpace = picked.wrap ? 'normal' : 'nowrap';
+          chosen.set(text, picked);
+        });
+        boxes.forEach(function (box) {
+          var rows = Array.from(box.querySelectorAll(':scope > span'));
+          function total() { return rows.reduce(function (height, row) { return height + row.scrollHeight; }, 0); }
+          while (total() > box.clientHeight + 2 && rows.some(function (row) {
+            var text = row.querySelector('.tv-player-text');
+            return text && chosen.get(text).size > Math.max(10, base * .5);
+          })) {
+            rows.forEach(function (row) {
+              var text = row.querySelector('.tv-player-text');
+              if (!text) return;
+              var picked = chosen.get(text);
+              picked.size = Math.max(10, base * .5, picked.size - .5);
+              text.style.fontSize = picked.size + 'px'; row.style.fontSize = picked.size + 'px';
+            });
+          }
+          if (total() > box.clientHeight + 2) rows.forEach(function (row) {
+            var text = row.querySelector('.tv-player-text');
+            if (text) chosen.set(text, { size:10, wrap:true, clamp:true });
           });
-        }
-        for (; size >= 10; size -= .5) {
-          names.forEach(function (name) { name.style.fontSize = size + 'px'; });
-          texts.forEach(function (name) { name.style.fontSize = size + 'px'; });
-          if (fits()) break;
-        }
-        if (size < 10) {
-          names.forEach(function (name) { name.style.fontSize = '10px'; });
-          texts.forEach(function (name) { name.style.fontSize = '10px'; name.classList.add('tv-player-text-clamped'); });
-        }
+        });
       } finally {
-        texts.forEach(function (name) { name.style.maxHeight = ''; name.style.overflow = ''; });
+        names.forEach(function (name) {
+          name.style.fontSize = ''; name.style.lineHeight = ''; name.style.whiteSpace = '';
+          name.style.maxHeight = ''; name.style.overflow = '';
+        });
+        texts.forEach(function (text) {
+          text.style.fontSize = ''; text.style.lineHeight = ''; text.style.whiteSpace = '';
+          text.style.maxHeight = ''; text.style.overflow = '';
+          text.classList.remove('tv-player-text-clamped');
+        });
+        chosen.forEach(function (picked, text) {
+          text.parentElement.style.fontSize = picked.size + 'px';
+          text.style.fontSize = picked.size + 'px';
+          text.style.lineHeight = '1.1';
+          text.style.whiteSpace = picked.wrap ? 'normal' : 'nowrap';
+          if (picked.clamp) {
+            text.classList.add('tv-player-text-clamped');
+            text.title = text.textContent;
+          } else text.removeAttribute('title');
+        });
       }
     });
   }
@@ -2633,6 +2691,7 @@
   function stop() {
     if (popupCourtResizeObserver) popupCourtResizeObserver.disconnect();
     popupCourtResizeObserver = null;
+    popupCourtObservedSize = '';
     window._tvLiveControlFullscreenWatch = false;
     window._tvLiveControlFullscreenWarned = false;
     if (rotationPlayer) rotationPlayer.stop();
@@ -2686,6 +2745,16 @@
       x >= screen.availLeft && x < screen.availLeft + screen.availWidth &&
       y >= screen.availTop && y < screen.availTop + screen.availHeight;
   }
+  function primeControlScreenDetails() {
+    if (!window.getScreenDetails || !navigator.permissions || !navigator.permissions.query) return;
+    try {
+      Promise.resolve(navigator.permissions.query({ name:'window-management' })).then(function (permission) {
+        if (permission.state !== 'granted') { cachedControlScreenDetails = null; return; }
+        return window.getScreenDetails().then(function (details) { cachedControlScreenDetails = details; });
+      }).catch(function () { cachedControlScreenDetails = null; });
+    } catch (error) { cachedControlScreenDetails = null; }
+  }
+  primeControlScreenDetails();
   function closePendingPicker() {
     var pending = popup;
     if (pending && !pending.closed) { try { pending.close(); } catch (error) {} }
@@ -2696,12 +2765,20 @@
     var controlWasFullscreen = !!document.fullscreenElement;
     var controlX = Number(window.screenX || 0) + Number(window.outerWidth || 0) / 2;
     var controlY = Number(window.screenY || 0) + Number(window.outerHeight || 0) / 2;
+    var alternate = controlWasFullscreen && cachedControlScreenDetails && Array.from(cachedControlScreenDetails.screens || [])
+      .sort(function (a, b) { return Number(!!b.isPrimary) - Number(!!a.isPrimary); })
+      .find(function (screen) {
+        return !(controlX >= screen.availLeft && controlX < screen.availLeft + screen.availWidth &&
+          controlY >= screen.availTop && controlY < screen.availTop + screen.availHeight);
+      });
+    var openingX = alternate ? Number(alternate.availLeft) + 64 : Number(window.screenX || 0) + 64;
+    var openingY = alternate ? Number(alternate.availTop) + 64 : Number(window.screenY || 0) + 64;
     if (popup && !popup.closed) { try { popup.close(); } catch (error) {} }
     stop(); // Cancela o tick da TV anterior antes de atribuir o popup pendente.
     var tv;
     try {
-      tv = window.open('', '_blank', 'popup=yes,left=' + (Number(window.screenX || 0) + 64) +
-        ',top=' + (Number(window.screenY || 0) + 64) + ',width=1024,height=640,resizable=yes,scrollbars=no');
+      tv = window.open('', '_blank', 'popup=yes,left=' + openingX +
+        ',top=' + openingY + ',width=1024,height=640,resizable=yes,scrollbars=no');
     } catch (error) { tv = null; }
     if (!tv) {
       if (typeof window.showToast === 'function') window.showToast('Permita abrir uma janela para a TV e clique em No ar novamente.');
@@ -2714,7 +2791,7 @@
     }
     popup = tv; pickerPending = true; popupDetachedAtOpen = false;
     lastHeartbeatAt = 0; lastHeartbeatVisible = false;
-    window._tvLiveControlFullscreenWatch = controlWasFullscreen;
+    window._tvLiveControlFullscreenWatch = true;
     window._tvLiveControlFullscreenWarned = false;
     if (controlWasFullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen) {
       try { Promise.resolve(document.documentElement.requestFullscreen()).catch(function () {
@@ -2749,6 +2826,7 @@
           picker._screens = Array.from(details.screens || []).sort(function (a, b) {
             return Number(!!b.isPrimary) - Number(!!a.isPrimary);
           });
+          primeControlScreenDetails();
           picker.innerHTML = screenPickerHtml(picker._screens, false);
         }).catch(function () {
           if (screenPicker !== picker || request !== screenPickerRequest || sequence !== loadSequence || tv.closed) return;
@@ -2823,8 +2901,13 @@
       var doc = tv.document;
       if (tv.ResizeObserver) {
         if (popupCourtResizeObserver) popupCourtResizeObserver.disconnect();
+        popupCourtObservedSize = '';
         popupCourtResizeObserver = new tv.ResizeObserver(function () {
-          if (tv.closed || !doc.getElementById('tv-root')?.clientHeight) return;
+          var root = doc.getElementById('tv-root');
+          if (tv.closed || !root || !root.clientHeight) return;
+          var size = root.clientWidth + 'x' + root.clientHeight;
+          if (size === popupCourtObservedSize) return;
+          popupCourtObservedSize = size;
           fitSingleCourtNames(doc);
         });
         popupCourtResizeObserver.observe(doc.getElementById('tv-root'));

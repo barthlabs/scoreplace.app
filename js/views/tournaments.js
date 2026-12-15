@@ -5,6 +5,9 @@ var _t = window._t || function(k) { return k; };
 
 window._syncTournamentControlFullscreen = function () {
   var active = !!document.fullscreenElement;
+  if (active && window._tvLiveControlFullscreenWatch) {
+    window._tvLiveControlFullscreenWarned = false;
+  }
   // The TV has its own document; a fullscreen exit here belongs to the control.
   if (!active && window._tvLiveControlFullscreenWatch && !window._tvLiveControlFullscreenWarned) {
     window._tvLiveControlFullscreenWarned = true;

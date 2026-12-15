@@ -6,6 +6,22 @@ const vm = require('node:vm');
 const { chromium } = require('@playwright/test');
 
 const source = fs.readFileSync(path.join(__dirname,'../js/views/tv-live.js'),'utf8');
+const controlSource = fs.readFileSync(path.join(__dirname,'../js/views/tournaments.js'),'utf8');
+const controlBegin=controlSource.indexOf('window._syncTournamentControlFullscreen = function () {');
+const controlEnd=controlSource.indexOf("if (typeof document !== 'undefined'",controlBegin);
+assert(controlBegin>=0&&controlEnd>controlBegin);
+const fullscreenControl={document:{fullscreenElement:{},querySelectorAll:()=>[]},window:{
+  _tvLiveControlFullscreenWatch:true,_tvLiveControlFullscreenWarned:false,notifications:0,
+  showNotification(){this.notifications++;}
+}};
+vm.runInNewContext(controlSource.slice(controlBegin,controlEnd),fullscreenControl);
+for(let i=0;i<2;i++){
+  fullscreenControl.document.fullscreenElement={};
+  fullscreenControl.window._syncTournamentControlFullscreen();
+  fullscreenControl.document.fullscreenElement=null;
+  fullscreenControl.window._syncTournamentControlFullscreen();
+}
+assert.equal(fullscreenControl.window.notifications,2,'cada saída do fullscreen do controle gera orientação de retomada');
 const begin = source.indexOf('  function isDetachedTvWindow(tv) {');
 const end = source.indexOf('  function showMonitorPicker(tournament) {',begin);
 assert(begin >= 0 && end > begin);
@@ -44,12 +60,17 @@ assert.equal(guard.window.tvWindowOnScreen(movedWindow,targetScreen),true,'mover
       window.ScoreplaceMatchDay = {matchDay(){},timestamp(){},localDay(){},eventZone(){}};
       window._currentBracketTournament={id:'other-format',name:'Outro torneio'};
       window._collectAllMatches=()=>[];
+      const originalScreens=window.getScreenDetails.bind(window);
+      window.getScreenDetails=()=>originalScreens().then(details=>{window.__controlScreensPrimed=true;return details;});
+      const originalOpen=window.open.bind(window);
+      window.open=(...args)=>{window.__tvOpenFeatures=args[2];return originalOpen(...args);};
       document.querySelector('#tv').onclick=()=>window._tvLiveToggle();
       document.querySelector('#full').onclick=()=>document.fullscreenElement
         ? document.exitFullscreen() : document.documentElement.requestFullscreen();
       window.showToast=message=>{window.__tvLastToast=message;};
     });
     await page.addScriptTag({path:'js/views/tv-live.js'});
+    await page.waitForFunction(()=>window.__controlScreensPrimed===true);
     await page.locator('#full').click();
     assert.equal(await page.evaluate(()=>!!document.fullscreenElement),true);
     const countBefore=context.pages().length;
@@ -57,6 +78,8 @@ assert.equal(guard.window.tvWindowOnScreen(movedWindow,targetScreen),true,'mover
     await page.locator('#tv').click();
     const tv=await opening;
     await tv.locator('#tv-monitor-picker').waitFor();
+    assert.match(await page.evaluate(()=>window.__tvOpenFeatures),/left=1664,top=64/,
+      'popup real recebe as coordenadas da tela secundária no próprio window.open');
     await tv.getByRole('button',{name:'Detectar telas'}).click();
     assert.equal(context.pages().length,countBefore+1,'um clique abre somente a janela destacada da TV');
     assert.equal(await page.locator('#tv-monitor-picker').count(),0,'seletor não cobre o controle');
@@ -77,14 +100,18 @@ assert.equal(guard.window.tvWindowOnScreen(movedWindow,targetScreen),true,'mover
     assert.equal(position.fullscreen,true,'TV entra em tela cheia ao escolher o monitor');
     await page.evaluate(()=>window._tvLiveToggle());
     await tv.waitForEvent('close').catch(()=>{});
+    await cdp.send('Emulation.removeScreen',{screenId:screenInfo.id});
+    const retryStart=await page.evaluate(()=>({x:screenX,y:screenY}));
     const retryOpening=page.waitForEvent('popup');
     await page.locator('#tv').click();
     const pending=await retryOpening;
+    assert.match(await page.evaluate(()=>window.__tvOpenFeatures),
+      new RegExp('left='+(retryStart.x+64)+',top='+(retryStart.y+64)),
+      'monitor removido invalida o cache e popup volta às coordenadas do controle');
     await pending.getByRole('button',{name:'Cancelar'}).click();
     assert.equal(context.pages().length,1,'cancelar fecha só a janela pendente');
     await page.locator('#full').click();
     assert.equal(await page.evaluate(()=>!!document.fullscreenElement),false);
-    await cdp.send('Emulation.removeScreen',{screenId:screenInfo.id});
     await page.evaluate(()=>{window.open=()=>null;});
     await page.locator('#tv').click();
     assert.equal(context.pages().length,1,'popup bloqueado não abre TV');
@@ -101,12 +128,18 @@ assert.equal(guard.window.tvWindowOnScreen(movedWindow,targetScreen),true,'mover
     await deniedPage.evaluate(()=>{
       window.ScoreplaceMatchDay={matchDay(){},timestamp(){},localDay(){},eventZone(){}};
       window._currentBracketTournament={id:'denied-format',name:'Sem permissão'};
+      const originalOpen=window.open.bind(window);
+      window.open=(...args)=>{window.__tvOpenFeatures=args[2];return originalOpen(...args);};
       document.querySelector('#tv').onclick=()=>window._tvLiveToggle();
     });
     await deniedPage.addScriptTag({path:'js/views/tv-live.js'});
+    const deniedStart=await deniedPage.evaluate(()=>({x:screenX,y:screenY}));
     const deniedOpening=deniedPage.waitForEvent('popup');
     await deniedPage.locator('#tv').click();
     const deniedTv=await deniedOpening;
+    assert.match(await deniedPage.evaluate(()=>window.__tvOpenFeatures),
+      new RegExp('left='+(deniedStart.x+64)+',top='+(deniedStart.y+64)),
+      'sem permissão, popup real conserva as coordenadas do controle');
     await deniedTv.getByRole('button',{name:'Detectar telas'}).click();
     assert.match(await deniedTv.locator('#tv-monitor-picker p').innerText(),/Não foi possível detectar/);
     assert.equal(await deniedTv.getByRole('button',{name:'Detectar telas'}).count(),1,
