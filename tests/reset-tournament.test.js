@@ -118,7 +118,8 @@ W._countCompetitors = W._countCompetitors || function (t) { return { people: (t.
     /var restoreMode = preserveDraw \? 'testModePostDraw' : 'testModePreDraw'/.test(draw) &&
     /restoreMode: restoreMode/.test(draw),
     'o reset escolhe o ponto de retorno pré ou pós-sorteio conforme o controle do torneio');
-  ok(/result\.ok !== true \|\| !result\.tournament[\s\S]*?_applyCFTournament\(String\(tId\), result\.tournament\)/.test(draw),
+  ok(/result\.ok !== true \|\| !result\.tournament[\s\S]*?_applyRestoredTournamentState\(tId, result\.tournament\)/.test(draw) &&
+    /function _applyRestoredTournamentState\(tId, tournament\)[\s\S]*?window\._applyCFTournament\(id, tournament\)/.test(draw),
     'a UI só confirma o reset com recibo canônico e troca imediatamente o torneio local pela fotografia limpa (não reexibe a chave obsoleta)');
   ok(/const boundary = _gravaTorneio\(tx, ref, t, before, \{ agoraIso \}\);[\s\S]*?return \{ ok: true, changed: true, tournament: boundary\.clean \};/.test(resetServer),
     'a callable do codebase functions-autodraw devolve a fotografia pós-transação efetivamente persistida para a UI refletir');

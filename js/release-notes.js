@@ -1,4 +1,5 @@
 // 2.7.206 — Atualização consolidada de produção com as correções validadas desde a última publicação.
+// Próximo corte web — Restaurar ensaio com sorteio preservado volta aos mesmos grupos e jogos sem chamadas, placares ou W.O.; a ficha usa a fotografia pós-sorteio confirmada pelo servidor.
 // 2.7.205 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // Próximo corte web — Na TV Rei/Rainha, Em quadra mostra somente o jogo atual do quarteto, com nomes maiores. A escolha do monitor ocorre na janela da TV e solicita tela cheia no mesmo clique. No layout padrão, o topo do logo circular fica alinhado com Próximos jogos.
 // Próximo corte web — O editor da TV mostra a prévia com o mesmo desenho da transmissão. O organizador pode escolher modelos Rei/Rainha, Super 8, Neon e Camis e ajustar o tamanho das seções durante o torneio; abrir a prévia não altera a configuração salva.

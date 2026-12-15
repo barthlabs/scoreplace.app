@@ -51,7 +51,8 @@ const seed = async (name) => {
     isSandbox:false, isPublic:false, organizerOnly:true, status:'closed', participants:['A','B','C','D'],
     rounds:[{ round:1, matches:['A1 x B1'] }], groups:[{ id:'A1', players:['A','B'] }, { id:'B1', players:['C','D'] }],
     matches:[{ id:'final-1', team1:['A','B'], team2:['C','D'], score:null }],
-    drawCheckpoint:{ state:'capturing', epoch, hash:'' }
+    rehearsal:{ state:'active', mode:'preDraw', epoch:`rehearsal-${name}`, hash:'baseline-hash' },
+    notificationsMuted:true, drawCheckpoint:{ state:'capturing', epoch, hash:'' }
   };
   await tournamentRef.set(tournament);
   await tournamentRef.collection('matches').doc('final-1').set({ id:'final-1', score:null, called:false });
@@ -77,7 +78,7 @@ async function restore(tournamentId) {
     const normal = await seed('repeatable');
     const checkpointRef = manifestRef(normal.tournamentId).collection('snapshots').doc(normal.epoch).collection('entries');
     for (let run = 0; run < 2; run++) {
-      await normal.tournamentRef.update({ status:'active', matches:[{ id:'final-1', score:[6,4] }], rounds:[{ round:1, result:'later' }] });
+      await normal.tournamentRef.update({ status:'active', matches:[{ id:'final-1', score:[6,4], wo:true, courtCalledAt:'test' }], rounds:[{ round:1, result:'later' }] });
       await normal.tournamentRef.collection('matches').doc('final-1').update({ score:[6,4], called:true });
       await normal.tournamentRef.collection('matches').doc('created-after-draw').set({ id:'extra', score:[1,0] });
       await normal.tournamentRef.collection('paymentSecrets').doc('untouched').update({ token:`secret-${run}` });
@@ -88,6 +89,9 @@ async function restore(tournamentId) {
       assert.equal(restored.status, 'closed');
       assert.deepEqual(restored.groups, normal.tournament.groups);
       assert.deepEqual(restored.matches, normal.tournament.matches);
+      assert.deepEqual(restored.rehearsal, normal.tournament.rehearsal,
+        'o ensaio privado continua ativo após restaurar o sorteio');
+      assert.equal(restored.notificationsMuted, true, 'notificações seguem silenciadas no teste');
       assert.equal(checkpoint.marker(restored), 'active');
       assert.deepEqual((await normal.tournamentRef.collection('matches').doc('final-1').get()).data(), { id:'final-1', score:null, called:false });
       assert.equal((await normal.tournamentRef.collection('matches').doc('created-after-draw').get()).exists, false);

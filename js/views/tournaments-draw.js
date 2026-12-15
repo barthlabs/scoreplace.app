@@ -275,6 +275,34 @@ window._resetTournamentToEnrollment = function (tId) {
 
 // Ensaio no torneio real: apenas o criador desenvolvedor pode capturar e
 // restaurar a fotografia. Sorteio e jogos continuam nas portas canônicas.
+function _applyRestoredTournamentState(tId, tournament) {
+  var id = String(tId);
+  if (typeof window._invalidatePendingDrawReview === 'function') window._invalidatePendingDrawReview(id);
+  if (window._teamDrawReviewApproved) delete window._teamDrawReviewApproved[id];
+  var courtCache = window._bracketCourtReleaseCache;
+  var courtEntry = courtCache && courtCache[id];
+  if (courtEntry) {
+    if (courtEntry.retryTimer) clearTimeout(courtEntry.retryTimer);
+    if (typeof courtEntry.unsubscribe === 'function') {
+      try { courtEntry.unsubscribe(); } catch (e) { window._warn && window._warn('[restoreTournament] court listener cleanup:', e); }
+    }
+    delete courtCache[id];
+  }
+  var oldSchedule = document.getElementById('sp-pending-schedule-overlay');
+  if (oldSchedule) oldSchedule.remove();
+  window._applyCFTournament(id, tournament);
+  if (typeof window._drawBtnDone === 'function') window._drawBtnDone();
+  if (typeof window._hideLoading === 'function') window._hideLoading();
+  var currentHash = String((window.location && window.location.hash) || '');
+  var detailHash = '#tournaments/' + encodeURIComponent(id);
+  var container = document.getElementById('view-container');
+  if (container && (currentHash === detailHash || currentHash.indexOf(detailHash + '?') === 0 ||
+      currentHash.indexOf(detailHash + '/') === 0) &&
+      typeof window.renderTournaments === 'function') {
+    window.renderTournaments(container, id);
+  }
+}
+
 window._realTournamentRehearsalAction = function (tId, action) {
   var t = window.AppStore && window.AppStore.tournaments.find(function (item) { return String(item.id) === String(tId); });
   var uid = window.AppStore && window.AppStore.currentUser && window.AppStore.currentUser.uid;
@@ -284,7 +312,9 @@ window._realTournamentRehearsalAction = function (tId, action) {
   var isFinish = action === 'finish';
   var isReset = action === 'reset' || isFinish;
   if (isFinish && (!t.rehearsal || t.rehearsal.state !== 'active' || t.rehearsal.mode !== 'preDraw')) return;
-  var postDrawReset = isReset && t.rehearsal && t.rehearsal.mode === 'postDraw';
+  if (isReset && t.rehearsal && t.rehearsal.state === 'capturing') return;
+  var postDrawReset = action === 'reset' && t.preserveDrawOnTestReset === true &&
+    t.drawCheckpoint && ['active', 'capturing', 'resetting'].includes(t.drawCheckpoint.state);
   if (isReset ? !(t.rehearsal && (t.rehearsal.state === 'active' || t.rehearsal.state === 'resetting' || t.rehearsal.step === 'verification-failed'))
               : !!(t.rehearsal && t.rehearsal.state && t.rehearsal.state !== 'capturing')) return;
   showAlertDialog(isReset && t.rehearsal.state === 'resetting' ? window._t('org.resumeTestResetConfirm') : isFinish ? 'Encerrar ensaio e restaurar o pré-sorteio?' :
@@ -298,12 +328,18 @@ window._realTournamentRehearsalAction = function (tId, action) {
       : 'O servidor vai fotografar as inscrições e configurações atuais antes de qualquer sorteio. Durante o ensaio, inscrições ficam congeladas e notificações silenciadas. Ao final, use o botão de restaurar.',
     function () {
       (isReset
-        ? window.FirestoreDB._callFn('resetTournamentToEnrollment', { tournamentId: String(tId), restoreMode: 'rehearsal', finalize: isFinish })
+        ? window.FirestoreDB._callFn('resetTournamentToEnrollment', { tournamentId: String(tId),
+            restoreMode: postDrawReset ? 'testModePostDraw' : 'rehearsal', finalize: isFinish })
         : window.FirestoreDB._callFn('startTournamentRehearsal', { tournamentId: String(tId), mode: 'preDraw' }))
         .then(function (result) {
           if (!result || result.ok !== true) throw new Error('O servidor não confirmou a operação.');
+          if (postDrawReset && (result.mode !== 'testModePostDraw' || !result.tournament ||
+              !result.tournament.drawCheckpoint || result.tournament.drawCheckpoint.state !== 'active' ||
+              typeof window._applyCFTournament !== 'function')) {
+            throw new Error('A restauração não devolveu o estado canônico confirmado. Atualize e tente novamente.');
+          }
           if (isReset && result.tournament && typeof window._applyCFTournament === 'function') {
-            window._applyCFTournament(String(tId), result.tournament);
+            _applyRestoredTournamentState(tId, result.tournament);
           } else if (!isReset && typeof window._applyCFTournament === 'function') {
             window._applyCFTournament(String(tId), Object.assign({}, t, {
               rehearsal: { state: 'active', mode: 'preDraw', epoch: result.epoch, hash: result.hash }, notificationsMuted: true
@@ -357,33 +393,7 @@ window._restoreTournamentPrePublication = function (tId) {
               typeof window._applyCFTournament !== 'function') {
             throw new Error('A restauração não devolveu o estado canônico confirmado. Atualize e tente novamente.');
           }
-          var id = String(tId);
-          if (typeof window._invalidatePendingDrawReview === 'function') window._invalidatePendingDrawReview(id);
-          if (window._teamDrawReviewApproved) delete window._teamDrawReviewApproved[id];
-          var courtCache = window._bracketCourtReleaseCache;
-          var courtEntry = courtCache && courtCache[id];
-          if (courtEntry) {
-            if (courtEntry.retryTimer) clearTimeout(courtEntry.retryTimer);
-            if (typeof courtEntry.unsubscribe === 'function') {
-              try { courtEntry.unsubscribe(); } catch (e) { window._warn && window._warn('[restorePrePublication] court listener cleanup:', e); }
-            }
-            delete courtCache[id];
-          }
-          var oldSchedule = document.getElementById('sp-pending-schedule-overlay');
-          // O servidor já apagou o rascunho: a prévia antiga deve sair mesmo se
-          // a repintura do detalhe falhar; o catch abaixo mostra o erro.
-          if (oldSchedule) oldSchedule.remove();
-          window._applyCFTournament(String(tId), result.tournament);
-          if (typeof window._drawBtnDone === 'function') window._drawBtnDone();
-          if (typeof window._hideLoading === 'function') window._hideLoading();
-          var currentHash = String((window.location && window.location.hash) || '');
-          var detailHash = '#tournaments/' + encodeURIComponent(id);
-          var container = document.getElementById('view-container');
-          if (container && (currentHash === detailHash || currentHash.indexOf(detailHash + '?') === 0 ||
-              currentHash.indexOf(detailHash + '/') === 0) &&
-              typeof window.renderTournaments === 'function') {
-            window.renderTournaments(container, id);
-          }
+          _applyRestoredTournamentState(tId, result.tournament);
           if (typeof showNotification === 'function') showNotification('🔄 Teste resetado',
             preserveDraw
               ? 'O estado completo do torneio no momento do sorteio foi restaurado; alterações posteriores foram revertidas.'

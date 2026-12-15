@@ -101,4 +101,63 @@ rehearsed.isPublic = true;
 W.renderTournaments(privateTest, rehearsed.id);
 assert(!privateTest.innerHTML.includes('_realTournamentRehearsalAction'), 'torneio público mantém a restrição da callable de recuperação');
 
-console.log('✅ torneio concluído: classificação pública e operação encerrada');
+async function checkRehearsalReset() {
+  const makeTest = (checkpointState, preserve = true) => ({
+    ...H.buildDupla(6), id:'reset-fixture', name:'Teste privado', creatorUid:devUid,
+    status:'active', isPublic:false, organizerOnly:true, testModeEnabled:true,
+    preserveDrawOnTestReset:preserve, rehearsal:{ state:'active', mode:'preDraw', epoch:'r1', hash:'h1' },
+    drawCheckpoint:checkpointState ? { state:checkpointState, epoch:'d1', hash:'dh1' } : undefined
+  });
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  async function invoke(tournament, action, response, reject) {
+    W.AppStore.tournaments = [tournament];
+    W.AppStore.currentUser = { uid:devUid, email:'dev@scoreplace.test', _profileLoaded:true };
+    const calls = [], applied = [], notices = [];
+    let confirm, title, message;
+    W.showAlertDialog = (header, body, accepted) => { title = header; message = body; confirm = accepted; };
+    W.showNotification = (header, body, kind) => notices.push({ header, body, kind });
+    W.FirestoreDB = { _callFn(name, data) {
+      calls.push({ name, data });
+      return reject ? Promise.reject(reject) : Promise.resolve(response);
+    } };
+    W._applyCFTournament = (id, value) => applied.push({ id, value });
+    W._realTournamentRehearsalAction(tournament.id, action);
+    if (confirm) { confirm(); await tick(); }
+    return { calls, applied, notices, title, message };
+  }
+  for (const state of ['active', 'capturing', 'resetting']) {
+    const tournament = makeTest(state);
+    const restored = { ...tournament, matches:[], drawCheckpoint:{ state:'active', epoch:'d1', hash:'dh1' } };
+    const result = await invoke(tournament, 'reset', { ok:true, mode:'testModePostDraw', tournament:restored });
+    assert.equal(result.calls[0].data.restoreMode, 'testModePostDraw', `${state}: usa checkpoint pós-sorteio`);
+    assert.match(result.title, /grupos sorteados/, `${state}: confirmação corresponde ao reset`);
+    assert.match(result.message, /placares, chamadas, W\.O\./, `${state}: explica o que será zerado`);
+    assert.strictEqual(result.applied[0].value, restored, `${state}: aplica somente retorno canônico`);
+    assert.equal(result.applied[0].value.rehearsal.state, 'active', `${state}: ensaio continua disponível`);
+  }
+  const regular = await invoke(makeTest(null, false), 'reset', { ok:true, tournament:makeTest(null, false) });
+  assert.equal(regular.calls[0].data.restoreMode, 'rehearsal', 'sem sorteio preservado usa fotografia do ensaio');
+  const finishing = await invoke(makeTest(null, false), 'finish', { ok:true, tournament:makeTest(null, false) });
+  assert.equal(finishing.calls[0].data.restoreMode, 'rehearsal', 'encerrar ensaio usa a própria fotografia');
+  const noMode = await invoke(makeTest('active'), 'reset', { ok:true, tournament:makeTest('active') });
+  assert.equal(noMode.applied.length, 0, 'resposta sem modo não atualiza a ficha');
+  assert.equal(noMode.notices.at(-1).kind, 'error', 'resposta sem modo informa erro');
+  const badCheckpoint = await invoke(makeTest('active'), 'reset', {
+    ok:true, mode:'testModePostDraw', tournament:makeTest('resetting')
+  });
+  assert.equal(badCheckpoint.applied.length, 0, 'checkpoint não ativo não atualiza a ficha');
+  assert.equal(badCheckpoint.notices.at(-1).kind, 'error', 'checkpoint não ativo informa erro');
+  const denied = await invoke({ ...makeTest('active'), testModeEnabled:false }, 'reset', null,
+    new Error('O torneio não está habilitado para preservar o sorteio em teste.'));
+  assert.equal(denied.applied.length, 0, 'teste desligado não atualiza a ficha');
+  assert.match(denied.notices.at(-1).body, /não está habilitado/, 'recusa do servidor é visível');
+  const incomplete = makeTest('capturing');
+  incomplete.rehearsal = { state:'capturing', step:'verification-failed' };
+  const blocked = await invoke(incomplete, 'reset', { ok:true });
+  assert.equal(blocked.calls.length, 0, 'fotografia de ensaio incompleta não inicia reset');
+}
+
+checkRehearsalReset().then(() => console.log('✅ torneio concluído e reset privado pós-sorteio')).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
