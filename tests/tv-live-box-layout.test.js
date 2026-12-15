@@ -261,6 +261,9 @@ assert(fitStart>=0&&fitEnd>fitStart);
       const quartetPage=await browser.newPage({viewport:{width:1920,height:1080}});
       const quartetRenderStarted=performance.now();
       await quartetPage.setContent(fs.readFileSync(quartetCapture,'utf8'),{waitUntil:'domcontentloaded'});
+      assert.equal(await quartetPage.evaluate(() => [...document.querySelectorAll('style')].some(style =>
+        style.textContent.includes('.tv-quartet-variant .tv-custom-board-event .tv-qr-event .tv-qr-tournament-logo-event-image{height:auto;max-height:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;clip-path:circle(50% at 50% 50%)}'))),true,
+      'o CSS gerado recorta o logo do torneio em círculo acima do QR na variante de quartetos');
       const quartetRenderMs=performance.now()-quartetRenderStarted;
       const quartetGeometry=await quartetPage.evaluate(()=>{
         const cards=[...document.querySelectorAll('.tv-quartet-variant .tv-fast8-standing')];

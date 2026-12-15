@@ -402,6 +402,7 @@ const { chromium } = require('@playwright/test');
     });
     const livePopupPromise = page.waitForEvent('popup');
     await page.locator('#open-tv-test').click();
+    await page.locator('#tv-monitor-picker [data-tv-monitor="0"], #tv-monitor-picker [data-tv-monitor="manual"]').first().click();
     const popup = await livePopupPromise;
     await popup.locator('#tv-root').waitFor();
     assert.equal(await page.evaluate(() => document.fullscreenElement), null,
@@ -433,7 +434,7 @@ const { chromium } = require('@playwright/test');
     const closeFirstPopup = popup.waitForEvent('close');
     await page.evaluate(() => window._tvLiveToggle());
     await closeFirstPopup;
-    // Seleção e redetecção de monitores no documento filho são testadas em tv-live-monitor-picker.test.js.
+    // Seleção e redetecção de monitores no controle são testadas em tv-live-monitor-picker.test.js.
     await page.evaluate(() => {
       const actualMatchMedia = window.matchMedia.bind(window);
       window.matchMedia = query => query === '(display-mode: standalone)'
@@ -442,6 +443,7 @@ const { chromium } = require('@playwright/test');
     });
     const standalonePopupPromise = page.waitForEvent('popup');
     await page.locator('#open-tv-test').click();
+    await page.locator('#tv-monitor-picker [data-tv-monitor="0"], #tv-monitor-picker [data-tv-monitor="manual"]').first().click();
     const standalonePopup = await standalonePopupPromise;
     await standalonePopup.waitForSelector('#tv-root');
     assert.equal(await page.locator('iframe[title^="TV · "]').count(), 0,

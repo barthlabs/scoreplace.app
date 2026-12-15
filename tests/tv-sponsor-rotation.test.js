@@ -24,6 +24,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
     });
     const opened = page.waitForEvent('popup');
     await page.click('#open');
+    await page.locator('#tv-monitor-picker [data-tv-monitor="0"], #tv-monitor-picker [data-tv-monitor="manual"]').first().click();
     const tv = await opened;
     await tv.locator('#tv-sponsor').waitFor({state:'attached'});
     await tv.evaluate(encoded => {

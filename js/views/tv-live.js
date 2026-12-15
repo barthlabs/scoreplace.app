@@ -2215,6 +2215,7 @@
     '.tv-quartet-variant .tv-quartet-compact .tv-standing-category-title{font-size:max(11px,min(.95vw,1.4vh));line-height:1}' +
     '.tv-quartet-variant .tv-custom-board-event .tv-qr-event .tv-qr-tournament-logo-event{width:100%;max-width:100%;justify-self:end}' +
     '.tv-quartet-variant .tv-qr-tournament-logo-event-image{object-position:right center}' +
+    '.tv-quartet-variant .tv-custom-board-event .tv-qr-event .tv-qr-tournament-logo-event-image{height:auto;max-height:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;clip-path:circle(50% at 50% 50%)}' +
     '.tv-quartet-preset .tv-custom-board,.tv-quartet-preset .tv-custom-board-event{margin-left:0;width:100%}' +
     '.tv-quartet-preset .tv-custom-header,.tv-quartet-variant .tv-custom-header{width:100%!important}' +
     '.tv-quartet-preset .tv-custom-box>.tv-header,.tv-quartet-variant .tv-custom-box>.tv-header{padding-left:0;padding-right:0}' +
@@ -2510,11 +2511,11 @@
     }).join('');
     return '<div class="tv-monitor-dialog" role="dialog" aria-modal="true" aria-labelledby="tv-monitor-title">' +
       '<h2 id="tv-monitor-title">Onde mostrar a tela No ar?</h2>' +
-      '<p>' + (error ? 'Escolha a tela movendo esta janela e ative a tela cheia aqui. Para listar os monitores, permita gerenciar janelas.' :
+      '<p>' + (error ? 'Não foi possível detectar as telas. Cancele e confira a permissão do navegador; com o controle fora de tela cheia, você pode abrir a TV manualmente.' :
         screens.length < 2 ? 'A segunda tela não foi detectada. Confira se o HDMI está em modo estendido e tente novamente.' :
-        'Escolha em qual monitor apresentar em tela cheia.') + '</p>' +
-      '<div class="tv-monitor-list">' + (list || '<button type="button" data-tv-monitor="manual">Ativar tela cheia nesta janela</button>') +
-      (screens.length < 2 ? '<button type="button" data-tv-monitor="retry">Detectar novamente</button>' : '') + '</div>' +
+        'Escolha a tela em que a janela da TV será aberta. O controle continua nesta tela.') + '</p>' +
+      '<div class="tv-monitor-list">' + (list || '<button type="button" data-tv-monitor="manual">Abrir a TV em janela manualmente</button>') +
+      '<button type="button" data-tv-monitor="retry">Detectar novamente</button></div>' +
       '<button type="button" class="tv-monitor-cancel" data-tv-monitor="cancel">Cancelar</button></div>';
   }
   function isDetachedTvWindow(tv) {
@@ -2522,18 +2523,18 @@
     // BarProp podem mudar quando o navegador termina de montar a janela.
     return tv === popup && popupDetachedAtOpen && !tv.closed;
   }
-  function chooseMonitor(tv, enterFullscreen) {
-    var doc = tv.document;
-    var panelWindow = window;
-    function closeAttached() {
-      try { tv.close(); } catch (error) {}
-      stop();
-      if (typeof panelWindow.showToast === 'function')
-        panelWindow.showToast('Abra a TV em uma janela destacada do painel de controle e tente novamente.');
-    }
+  function tvWindowOnScreen(tv, screen) {
+    if (!screen) return true;
+    var x = Number(tv.screenX), y = Number(tv.screenY);
+    return Number.isFinite(x) && Number.isFinite(y) &&
+      x >= screen.availLeft && x < screen.availLeft + screen.availWidth &&
+      y >= screen.availTop && y < screen.availTop + screen.availHeight;
+  }
+  function showMonitorPicker(tournament) {
+    var doc = document;
+    var controlWasFullscreen = !!doc.fullscreenElement;
     dismissScreenPicker();
     var request = screenPickerRequest;
-    // O clique que escolhe o monitor precisa pertencer ao documento apresentado.
     var picker = doc.createElement('div');
     picker.id = 'tv-monitor-picker';
     picker.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:20px;background:#000b;color:#fff;font:18px Arial';
@@ -2547,55 +2548,43 @@
       var choice = event.target.closest('[data-tv-monitor]');
       if (!choice) return;
       var value = choice.getAttribute('data-tv-monitor');
-      if (value === 'cancel') { tv.close(); stop(); return; }
+      if (value === 'cancel') { dismissScreenPicker(); syncButton(); return; }
       if (value === 'retry') { loadScreens(); return; }
       var screen = value === 'manual' ? null : picker._screens[Number(value)];
       if (value !== 'manual' && !screen) return;
-      if (!isDetachedTvWindow(tv)) { closeAttached(); return; }
-      if (panelWindow.document.fullscreenElement) {
-        var panelLeft = Number(panelWindow.screenX || 0), panelTop = Number(panelWindow.screenY || 0);
-        var panelWidth = Number(panelWindow.outerWidth || 0), panelHeight = Number(panelWindow.outerHeight || 0);
-        var sameMonitor = false;
-        if (screen) {
-          var centerX = panelLeft + panelWidth / 2, centerY = panelTop + panelHeight / 2;
-          sameMonitor = centerX >= screen.availLeft && centerX < screen.availLeft + screen.availWidth &&
-            centerY >= screen.availTop && centerY < screen.availTop + screen.availHeight;
-        } else {
-          var tvCenterX = Number(tv.screenX || 0) + Number(tv.outerWidth || 0) / 2;
-          var tvCenterY = Number(tv.screenY || 0) + Number(tv.outerHeight || 0) / 2;
-          sameMonitor = tvCenterX >= panelLeft && tvCenterX < panelLeft + panelWidth &&
-            tvCenterY >= panelTop && tvCenterY < panelTop + panelHeight;
+      var hint = picker.querySelector('p');
+      if (controlWasFullscreen && !doc.fullscreenElement) {
+        if (hint) hint.textContent = 'A permissão para detectar telas encerrou a tela cheia do controle. Cancele, retome a tela cheia e abra No Ar novamente.';
+        return;
+      }
+      if (controlWasFullscreen) {
+        if (!screen) {
+          if (hint) hint.textContent = 'Com o controle em tela cheia, detecte outra tela ou cancele e saia da tela cheia para abrir a TV manualmente.';
+          return;
         }
-        if (sameMonitor) {
-          var hint = picker.querySelector('p');
-          if (hint) hint.textContent = 'A TV está na mesma tela do controle em tela cheia. Escolha outro monitor ou mova esta janela para outro monitor.';
+        var centerX = Number(window.screenX || 0) + Number(window.outerWidth || 0) / 2;
+        var centerY = Number(window.screenY || 0) + Number(window.outerHeight || 0) / 2;
+        if (centerX >= screen.availLeft && centerX < screen.availLeft + screen.availWidth &&
+            centerY >= screen.availTop && centerY < screen.availTop + screen.availHeight) {
+          if (hint) hint.textContent = 'A tela escolhida já contém o controle. Escolha outro monitor para a TV.';
           return;
         }
       }
-      selectedMonitor = screen || null;
-      if (screen) {
-        try { tv.moveTo(screen.availLeft, screen.availTop); tv.resizeTo(screen.availWidth, screen.availHeight); } catch (error) { /* fullscreen targets the same screen */ }
-      }
-      enterFullscreen().then(function () {
-        if (screenPicker === picker) dismissScreenPicker();
-      }).catch(function () {
-        var hint = picker.querySelector('p');
-        if (hint) hint.textContent = 'O navegador recusou a tela cheia. Clique novamente na tela desejada para tentar.';
-      });
+      startTv(tournament, screen, controlWasFullscreen);
     });
     var loadSequence = 0;
     function loadScreens() {
       var sequence = ++loadSequence;
       picker.innerHTML = '<div class="tv-monitor-dialog" role="status"><h2>Detectando monitores…</h2></div>';
       picker.appendChild(css);
-      if (typeof tv.getScreenDetails !== 'function') {
+      if (typeof window.getScreenDetails !== 'function') {
         picker._screens = [];
         picker.innerHTML = screenPickerHtml([], true);
         picker.appendChild(css);
         return;
       }
       try {
-        Promise.resolve(tv.getScreenDetails()).then(function (details) {
+        Promise.resolve(window.getScreenDetails()).then(function (details) {
           if (screenPicker !== picker || request !== screenPickerRequest || sequence !== loadSequence) return;
           picker._screens = Array.from(details.screens || []).sort(function (a, b) {
             return Number(!!b.isPrimary) - Number(!!a.isPrimary);
@@ -2617,31 +2606,28 @@
     loadScreens();
   }
   window._tvLiveToggle = function () {
-    if (screenPicker && popup && !popup.closed) { popup.close(); stop(); return; }
-    dismissScreenPicker();
+    if (screenPicker) { dismissScreenPicker(); return; }
     if (isActive()) { try { popup.close(); } catch (e) {} stop(); return; }
     var tournament = window._currentBracketTournament;
     if (!tournament) return;
-    startTv(tournament);
+    showMonitorPicker(tournament);
   };
-  function startTv(tournament) {
+  function startTv(tournament, screen, controlWasFullscreen) {
     var id = String(tournament.id || ''), nextPopup;
-    var controlWasFullscreen = !!document.fullscreenElement;
-    window._tvLiveControlFullscreenWatch = controlWasFullscreen;
-    window._tvLiveControlFullscreenWarned = false;
-    selectedMonitor = null;
+    selectedMonitor = screen || null;
     popupDetachedAtOpen = false;
     try {
-      var width = window.outerWidth === 1024 && window.outerHeight === 640 ? 900 : 1024;
-      var height = width === 900 ? 600 : 640;
-      var left = Math.max(0, Number(window.screenX || 0) + 64);
-      var top = Math.max(0, Number(window.screenY || 0) + 64);
+      var width = screen ? Number(screen.availWidth) : (window.outerWidth === 1024 && window.outerHeight === 640 ? 900 : 1024);
+      var height = screen ? Number(screen.availHeight) : (width === 900 ? 600 : 640);
+      var left = screen ? Number(screen.availLeft) : Number(window.screenX || 0) + 64;
+      var top = screen ? Number(screen.availTop) : Number(window.screenY || 0) + 64;
       nextPopup = window.open('', '_blank', 'popup=yes,left=' + left + ',top=' + top +
         ',width=' + width + ',height=' + height + ',resizable=yes,scrollbars=no');
     }
     catch (e) { nextPopup = null; }
     if (!nextPopup) {
       window._tvLiveControlFullscreenWatch = false;
+      dismissScreenPicker();
       syncButton();
       if (typeof window.showToast === 'function') window.showToast('Permita abrir uma janela para a TV e clique em No ar novamente.');
       return;
@@ -2650,6 +2636,7 @@
     // A prova do chrome da janela já distingue uma aba anexada nessa etapa.
     if (!nextPopup.locationbar || nextPopup.locationbar.visible !== false) {
       window._tvLiveControlFullscreenWatch = false;
+      dismissScreenPicker();
       try { nextPopup.close(); } catch (error) {}
       syncButton();
       if (typeof window.showToast === 'function')
@@ -2658,12 +2645,15 @@
     }
     // A browser may synchronously leave fullscreen when it opens a window.
     // Only this original control click can still carry the needed activation.
-    if (controlWasFullscreen && !document.fullscreenElement &&
-        document.documentElement.requestFullscreen &&
-        (!navigator.userActivation || navigator.userActivation.isActive)) {
-      try { Promise.resolve(document.documentElement.requestFullscreen()).catch(function () {}); }
+    window._tvLiveControlFullscreenWatch = !!controlWasFullscreen;
+    window._tvLiveControlFullscreenWarned = false;
+    if (controlWasFullscreen && document.documentElement.requestFullscreen) {
+      try { Promise.resolve(document.documentElement.requestFullscreen()).catch(function () {
+        if (typeof window.showToast === 'function') window.showToast('Retome a tela cheia do controle. A TV continua aberta.');
+      }); }
       catch (error) { /* The existing fullscreenchange listener explains how to resume. */ }
     }
+    dismissScreenPicker();
     nextPopup.name = 'scoreplace-live-tv-' + id;
     if (popup && popup !== nextPopup && !popup.closed) { try { popup.close(); } catch (error) {} }
     // O controle continua no documento original durante a apresentação.
@@ -2681,12 +2671,12 @@
       var tv = popup;
       var doc = tv.document;
       rotationPlayer = rotationForWindow(tv);
-      function enterFullscreen() {
+      function enterFullscreen(useScreen) {
         var requestFullscreen = doc.documentElement.requestFullscreen || doc.documentElement.webkitRequestFullscreen;
         if (!requestFullscreen) return Promise.reject(new Error('Tela cheia indisponível neste navegador.'));
         try {
           return Promise.resolve(requestFullscreen.call(doc.documentElement,
-            selectedMonitor ? { navigationUI:'hide', screen:selectedMonitor } : { navigationUI:'hide' }));
+            useScreen && selectedMonitor ? { navigationUI:'hide', screen:selectedMonitor } : { navigationUI:'hide' }));
         } catch (error) { return Promise.reject(error); }
       }
       doc.addEventListener('click', function (event) {
@@ -2697,7 +2687,15 @@
           if (typeof window.showToast === 'function') window.showToast('Abra a TV em uma janela destacada do painel de controle.');
           return;
         }
-        enterFullscreen().catch(function (error) {
+        if (!tvWindowOnScreen(tv, selectedMonitor)) {
+          button.textContent = 'Mova a TV para a tela escolhida';
+          return;
+        }
+        button.textContent = '⛶ Tela cheia';
+        enterFullscreen(true).catch(function (error) {
+          if (!selectedMonitor) throw error;
+          return enterFullscreen(false);
+        }).catch(function (error) {
           button.textContent = 'Tela cheia bloqueada — clique novamente';
           button.title = error.message;
         });
@@ -2706,14 +2704,6 @@
         var button = doc.getElementById('tv-fullscreen-action');
         if (button) button.hidden = !!doc.fullscreenElement;
       });
-      function showMonitorPicker() {
-        if (popup !== tv || tv.closed) return;
-        if (doc.readyState === 'complete' && doc.body) chooseMonitor(tv, enterFullscreen);
-        else if (typeof tv.addEventListener === 'function') tv.addEventListener('load', function () {
-          if (popup === tv && !tv.closed && doc.body) chooseMonitor(tv, enterFullscreen);
-        }, { once:true });
-      }
-      showMonitorPicker();
       try { popup.history.replaceState(null, '', window.location.origin + '/#tv-live/' + encodeURIComponent(id)); }
       catch (urlError) { /* O navegador pode manter about:blank ao bloquear alteração da URL. */ }
     } catch (e) {

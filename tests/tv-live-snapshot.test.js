@@ -15,7 +15,12 @@ const window = { _collectAllMatches: t => t.matches, _tourLogoSrc: t => t.logo,
   location: { origin: 'https://scoreplace.app' },
   _tournamentUrl: id => `https://scoreplace.app/#tournaments/${id}`,
   _qrCodeUrl: url => `https://qr.example/?data=${encodeURIComponent(url)}` };
-const context = vm.createContext({ window, document: { querySelectorAll: selector => selector === '[data-tv-live-button]' ? [liveButton] : [] }, Date:TestDate, Number, String, Array, Set, URL, TextEncoder,
+let pickerClick, pickerElement;
+const document = { fullscreenElement:null, body:{appendChild(){}},
+  createElement() { return {style:{},innerHTML:'',appendChild(){},remove(){},
+    addEventListener(name,fn){if(name==='click') { pickerClick=fn; pickerElement=this; }},querySelector(){return null;} }; },
+  querySelectorAll: selector => selector === '[data-tv-live-button]' ? [liveButton] : [] };
+const context = vm.createContext({ window, document, Date:TestDate, Number, String, Array, Set, URL, TextEncoder,
   setInterval: fn => { parentIntervals.push(fn); parentActiveIntervals.add(parentIntervals.length); return parentIntervals.length; },
   clearInterval: id => { parentActiveIntervals.delete(id); } });
 vm.runInContext(fs.readFileSync(path.join(root, 'js/domain/team-competition.js'), 'utf8'), context);
@@ -34,6 +39,11 @@ vm.runInContext(fs.readFileSync(path.join(root, 'js/views/super-eight-core.js'),
 vm.runInContext(fs.readFileSync(path.join(root, 'js/domain/scheduled-elimination-preview.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(root, 'js/domain/group-alternation.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(root, 'js/views/tv-live.js'), 'utf8'), context);
+function openNoAr(screen) {
+  window._tvLiveToggle();
+  if (screen) pickerElement._screens=[screen];
+  pickerClick({target:{closest:()=>({getAttribute:()=> screen ? '0' : 'manual'})}});
+}
 const tvSource=fs.readFileSync(path.join(root,'js/views/tv-live.js'),'utf8');
 const monarchGroupName=new Function(tvSource.slice(tvSource.indexOf('  function monarchGroupName('),
   tvSource.indexOf('  function rankingSections(',tvSource.indexOf('  function monarchGroupName(')))+
@@ -1030,7 +1040,7 @@ t.matches[1].courtCalledAt = new Date(Date.now() - 25000).toISOString();
 window._currentBracketTournament = t;
 window.open = () => null;
 window.showToast = message => { toast = message; };
-window._tvLiveToggle();
+openNoAr();
 assert.match(toast, /Permita abrir/, 'popup bloqueado informa o organizador');
 const tvRoot = { innerHTML: '' };
 let popupHtml = '';
@@ -1077,7 +1087,7 @@ window._liveNowSubscribe = (callback, opts) => {
 window.FirestoreDB = { db: { collection() { return { doc() { return { collection() { return {
   onSnapshot(callback) { matchListener = callback; return () => { matchUnsubscribed = true; }; }
 }; } }; } }; } } };
-window._tvLiveToggle();
+openNoAr();
 assert.match(tvRoot.innerHTML, /<h1>NEON NIGHTMARE<\/h1><button id="tv-fullscreen-action"[^>]*>⛶ Tela cheia<\/button><time id="tv-now">/,
   'ação de tela cheia fica entre o título e o relógio');
 assert.equal(fullscreenRequests, 0, 'a abertura não solicita tela cheia antes de confirmar a janela destacada');
@@ -1305,7 +1315,14 @@ assert.equal(matchUnsubscribed, true, 'janela fechada encerra a assinatura dos j
 assert.equal(liveScoreUnsubscribed, true, 'janela fechada encerra a assinatura dos pontos');
 assert.equal(liveButton.attributes['aria-pressed'], 'false', 'fechar a página apaga o NO AR');
 fakePopup.closed = false;
-window._tvLiveToggle();
+openNoAr({availLeft:1600,availTop:0,availWidth:1280,availHeight:720});
+fakePopup.screenX=64;
+fullscreenHandlers.click[1]({target:{closest:()=>fullscreenButton}});
+assert.equal(fullscreenRequests,2,'TV fora do monitor escolhido não entra em tela cheia');
+assert.match(fullscreenButton.textContent,/Mova a TV/);
+fakePopup.screenX=1650;
+fullscreenHandlers.click[1]({target:{closest:()=>fullscreenButton}});
+assert.equal(fullscreenRequests,3,'mover a TV libera o clique seguinte sem depender de resize');
 const reopenedGeneration = Number(popupHtml.match(/,gen=(\d+),origin=/)[1]);
 assert(reopenedGeneration > childWindow.__tvGeneration, 'reabrir cria uma geração mais recente');
 assert.equal(liveButton.attributes['aria-pressed'], 'false', 'reabrir espera confirmação da nova página');
@@ -1318,7 +1335,7 @@ nowMs += 11000;
 parentIntervals[0]();
 assert.equal(liveButton.attributes['aria-pressed'], 'false', 'heartbeat vencido desativa o indicador');
 assert.equal(window._tvLiveWindow, null, 're-render da chave também verá estado inativo');
-window._tvLiveToggle();
+openNoAr();
 const staleRecoveryGeneration = Number(popupHtml.match(/,gen=(\d+),origin=/)[1]);
 assert.equal(openCalls, 3, 'clique sem heartbeat abre uma nova janela destacada');
 assert(staleRecoveryGeneration > reopenedGeneration, 'recuperação substitui a geração anterior');
