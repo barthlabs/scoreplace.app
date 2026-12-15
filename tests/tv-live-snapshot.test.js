@@ -357,7 +357,7 @@ if (process.env.SP_TV_CAPTURE_SERIES) {
       timerStart:Date.parse('2026-10-22T21:45:00Z') },...crowdedBoard.courts.slice(1)]
   }));
 }
-for (const [count, variable] of [[4,'SP_TV_CAPTURE_QUARTET_4'],[8,'SP_TV_CAPTURE_QUARTET_8']]) {
+for (const [count, variable] of [1,3,4,8].map(count=>[count,`SP_TV_CAPTURE_QUARTET_${count}`])) {
   if (process.env[variable]) fs.writeFileSync(process.env[variable],
     window._tvLivePreviewDocument({...crowdedBoard,moveerRows:crowdedBoard.moveerRows.filter(row=>row.visible).slice(0,count)}));
 }
@@ -373,6 +373,11 @@ if (process.env.SP_TV_CAPTURE_QUARTET_16) {
   });
   fs.writeFileSync(process.env.SP_TV_CAPTURE_QUARTET_16,
     window._tvLivePreviewDocument({...crowdedBoard,moveerRows:sixteenRows}));
+  if (process.env.SP_TV_CAPTURE_QUARTET_15) fs.writeFileSync(process.env.SP_TV_CAPTURE_QUARTET_15,
+    window._tvLivePreviewDocument({...crowdedBoard,moveerRows:sixteenRows.slice(0,15)}));
+  if (process.env.SP_TV_CAPTURE_QUARTET_17) fs.writeFileSync(process.env.SP_TV_CAPTURE_QUARTET_17,
+    window._tvLivePreviewDocument({...crowdedBoard,moveerRows:[...sixteenRows,
+      {...sixteenRows[0],category:'Categoria Extra',label:'Grupo 1'}]}));
 }
 window._phaseClassifiedCount=priorQuartetCutoff;
 window._bracketOperationsGroup=priorQuartetGroup;

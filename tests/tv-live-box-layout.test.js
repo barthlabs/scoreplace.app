@@ -8,6 +8,11 @@ const tvSource=fs.readFileSync(path.join(__dirname,'../js/views/tv-live.js'),'ut
 const fitStart=tvSource.indexOf('  function fitStandingNames(doc) {');
 const fitEnd=tvSource.indexOf('  window._tvFitStandingNames = fitStandingNames;',fitStart);
 assert(fitStart>=0&&fitEnd>fitStart);
+const compactFitStart=tvSource.indexOf('  function fitCompactRankings(doc) {');
+const compactFitEnd=tvSource.indexOf('  window._tvFitCompactRankings = fitCompactRankings;',compactFitStart);
+assert(compactFitStart>=0&&compactFitEnd>compactFitStart);
+const compactFitSource=tvSource.slice(fitStart,fitEnd)+tvSource.slice(compactFitStart,compactFitEnd)+
+  'window._tvFitStandingNames=fitStandingNames;window._tvFitCompactRankings=fitCompactRankings;';
 
 (async () => {
   const capture = path.join(os.tmpdir(), `scoreplace-tv-${process.pid}.html`);
@@ -23,7 +28,7 @@ assert(fitStart>=0&&fitEnd>fitStart);
   const quartetCapture = path.join(os.tmpdir(), `scoreplace-tv-quartet-${process.pid}.html`);
   const quartetLiveCapture = path.join(os.tmpdir(), `scoreplace-tv-quartet-live-${process.pid}.html`);
   const seriesCapture = path.join(os.tmpdir(), `scoreplace-tv-series-${process.pid}.html`);
-  const quartetVariants = [4,8,13,16].map(count=>({count,path:path.join(os.tmpdir(),`scoreplace-tv-quartet-${count}-${process.pid}.html`)}));
+  const quartetVariants = [1,3,4,8,13,15,16,17].map(count=>({count,path:path.join(os.tmpdir(),`scoreplace-tv-quartet-${count}-${process.pid}.html`)}));
   try {
     execFileSync(process.execPath, [path.join(__dirname, 'tv-live-snapshot.test.js')], {
       env: { ...process.env, SP_TV_CAPTURE: capture, SP_TV_CAPTURE_FAST8:fast8Capture, SP_TV_CAPTURE_CUSTOM: customCapture,
@@ -31,10 +36,7 @@ assert(fitStart>=0&&fitEnd>fitStart);
         SP_TV_CAPTURE_MOVEER:moveerCapture, SP_TV_CAPTURE_MOVEER_OVERFLOW:moveerOverflowCapture,
         SP_TV_CAPTURE_QUARTET:quartetCapture, SP_TV_CAPTURE_QUARTET_LIVE:quartetLiveCapture,
         SP_TV_CAPTURE_SERIES:seriesCapture,
-        SP_TV_CAPTURE_QUARTET_4:quartetVariants[0].path,
-        SP_TV_CAPTURE_QUARTET_8:quartetVariants[1].path,
-        SP_TV_CAPTURE_QUARTET_13:quartetVariants[2].path,
-        SP_TV_CAPTURE_QUARTET_16:quartetVariants[3].path }, stdio: 'pipe'
+        ...Object.fromEntries(quartetVariants.map(variant=>[`SP_TV_CAPTURE_QUARTET_${variant.count}`,variant.path])) }, stdio: 'pipe'
     });
     const html = fs.readFileSync(capture, 'utf8').replace(/<script src="[^"]*match-timing[^>]*><\/script>/, '');
     const browser = await chromium.launch();
@@ -261,6 +263,8 @@ assert(fitStart>=0&&fitEnd>fitStart);
       const quartetPage=await browser.newPage({viewport:{width:1920,height:1080}});
       const quartetRenderStarted=performance.now();
       await quartetPage.setContent(fs.readFileSync(quartetCapture,'utf8'),{waitUntil:'domcontentloaded'});
+      await quartetPage.addScriptTag({content:compactFitSource});
+      await quartetPage.evaluate(()=>window._tvFitCompactRankings());
       assert.equal(await quartetPage.evaluate(() => [...document.querySelectorAll('style')].some(style =>
         style.textContent.includes('.tv-quartet-variant .tv-custom-board-event .tv-qr-event .tv-qr-tournament-logo-event-image{height:auto;max-height:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;clip-path:circle(50% at 50% 50%)}'))),true,
       'o CSS gerado recorta o logo do torneio em círculo acima do QR na variante de quartetos');
@@ -300,12 +304,12 @@ assert(fitStart>=0&&fitEnd>fitStart);
         scroller.scrollTop=scroller.scrollHeight/2;
         return {start,end:title.getBoundingClientRect().top,
           clonedTitles:scroller.querySelectorAll(':scope > h2[data-tv-loop-repeat]').length,
-          scrollable:scroller.scrollHeight>scroller.clientHeight+2,
-          panelStatic:panel.scrollTop===0 && !panel.hasAttribute('data-tv-autoscroll') && scroller.getAttribute('data-tv-autoscroll')==='rankings'};
+          scrolling:scroller.scrollTop>0,
+          panelStatic:panel.scrollTop===0 && !panel.hasAttribute('data-tv-autoscroll') && !scroller.hasAttribute('data-tv-autoscroll')};
       });
-      assert(quartetSticky.scrollable && Math.abs(quartetSticky.end-quartetSticky.start)<2,
-        'título da classificação fica fixo durante a rolagem dos 13 grupos');
-      assert(quartetSticky.panelStatic,'somente a lista sob o título recebe a rolagem automática');
+      assert(!quartetSticky.scrolling && Math.abs(quartetSticky.end-quartetSticky.start)<2,
+        'título da classificação fica fixo e os 13 grupos não rolam');
+      assert(quartetSticky.panelStatic,'o compacto não recebe rolagem automática');
       assert.equal(quartetSticky.clonedTitles,0,'o título não é duplicado no ciclo');
       const zeroCycle=await quartetPage.evaluate(()=>{
         const panel=document.createElement('div');
@@ -347,8 +351,8 @@ assert(fitStart>=0&&fitEnd>fitStart);
           clonedTitle:scroller.querySelectorAll('h2[data-tv-loop-repeat]').length,
           scrollable:scroller.scrollHeight>scroller.clientHeight+2};
       });
-      assert(liveCycle.scrollable && liveCycle.repeat===1 && liveCycle.clonedTitle===0,
-        'ciclo real clona somente a grade, sem copiar o título');
+      assert(liveCycle.repeat===0 && liveCycle.clonedTitle===0 && liveCycle.positions.every(item=>item.scrollTop===0),
+        'treze grupos não iniciam ciclo nem clonam a grade');
       assert(liveCycle.positions.every(item=>Math.abs(item.titleTop-liveCycle.top)<1&&item.below&&item.covered),
         'título permanece contido acima da área rolável durante todo o ciclo: '+JSON.stringify(liveCycle));
       const refreshed=await livePage.evaluate(()=>{
@@ -361,7 +365,7 @@ assert(fitStart>=0&&fitEnd>fitStart);
           repeat:scroller.querySelectorAll(':scope > [data-tv-loop-repeat]').length,
           clonedTitle:scroller.querySelectorAll('h2').length};
       });
-      assert(refreshed.titleTop>=refreshed.panelTop && refreshed.repeat===1 && refreshed.clonedTitle===0,
+      assert(refreshed.titleTop>=refreshed.panelTop && refreshed.repeat===0 && refreshed.clonedTitle===0,
         'atualização do conteúdo mantém o título fora do ciclo: '+JSON.stringify(refreshed));
       await livePage.close();
       const savedLayoutPage=await browser.newPage({viewport:{width:1920,height:1080}});
@@ -378,17 +382,14 @@ assert(fitStart>=0&&fitEnd>fitStart);
       for (const variant of quartetVariants) {
         if(variant.count===16) await quartetPage.setViewportSize({width:1512,height:826});
         await quartetPage.setContent(fs.readFileSync(variant.path,'utf8'),{waitUntil:'domcontentloaded'});
+        await quartetPage.addScriptTag({content:compactFitSource});
         if(variant.count===16) await quartetPage.evaluate(()=>{
           const root=document.getElementById('tv-root');
           const names=root.querySelectorAll('.tv-standing-name');
           if(names.length<43) throw new Error('fixture de 16 grupos incompleto');
           [0,18,42].forEach(index=>{names[index].textContent='M'.repeat(14);});
         });
-        if(variant.count===16) {
-          await quartetPage.addScriptTag({content:tvSource.slice(fitStart,fitEnd)+'window._tvFitStandingNames=fitStandingNames;'});
-          assert.equal(await quartetPage.evaluate(()=>window._tvFitStandingNames()),true,
-            'nomes sintéticos longos devem caber no modo compacto');
-        }
+        await quartetPage.evaluate(()=>window._tvFitCompactRankings());
         const sizes=await quartetPage.evaluate(()=>{
           const cards=[...document.querySelectorAll('.tv-quartet-variant .tv-fast8-standing')];
           const scroller=document.querySelector('.tv-quartet-variant .tv-rankings-scroll');
@@ -410,30 +411,51 @@ assert(fitStart>=0&&fitEnd>fitStart);
         assert.equal(sizes.count,variant.count,`${variant.count} grupos protegidos ficam na tela`);
         assert.equal(sizes.overflow,0,`${variant.count} grupos não cortam as tabelas`);
         assert(sizes.categories>0,'grupos continuam dentro de blocos de categoria');
-        if(variant.count===13) assert(sizes.scrollable && sizes.scrolled && sizes.lastVisible,
-          'treze grupos em categorias desiguais permanecem alcançáveis por rolagem contínua');
+        if(variant.count<=16) assert(sizes.compact && !sizes.scrolled && sizes.lastVisible && sizes.repeats===0,
+          `${variant.count} grupos permanecem visíveis sem rolagem: ${JSON.stringify(sizes)}`);
+        if(variant.count===17) assert(!sizes.compact && sizes.scrollable && sizes.scrolled && sizes.lastVisible,
+          'mais de 16 grupos continuam roláveis');
+        if(variant.count===13) assert(sizes.compact && !sizes.scrolled && sizes.lastVisible && sizes.repeats===0,
+          'treze grupos em categorias desiguais permanecem visíveis sem rolagem');
         if(variant.count===16) assert.equal(sizes.categories,4,'dezesseis grupos ocupam quatro blocos de categoria');
         if(variant.count===16) {
           assert(sizes.compact && sizes.nameOverflow===0,'modo compacto preserva nomes longos: '+JSON.stringify(sizes));
           assert(sizes.widths.length===16&&sizes.widths.every(col=>col.name>125&&col.arrows>12),
             'nomes e setas mantêm largura mensurável: '+JSON.stringify(sizes.widths));
-          assert(!sizes.scrollable && sizes.repeats===0,'16 grupos cabem sem rolagem ou duplicação em 1512×826');
+          assert(!sizes.scrolled && sizes.repeats===0 && sizes.lastVisible,'16 grupos cabem sem rolagem ou duplicação em 1512×826');
+          await quartetPage.setViewportSize({width:1024,height:768});
+          const small=await quartetPage.evaluate(()=>{
+            window._tvFitCompactRankings();
+            const scroller=document.querySelector('.tv-quartet-variant .tv-rankings-scroll');
+            const grid=scroller.querySelector('.tv-moveer-standings-grid');
+            const last=[...scroller.querySelectorAll('.tv-fast8-standing')].at(-1);
+            const names=[...scroller.querySelectorAll('.tv-standing-name')];
+            return {lastVisible:last.getBoundingClientRect().bottom<=scroller.getBoundingClientRect().bottom+2,
+              gridFits:grid.getBoundingClientRect().right<=scroller.getBoundingClientRect().right+2,
+              repeats:scroller.querySelectorAll('[data-tv-loop-repeat]').length,scrollTop:scroller.scrollTop,
+              minFont:Math.min(...names.map(name=>parseFloat(getComputedStyle(name).fontSize)))};
+          });
+          assert(small.lastVisible && small.gridFits && small.repeats===0 && small.scrollTop===0,
+            '16 grupos cabem sem rolagem em 1024×768: '+JSON.stringify(small));
+          process.stdout.write(`TV: menor fonte em 1024×768: ${small.minFont}px\n`);
           await quartetPage.setViewportSize({width:1512,height:893});
           const medium=await quartetPage.evaluate(()=>{
-            if(!window._tvFitStandingNames()) throw new Error('nomes não cabem em 1512×893');
+            window._tvFitCompactRankings();
             const scroller=document.querySelector('.tv-quartet-variant .tv-rankings-scroll');
-            return {scrollable:scroller.scrollHeight>scroller.clientHeight+2,
-              repeats:scroller.querySelectorAll('[data-tv-loop-repeat]').length};
+            const last=[...scroller.querySelectorAll('.tv-fast8-standing')].at(-1);
+            return {lastVisible:last.getBoundingClientRect().bottom<=scroller.getBoundingClientRect().bottom+2,
+              repeats:scroller.querySelectorAll('[data-tv-loop-repeat]').length,scrollTop:scroller.scrollTop};
           });
-          assert(!medium.scrollable && medium.repeats===0,'16 grupos cabem sem rolagem em 1512×893');
+          assert(medium.lastVisible && medium.repeats===0 && medium.scrollTop===0,'16 grupos cabem sem rolagem em 1512×893');
           await quartetPage.setViewportSize({width:1920,height:1080});
           const large=await quartetPage.evaluate(()=>{
-            if(!window._tvFitStandingNames()) throw new Error('nomes não cabem em 1920×1080');
+            window._tvFitCompactRankings();
             const scroller=document.querySelector('.tv-quartet-variant .tv-rankings-scroll');
-            return {scrollable:scroller.scrollHeight>scroller.clientHeight+2,
-              repeats:scroller.querySelectorAll('[data-tv-loop-repeat]').length};
+            const last=[...scroller.querySelectorAll('.tv-fast8-standing')].at(-1);
+            return {lastVisible:last.getBoundingClientRect().bottom<=scroller.getBoundingClientRect().bottom+2,
+              repeats:scroller.querySelectorAll('[data-tv-loop-repeat]').length,scrollTop:scroller.scrollTop};
           });
-          assert(!large.scrollable && large.repeats===0,'16 grupos cabem sem rolagem ou duplicação em 1920×1080');
+          assert(large.lastVisible && large.repeats===0 && large.scrollTop===0,'16 grupos cabem sem rolagem ou duplicação em 1920×1080');
         }
       }
       await quartetPage.close();
