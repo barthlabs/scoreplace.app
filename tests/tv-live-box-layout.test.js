@@ -13,6 +13,10 @@ const compactFitEnd=tvSource.indexOf('  window._tvFitCompactRankings = fitCompac
 assert(compactFitStart>=0&&compactFitEnd>compactFitStart);
 const compactFitSource=tvSource.slice(fitStart,fitEnd)+tvSource.slice(compactFitStart,compactFitEnd)+
   'window._tvFitStandingNames=fitStandingNames;window._tvFitCompactRankings=fitCompactRankings;';
+const courtFitStart=tvSource.indexOf('  function fitSingleCourtNames(doc) {');
+const courtFitEnd=tvSource.indexOf('  window._tvFitSingleCourtNames = fitSingleCourtNames;',courtFitStart);
+assert(courtFitStart>=0&&courtFitEnd>courtFitStart);
+const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSingleCourtNames=fitSingleCourtNames;';
 
 (async () => {
   const capture = path.join(os.tmpdir(), `scoreplace-tv-${process.pid}.html`);
@@ -352,6 +356,30 @@ const compactFitSource=tvSource.slice(fitStart,fitEnd)+tvSource.slice(compactFit
       if(process.env.SP_TV_QUARTET_SCREENSHOT) await quartetPage.screenshot({path:process.env.SP_TV_QUARTET_SCREENSHOT});
       const livePage=await browser.newPage({viewport:{width:1512,height:982}});
       await livePage.setContent(fs.readFileSync(quartetLiveCapture,'utf8'),{waitUntil:'domcontentloaded'});
+      await livePage.addScriptTag({content:courtFitSource});
+      for (const viewport of [{width:1512,height:982},{width:1920,height:1080}]) {
+        await livePage.setViewportSize(viewport);
+        const courtNames=await livePage.evaluate(()=>{
+          const card=document.querySelector('.tv-quartet-variant .tv-court-active');
+          if(!card) return null;
+          const examples=['MARCO STRICAGNOLO','ARNALDO MENEZES','RICARDO PETENNA','DADA CAVALCANTE'];
+          card.querySelectorAll('.tv-player-text').forEach((el,index)=>{el.textContent=examples[index%examples.length];});
+          window._tvFitSingleCourtNames(document);
+          const h2=card.querySelector('.tv-court-top h2').getBoundingClientRect();
+          const phase=card.querySelector('.tv-court-phase').getBoundingClientRect();
+          const texts=[...card.querySelectorAll('.tv-player-text')].map(el=>{
+            const style=getComputedStyle(el),rect=el.getBoundingClientRect(),parent=el.parentElement.getBoundingClientRect();
+            return {lines:el.scrollHeight/parseFloat(style.lineHeight),width:el.scrollWidth-el.clientWidth,
+              inside:rect.left>=parent.left-1&&rect.right<=parent.right+1,font:parseFloat(style.fontSize)};
+          });
+          return {alignment:Math.abs(h2.left-phase.left),texts};
+        });
+        assert(courtNames&&courtNames.texts.length,'card ativo de quarteto tem nomes medíveis');
+        assert(courtNames.alignment<=2,'fase alinha com número da quadra: '+JSON.stringify(courtNames));
+        assert(courtNames.texts.every(item=>item.lines<=2.1&&item.width<=2&&item.inside),
+          'nomes longos cabem em até duas linhas sem corte: '+JSON.stringify(courtNames));
+      }
+      await livePage.setViewportSize({width:1512,height:982});
       const liveLogoAlignment=await livePage.evaluate(()=>{
         const top=selector=>document.querySelector(selector)?.getBoundingClientRect().top;
         return {logo:top('.tv-qr-tournament-logo-event'),upcoming:top('.tv-custom-upcoming .tv-upcoming')};

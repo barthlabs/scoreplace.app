@@ -266,15 +266,36 @@ const extraGroups=Array.from({length:7},(_,index)=>({
     category:'Categoria 1',phaseIndex:0,round:1,monarchGroup:index+2,isMonarch:true,
     groupName:'Grupo '+(index+3),court:'Quadra 1',scheduledAt:index===6?'2026-10-23T21:00:00Z':'2026-10-22T22:00:00Z',
     team1:['Pessoa A','Pessoa B'],team2:['Pessoa C','Pessoa D']}))}));
+extraGroups[0].matches.forEach((game,index)=>{game.round=index+1;});
 sixGroups.push(...extraGroups);
 sixTournament.matches.push(...extraGroups.flatMap(group=>group.matches));
 const crowdedBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:45:00Z'),{moveerOnAir:true});
 assert.equal(crowdedBoard.moveerRows.length,13,'todos os 13 quartetos do dia permanecem na fonte da TV');
 const queueTournament={...sixTournament,matches:sixTournament.matches.map(game=>{
   const copy={...game};
-  if (/^six-[1-5]-0$/.test(String(copy.id))) delete copy.courtCalledAt;
+  if (/^six-[0-5]-0$/.test(String(copy.id))) delete copy.courtCalledAt;
+  if (/^six-0-/.test(String(copy.id))) { delete copy.resultAt; delete copy.winner; }
   return copy;
 })};
+const calledQueueBoard=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:45:00Z'),{moveerOnAir:true});
+assert.equal(calledQueueBoard.nextGames.length,7,
+  'grupos já chamados ou encerrados não ocupam vagas entre os próximos jogos');
+assert(calledQueueBoard.nextGames.every(game=>!/^six-[0-5]-/.test(String(game.source?.id))),
+  'nenhum dos três jogos dos seis quartetos já chamados é anunciado de novo');
+assert.equal(calledQueueBoard.nextGames[0]?.number,37,
+  'a próxima chamada começa no primeiro jogo do próximo grupo, não no jogo 2 da quadra');
+window._bracketOperationsSelect=()=>({next:sixTournament.matches.find(game=>game.id==='six-1-1'),
+  queue:[],active:[],pending:[],waitingForTie:false});
+const emptyOperationalQueue=window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:45:00Z'),{moveerOnAir:true});
+assert.equal(emptyOperationalQueue.nextGames[0]?.number,37,
+  'fila operacional vazia com jogo 2 chamado ainda anuncia o primeiro grupo pendente');
+delete window._bracketOperationsSelect;
+const originalQueueGroup = window._bracketOperationsGroup;
+window._bracketOperationsGroup=(_t,game)=>{
+  const original=sixGroups.find(group=>group.matches.some(item=>item.id===game.id));
+  return original && {...original,matches:original.matches.map(item=>
+    _t.matches.find(candidate=>candidate.id===item.id)||item)};
+};
 const queueBoard=window._tvLiveBuildSnapshot(queueTournament,Date.parse('2026-10-22T21:45:00Z'),{moveerOnAir:true});
 assert.equal(queueBoard.nextGames.length,12,'seis quadras anunciam doze grupos pendentes, não doze partidas');
 assert(queueBoard.nextGames.every(game=>game.series?.length===3),
@@ -283,7 +304,7 @@ assert(new Set(queueBoard.nextGames.map(game=>game.category)).size>1,
   'a janela de doze chamadas atravessa as categorias do dia');
 const eliminationQueue={...queueTournament,
   scheduleWindow:{interleavedPlan:{}},
-  matches:queueTournament.matches.filter(game=>!String(game.id).startsWith('extra-5-')).concat({
+  matches:queueTournament.matches.filter(game=>!/^extra-[45]-/.test(String(game.id))).concat({
     id:'preview-elimination',scheduledGameNumber:90,category:'Categoria 1',phaseIndex:1,round:1,
     p1:'Vencedor do Grupo 1',p2:'Vencedor do Grupo 2',scheduledAt:'2026-10-22T23:00:00Z'
   })};
@@ -292,6 +313,7 @@ assert.equal(eliminationBoard.nextGames.length,12,'a eliminatória preenche a d�
 assert.equal(eliminationBoard.nextGames.at(-1).number,90);
 assert.match(eliminationBoard.nextGames.at(-1).a,/Vencedor do Grupo 1/);
 assert.equal(eliminationBoard.nextGames.at(-1).blocked,true,'vaga futura não vira confronto chamável sem atletas definidos');
+window._bracketOperationsGroup=originalQueueGroup;
 assert(!crowdedBoard.moveerRows.some(row=>row.label==='Grupo 9'),'grupo de outro dia não entra');
 assert(!window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:45:00Z')).moveerRows.some(row=>
   row.category==='Categoria 1'&&row.label==='Grupo 9'), 'torneio real também exclui grupo de outro dia');
@@ -1489,7 +1511,7 @@ assert.match(popupHtml, /\.tv-theme \.tv-qr-brand\{background:#fff;color:#111;/,
 if (process.env.SP_TV_CAPTURE) fs.writeFileSync(process.env.SP_TV_CAPTURE,
   popupHtml.replace('<div id="tv-root"></div>', '<div id="tv-root">' + window._tvLiveBodyHtml(snapshot) + '</div>'));
 if (process.env.SP_TV_CAPTURE_QUARTET_LIVE) fs.writeFileSync(process.env.SP_TV_CAPTURE_QUARTET_LIVE,
-  popupHtml.replace('<div id="tv-root"></div>', '<div id="tv-root">' + window._tvLiveBodyHtml(crowdedBoard) + '</div>'));
+  popupHtml.replace('<div id="tv-root"></div>', '<div id="tv-root">' + window._tvLiveBodyHtml(calledQueueBoard) + '</div>'));
 if (process.env.SP_TV_CAPTURE_CUSTOM) {
   const customTournament = { ...t, tvLayout: window.ScoreplaceTvLayout.defaults() };
   const customSnapshot = window._tvLiveBuildSnapshot(customTournament, Date.parse('2026-10-22T21:02:10Z'));
