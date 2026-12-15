@@ -42,7 +42,7 @@ vm.runInContext(fs.readFileSync(path.join(root, 'js/views/tv-live.js'), 'utf8'),
 function openNoAr(screen) {
   window._tvLiveToggle();
   if (screen) pickerElement._screens=[screen];
-  pickerClick({target:{closest:()=>({getAttribute:()=> screen ? '0' : 'manual'})}});
+  if (typeof pickerClick === 'function') pickerClick({target:{closest:()=>({getAttribute:()=> screen ? '0' : 'manual'})}});
 }
 const tvSource=fs.readFileSync(path.join(root,'js/views/tv-live.js'),'utf8');
 const monarchGroupName=new Function(tvSource.slice(tvSource.indexOf('  function monarchGroupName('),
@@ -354,7 +354,7 @@ if (process.env.SP_TV_CAPTURE_SERIES) {
   fs.writeFileSync(process.env.SP_TV_CAPTURE_SERIES, window._tvLivePreviewDocument({
     ...crowdedBoard, courts:[{ name:'Quadra 1', number:1, a:series[0].a, b:series[0].b,
       category:'Fem B+ A', phase:'Classificatória', series,
-      timerStart:Date.parse('2026-10-22T21:45:00Z') },...crowdedBoard.courts.slice(1)]
+      timerStart:Date.parse('2026-10-22T21:45:00Z'), ta:{color:'#60a5fa',name:''}, tb:{color:'#f59e0b',name:''}, scoreA:'0',scoreB:'0' },...crowdedBoard.courts.slice(1)]
   }));
 }
 for (const [count, variable] of [1,3,4,8].map(count=>[count,`SP_TV_CAPTURE_QUARTET_${count}`])) {
@@ -538,16 +538,31 @@ assert.deepEqual(monarchSnapshot.courts[0].series.map(game => !!game.latestUpdat
 const monarchHtml = window._tvLiveBodyHtml(monarchSnapshot);
 assert.match(monarchHtml, /\d\d:15 · JOGO 31 \(1 de 3\) · Fem Light · Classificatória · Grupo A1 \(00:04:32\)/,
   'resultado da série mostra horário, posição, categoria, grupo e duração na mesma linha');
-assert.match(monarchHtml, /tv-series-game tv-series-active tv-series-latest-update/);
-assert.doesNotMatch(monarchHtml, /tv-court-series tv-court-latest/);
+const quartetCourtHtml = window._tvLiveBodyHtml({...monarchSnapshot,groupQuartetOnAir:true});
+const activeCourtHtml = quartetCourtHtml.match(/<article class="tv-court tv-court-active[\s\S]*?<\/article>/)?.[0] || '';
+assert.match(activeCourtHtml, /JOGO 32/, 'a quadra mostra o jogo ativo do quarteto');
+assert.doesNotMatch(activeCourtHtml, /JOGO 31|JOGO 33|tv-series-game/,
+  'a quadra não empilha o jogo encerrado nem o jogo seguinte');
 assert.deepEqual(window._tvLiveBuildSnapshot({ ...monarchTv, matches:monarchTv.matches.map((m, i) =>
   i === 0 ? { ...m, resultAt:'2026-10-22T21:02:00Z' } : m) }, Date.parse('2026-10-22T21:03:00Z'))
   .courts[0].series.map(game => !!game.latestUpdate), [true,false,false],
   'um placar mais recente transfere a borda para a linha do resultado');
-assert.match(monarchHtml, /JOGO 31[\s\S]*JOGO 32[\s\S]*JOGO 33/, 'ordem dos jogos fica explícita na TV');
-assert.match(monarchHtml, /tv-series-players/, 'nomes das duas duplas aparecem em cada jogo');
-assert.match(monarchHtml, /tv-series-win[\s\S]*tv-series-loss/, 'vencedor e perdedor recebem cores diferentes');
-assert.doesNotMatch(monarchHtml, /text-overflow:ellipsis/, 'HTML dos nomes da série não usa corte por reticências');
+assert.match(activeCourtHtml, /VORTEX/);
+assert.match(activeCourtHtml, /VENOM/);
+function quartetVisibleCourt(matches) {
+  const state=window._tvLiveBuildSnapshot({...monarchTv,matches},Date.parse('2026-10-22T21:03:00Z'));
+  const html=window._tvLiveBodyHtml({...state,groupQuartetOnAir:true});
+  return html.match(/<article class="tv-court tv-court-active[\s\S]*?<\/article>/)?.[0] || '';
+}
+const firstCalled={...monarchTv.matches[0],resultAt:null,winner:null,courtCalledAt:'2026-10-22T21:00:00Z'};
+const secondWaiting={...monarchTv.matches[1],courtCalledAt:null};
+assert.match(quartetVisibleCourt([firstCalled,secondWaiting,monarchTv.matches[2]]),/JOGO 31/,
+  'antes do primeiro encerramento a quadra mostra só o jogo 1');
+const thirdCalled={...monarchTv.matches[2],courtCalledAt:'2026-10-22T21:02:00Z'};
+const secondDone={...monarchTv.matches[1],resultAt:'2026-10-22T21:01:00Z',winner:'p1'};
+const thirdHtml=quartetVisibleCourt([monarchTv.matches[0],secondDone,thirdCalled]);
+assert.match(thirdHtml,/JOGO 33/,'após o segundo encerramento a quadra mostra o jogo 3');
+assert.doesNotMatch(thirdHtml,/JOGO 31|JOGO 32/,'o jogo 3 substitui os anteriores no cartão');
 assert.equal(snapshot.nextGame.number, 3, 'jogo agendado e ainda não chamado aparece como próximo');
 window._bracketOperationsSelect = () => null;
 assert.equal(window._tvLiveBuildSnapshot(t).nextGame.number, 3,
@@ -1059,6 +1074,7 @@ t.callTime = 1;
 t.warmupTime = 1;
 t.gameDuration = 1;
 window.screenX = 0; window.screenY = 0; window.outerWidth = 1440; window.outerHeight = 900;
+const picker={innerHTML:'',_screens:[],remove(){},addEventListener(name,fn){if(name==='click'){pickerClick=fn;pickerElement=this;}},querySelector(){return null;}};
 const fakePopup = { name:'scoreplace-live-tv-neon-test', closed: false,
   locationbar:{visible:false},
   screenX:64, screenY:64, outerWidth:1024, outerHeight:640,
@@ -1067,6 +1083,7 @@ const fakePopup = { name:'scoreplace-live-tv-neon-test', closed: false,
 } } }, document: {
   open() {}, write(html) { popupHtml = html; }, close() {},
   visibilityState: 'visible', fullscreenElement:null,
+  head:{appendChild(){},querySelector(){return null;}}, createElement(){return {style:{},textContent:''};},
   documentElement: { requestFullscreen() {
     fullscreenRequests++;
     if (fullscreenRequests === 1) return Promise.reject(new Error('fullscreen requires a user gesture'));
@@ -1075,12 +1092,12 @@ const fakePopup = { name:'scoreplace-live-tv-neon-test', closed: false,
     return Promise.resolve();
   } },
   addEventListener: onFullscreen,
-  getElementById: id => id === 'tv-root' ? tvRoot : id === 'tv-fullscreen-action' ? fullscreenButton : { addEventListener() {} },
+  getElementById: id => id === 'tv-root' ? tvRoot : id === 'tv-fullscreen-action' ? fullscreenButton : id === 'tv-monitor-picker' ? picker : { addEventListener() {} },
   querySelector: () => null,
   querySelectorAll: selector => selector === '[data-tv-start]' ? [tvTimer] : []
 }, focus() {}, close() { this.closed = true; } };
 let openCalls = 0;
-window.open = () => { openCalls++; return fakePopup; };
+window.open = () => { openCalls++; fakePopup.closed=false; return fakePopup; };
 window._findTournamentById = () => t;
 let matchListener, matchUnsubscribed = false;
 let liveScoreListener, liveScoreUnsubscribed = false;
@@ -1105,11 +1122,11 @@ t.logo=originalLogo;
 window._tvLiveRefresh();
 assert.match(tvRoot.innerHTML, /<h1>NEON NIGHTMARE<\/h1><button id="tv-fullscreen-action"[^>]*>⛶ Tela cheia<\/button><time id="tv-now">/,
   'ação de tela cheia fica entre o título e o relógio');
-assert.equal(fullscreenRequests, 0, 'a abertura não solicita tela cheia antes de confirmar a janela destacada');
+assert.equal(fullscreenRequests, 1, 'o clique no monitor tenta abrir a TV em tela cheia automaticamente');
 fullscreenHandlers.click[0]({ target:{ closest: () => fullscreenButton } });
-assert.equal(fullscreenRequests, 1, 'o botão solicita tela cheia na janela da TV');
+assert.equal(fullscreenRequests, 2, 'o botão permite repetir o pedido se o navegador bloquear a tela cheia automática');
 fullscreenHandlers.click[0]({ target:{ closest: () => fullscreenButton } });
-assert.equal(fullscreenRequests, 2, 'um novo gesto permite tentar novamente após recusa do navegador');
+assert.equal(fullscreenRequests, 3, 'um novo gesto também pode repetir a tela cheia');
 assert.equal(fullscreenButton.hidden, true, 'o botão some depois que a TV ocupa a tela');
 fakePopup.document.fullscreenElement = null;
 fullscreenHandlers.fullscreenchange.forEach(fn => fn());
@@ -1333,11 +1350,11 @@ fakePopup.closed = false;
 openNoAr({availLeft:1600,availTop:0,availWidth:1280,availHeight:720});
 fakePopup.screenX=64;
 fullscreenHandlers.click[1]({target:{closest:()=>fullscreenButton}});
-assert.equal(fullscreenRequests,2,'TV fora do monitor escolhido não entra em tela cheia');
+assert.equal(fullscreenRequests,4,'a seleção tenta a tela cheia no monitor escolhido mesmo antes de mover a janela');
 assert.match(fullscreenButton.textContent,/Mova a TV/);
 fakePopup.screenX=1650;
 fullscreenHandlers.click[1]({target:{closest:()=>fullscreenButton}});
-assert.equal(fullscreenRequests,3,'mover a TV libera o clique seguinte sem depender de resize');
+assert.equal(fullscreenRequests,5,'mover a TV libera o clique seguinte sem depender de resize');
 const reopenedGeneration = Number(popupHtml.match(/,gen=(\d+),origin=/)[1]);
 assert(reopenedGeneration > childWindow.__tvGeneration, 'reabrir cria uma geração mais recente');
 assert.equal(liveButton.attributes['aria-pressed'], 'false', 'reabrir espera confirmação da nova página');

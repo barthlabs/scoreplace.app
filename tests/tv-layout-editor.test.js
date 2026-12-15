@@ -419,10 +419,11 @@ const { chromium } = require('@playwright/test');
       button.onclick = () => window._tvLiveToggle();
       document.body.appendChild(button);
     });
-    const livePopupPromise = page.waitForEvent('popup');
+    const livePopupPromise = page.waitForEvent('popup',{timeout:5000});
     await page.locator('#open-tv-test').click();
-    await page.locator('#tv-monitor-picker [data-tv-monitor="0"], #tv-monitor-picker [data-tv-monitor="manual"]').first().click();
     const popup = await livePopupPromise;
+    await popup.getByRole('button',{name:'Detectar telas'}).click();
+    await popup.locator('#tv-monitor-picker [data-tv-monitor="0"], #tv-monitor-picker [data-tv-monitor="manual"]').first().click();
     await popup.locator('#tv-root').waitFor();
     assert.equal(await page.evaluate(() => document.fullscreenElement), null,
       'a transmissão não coloca a janela de controle em tela cheia');
@@ -453,17 +454,18 @@ const { chromium } = require('@playwright/test');
     const closeFirstPopup = popup.waitForEvent('close');
     await page.evaluate(() => window._tvLiveToggle());
     await closeFirstPopup;
-    // Seleção e redetecção de monitores no controle são testadas em tv-live-monitor-picker.test.js.
+    // Seleção e redetecção de monitores na TV são testadas em tv-live-monitor-picker.test.js.
     await page.evaluate(() => {
       const actualMatchMedia = window.matchMedia.bind(window);
       window.matchMedia = query => query === '(display-mode: standalone)'
         ? { matches:true, media:query, addListener(){}, removeListener(){}, addEventListener(){}, removeEventListener(){} }
         : actualMatchMedia(query);
     });
-    const standalonePopupPromise = page.waitForEvent('popup');
+    const standalonePopupPromise = page.waitForEvent('popup',{timeout:5000});
     await page.locator('#open-tv-test').click();
-    await page.locator('#tv-monitor-picker [data-tv-monitor="0"], #tv-monitor-picker [data-tv-monitor="manual"]').first().click();
     const standalonePopup = await standalonePopupPromise;
+    await standalonePopup.getByRole('button',{name:'Detectar telas'}).click();
+    await standalonePopup.locator('#tv-monitor-picker [data-tv-monitor="0"], #tv-monitor-picker [data-tv-monitor="manual"]').first().click();
     await standalonePopup.waitForSelector('#tv-root');
     assert.equal(await page.locator('iframe[title^="TV · "]').count(), 0,
       'mesmo no modo instalado a TV fica em outra janela, sem substituir o controle');

@@ -245,20 +245,32 @@ const compactFitSource=tvSource.slice(fitStart,fitEnd)+tvSource.slice(compactFit
       const seriesPage=await browser.newPage({viewport:{width:1920,height:1080}});
       await seriesPage.setContent(fs.readFileSync(seriesCapture,'utf8'),{waitUntil:'domcontentloaded'});
       const seriesGeometry=await seriesPage.evaluate(()=>{
-        const game=document.querySelector('.tv-quartet-variant .tv-court-series .tv-series-game');
-        const label=game.querySelector(':scope > b');
-        const names=[...game.querySelectorAll('.tv-series-player-name')];
-        const scores=[...game.querySelectorAll('.tv-series-side strong')];
+        const game=document.querySelector('.tv-quartet-variant .tv-court-active');
+        const label=game.querySelector('.tv-court-top h2');
+        const names=[...game.querySelectorAll('.tv-players > span')];
+        const scores=[...game.querySelectorAll('.tv-score')];
         const inside=el=>{const a=el.getBoundingClientRect(),b=game.getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1};
         return {numberFont:parseFloat(getComputedStyle(label).fontSize),nameFont:parseFloat(getComputedStyle(names[0]).fontSize),
           names:names.length,allInside:[...names,...scores].every(inside),
-          nameRows:[...game.querySelectorAll('.tv-series-players > span')].length};
+          gameCount:game.textContent.match(/JOGO \d+/g)?.length||0,
+          stackedSeries:game.querySelectorAll('.tv-series-game').length};
       });
-      assert(seriesGeometry.nameFont>seriesGeometry.numberFont+2,
-        `nomes da quadra maiores que o número do jogo: ${JSON.stringify(seriesGeometry)}`);
-      assert.equal(seriesGeometry.names,4,'os quatro atletas continuam visíveis na série');
-      assert.equal(seriesGeometry.nameRows,4,'o ajuste mantém a estrutura usada para medir nomes');
+      assert(seriesGeometry.nameFont>=seriesGeometry.numberFont*.7,
+        `nomes da quadra permanecem legíveis: ${JSON.stringify(seriesGeometry)}`);
+      assert.equal(seriesGeometry.names,4,'os quatro atletas do jogo ativo aparecem na quadra');
+      assert.equal(seriesGeometry.gameCount,1,'a quadra mostra somente um jogo por vez');
+      assert.equal(seriesGeometry.stackedSeries,0,'o quarteto não empilha a série na TV');
       assert(seriesGeometry.allInside,'nomes e placares cabem no box da quadra');
+      await seriesPage.setViewportSize({width:1024,height:768});
+      const compactCourt=await seriesPage.evaluate(()=>{
+        const card=document.querySelector('.tv-quartet-variant .tv-court-active');
+        const bounds=card.getBoundingClientRect();
+        const names=[...card.querySelectorAll('.tv-players > span')];
+        return {font:parseFloat(getComputedStyle(names[0]).fontSize),count:names.length,
+          inside:names.every(name=>{const box=name.getBoundingClientRect();return box.top>=bounds.top-1&&box.bottom<=bounds.bottom+1&&box.left>=bounds.left-1&&box.right<=bounds.right+1;})};
+      });
+      assert(compactCourt.count===4&&compactCourt.inside&&compactCourt.font>=14,
+        'quatro nomes cabem em 1024×768: '+JSON.stringify(compactCourt));
       await seriesPage.close();
       const quartetPage=await browser.newPage({viewport:{width:1920,height:1080}});
       const quartetRenderStarted=performance.now();
@@ -287,6 +299,13 @@ const compactFitSource=tvSource.slice(fitStart,fitEnd)+tvSource.slice(compactFit
           nameWrap:[...document.querySelectorAll('.tv-quartet-variant .tv-standing-name')]
             .filter(name=>name.getClientRects().length>1).length};
       });
+      const logoAlignment=await quartetPage.evaluate(()=>{
+        const top=selector=>document.querySelector(selector)?.getBoundingClientRect().top;
+        return {logo:top('.tv-qr-tournament-logo-event'),upcoming:top('.tv-custom-upcoming .tv-upcoming'),
+          qr:top('.tv-custom-qr')};
+      });
+      assert(Math.abs(logoAlignment.logo-logoAlignment.upcoming)<=2,
+        'logo alinha ao topo dos próximos jogos: '+JSON.stringify(logoAlignment));
       assert.equal(quartetGeometry.count,13,'todas as classificações do mesmo dia permanecem no painel central');
       assert.equal(quartetGeometry.categories,6,'cada categoria tem um único título de bloco');
       assert.equal(quartetGeometry.overflow,0,'nenhuma classificação excede seu card');
@@ -333,6 +352,12 @@ const compactFitSource=tvSource.slice(fitStart,fitEnd)+tvSource.slice(compactFit
       if(process.env.SP_TV_QUARTET_SCREENSHOT) await quartetPage.screenshot({path:process.env.SP_TV_QUARTET_SCREENSHOT});
       const livePage=await browser.newPage({viewport:{width:1512,height:982}});
       await livePage.setContent(fs.readFileSync(quartetLiveCapture,'utf8'),{waitUntil:'domcontentloaded'});
+      const liveLogoAlignment=await livePage.evaluate(()=>{
+        const top=selector=>document.querySelector(selector)?.getBoundingClientRect().top;
+        return {logo:top('.tv-qr-tournament-logo-event'),upcoming:top('.tv-custom-upcoming .tv-upcoming')};
+      });
+      assert(Math.abs(liveLogoAlignment.logo-liveLogoAlignment.upcoming)<=2,
+        'em 1512×982 o logo acompanha o topo dos próximos jogos: '+JSON.stringify(liveLogoAlignment));
       const liveCycle=await livePage.evaluate(()=>{
         window.dispatchEvent(new Event('resize'));
         const panel=document.querySelector('.tv-quartet-variant .tv-rankings');

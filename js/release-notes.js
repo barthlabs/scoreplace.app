@@ -1,4 +1,5 @@
 // 2.7.205 — Atualização consolidada de produção com as correções validadas desde a última publicação.
+// Próximo corte web — Na TV Rei/Rainha, Em quadra mostra somente o jogo atual do quarteto, com nomes maiores. A escolha do monitor ocorre na janela da TV e solicita tela cheia no mesmo clique. No layout padrão, o topo do logo circular fica alinhado com Próximos jogos.
 // Próximo corte web — O editor da TV mostra a prévia com o mesmo desenho da transmissão. O organizador pode escolher modelos Rei/Rainha, Super 8, Neon e Camis e ajustar o tamanho das seções durante o torneio; abrir a prévia não altera a configuração salva.
 // 2.7.204 — A classificação da TV aproveita a altura disponível para distribuir os grupos do dia. O logo do torneio permanece estável durante as atualizações da transmissão.
 // 2.7.203 — Na TV, até 16 grupos classificatórios do dia ficam visíveis sem rolagem: a grade se ajusta à altura disponível e o título da classificação permanece fixo. Com mais grupos, a lista continua rolável. A escolha da segunda tela mantém o controle em tela cheia, e o logo do Paineiras aparece redondo acima do QR Code.

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var popup = null, popupDetachedAtOpen = false, tick = null, lastMarkup = '', wakeSentinel = null, wakePending = false;
-  var screenPicker = null, selectedMonitor = null, screenPickerRequest = 0;
+  var screenPicker = null, selectedMonitor = null, screenPickerRequest = 0, pickerPending = false;
   var popupTournamentId = '', popupGeneration = 0, lastHeartbeatAt = 0, lastHeartbeatVisible = false;
   var highestGenerationById = Object.create(null);
   var lastCompleteTournament = null, lastTournamentLogo = null, loadingTournament = false, lastLoadAttempt = 0;
@@ -1399,12 +1399,13 @@
       cards.map(function(card,index) {
         var idle=!card.number && !card.a && !card.b;
         var asset=idle && !snapshot.groupQuartetOnAir ? groupSponsorUrl(snapshot,'idleCourt',1+index) : '';
-        return cardHtml(card,options,asset,'court-'+index);
+        var cardOptions=snapshot.groupQuartetOnAir ? Object.assign({}, options || {court:true,number:true,category:true,teams:true,players:true,score:true,timer:true}, {singleActiveGame:true}) : options;
+        return cardHtml(card,cardOptions,asset,'court-'+index);
       }).join('')+'</div>';
     if (cards[0] && cards[0].fast8Groups) return fast8CourtsHtml(cards,options);
     var rendered=cards.map(function(card) {
       if(card.super8GroupMember) return '';
-      if(!card.super8Group) return cardHtml(card,options);
+      if(!card.super8Group) return cardHtml(card,snapshot && snapshot.groupQuartetOnAir ? Object.assign({}, options || {court:true,number:true,category:true,teams:true,players:true,score:true,timer:true}, {singleActiveGame:true}) : options);
       options=options || {court:true,number:true,category:true,players:true,score:true,timer:true};
       var group=card.super8Group;
       var waitingLabel=typeof window._t==='function' ? window._t(group.loading?'tv.super8.loadingGames':'tv.super8.awaitingDraw') :
@@ -1451,7 +1452,7 @@
     var identity = ' data-tv-court="' + esc(card.name) + '" data-court-occurrence="' + (card.nameOccurrence || 0) + '"';
     if (!card.number && !card.a && !card.b) return '<article class="tv-court empty' + (moveerIdleLogo ? ' tv-moveer-idle-court' : '') + '"' + identity + '>' + (options.court ? '<h2>' + esc(card.name) + '</h2>' : '') +
       (moveerIdleLogo ? moveerBrandHtml(moveerIdleLogo,moveerBrandSlot) : '') + '<p>Aguardando chamada</p></article>';
-    if (card.series) return '<article class="tv-court tv-court-series"' + identity + '><div class="tv-court-top"><h2>' + (options.court ? esc(card.name) : '') + '</h2><b class="tv-court-phase">' + esc(card.phase || '') + '</b>' + (options.category ? '<span>' + esc(card.category) + '</span>' : '') + '</div><div class="tv-series-games">' +
+    if (card.series && !options.singleActiveGame) return '<article class="tv-court tv-court-series"' + identity + '><div class="tv-court-top"><h2>' + (options.court ? esc(card.name) : '') + '</h2><b class="tv-court-phase">' + esc(card.phase || '') + '</b>' + (options.category ? '<span>' + esc(card.category) + '</span>' : '') + '</div><div class="tv-series-games">' +
       card.series.map(function (game) {
         function side(label, uids, score, direction, outcome) {
           return '<div class="tv-series-side tv-series-' + direction + (outcome ? ' tv-series-' + outcome : '') + '"><div class="tv-series-players">' + playerRows(label, uids, true) + '</div>' +
@@ -1466,7 +1467,7 @@
           side(game.a, game.aUids, game.scoreA, 'left', game.status === 'done' && winnerSide ? (winnerSide === 1 ? 'win' : 'loss') : '') + '<span class="tv-series-versus">×</span>' + side(game.b, game.bUids, game.scoreB, 'right', game.status === 'done' && winnerSide ? (winnerSide === 2 ? 'win' : 'loss') : '') + '</div>';
       }).join('') + '</div>' +
       (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '">00:00:00</strong></div>' : '') + '</article>';
-    if (moveerBrandSlot) return '<article class="tv-court tv-court-active tv-moveer-active-court' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '>' +
+    if (moveerBrandSlot && !options.singleActiveGame) return '<article class="tv-court tv-court-active tv-moveer-active-court' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '>' +
       '<div class="tv-moveer-court-heading"><h2>' + (options.court ? esc(card.name) : '') + '</h2><b>' + esc(card.phaseName || String(card.phase || '').split(' · ')[0]) + '</b></div>' +
       '<div class="tv-moveer-game-box"><div class="tv-moveer-game-meta"><strong>' + (options.number ? 'JOGO ' + esc(shownNumber(card)) : '') + '</strong><span>' + esc(card.groupName || '') + '</span>' +
       (options.category ? '<em>' + esc(card.category) + '</em>' : '') + '</div>' +
@@ -1748,7 +1749,14 @@
     // Aproveita o vão vertical acima do QR sem alterar o layout salvo nem cobrir
     // outra caixa. O logo oval do CAMIS precisa dessa altura para crescer inteiro.
     var qrDisplayBox = qrBox;
-    if (!snapshot.moveerEvent && snapshot.logo && qrBox.visible) {
+    var upcomingBox = layout.sections.upcoming;
+    if (snapshot.groupQuartetOnAir && snapshot.groupVariant &&
+        window.ScoreplaceTvLayout?.isCanonicalGroupPreset?.(snapshot.tvLayout) &&
+        upcomingBox?.visible && qrBox.visible && upcomingBox.y < qrBox.y + qrBox.h &&
+        (upcomingBox.x + upcomingBox.w <= qrBox.x || qrBox.x + qrBox.w <= upcomingBox.x)) {
+      var alignedTop = Math.max(0, upcomingBox.y);
+      qrDisplayBox = Object.assign({}, qrBox, { y:alignedTop, h:qrBox.h + qrBox.y - alignedTop });
+    } else if (!snapshot.moveerEvent && snapshot.logo && qrBox.visible) {
       var boxes = Object.keys(layout.sections).filter(function (id) { return id !== 'qr'; }).map(function (id) { return layout.sections[id]; })
         .concat(layout.bracketBoxes || []);
       var highestOccupiedBottom = boxes.reduce(function (bottom, b) {
@@ -1886,6 +1894,30 @@
   }
   window._tvFitSeriesNames = fitSeriesNames;
   var fitSeriesNamesSource = fitSeriesNames.toString() + ';';
+  function fitSingleCourtNames(doc) {
+    doc = doc && typeof doc.querySelectorAll === 'function' ? doc : document;
+    doc.querySelectorAll('.tv-quartet-variant .tv-court-active').forEach(function (card) {
+      var boxes = Array.from(card.querySelectorAll('.tv-players'));
+      var names = boxes.flatMap(function (box) { return Array.from(box.querySelectorAll(':scope > span')); });
+      if (!names.length || boxes.some(function (box) { return !box.clientHeight; })) return;
+      names.forEach(function (name) { name.style.fontSize = ''; name.style.maxHeight = 'none'; });
+      var size = Math.min(32, parseFloat(doc.defaultView.getComputedStyle(names[0]).fontSize) || 20);
+      function fits() {
+        return boxes.every(function (box) {
+          var children = Array.from(box.querySelectorAll(':scope > span'));
+          return children.reduce(function (height, name) { return height + name.scrollHeight; }, 0) <= box.clientHeight + 2 &&
+            children.every(function (name) { return name.scrollWidth <= name.clientWidth + 2; });
+        });
+      }
+      for (; size >= 10; size -= .5) {
+        names.forEach(function (name) { name.style.fontSize = size + 'px'; });
+        if (fits()) break;
+      }
+      if (size < 10) names.forEach(function (name) { name.style.fontSize = '10px'; });
+    });
+  }
+  window._tvFitSingleCourtNames = fitSingleCourtNames;
+  var fitSingleCourtNamesSource = fitSingleCourtNames.toString() + ';';
   function fitStandingNames(doc) {
     doc = doc && typeof doc.querySelectorAll === 'function' ? doc : document;
     var compactFits = true;
@@ -2001,7 +2033,7 @@
   function childScript(tournamentId, generation) {
     var id = JSON.stringify(String(tournamentId || '')).replace(/</g, '\\u003c');
     var origin = JSON.stringify(window.location.origin).replace(/</g, '\\u003c');
-    return '<script>(function(){"use strict";var id=' + id + ',gen=' + Number(generation) + ',origin=' + origin + ';window.__tvGeneration=gen;var timer,resultPosition=0,resultCycle=0,resultAt=Date.now(),lastFrameAt=0,highlightedResultId="",pinArmed=false,boxLoops={};' + fitSeriesNamesSource + fitStandingNamesSource + fitCompactRankingsSource + syncMoveerBrandsSource +
+    return '<script>(function(){"use strict";var id=' + id + ',gen=' + Number(generation) + ',origin=' + origin + ';window.__tvGeneration=gen;var timer,resultPosition=0,resultCycle=0,resultAt=Date.now(),lastFrameAt=0,highlightedResultId="",pinArmed=false,boxLoops={};' + fitSeriesNamesSource + fitSingleCourtNamesSource + fitStandingNamesSource + fitCompactRankingsSource + syncMoveerBrandsSource +
       'function fit(){if(typeof window.getComputedStyle!=="function")return;' +
       'document.querySelectorAll(".tv-team-tag,.tv-result-team,.tv-score").forEach(function(el){el.style.fontSize="";' +
       'var box=el.closest(".tv-side,.tv-result-side");if(!box||!box.clientHeight||!el.clientHeight)return;' +
@@ -2010,7 +2042,7 @@
       'document.querySelectorAll(".tv-upcoming .tv-result-players").forEach(function(box){var names=box.querySelectorAll("span");' +
       'names.forEach(function(el){el.style.fontSize="";});if(!box.clientHeight||!names.length)return;' +
       'var size=parseFloat(window.getComputedStyle(names[0]).fontSize)||12;' +
-      'while(box.scrollHeight>box.clientHeight+1&&size>10){size=Math.max(10,size-.5);names.forEach(function(el){el.style.fontSize=size+"px";});}});fitSeriesNames();' +
+      'while(box.scrollHeight>box.clientHeight+1&&size>10){size=Math.max(10,size-.5);names.forEach(function(el){el.style.fontSize=size+"px";});}});fitSeriesNames();fitSingleCourtNames();' +
       'fitCompactRankings();}' +
       'function ensureCycle(){if(window.__tvGeneration!==gen)return;var list=document.querySelector(".tv-results-list");resultCycle=0;if(!list)return;' +
       'list.querySelectorAll("[data-tv-repeat]").forEach(function(node){node.remove();});' +
@@ -2211,6 +2243,7 @@
     '.tv-quartet-variant .tv-court-series .tv-series-side{width:100%;height:100%;box-sizing:border-box;padding:0 .1vw;gap:.15vw}' +
     '.tv-quartet-variant .tv-court-series .tv-series-right{flex-direction:row}.tv-quartet-variant .tv-court-series .tv-series-right .tv-series-players{text-align:left}.tv-quartet-variant .tv-court-series .tv-series-right .tv-series-players>span{grid-template-columns:clamp(13px,1vw,22px) minmax(0,1fr)}.tv-quartet-variant .tv-court-series .tv-series-right .tv-series-player-name{grid-column:2;text-align:left}.tv-quartet-variant .tv-court-series .tv-series-right .tv-series-player-photo{grid-column:1}' +
     '.tv-quartet-variant .tv-court-series .tv-series-players>span{font-size:clamp(.75rem,.86vw,1.1rem)}.tv-quartet-variant .tv-court-series .tv-series-versus{position:absolute;right:.3vw;top:.04vw;font-size:clamp(.55rem,.58vw,.75rem)}' +
+    '.tv-quartet-variant .tv-court-active .tv-side{min-height:0;flex:1;padding:.35vw .45vw}.tv-quartet-variant .tv-court-active .tv-players{justify-content:space-evenly;gap:.1vw;min-height:0}.tv-quartet-variant .tv-court-active .tv-players>span{font-size:clamp(1rem,1.35vw,2rem);line-height:1.08;white-space:normal;overflow-wrap:anywhere;text-overflow:clip;max-height:none}.tv-quartet-variant .tv-court-active .tv-score{font-size:clamp(1.35rem,2vw,2.8rem)}.tv-quartet-variant .tv-court-active .tv-versus{font-size:clamp(.85rem,1vw,1.5rem)}' +
     '</style>');
   styles = styles.replace('</style>',
     '.tv-group-variant .tv-moveer-active-court,.tv-group-variant .tv-moveer-active-court.tv-court-latest{padding:0;gap:.15vw;background:transparent;border:0;border-radius:0;box-shadow:none}.tv-group-variant .tv-moveer-court-heading{display:flex;justify-content:space-between;align-items:center;gap:.3vw;flex:none;min-height:1.2vw;padding:0 .3vw;color:#fff}.tv-group-variant .tv-moveer-court-heading h2,.tv-group-variant .tv-moveer-court-heading b{margin:0;font-size:clamp(.78rem,.9vw,1.35rem);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tv-group-variant .tv-moveer-game-box{display:flex;flex-direction:column;flex:1;min-height:0;background:var(--tv-panel);border:1px solid var(--tv-edge);border-radius:.35vw;padding:.2vw .3vw;overflow:hidden}.tv-group-variant .tv-moveer-active-court.tv-court-latest>.tv-moveer-game-box{border:2px solid #fbbf24;box-shadow:0 0 18px #fbbf2466}.tv-group-variant .tv-moveer-game-meta{display:flex;align-items:center;gap:.3em;flex:none;min-height:1.1vw;border-bottom:1px solid var(--tv-edge);color:#fff;font-size:clamp(.68rem,.78vw,1.15rem);font-weight:800;line-height:1.1;white-space:nowrap}.tv-group-variant .tv-moveer-game-meta strong,.tv-group-variant .tv-moveer-game-meta span,.tv-group-variant .tv-moveer-game-meta em{font:inherit}.tv-group-variant .tv-moveer-game-meta em{margin-left:auto;color:#fbbf24}.tv-group-variant .tv-moveer-game-box .tv-side{margin-top:.18vw}.tv-group-variant .tv-moveer-game-box .tv-court-footer{margin-top:.12vw}' +
@@ -2253,6 +2286,7 @@
     '.tv-quartet-variant .tv-custom-board-event .tv-qr-event .tv-qr-tournament-logo-event{width:100%;max-width:100%;justify-self:end}' +
     '.tv-quartet-variant .tv-qr-tournament-logo-event-image{object-position:right center}' +
     '.tv-quartet-variant .tv-custom-board-event .tv-qr-event .tv-qr-tournament-logo-event-image{height:auto;max-height:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;clip-path:circle(50% at 50% 50%)}' +
+    '.tv-quartet-preset .tv-custom-qr .tv-qr-has-logo .tv-qr-tournament-logo-event{align-self:start;overflow:hidden}.tv-quartet-preset .tv-custom-qr .tv-qr-has-logo .tv-qr-tournament-logo-event-image{max-height:100%}' +
     '.tv-quartet-preset .tv-custom-board,.tv-quartet-preset .tv-custom-board-event{margin-left:0;width:100%}' +
     '.tv-quartet-preset .tv-custom-header,.tv-quartet-variant .tv-custom-header{width:100%!important}' +
     '.tv-quartet-preset .tv-custom-box>.tv-header,.tv-quartet-variant .tv-custom-box>.tv-header{padding-left:0;padding-right:0}' +
@@ -2536,7 +2570,7 @@
     if (wakeSentinel && typeof wakeSentinel.release === 'function') wakeSentinel.release().catch(function () {});
     wakeSentinel = null;
     if (tick) clearInterval(tick);
-    tick = null; popup = null; popupDetachedAtOpen = false; popupTournamentId = ''; popupGeneration = 0;
+    tick = null; popup = null; pickerPending = false; popupDetachedAtOpen = false; popupTournamentId = ''; popupGeneration = 0;
     lastHeartbeatAt = 0; lastHeartbeatVisible = false;
     lastMarkup = ''; lastCompleteTournament = null; lastTournamentLogo = null; selectedMonitor = null; window._tvLiveRefresh = null; syncButton();
   }
@@ -2560,7 +2594,7 @@
         screens.length < 2 ? 'A segunda tela não foi detectada. Confira se o HDMI está em modo estendido e tente novamente.' :
         'Escolha a tela em que a janela da TV será aberta. O controle continua nesta tela.') + '</p>' +
       '<div class="tv-monitor-list">' + (list || '<button type="button" data-tv-monitor="manual">Abrir a TV em janela manualmente</button>') +
-      '<button type="button" data-tv-monitor="retry">Detectar novamente</button></div>' +
+      '<button type="button" data-tv-monitor="retry">Detectar telas</button></div>' +
       '<button type="button" class="tv-monitor-cancel" data-tv-monitor="cancel">Cancelar</button></div>';
   }
   function isDetachedTvWindow(tv) {
@@ -2575,145 +2609,140 @@
       x >= screen.availLeft && x < screen.availLeft + screen.availWidth &&
       y >= screen.availTop && y < screen.availTop + screen.availHeight;
   }
+  function closePendingPicker() {
+    var pending = popup;
+    if (pending && !pending.closed) { try { pending.close(); } catch (error) {} }
+    stop();
+    pickerPending = false;
+  }
   function showMonitorPicker(tournament) {
-    var doc = document;
-    var controlWasFullscreen = !!doc.fullscreenElement;
-    dismissScreenPicker();
-    var request = screenPickerRequest;
-    var picker = doc.createElement('div');
-    picker.id = 'tv-monitor-picker';
-    picker.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:20px;background:#000b;color:#fff;font:18px Arial';
-    picker.innerHTML = '<div class="tv-monitor-dialog" role="status"><h2>Detectando monitores…</h2></div>';
+    var controlWasFullscreen = !!document.fullscreenElement;
+    var controlX = Number(window.screenX || 0) + Number(window.outerWidth || 0) / 2;
+    var controlY = Number(window.screenY || 0) + Number(window.outerHeight || 0) / 2;
+    if (popup && !popup.closed) { try { popup.close(); } catch (error) {} }
+    stop(); // Cancela o tick da TV anterior antes de atribuir o popup pendente.
+    var tv;
+    try {
+      tv = window.open('', '_blank', 'popup=yes,left=' + (Number(window.screenX || 0) + 64) +
+        ',top=' + (Number(window.screenY || 0) + 64) + ',width=1024,height=640,resizable=yes,scrollbars=no');
+    } catch (error) { tv = null; }
+    if (!tv) {
+      if (typeof window.showToast === 'function') window.showToast('Permita abrir uma janela para a TV e clique em No ar novamente.');
+      return;
+    }
+    if (!tv.locationbar || tv.locationbar.visible !== false) {
+      try { tv.close(); } catch (error) {}
+      if (typeof window.showToast === 'function') window.showToast('Abra a TV em uma janela destacada do painel de controle e tente novamente.');
+      return;
+    }
+    popup = tv; pickerPending = true; popupDetachedAtOpen = false;
+    lastHeartbeatAt = 0; lastHeartbeatVisible = false;
+    window._tvLiveControlFullscreenWatch = controlWasFullscreen;
+    window._tvLiveControlFullscreenWarned = false;
+    if (controlWasFullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+      try { Promise.resolve(document.documentElement.requestFullscreen()).catch(function () {
+        if (typeof window.showToast === 'function') window.showToast('Retome a tela cheia do controle. A TV continua aberta.');
+      }); } catch (error) { /* O listener do controle informa a retomada. */ }
+    }
+    try {
+      tv.document.open();
+      tv.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Escolher tela da TV</title></head><body style="margin:0;background:#080c14;color:#fff;font:18px Arial"><div id="tv-monitor-picker" style="min-height:100vh;display:grid;place-items:center;padding:20px"></div></body></html>');
+      tv.document.close();
+    } catch (error) { closePendingPicker(); return; }
+    var doc = tv.document;
+    var picker = doc.getElementById('tv-monitor-picker');
     var css = doc.createElement('style');
     css.textContent = '#tv-monitor-picker .tv-monitor-dialog{width:min(520px,100%);padding:24px;border:2px solid #88aace;border-radius:14px;background:#0d1728;box-shadow:0 20px 80px #000}#tv-monitor-picker .tv-monitor-list{display:grid;gap:12px;margin:20px 0}#tv-monitor-picker button{min-height:52px;padding:10px 16px;border:2px solid #88aace;border-radius:10px;background:#193350;color:#fff;font:700 18px Arial;cursor:pointer;text-align:left}#tv-monitor-picker button:hover,#tv-monitor-picker button:focus-visible{background:#255178}#tv-monitor-picker small{display:block;font-size:14px;color:#dbeafe}#tv-monitor-picker p{line-height:1.45;color:#fff}';
-    picker.appendChild(css);
-    doc.body.appendChild(picker);
+    doc.head.appendChild(css);
+    picker.innerHTML = '<div class="tv-monitor-dialog" role="dialog"><h2>Onde mostrar a tela No ar?</h2><p>Detecte os monitores conectados e escolha a tela da TV.</p><div class="tv-monitor-list"><button type="button" data-tv-monitor="retry">Detectar telas</button></div><button type="button" data-tv-monitor="cancel">Cancelar</button></div>';
     screenPicker = picker;
-    picker.addEventListener('click', function (event) {
-      var choice = event.target.closest('[data-tv-monitor]');
-      if (!choice) return;
-      var value = choice.getAttribute('data-tv-monitor');
-      if (value === 'cancel') { dismissScreenPicker(); syncButton(); return; }
-      if (value === 'retry') { loadScreens(); return; }
-      var screen = value === 'manual' ? null : picker._screens[Number(value)];
-      if (value !== 'manual' && !screen) return;
-      var hint = picker.querySelector('p');
-      if (controlWasFullscreen && !doc.fullscreenElement) {
-        if (hint) hint.textContent = 'A permissão para detectar telas encerrou a tela cheia do controle. Cancele, retome a tela cheia e abra No Ar novamente.';
-        return;
-      }
-      if (controlWasFullscreen) {
-        if (!screen) {
-          if (hint) hint.textContent = 'Com o controle em tela cheia, detecte outra tela ou cancele e saia da tela cheia para abrir a TV manualmente.';
-          return;
-        }
-        var centerX = Number(window.screenX || 0) + Number(window.outerWidth || 0) / 2;
-        var centerY = Number(window.screenY || 0) + Number(window.outerHeight || 0) / 2;
-        if (centerX >= screen.availLeft && centerX < screen.availLeft + screen.availWidth &&
-            centerY >= screen.availTop && centerY < screen.availTop + screen.availHeight) {
-          if (hint) hint.textContent = 'A tela escolhida já contém o controle. Escolha outro monitor para a TV.';
-          return;
-        }
-      }
-      startTv(tournament, screen, controlWasFullscreen);
-    });
+    var request = screenPickerRequest;
     var loadSequence = 0;
     function loadScreens() {
       var sequence = ++loadSequence;
       picker.innerHTML = '<div class="tv-monitor-dialog" role="status"><h2>Detectando monitores…</h2></div>';
-      picker.appendChild(css);
-      if (typeof window.getScreenDetails !== 'function') {
+      if (typeof tv.getScreenDetails !== 'function') {
         picker._screens = [];
         picker.innerHTML = screenPickerHtml([], true);
-        picker.appendChild(css);
         return;
       }
       try {
-        Promise.resolve(window.getScreenDetails()).then(function (details) {
-          if (screenPicker !== picker || request !== screenPickerRequest || sequence !== loadSequence) return;
+        Promise.resolve(tv.getScreenDetails()).then(function (details) {
+          if (screenPicker !== picker || request !== screenPickerRequest || sequence !== loadSequence || tv.closed) return;
           picker._screens = Array.from(details.screens || []).sort(function (a, b) {
             return Number(!!b.isPrimary) - Number(!!a.isPrimary);
           });
           picker.innerHTML = screenPickerHtml(picker._screens, false);
-          picker.appendChild(css);
         }).catch(function () {
-          if (screenPicker !== picker || request !== screenPickerRequest || sequence !== loadSequence) return;
+          if (screenPicker !== picker || request !== screenPickerRequest || sequence !== loadSequence || tv.closed) return;
           picker._screens = [];
           picker.innerHTML = screenPickerHtml([], true);
-          picker.appendChild(css);
         });
       } catch (error) {
         picker._screens = [];
         picker.innerHTML = screenPickerHtml([], true);
-        picker.appendChild(css);
       }
     }
-    loadScreens();
+    picker.addEventListener('click', function (event) {
+      var choice = event.target.closest('[data-tv-monitor]');
+      if (!choice || !pickerPending || popup !== tv) return;
+      var value = choice.getAttribute('data-tv-monitor');
+      if (value === 'cancel') { closePendingPicker(); return; }
+      if (value === 'retry') { loadScreens(); return; }
+      var screen = value === 'manual' ? null : (picker._screens || [])[Number(value)];
+      if (value !== 'manual' && !screen) return;
+      var hint = picker.querySelector('p');
+      if (controlWasFullscreen) {
+        if (!screen) {
+          if (hint) hint.textContent = 'Escolha uma segunda tela para a TV; o controle está em tela cheia.';
+          return;
+        }
+        if (controlX >= screen.availLeft && controlX < screen.availLeft + screen.availWidth &&
+            controlY >= screen.availTop && controlY < screen.availTop + screen.availHeight) {
+          if (hint) hint.textContent = 'A tela escolhida já contém o controle. Escolha outro monitor para a TV.';
+          return;
+        }
+      }
+      if (screen) {
+        try {
+          tv.moveTo(Number(screen.availLeft), Number(screen.availTop));
+          tv.resizeTo(Number(screen.availWidth), Number(screen.availHeight));
+        } catch (error) { /* O pedido fullscreen com screen ainda pode posicionar a TV. */ }
+      }
+      startTv(tournament, screen);
+    });
+    syncButton();
   }
   window._tvLiveToggle = function () {
-    if (screenPicker) { dismissScreenPicker(); return; }
+    if (popup && popup.closed) stop();
+    if (pickerPending) { closePendingPicker(); return; }
+    if (screenPicker) dismissScreenPicker();
     if (isActive()) { try { popup.close(); } catch (e) {} stop(); return; }
     var tournament = window._currentBracketTournament;
     if (!tournament) return;
     showMonitorPicker(tournament);
   };
-  function startTv(tournament, screen, controlWasFullscreen) {
-    var id = String(tournament.id || ''), nextPopup;
+  function startTv(tournament, screen) {
+    var id = String(tournament.id || '');
+    var tv = popup;
+    if (!pickerPending || !tv || tv.closed) { closePendingPicker(); return; }
     selectedMonitor = screen || null;
-    popupDetachedAtOpen = false;
-    try {
-      var width = screen ? Number(screen.availWidth) : (window.outerWidth === 1024 && window.outerHeight === 640 ? 900 : 1024);
-      var height = screen ? Number(screen.availHeight) : (width === 900 ? 600 : 640);
-      var left = screen ? Number(screen.availLeft) : Number(window.screenX || 0) + 64;
-      var top = screen ? Number(screen.availTop) : Number(window.screenY || 0) + 64;
-      nextPopup = window.open('', '_blank', 'popup=yes,left=' + left + ',top=' + top +
-        ',width=' + width + ',height=' + height + ',resizable=yes,scrollbars=no');
-    }
-    catch (e) { nextPopup = null; }
-    if (!nextPopup) {
-      window._tvLiveControlFullscreenWatch = false;
-      dismissScreenPicker();
-      syncButton();
-      if (typeof window.showToast === 'function') window.showToast('Permita abrir uma janela para a TV e clique em No ar novamente.');
-      return;
-    }
-    // Logo após window.open a geometria do popup ainda pode ser zero.
-    // A prova do chrome da janela já distingue uma aba anexada nessa etapa.
-    if (!nextPopup.locationbar || nextPopup.locationbar.visible !== false) {
-      window._tvLiveControlFullscreenWatch = false;
-      dismissScreenPicker();
-      try { nextPopup.close(); } catch (error) {}
-      syncButton();
-      if (typeof window.showToast === 'function')
-        window.showToast('Abra a TV em uma janela destacada do painel de controle e tente novamente.');
-      return;
-    }
-    // A browser may synchronously leave fullscreen when it opens a window.
-    // Only this original control click can still carry the needed activation.
-    window._tvLiveControlFullscreenWatch = !!controlWasFullscreen;
-    window._tvLiveControlFullscreenWarned = false;
-    if (controlWasFullscreen && document.documentElement.requestFullscreen) {
-      try { Promise.resolve(document.documentElement.requestFullscreen()).catch(function () {
-        if (typeof window.showToast === 'function') window.showToast('Retome a tela cheia do controle. A TV continua aberta.');
-      }); }
-      catch (error) { /* The existing fullscreenchange listener explains how to resume. */ }
-    }
     dismissScreenPicker();
-    nextPopup.name = 'scoreplace-live-tv-' + id;
-    if (popup && popup !== nextPopup && !popup.closed) { try { popup.close(); } catch (error) {} }
-    // O controle continua no documento original durante a apresentação.
     if (rotationPlayer) rotationPlayer.stop();
     rotationPlayer = null;
-    popup = nextPopup; popupDetachedAtOpen = true; popupTournamentId = id;
-    popupGeneration = Math.max(Date.now(), Number(highestGenerationById[id] || 0) + 1);
-    highestGenerationById[id] = popupGeneration;
+    var generation = Math.max(Date.now(), Number(highestGenerationById[id] || 0) + 1);
     lastHeartbeatAt = 0; lastHeartbeatVisible = false;
     syncButton();
     try {
       popup.document.open();
-      popup.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TV · ' + esc(tournament.name) + '</title>' + styles + '<script async src="' + esc(window.location.origin + '/js/domain/match-timing.js?v=' + (window.SCOREPLACE_VERSION || '')) + '"></script><style>#tv-sponsor{position:fixed;inset:0;z-index:10;background:#080c14;display:grid;grid-auto-rows:minmax(0,1fr);pointer-events:none}#tv-sponsor[hidden]{display:none}#tv-sponsor img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain}#tv-connection{position:fixed;right:1vw;bottom:1vw;z-index:20;padding:.4em .7em;border-radius:.5em;background:#7f1d1d;color:#fff;font-weight:800}#tv-connection[hidden],#tv-fullscreen-action[hidden]{display:none}#tv-fullscreen-action{flex:none;align-self:center;min-height:36px;padding:.3em .65em;border:2px solid #67e8f9;border-radius:.5em;background:#10263b;color:#fff;font:800 clamp(14px,1.1vw,22px) Arial;white-space:nowrap;cursor:pointer}html:fullscreen #tv-fullscreen-action{display:none}</style></head><body><div id="tv-root"></div><div id="tv-sponsor" hidden></div><div id="tv-connection">Carregando jogos do servidor…</div>' + childScript(tournament.id, popupGeneration) + '</body></html>');
+      popup.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TV · ' + esc(tournament.name) + '</title>' + styles + '<script async src="' + esc(window.location.origin + '/js/domain/match-timing.js?v=' + (window.SCOREPLACE_VERSION || '')) + '"></script><style>#tv-sponsor{position:fixed;inset:0;z-index:10;background:#080c14;display:grid;grid-auto-rows:minmax(0,1fr);pointer-events:none}#tv-sponsor[hidden]{display:none}#tv-sponsor img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain}#tv-connection{position:fixed;right:1vw;bottom:1vw;z-index:20;padding:.4em .7em;border-radius:.5em;background:#7f1d1d;color:#fff;font-weight:800}#tv-connection[hidden],#tv-fullscreen-action[hidden]{display:none}#tv-fullscreen-action{flex:none;align-self:center;min-height:36px;padding:.3em .65em;border:2px solid #67e8f9;border-radius:.5em;background:#10263b;color:#fff;font:800 clamp(14px,1.1vw,22px) Arial;white-space:nowrap;cursor:pointer}html:fullscreen #tv-fullscreen-action{display:none}</style></head><body><div id="tv-root"></div><div id="tv-sponsor" hidden></div><div id="tv-connection">Carregando jogos do servidor…</div>' + childScript(tournament.id, generation) + '</body></html>');
       popup.document.close();
-      var tv = popup;
+      popupDetachedAtOpen = true;
+      pickerPending = false;
+      popupTournamentId = id;
+      popupGeneration = generation;
+      highestGenerationById[id] = generation;
+      tv.name = 'scoreplace-live-tv-' + id;
       var doc = tv.document;
       rotationPlayer = rotationForWindow(tv);
       function enterFullscreen(useScreen) {
@@ -2749,9 +2778,25 @@
         var button = doc.getElementById('tv-fullscreen-action');
         if (button) button.hidden = !!doc.fullscreenElement;
       });
+      // A escolha do monitor é um clique dentro da própria janela da TV.
+      // Aproveitar essa ativação evita depender de um segundo clique no cabeçalho.
+      enterFullscreen(true).catch(function (error) {
+        if (selectedMonitor && tvWindowOnScreen(tv, selectedMonitor) &&
+            tv.navigator.userActivation && tv.navigator.userActivation.isActive) {
+          return enterFullscreen(false);
+        }
+        throw error;
+      }).catch(function (error) {
+        var button = doc.getElementById('tv-fullscreen-action');
+        if (button) {
+          button.textContent = '⛶ Tela cheia — clique aqui';
+          button.title = String(error && error.message || error);
+        }
+      });
       try { popup.history.replaceState(null, '', window.location.origin + '/#tv-live/' + encodeURIComponent(id)); }
       catch (urlError) { /* O navegador pode manter about:blank ao bloquear alteração da URL. */ }
     } catch (e) {
+      try { tv.close(); } catch (closeError) {}
       stop();
       if (typeof window.showToast === 'function') window.showToast('Não foi possível abrir a janela da TV.');
       return;
@@ -2861,9 +2906,9 @@
         if (markup !== lastMarkup) {
           if (typeof popup.__tvReplaceMarkup === 'function') popup.__tvReplaceMarkup(markup);
           else { root.innerHTML = markup; if (popup.__tvCourtGridChanged) popup.__tvCourtGridChanged(); }
-          fitSeriesNames(popup.document);
+          fitSeriesNames(popup.document); fitSingleCourtNames(popup.document);
           lastMarkup = markup; popup.__tvLastMarkup = markup;
-        } else if (restyled) fitSeriesNames(popup.document);
+        } else if (restyled) { fitSeriesNames(popup.document); fitSingleCourtNames(popup.document); }
         if (rotationPlayer) rotationPlayer.update(lastCompleteTournament);
         popup.__tvTiming = snapshot.timing;
         popup.__tvLastSync = tickNow;

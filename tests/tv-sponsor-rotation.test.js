@@ -22,10 +22,11 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
       window._findTournamentById = () => window._currentBracketTournament;
       document.querySelector('#open').onclick = window._tvLiveToggle;
     });
-    const opened = page.waitForEvent('popup');
+    const opened = page.waitForEvent('popup',{timeout:5000});
     await page.click('#open');
-    await page.locator('#tv-monitor-picker [data-tv-monitor="0"], #tv-monitor-picker [data-tv-monitor="manual"]').first().click();
     const tv = await opened;
+    await tv.getByRole('button',{name:'Detectar telas'}).click();
+    await tv.locator('#tv-monitor-picker [data-tv-monitor="0"], #tv-monitor-picker [data-tv-monitor="manual"]').first().click();
     await tv.locator('#tv-sponsor').waitFor({state:'attached'});
     await tv.evaluate(encoded => {
       window.loadedUrls = [];
