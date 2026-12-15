@@ -8,8 +8,57 @@
     live1: 'Partida 1', live2: 'Partida 2', live3: 'Partida 3', live4: 'Partida 4',
     standing1: 'Classificação 1', standing2: 'Classificação 2', standing3: 'Classificação 3', standing4: 'Classificação 4' };
   var cardLabels = { court: 'Quadra', number: 'Número do jogo', category: 'Categoria', teams: 'Times', players: 'Atletas', score: 'Placar', timer: 'Relógio' };
-  var draft = null, screens = null, activePhase = 0, activeLiveScreen = null, savedActiveLiveScreen = null, touched = false, mounted = null, pendingSet = false, resizeObserver = null, snapshot = null, savedBaseline = '', savedDefaultLayout = '';
+  var draft = null, screens = null, activePhase = 0, activeLiveScreen = null, savedActiveLiveScreen = null, touched = false, forceLayoutSave = false, forceMainSave = false, mounted = null, pendingSet = false, resizeObserver = null, snapshot = null, savedBaseline = '', savedDefaultLayout = '', layoutIsSaved = false, derivedUnavailable = false;
   var resultConfig = ResultPolicy && ResultPolicy.empty(), resultBaseline = '', resultExplicit = false, resultSavedExplicit = false, resultInvalid = false, resultPanelOpen = false;
+  var venueLogo = '', venueLogoKey = '';
+  var Density = window.ScoreplaceTvContentDensity;
+  var densityDraft = Density ? Density.defaults() : null, densitySaved = JSON.stringify(densityDraft), densityError = '', densityReadError = false, densityUnsubscribe = null, densityTournamentId = '';
+  function densityDirty() { return !!Density && JSON.stringify(densityDraft) !== densitySaved; }
+  function watchDensity(t) {
+    var id = t && t.id || '';
+    var editField = document.getElementById('edit-tournament-id');
+    if (editField && String(editField.value || '') !== String(id)) id = '';
+    if (id === densityTournamentId && (densityUnsubscribe || !window.FirestoreDB || typeof window.FirestoreDB.watchTvContentDensity !== 'function' || !id || String(id).startsWith('sb_'))) return;
+    if (densityUnsubscribe) densityUnsubscribe();
+    densityUnsubscribe = null; densityTournamentId = id;
+    densityDraft = Density ? Density.defaults() : null;
+    densitySaved = JSON.stringify(densityDraft); densityError = ''; densityReadError = false;
+    if (!Density || !id || String(id).startsWith('sb_') || !window.FirestoreDB || typeof window.FirestoreDB.watchTvContentDensity !== 'function') return;
+    densityUnsubscribe = window.FirestoreDB.watchTvContentDensity(id, function (value) {
+      if (densityTournamentId !== id) return;
+      try {
+        var next = Density.normalize(value);
+        if (!densityDirty()) densityDraft = next;
+        densitySaved = JSON.stringify(next); densityError = ''; densityReadError = false;
+      } catch (error) { densityError = 'A densidade salva está inválida. Revise antes de salvar.'; densityReadError = true; }
+      if (mounted && mounted.isConnected) render();
+    }, function (error) {
+      if (densityTournamentId !== id) return;
+      densityError = 'Não foi possível ler a densidade da TV. Tente novamente antes de salvar.';
+      densityReadError = true;
+      if (window._warn) window._warn('[tv-editor] densidade indisponível', error);
+      if (mounted && mounted.isConnected) render();
+    });
+  }
+  function withVenueLogo(t) {
+    var own = typeof window._tourLogoSrc === 'function' ? window._tourLogoSrc(t) : t.logoUrl || t.logoData;
+    return !own && venueLogo && venueLogoKey === String(t.id) + ':' + String(t.venuePlaceId || '')
+      ? Object.assign({}, t, {logoUrl:venueLogo}) : t;
+  }
+  function requestVenueLogo(t) {
+    var key = String(t && t.id || '') + ':' + String(t && t.venuePlaceId || '');
+    if (key === venueLogoKey) return;
+    venueLogoKey = key; venueLogo = '';
+    if (!t || !t.venuePlaceId || typeof window._venueLogoByPlaceId !== 'function') {
+      if (t && t.venuePlaceId) venueLogoKey = '';
+      return;
+    }
+    Promise.resolve(window._venueLogoByPlaceId(t.venuePlaceId)).then(function (info) {
+      if (venueLogoKey !== key) return;
+      venueLogo = info && info.logoData || '';
+      if (mounted && mounted.isConnected) render();
+    }).catch(function () {});
+  }
   function setResultPolicy(value, tournament) {
     resultExplicit = !!(tournament && Object.prototype.hasOwnProperty.call(tournament, 'tvResultVisibility')) || value !== undefined;
     var resolved = ResultPolicy.effective(value === undefined ? tournament || {} : {tvResultVisibility:value},
@@ -32,17 +81,44 @@
   function allIds(layout) { return Core.IDS.concat(bracketIds(layout)); }
   function getBox(layout, id) { return id.indexOf('bracket-') === 0 ? layout.bracketBoxes[Number(id.slice(8))] : layout.sections[id]; }
   function labelFor(layout, id) { return id.indexOf('bracket-') === 0 ? 'Eliminatórias · ' + getBox(layout, id).category : labels[id]; }
-  function setState(layout, savedScreens) {
-    var base = layout ? Core.normalize(layout) : Core.defaults();
+  function derivedLayout() {
+    var t = window._editingTournament;
+    var editField = document.getElementById('edit-tournament-id');
+    if (editField && String(editField.value || '') !== String(t && t.id || '')) return null;
+    if (!t || !t.id || typeof window._tvLiveBuildSnapshot !== 'function') return null;
+    var games = [];
+    try { games = typeof window._collectAllMatches === 'function' ? window._collectAllMatches(t) || [] : t.matches || []; }
+    catch (error) { return null; }
+    var seen = new Set(), previous = [];
+    games.forEach(function (game) {
+      if (!game || seen.has(game)) return;
+      seen.add(game); previous.push({ game:game, had:Object.prototype.hasOwnProperty.call(game, '_gameNum'), value:game._gameNum });
+    });
+    try {
+      var effective = window._tvLiveBuildSnapshot(withVenueLogo(t), Date.now(), {moveerOnAir:true});
+      return effective && effective.tvLayout ? Core.normalize(effective.tvLayout) : null;
+    } catch (error) { return null; }
+    finally { previous.forEach(function (p) { if (p.had) p.game._gameNum = p.value; else delete p.game._gameNum; }); }
+  }
+  function setState(layout, savedScreens, origin) {
+    var priorBaseline = savedBaseline, priorDefault = savedDefaultLayout;
+    layoutIsSaved = !!layout;
+    var base = layout ? Core.normalize(layout) : null;
     screens = savedScreens ? Core.normalizeScreens(savedScreens) : null;
-    if (!screens) screens = [{ phaseIndex: 0, layout: base }];
+    if (!screens) {
+      if (!base) base = derivedLayout();
+      derivedUnavailable = !base;
+      screens = [{ phaseIndex: 0, layout: base || Core.defaults() }];
+    } else derivedUnavailable = false;
     // tvLayout é a tela principal do torneio. Uma tela extra nunca a substitui.
     if (layout) screens[0].layout = base;
     activePhase = screens[0].phaseIndex;
     draft = screens[0].layout;
-    touched = !!layout || !!savedScreens;
-    savedBaseline = JSON.stringify(screens);
-    savedDefaultLayout = JSON.stringify(screens[0].layout);
+    touched = origin === 'user';
+    forceLayoutSave = origin === 'user' ? true : false;
+    forceMainSave = origin === 'user' ? forceMainSave || !!layout : false;
+    savedBaseline = origin === 'user' && priorBaseline ? priorBaseline : JSON.stringify(screens);
+    savedDefaultLayout = origin === 'user' && priorDefault ? priorDefault : JSON.stringify(screens[0].layout);
     activeLiveScreen = savedActiveLiveScreen = null;
   }
   var rotation, savedRotation, rotationLocked = false, artwork = new Map(), rotationNotice = '';
@@ -275,7 +351,7 @@
       previous.push({ game: game, had: Object.prototype.hasOwnProperty.call(game, '_gameNum'), value: game._gameNum });
     });
     var field = function (id, fallback) { var el = document.getElementById(id); return el ? el.value : fallback; };
-    var currentEdit = Object.assign({}, t, { tvScreens: null, tvLayout: Core.normalize(layout),
+    var currentEdit = Object.assign({}, t, {
       coverColor: field('tourn-cover-color', t.coverColor),
       coverGradientColor: field('tourn-cover-gradient-color', t.coverGradientColor),
       coverGradientAngle: field('tourn-cover-gradient-angle', t.coverGradientAngle),
@@ -284,8 +360,15 @@
       coverGradientEnabled: (document.getElementById('tourn-cover-gradient-enabled') || {}).checked ?? t.coverGradientEnabled,
       titleColor: field('tourn-title-color', t.titleColor),
       logoUrl: field('tourn-logo-data', t.logoUrl || t.logoData), logoData: field('tourn-logo-data', t.logoData) });
+    if (touched) {
+      currentEdit.tvScreens = Core.normalizeScreens(screens);
+      currentEdit.tvLayout = Core.normalize(screens[0].layout);
+      currentEdit.tvActiveScreen = screens.findIndex(function (screen) { return screen.phaseIndex === activePhase; });
+    } else if (screens.length > 1) {
+      currentEdit.tvActiveScreen = screens.findIndex(function (screen) { return screen.phaseIndex === activePhase; });
+    }
     if (resultExplicit) currentEdit.tvResultVisibility = resultConfig;
-    try { return window._tvLiveBuildSnapshot(currentEdit, Date.now()); }
+    try { return window._tvLiveBuildSnapshot(withVenueLogo(currentEdit), Date.now(), {moveerOnAir:true,contentDensity:densityDraft}); }
     catch (e) { if (window._warn) window._warn('Prévia da TV indisponível', e); return null; }
     finally { previous.forEach(function (p) { if (p.had) p.game._gameNum = p.value; else delete p.game._gameNum; }); }
   }
@@ -339,6 +422,8 @@
   function render() {
     var host = document.getElementById('tv-layout-editor');
     if (!host) return;
+    requestVenueLogo(window._editingTournament);
+    watchDensity(window._editingTournament);
     if (resizeObserver) { resizeObserver.disconnect(); resizeObserver = null; }
     if (!screens) setState(null, null);
     var selected = screens.find(function (screen) { return screen.phaseIndex === activePhase; }) || screens[0];
@@ -374,6 +459,10 @@
     });
     var choicesByKind = sourceChoices(window._editingTournament, snapshot);
     var documentHtml = snapshot ? window._tvLivePreviewDocument(snapshot) : '';
+    var densityId = String(window._editingTournament && window._editingTournament.id || '');
+    var editField = document.getElementById('edit-tournament-id');
+    if (editField && String(editField.value || '') !== densityId) densityId = '';
+    var densityAvailable = /^tour_[0-9]{13}_[a-f0-9]{32}$/.test(densityId);
     var visible = allIds(layout).filter(function (id) { return getBox(layout, id).visible; });
     var removed = allIds(layout).filter(function (id) { return !getBox(layout, id).visible; });
     host.innerHTML = '<div style="border-top:1px solid #475569;padding-top:1rem;color:var(--text-main)">' +
@@ -400,6 +489,15 @@
       (availableBrackets.length ? availableBrackets.map(function (part) {
         return '<button type="button" data-tv-add-bracket-button="' + esc(part.category) + '" class="btn btn-secondary">+ Chave ' + esc(part.category) + '</button>';
       }).join('') : '<span style="color:var(--text-muted)">Todas as chaves disponíveis já estão na tela</span>') + '</div>' +
+      '<div class="tv-editor-models"><label>Modelo de página <select data-tv-template-list aria-label="Modelos de TV"><option value="">Escolha um modelo</option></select></label><button type="button" data-tv-load-template class="btn btn-secondary">Usar modelo</button><button type="button" data-tv-delete-template class="btn btn-secondary">Excluir modelo salvo</button></div>' +
+      (Density ? '<fieldset class="tv-editor-density"><legend>Quantidade e tamanho por seção</legend><div class="tv-editor-density-controls">' + Density.KEYS.map(function (key) {
+        var label = {courts:'Em quadra',rankings:'Classificação',results:'Últimos resultados',upcoming:'Próximos jogos'}[key];
+        return '<label>' + label + ' <select data-tv-density="' + key + '" aria-label="Densidade de ' + label + '"' + (densityAvailable ? '' : ' disabled') + '>' + Density.VALUES.map(function (value) {
+          return '<option value="' + value + '"' + (densityDraft[key] === value ? ' selected' : '') + '>' + ({compact:'Mais itens',normal:'Padrão',large:'Itens maiores'}[value]) + '</option>';
+        }).join('') + '</select></label>';
+      }).join('') + '</div>' + (!densityAvailable ? '<p>Salve o torneio real antes de ajustar a densidade da TV.</p>' :
+        '<button type="button" data-tv-save-density class="btn btn-primary"' + (!densityDirty() || densityReadError ? ' disabled' : '') + '>Salvar tamanho e quantidade</button>') +
+        (densityError ? '<p role="alert">' + esc(densityError) + (densityReadError ? ' <button type="button" data-tv-retry-density class="btn btn-secondary">Ler novamente</button>' : '') + '</p>' : '') + '</fieldset>' : '') +
       '<div data-tv-canvas aria-label="Prévia da tela No ar" style="position:relative;width:100%;aspect-ratio:16/9;background:' + esc(layout.backgroundMode === 'custom' ? layout.background : (snapshot && snapshot.theme && snapshot.theme.background || '#060d1a')) + ';border:2px solid #818cf8;border-radius:8px;overflow:hidden;touch-action:none;user-select:none">' +
       (documentHtml ? '<iframe data-tv-frame title="Prévia com dados do torneio" sandbox="allow-same-origin" tabindex="-1" style="position:absolute;left:0;top:0;width:1280px;height:720px;border:0;transform-origin:top left;pointer-events:none"></iframe>' :
         '<div data-tv-empty style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:1rem;text-align:center;color:#cbd5e1;font-size:.9rem">Salve e configure os jogos do torneio para visualizar os dados reais nesta prévia.</div>') +
@@ -415,7 +513,7 @@
       Core.CARD_IDS.map(function (id) { return '<label><input type="checkbox" data-tv-card="' + id + '" ' + (layout.card[id] ? 'checked' : '') + '> ' + cardLabels[id] + '</label>'; }).join('') + '</div></fieldset>' +
       '<fieldset data-tv-rotation style="min-width:0;border:1px solid #475569;border-radius:8px;margin:.8rem 0"></fieldset>' +
       '<details data-tv-result-policy style="border:1px solid #475569;border-radius:8px;padding:.7rem;margin:.8rem 0"' + (resultPanelOpen ? ' open' : '') + '><summary>Últimos resultados: ' + (resultInvalid ? 'revisar configuração' : hiddenRows.length ? hiddenRows.length + ' seleção(ões) oculta(s)' : 'todos') + '</summary><div style="margin-top:.6rem">' + resultControls + '<div><button type="button" data-tv-result-reset class="btn btn-secondary">Mostrar todos os resultados</button></div></div></details>' +
-      '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.8rem 0"><button type="button" data-tv-save-live class="btn btn-primary">Salvar tela No ar</button><button type="button" data-tv-default class="btn btn-secondary">Restaurar padrão</button><button type="button" data-tv-save-template class="btn btn-primary">Salvar modelo de TV</button><select data-tv-template-list aria-label="Modelos de TV" style="max-width:220px;background:#0f172a;color:white;border:1px solid #64748b"><option value="">Modelos de TV...</option></select><button type="button" data-tv-load-template class="btn btn-secondary">Usar modelo</button><button type="button" data-tv-delete-template class="btn btn-secondary">Excluir modelo</button></div></div>';
+      '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.8rem 0"><button type="button" data-tv-save-live class="btn btn-primary">Salvar tela No ar</button><button type="button" data-tv-default class="btn btn-secondary">Restaurar padrão</button><button type="button" data-tv-save-template class="btn btn-primary"' + (derivedUnavailable ? ' disabled title="Prévia indisponível"' : '') + '>Salvar modelo de TV</button></div></div>';
     if (rotation === undefined) resetRotation(null);
     paintRotation(host);
     var resultPanel = host.querySelector('[data-tv-result-policy]');
@@ -442,6 +540,24 @@
     }
     host.querySelector('[data-tv-background-mode]').onchange = function (event) {
       layout.backgroundMode = event.target.value; touched = true; render();
+    };
+    host.querySelectorAll('[data-tv-density]').forEach(function (select) { select.onchange = function () {
+      densityDraft = Object.assign({}, densityDraft, { [select.dataset.tvDensity]:select.value }); render();
+    }; });
+    var saveDensity = host.querySelector('[data-tv-save-density]');
+    var retryDensity = host.querySelector('[data-tv-retry-density]');
+    if (retryDensity) retryDensity.onclick = function () { densityTournamentId = ''; watchDensity(window._editingTournament); render(); };
+    if (saveDensity) saveDensity.onclick = async function () {
+      saveDensity.disabled = true;
+      try {
+        var value = Density.normalize(densityDraft);
+        await window.FirestoreDB.saveTvContentDensity(window._editingTournament.id, value);
+        densitySaved = JSON.stringify(value); densityError = '';
+        if (window.showNotification) window.showNotification('Tamanho da TV salvo', 'A TV aberta será atualizada.', 'success');
+      } catch (error) {
+        densityError = error && error.message || 'Falha ao salvar a densidade da TV.';
+      }
+      render();
     };
     host.querySelector('[data-tv-background]').oninput = function (event) {
       layout.background = event.target.value; touched = true;
@@ -512,8 +628,7 @@
       }
     };
     host.querySelectorAll('[data-tv-card]').forEach(function (input) { input.onchange = function () {
-      layout.card[input.dataset.tvCard] = input.checked; touched = true;
-      if (snapshot && frame) { snapshot.tvLayout = Core.normalize(layout); frame.srcdoc = window._tvLivePreviewDocument(snapshot); }
+      layout.card[input.dataset.tvCard] = input.checked; touched = true; render();
     }; });
     host.querySelectorAll('[data-tv-remove]').forEach(function (button) { button.onclick = function (event) {
       event.stopPropagation(); getBox(layout, button.dataset.tvRemove).visible = false; touched = true; render();
@@ -651,16 +766,20 @@
     host.querySelector('[data-tv-save-template]').onclick = saveTemplate;
     host.querySelector('[data-tv-load-template]').onclick = function () {
       var select = host.querySelector('[data-tv-template-list]');
-      if (select.value === 'builtin-cult' || select.value === 'builtin-moveer') {
-        selected.layout = select.value === 'builtin-cult' ? Core.eventDayPreset() : Core.groupVariantPreset();
+      if (/^builtin-(rei-rainha|super8|neon|camis)$/.test(select.value)) {
+        selected.layout = {
+          'builtin-rei-rainha': Core.groupVariantPreset,
+          'builtin-super8': Core.eventDayPreset,
+          'builtin-neon': Core.defaults,
+          'builtin-camis': Core.camisPreset
+        }[select.value]();
         draft = selected.layout; touched = true;
-        if (select.value === 'builtin-moveer' && !rotationLocked) {
-          rotation = Object.assign({}, Core.rotationDefaults(), { placement:'group' });
-        }
+        forceLayoutSave = true;
+        if (selected === screens[0]) forceMainSave = true;
         render(); return;
       }
       var template = (window._tvTemplateCache || []).find(function (item) { return item._id === select.value; });
-      if (template) { selected.layout = Core.normalize(template.tvLayout); draft = selected.layout; touched = true; render(); }
+      if (template) { selected.layout = Core.normalize(template.tvLayout); draft = selected.layout; touched = true; forceLayoutSave = true; if (selected === screens[0]) forceMainSave = true; render(); }
     };
     host.querySelector('[data-tv-delete-template]').onclick = async function () {
       var select = host.querySelector('[data-tv-template-list]');
@@ -673,36 +792,47 @@
   async function loadTemplates() {
     var host = document.getElementById('tv-layout-editor');
     var uid = window.AppStore && window.AppStore.currentUser && window.AppStore.currentUser.uid;
-    if (!host || !uid || !window.FirestoreDB) return;
+    if (!host) return;
+    var select = host.querySelector('[data-tv-template-list]');
+    var options = '<option value="">Escolha um modelo</option>' +
+      '<option value="builtin-rei-rainha">Rei/Rainha · grupos</option>' +
+      '<option value="builtin-super8">Super 8 · dia de jogos</option>' +
+      '<option value="builtin-neon">Neon · painel clássico</option>' +
+      '<option value="builtin-camis">Camis · quadras amplas</option>';
+    if (select) select.innerHTML = options;
+    if (!uid || !window.FirestoreDB || typeof window.FirestoreDB.getTvTemplates !== 'function') return;
     try {
       var all = await window.FirestoreDB.getTvTemplates(uid); window._tvTemplateCache = all;
-      var select = host.querySelector('[data-tv-template-list]');
-      if (select) select.innerHTML = '<option value="">Modelos de TV...</option>' +
-        '<option value="builtin-cult">CULT · classificatória e encerramento automático</option>' +
-        '<option value="builtin-moveer">MOVEER · seis quadras e classificação central</option>' +
-        all.map(function (t) { return '<option value="' + esc(t._id) + '">' + esc(t.name) + '</option>'; }).join('');
+      if (select && select.isConnected) {
+        var selectedValue = select.value;
+        select.innerHTML = options + all.map(function (t) { return '<option value="' + esc(t._id) + '">' + esc(t.name) + '</option>'; }).join('');
+        if (selectedValue && Array.from(select.options).some(function (option) { return option.value === selectedValue; })) select.value = selectedValue;
+      }
     } catch (e) { if (window._warn) window._warn('Modelos de TV indisponíveis', e); }
   }
   function saveTemplate() {
     var uid = window.AppStore && window.AppStore.currentUser && window.AppStore.currentUser.uid;
     if (!uid || !window.FirestoreDB || typeof window.showInputDialog !== 'function') return;
+    if (derivedUnavailable) return;
     window.showInputDialog('Nome do modelo de TV', 'Minha tela No ar', async function (name) {
       if (!name || !name.trim()) return;
       try {
-        await window.FirestoreDB.saveTvTemplate(uid, name.trim(), window._tvEditorReadLayout() || Core.defaults());
+        var selected = screens.find(function (screen) { return screen.phaseIndex === activePhase; }) || screens[0];
+        await window.FirestoreDB.saveTvTemplate(uid, name.trim(), Core.normalize(selected.layout));
         await loadTemplates();
         if (window.showNotification) window.showNotification('Modelo de TV salvo', '', 'success');
       } catch (e) { if (window.showNotification) window.showNotification('Não foi possível salvar o modelo de TV', e.message || '', 'error'); }
     });
   }
-  window._tvEditorSetLayout = function (value) {
-    try { setState(value, null); }
+  window._tvEditorSetLayout = function (value, origin) {
+    if (origin === 'user' && !value) return;
+    try { setState(value, null, origin || 'load'); }
     catch (e) { setState(null, null); }
     pendingSet = true;
     if (mounted && mounted.isConnected) { pendingSet = false; render(); }
   };
-  window._tvEditorSetScreens = function (value) {
-    try { if (value) setState(screens && screens[0] && screens[0].layout || current(), value); }
+  window._tvEditorSetScreens = function (value, origin) {
+    try { if (value) setState(layoutIsSaved && screens ? screens[0].layout : null, value, origin || 'load'); }
     catch (e) { setState(null, null); }
     pendingSet = true;
     if (mounted && mounted.isConnected) { pendingSet = false; render(); }
@@ -724,14 +854,14 @@
   };
   window._tvEditorReadLayout = function () { return touched ? Core.normalize(screens[0].layout) : null; };
   window._tvEditorReadScreens = function () { return touched ? Core.normalizeScreens(screens) : null; };
-  window._tvEditorHasChanges = function () { return !!screens && (JSON.stringify(screens) !== savedBaseline || activeLiveScreen !== savedActiveLiveScreen || rotationChanged() || resultChanged()); };
+  window._tvEditorHasChanges = function () { return !!screens && ((touched && (forceLayoutSave || JSON.stringify(screens) !== savedBaseline)) || activeLiveScreen !== savedActiveLiveScreen || rotationChanged() || resultChanged()); };
   window._tvEditorSaveChanges = async function () {
     var t = window._editingTournament;
     if (!t || !t.id || !window.AppStore) throw new Error('Torneio indisponível para salvar a tela.');
     if (!window._tvEditorHasChanges()) return false;
     var patch = { id:t.id };
-    if (JSON.stringify(screens) !== savedBaseline) patch.tvScreens = window._tvEditorReadScreens();
-    if (JSON.stringify(screens[0].layout) !== savedDefaultLayout) patch.tvLayout = window._tvEditorReadLayout();
+    if (touched && (forceLayoutSave || JSON.stringify(screens) !== savedBaseline)) patch.tvScreens = window._tvEditorReadScreens();
+    if (touched && (forceMainSave || JSON.stringify(screens[0].layout) !== savedDefaultLayout)) patch.tvLayout = window._tvEditorReadLayout();
     if (activeLiveScreen !== savedActiveLiveScreen) patch.tvActiveScreen = activeLiveScreen == null ? 0 : activeLiveScreen;
     if (resultChanged()) patch.tvResultVisibility = ResultPolicy.normalize(resultConfig);
     var editingRotation = rotation, editingScreens = screens, selectedScreen = activeLiveScreen;
@@ -743,6 +873,8 @@
     if (prepared) savedRotation = rotationBaseline;
     savedBaseline = screenBaseline;
     savedDefaultLayout = layoutBaseline;
+    forceLayoutSave = false;
+    forceMainSave = false;
     savedActiveLiveScreen = selectedScreen;
     if (patch.tvResultVisibility && JSON.stringify(resultConfig) === JSON.stringify(patch.tvResultVisibility)) {
       resultBaseline = JSON.stringify(resultConfig); resultSavedExplicit = true;
@@ -772,11 +904,14 @@
       if (window._editingTournament && (!editField || String(editField.value || '') === String(window._editingTournament.id || ''))) {
         try { resetRotation(window._editingTournament.tvRotation, window._editingTournament.id);
           var tournament = window._editingTournament;
-          var automaticGroups = !tournament.tvLayout && !tournament.tvScreens &&
-            Core.quartetGroupVariant && Core.quartetGroupVariant(tournament, window.ScoreplaceGroupAlternation);
-          setState(tournament.tvLayout || (automaticGroups ? Core.groupVariantPreset() : null), tournament.tvScreens || null);
+          requestVenueLogo(tournament);
+          setState(tournament.tvLayout || null, tournament.tvScreens || null, 'load');
           setResultPolicy(window._editingTournament.tvResultVisibility, window._editingTournament);
-          activeLiveScreen = savedActiveLiveScreen = Number.isInteger(window._editingTournament.tvActiveScreen) ? window._editingTournament.tvActiveScreen : null; }
+          activeLiveScreen = savedActiveLiveScreen = Number.isInteger(window._editingTournament.tvActiveScreen) ? window._editingTournament.tvActiveScreen : null;
+          var selectedIndex = activeLiveScreen == null ? screens.findIndex(function (screen) {
+            return screen.phaseIndex === Number(tournament.currentPhaseIndex || 0);
+          }) : activeLiveScreen;
+          if (screens[selectedIndex]) activePhase = screens[selectedIndex].phaseIndex; }
         catch (e) { setState(null, null); }
       }
     }

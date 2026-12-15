@@ -131,8 +131,10 @@ for (const corrupt of [
 const form = fs.readFileSync(path.join(root, 'js/views/create-tournament.js'), 'utf8');
 assert.match(form, /id="tv-personalization"/);
 assert.match(form, /id="tv-layout-editor"/);
-assert.match(form, /tvLayout: \(typeof window\._tvEditorReadLayout/);
-assert.match(form, /tvScreens: \(typeof window\._tvEditorReadScreens/);
+assert.match(form, /var layout = typeof window\._tvEditorReadLayout/);
+assert.match(form, /var screens = typeof window\._tvEditorReadScreens/);
+assert.match(form, /return layout \? \{tvLayout:layout, tvScreens:screens\} : \{\}/,
+  'salvar outro campo omite layout e telas quando a TV não foi editada');
 const tv = fs.readFileSync(path.join(root, 'js/views/tv-live.js'), 'utf8');
 assert.match(tv, /function customBodyHtml/);
 assert.match(tv, /snapshot\.tvLayout/);

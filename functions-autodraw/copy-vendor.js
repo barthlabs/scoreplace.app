@@ -130,6 +130,9 @@ for (const dest of [path.join(__dirname, 'tv-layout-core.js'), path.join(OUT_FN,
   fs.copyFileSync(TV_LAYOUT_SOURCE, dest);
   console.log(`[copy-vendor] ${path.relative(path.resolve(__dirname, '..'), dest)} (layout da TV)`);
 }
+const TV_DENSITY_SOURCE = path.resolve(__dirname, '..', 'js', 'tv-content-density-core.js');
+fs.copyFileSync(TV_DENSITY_SOURCE, path.join(__dirname, 'tv-content-density-core.js'));
+console.log('[copy-vendor] functions-autodraw/tv-content-density-core.js (densidade da TV)');
 
 /* ── E O CONSTRUTOR DO SUBDOC DE RESULTADO VIAJA NA MÃO CONTRÁRIA (2.1.30) ────
  * `functions/match-roster.js` é quem sabe montar `tournaments/{id}/results/{matchId}`,

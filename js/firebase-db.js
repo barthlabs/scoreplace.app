@@ -4027,6 +4027,16 @@ window.FirestoreDB = {
     return result.sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
   },
 
+  watchTvContentDensity(tournamentId, onValue, onError) {
+    if (!this.db || !tournamentId || String(tournamentId).startsWith('sb_')) return function () {};
+    return this.db.collection('tournaments').doc(tournamentId).collection('tvPresentation').doc('current')
+      .onSnapshot(function (snap) { onValue(snap.exists ? snap.data() : null); }, onError);
+  },
+
+  async saveTvContentDensity(tournamentId, density) {
+    return this._callFn('saveTvContentDensity', {tournamentId:tournamentId,density:density});
+  },
+
   async saveTvTemplate(uid, name, tvLayout) {
     if (!uid) throw new Error('Login obrigatório');
     return this._callFn('saveOwnTvTemplate', { name: name, tvLayout: tvLayout });

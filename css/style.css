@@ -580,3 +580,40 @@ body, .topbar, .card {
   color: #4a3400;
   border-color: #9a6b00;
 }
+
+/* Controles da composição No ar, legíveis também no Chrome/macOS. */
+#tv-layout-editor :is([data-tv-screen-list], [data-tv-phase], [data-tv-background-mode], [data-tv-template-list]) {
+  box-sizing: border-box;
+  min-height: 44px;
+  min-width: min(100%, 12rem);
+  max-width: 100%;
+  padding: .55rem 2rem .55rem .8rem;
+  border: 2px solid #8fcaff;
+  border-radius: .65rem;
+  background: #102d49;
+  color: #fff;
+  font: 600 16px/1.25 Inter, Arial, sans-serif;
+  color-scheme: dark;
+}
+#tv-layout-editor [data-tv-template-list] { min-width: min(100%, 17rem); }
+#tv-layout-editor :is([data-tv-screen-list], [data-tv-phase], [data-tv-background-mode], [data-tv-template-list]):focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: 2px;
+}
+#tv-layout-editor :is([data-tv-screen-list], [data-tv-phase], [data-tv-background-mode], [data-tv-template-list]):disabled {
+  opacity: .65;
+}
+[data-theme="light"] #tv-layout-editor :is([data-tv-screen-list], [data-tv-phase], [data-tv-background-mode], [data-tv-template-list]) {
+  background: #fff;
+  color: #102b45;
+  border-color: #306b99;
+  color-scheme: light;
+}
+.tv-editor-models { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: .8rem 0; }
+.tv-editor-density { border: 1px solid #6696b7; border-radius: .7rem; padding: .8rem; margin: .8rem 0; }
+.tv-editor-density legend { font-weight: 700; padding: 0 .3rem; }
+.tv-editor-density-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .8rem; margin-bottom: .8rem; }
+.tv-editor-density-controls label { display: grid; gap: .3rem; font-weight: 600; }
+#tv-layout-editor [data-tv-density] { min-height: 44px; padding: .45rem .7rem; border: 2px solid #8fcaff; border-radius: .55rem; background: #102d49; color: #fff; font: 600 16px Inter, Arial, sans-serif; color-scheme: dark; }
+[data-theme="light"] #tv-layout-editor [data-tv-density] { background: #fff; color: #102b45; border-color: #306b99; color-scheme: light; }
+#tv-layout-editor [data-tv-density]:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }

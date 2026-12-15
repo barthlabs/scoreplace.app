@@ -93,6 +93,15 @@
     layout.sections.qr.w = 8.9;
     return normalize(layout);
   }
+  function camisPreset() {
+    var layout = defaults();
+    Object.assign(layout.sections.courts, { x:0, y:9.7, w:67, h:90.3 });
+    layout.sections.rankings.visible = false;
+    Object.assign(layout.sections.results, { x:67, y:9.7, w:33, h:44.6, visible:true });
+    Object.assign(layout.sections.upcoming, { x:67, y:55.4, w:25.2, h:44.6, visible:true });
+    Object.assign(layout.sections.qr, { x:92.2, y:67, w:7.8, h:33, visible:true });
+    return normalize(layout);
+  }
   function isCanonicalGroupPreset(input) {
     var layout;
     try { layout = normalize(input); } catch (error) { return false; }
@@ -282,7 +291,7 @@
   return { IDS: IDS, CARD_IDS: CARD_IDS, normalize: normalize, normalizeScreens: normalizeScreens,
     normalizeRotation: normalizeRotation, rotationDefaults: rotationDefaults,
     forPhase: forPhase, defaults: defaults, eventDayPreset:eventDayPreset,
-    groupVariantPreset:groupVariantPreset, isGroupVariant:isGroupVariant,
+    groupVariantPreset:groupVariantPreset, camisPreset:camisPreset, isGroupVariant:isGroupVariant,
     isCanonicalGroupPreset:isCanonicalGroupPreset,
     quartetGroupVariant:quartetGroupVariant,
     finalsPreset: finalsPreset, snapBox: snapBox };

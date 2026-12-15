@@ -6677,8 +6677,8 @@ function setupCreateTournamentModal() {
     if (_passServiceEdit) _passServiceEdit.checked = !!(_regSettingsEdit && _regSettingsEdit.passServiceFeeToParticipant);
     window._toggleRegistrationPaymentFields();
     window._renderRegistrationPrices(_regSettingsEdit && _regSettingsEdit.pricing);
-    if (typeof window._tvEditorSetLayout === 'function') window._tvEditorSetLayout(t.tvLayout || null);
-    if (typeof window._tvEditorSetScreens === 'function') window._tvEditorSetScreens(t.tvScreens || null);
+    if (typeof window._tvEditorSetLayout === 'function') window._tvEditorSetLayout(t.tvLayout || null, 'load');
+    if (typeof window._tvEditorSetScreens === 'function') window._tvEditorSetScreens(t.tvScreens || null, 'load');
     if (typeof window._tvEditorSetResultVisibility === 'function') window._tvEditorSetResultVisibility(t.tvResultVisibility, t);
     if (typeof window._tvEditorSetRotation === 'function') window._tvEditorSetRotation(t.tvRotation, t.id);
     if (typeof window._tvEditorSetActiveScreen === 'function') window._tvEditorSetActiveScreen(t.tvActiveScreen);
@@ -7843,8 +7843,11 @@ window._saveTournamentClickHandler = async function(event) {
           isPublic: isPublicVal,
           membersOnly: visibilityVal === 'members',
           organizerOnly: visibilityVal === 'organizers',
-          tvLayout: (typeof window._tvEditorReadLayout === 'function') ? window._tvEditorReadLayout() : null,
-          tvScreens: (typeof window._tvEditorReadScreens === 'function') ? window._tvEditorReadScreens() : null,
+          ...((function () {
+            var layout = typeof window._tvEditorReadLayout === 'function' ? window._tvEditorReadLayout() : null;
+            var screens = typeof window._tvEditorReadScreens === 'function' ? window._tvEditorReadScreens() : null;
+            return layout ? {tvLayout:layout, tvScreens:screens} : {};
+          })()),
           ...((function () {
             var value = typeof window._tvEditorReadResultVisibility === 'function' ? window._tvEditorReadResultVisibility() : undefined;
             return value ? {tvResultVisibility:value} : editId ? {} : {tvResultVisibility:window.ScoreplaceTvResultVisibility.empty()};
@@ -9788,8 +9791,8 @@ window._prefillFromTemplate = function(tpl) {
     // gravar apenas o hidden regressa o texto/posição visual para “Público”.
     if (typeof window._setVisibility === 'function') window._setVisibility(tpl.organizerOnly ? 'organizers' : tpl.membersOnly ? 'members' : tpl.isPublic ? 'public' : 'members');
   }
-  if (typeof window._tvEditorSetLayout === 'function') window._tvEditorSetLayout(tpl.tvLayout || null);
-  if (typeof window._tvEditorSetScreens === 'function') window._tvEditorSetScreens(tpl.tvScreens || null);
+  if (tpl.tvLayout && typeof window._tvEditorSetLayout === 'function') window._tvEditorSetLayout(tpl.tvLayout, 'user');
+  if (tpl.tvScreens && typeof window._tvEditorSetScreens === 'function') window._tvEditorSetScreens(tpl.tvScreens, 'user');
   if (typeof window._tvEditorSetResultVisibility === 'function')
     window._tvEditorSetResultVisibility(tpl.tvResultVisibility === undefined ? window.ScoreplaceTvResultVisibility.empty() : tpl.tvResultVisibility);
   // Tipo de jogo, lotação, lançamento de resultado, W.O. já tratado, encerrar ao lotar
@@ -10380,8 +10383,11 @@ window._saveCurrentFormAsTemplate = function(saveButton) {
       isPublic: get('tourn-public') === 'true',
       membersOnly: get('tourn-visibility') === 'members',
       organizerOnly: get('tourn-visibility') === 'organizers',
-      tvLayout: (typeof window._tvEditorReadLayout === 'function') ? window._tvEditorReadLayout() : null,
-      tvScreens: (typeof window._tvEditorReadScreens === 'function') ? window._tvEditorReadScreens() : null,
+      ...((function () {
+        var layout = typeof window._tvEditorReadLayout === 'function' ? window._tvEditorReadLayout() : null;
+        var screens = typeof window._tvEditorReadScreens === 'function' ? window._tvEditorReadScreens() : null;
+        return layout ? {tvLayout:layout, tvScreens:screens} : {};
+      })()),
       tvResultVisibility: tvResultsForTemplate,
       scoring: scoring,
       genderCategories: genderCats,

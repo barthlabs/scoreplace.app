@@ -108,6 +108,14 @@ if (fs.existsSync(tvLayoutSource) || tvLayoutDestinations.some((file) => fs.exis
     }
   }
 }
+const tvDensitySource = path.join(root, 'js', 'tv-content-density-core.js');
+const tvDensityDestination = path.join(root, 'functions-autodraw', 'tv-content-density-core.js');
+if (fs.existsSync(tvDensitySource) || fs.existsSync(tvDensityDestination)) {
+  if (!fs.existsSync(tvDensitySource) || !fs.existsSync(tvDensityDestination) ||
+      !fs.readFileSync(tvDensitySource).equals(fs.readFileSync(tvDensityDestination))) {
+    fail.push('functions-autodraw/tv-content-density-core.js: densidade da TV diverge da fonte js/.');
+  }
+}
 
 // Sanidade da própria trava: renomear/reformatar o `const FILES` no copy-vendor.js faria a
 // leitura voltar vazia e a trava passar a conferir NADA — verde sobre zero arquivo. Uma

@@ -389,6 +389,11 @@ service cloud.firestore {
     }
 
     match /tournaments/{tournamentId} {
+      match /tvPresentation/{documentId} {
+        allow get: if documentId == 'current'
+          && canReadTournamentData(get(/databases/$(database)/documents/tournaments/$(tournamentId)).data);
+        allow list, write: if false;
+      }
       // Mesma visibilidade do torneio; não expõe a lista de revisões administrativas.
       match /regulations/{documentId} {
         allow get: if documentId == 'current'

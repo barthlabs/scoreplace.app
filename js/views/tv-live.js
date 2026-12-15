@@ -9,6 +9,7 @@
   var lastCompleteTournament = null, lastTournamentLogo = null, loadingTournament = false, lastLoadAttempt = 0;
   var liveMatchTournamentId = '', liveMatches = new Map(), liveMatchesUnsubscribe = null;
   var liveScoreTournamentId = '', liveScores = new Map(), liveScoresUnsubscribe = null;
+  var liveDensity = null, liveDensityUnsubscribe = null;
   var clock = window.ScoreplaceMatchTiming;
   var MOVEER_FINALS_ID = 'tour_1795032904592_b767e74d477070775d1086045c6bfe12';
   var MOVEER_TV_ASSETS = '/assets/moveer-2026/tv/';
@@ -1281,7 +1282,8 @@
       logoShape: t.logoShape === 'circle' ? 'circle' : 'square',
       logoRadius: typeof window._tournamentLogoRadius === 'function'
         ? window._tournamentLogoRadius(t) : (t.logoShape === 'circle' ? '50%' : '14%'),
-      tvLayout: tvLayout, eventBoard: isMonarchPairElimination(t) || super8Rows.length > 0 || (!t.externalOfficialDraw && !!fast8) || groupVariant, theme: theme,
+      tvLayout: tvLayout, tvContentDensity: window.ScoreplaceTvContentDensity ? window.ScoreplaceTvContentDensity.normalize(options.contentDensity) : null,
+      eventBoard: isMonarchPairElimination(t) || super8Rows.length > 0 || (!t.externalOfficialDraw && !!fast8) || groupVariant, theme: theme,
       qrUrl: qrUrl, qrImage: typeof window._qrCodeUrl === 'function' ? window._qrCodeUrl(qrUrl, 320, false) :
         'https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=' + encodeURIComponent(qrUrl) + '&bgcolor=ffffff&color=1a1e2e&margin=10',
       courts: courtCards, nextGame: nextGame, nextGames: nextGames, tournamentComplete:tournamentComplete, waitingForTie:!!(nextSelection && nextSelection.waitingForTie),
@@ -1627,7 +1629,11 @@
     var theme = snapshot.theme || { background: '#060d1a', primary: '#0d1b2e', secondary: '#0d1b2e', title: '#ffffff' };
     var logoRadius = /^(?:[0-9]|[1-4][0-9]|50)%$/.test(String(snapshot.logoRadius || '')) ? snapshot.logoRadius : '14%';
     var canonicalQuartet = snapshot.groupVariant && window.ScoreplaceTvLayout?.isCanonicalGroupPreset?.(snapshot.tvLayout);
-    var frame = '<div class="tv-theme' + (snapshot.logoShape === 'circle' ? ' tv-logo-circle' : '') + (snapshot.moveerEvent ? ' tv-moveer-theme' : '') + (snapshot.groupVariant ? ' tv-group-variant' : '') + (snapshot.groupQuartetOnAir ? ' tv-quartet-variant' : '') + (canonicalQuartet ? ' tv-quartet-preset' : '') +
+    var density = snapshot.tvContentDensity || {};
+    var densityClasses = ['courts','rankings','results','upcoming'].map(function (key) {
+      return density[key] && density[key] !== 'normal' ? ' tv-density-' + key + '-' + density[key] : '';
+    }).join('');
+    var frame = '<div class="tv-theme' + (snapshot.logoShape === 'circle' ? ' tv-logo-circle' : '') + (snapshot.moveerEvent ? ' tv-moveer-theme' : '') + (snapshot.groupVariant ? ' tv-group-variant' : '') + (snapshot.groupQuartetOnAir ? ' tv-quartet-variant' : '') + (canonicalQuartet ? ' tv-quartet-preset' : '') + densityClasses +
       '" style="--tv-logo-radius:' + logoRadius + ';--tv-primary:' + esc(theme.primary) + ';--tv-secondary:' + esc(theme.secondary) +
       ';--tv-title:' + esc(theme.title) + ';background:' + esc(theme.background) + '">';
     if (snapshot.tvLayout) return frame + customBodyHtml(snapshot) + '</div>';
@@ -2060,7 +2066,7 @@
       'if(now-(window.__tvParentBeat||0)>1800){try{var owner=window.opener||window.parent;' +
       'var t=owner&&owner._findTournamentById&&owner._findTournamentById(id);' +
       'if(owner&&owner._tvLiveEnsureFresh&&(!t||!owner._tvLiveIsComplete(t)))owner._tvLiveEnsureFresh(id);' +
-      'if(t&&owner._tvLiveIsComplete&&owner._tvLiveIsComplete(t)&&owner._tvLiveBuildSnapshot&&owner._tvLiveBodyHtml){var snap=owner._tvLiveBuildSnapshot(t,now,{moveerOnAir:true});' +
+      'if(t&&owner._tvLiveIsComplete&&owner._tvLiveIsComplete(t)&&owner._tvLiveBuildSnapshot&&owner._tvLiveBodyHtml){var snap=owner._tvLiveBuildSnapshot(t,now,{moveerOnAir:true,contentDensity:owner._tvLiveContentDensity});' +
       'var html=owner._tvLiveBodyHtml(snap);if(html!==window.__tvLastMarkup){window.__tvReplaceMarkup(html);window.__tvLastMarkup=html;}' +
       'window.__tvTiming=snap.timing;window.__tvLastSync=now;}}catch(e){}}' +
       'var clock=window.ScoreplaceMatchTiming,timing=window.__tvTiming;' +
@@ -2254,11 +2260,17 @@
     '.tv-quartet-preset.tv-group-variant .tv-moveer-courts{gap:.4vw}' +
     '.tv-quartet-preset .tv-custom-results>.tv-results,.tv-quartet-preset .tv-custom-upcoming>.tv-upcoming{width:100%;margin-left:0}' +
     '.tv-quartet-preset .tv-custom-board-event .tv-qr-event .tv-qr-code,.tv-quartet-preset .tv-custom-board-event .tv-qr-event .tv-qr-brand{width:calc(100% - .4vw);max-width:calc(100% - .4vw);margin-left:0;margin-right:0;transform:none;justify-self:end}' +
+    '.tv-density-courts-compact .tv-custom-courts .tv-series-players span{font-size:clamp(.72rem,.9vw,1.2rem)}.tv-density-courts-large .tv-custom-courts .tv-series-players span{font-size:clamp(1rem,1.35vw,1.8rem)}' +
+    '.tv-density-courts-compact .tv-moveer-courts{gap:.25vw}.tv-density-courts-large .tv-moveer-courts{gap:.7vw}' +
+    '.tv-density-rankings-compact .tv-quartet-compact .tv-fast8-standing table{font-size:max(10px,min(.66vw,1vh))}.tv-density-rankings-large .tv-quartet-compact .tv-fast8-standing table{font-size:max(12px,min(.86vw,1.3vh))}' +
+    '.tv-density-rankings-compact .tv-standing-category-grid{gap:.1vw}.tv-density-rankings-large .tv-standing-category-grid{gap:.35vw}' +
+    '.tv-density-results-compact .tv-result{padding:.18vw 0}.tv-density-results-large .tv-result{padding:.55vw 0}.tv-density-results-large .tv-result>div{font-size:max(12px,1vw)}' +
+    '.tv-density-upcoming-compact .tv-upcoming .tv-result{padding:.16vw 0}.tv-density-upcoming-large .tv-upcoming .tv-result{padding:.55vw 0}.tv-density-upcoming-large .tv-upcoming .tv-result>div{font-size:max(12px,1vw)}' +
     '</style>');
   // O editor usa exatamente o HTML e o CSS da janela No ar. O iframe não
   // executa childScript: relógios e hora recebem o valor deste instante.
   window._tvLivePreviewDocument = function (snapshot) {
-    if (!snapshot || !snapshot.tvLayout) return '';
+    if (!snapshot) return '';
     var now = Date.now();
     var markup = bodyHtml(snapshot)
       .replace('<time id="tv-now"></time>', '<time id="tv-now">' + esc(new Date(now).toLocaleTimeString('pt-BR')) + '</time>')
@@ -2519,6 +2531,8 @@
     liveMatchesUnsubscribe = null; liveMatches = new Map(); liveMatchTournamentId = '';
     if (liveScoresUnsubscribe) liveScoresUnsubscribe();
     liveScoresUnsubscribe = null; liveScores = new Map(); liveScoreTournamentId = '';
+    if (liveDensityUnsubscribe) liveDensityUnsubscribe();
+    liveDensityUnsubscribe = null; liveDensity = null; window._tvLiveContentDensity = null;
     if (wakeSentinel && typeof wakeSentinel.release === 'function') wakeSentinel.release().catch(function () {});
     wakeSentinel = null;
     if (tick) clearInterval(tick);
@@ -2766,6 +2780,21 @@
     lastCompleteTournament = completeTournament(tournament) ? tournament : null;
     var venueLogo = '';
     var matchDb = window.FirestoreDB && window.FirestoreDB.db;
+    if (liveDensityUnsubscribe) liveDensityUnsubscribe();
+    liveDensity = null; window._tvLiveContentDensity = null;
+    if (!id.startsWith('sb_') && window.FirestoreDB && typeof window.FirestoreDB.watchTvContentDensity === 'function') {
+      liveDensityUnsubscribe = window.FirestoreDB.watchTvContentDensity(id, function (value) {
+        try { liveDensity = window.ScoreplaceTvContentDensity.normalize(value); }
+        catch (error) { liveDensity = window.ScoreplaceTvContentDensity.defaults(); }
+        window._tvLiveContentDensity = liveDensity;
+        if (typeof window._tvLiveRefresh === 'function') window._tvLiveRefresh();
+      }, function (error) {
+        if (typeof window._warn === 'function') window._warn('[tv-live] densidade indisponível', error);
+        liveDensity = window.ScoreplaceTvContentDensity.defaults();
+        window._tvLiveContentDensity = liveDensity;
+        if (typeof window._tvLiveRefresh === 'function') window._tvLiveRefresh();
+      });
+    }
     if (liveMatchesUnsubscribe) liveMatchesUnsubscribe();
     liveMatches = new Map(); liveMatchTournamentId = id;
     if (matchDb) {
@@ -2813,7 +2842,7 @@
           ? Object.assign({}, lastCompleteTournament, {logoUrl:logoSrc}) : lastCompleteTournament;
         if (displayTournament && venueLogo && !hasTournamentLogo)
           displayTournament = Object.assign({}, displayTournament, {logoUrl:venueLogo});
-        var snapshot = window._tvLiveBuildSnapshot(displayTournament, tickNow, {moveerOnAir:true});
+        var snapshot = window._tvLiveBuildSnapshot(displayTournament, tickNow, {moveerOnAir:true,contentDensity:liveDensity});
         if (!snapshot) { syncButton(); return; }
         var markup = bodyHtml(snapshot);
         var root = popup.document.getElementById('tv-root');

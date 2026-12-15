@@ -233,6 +233,7 @@ const TABELA = [
   { nome: "saveOwnTournamentTemplate", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "saveTournamentEditorDraft", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
   { nome: "saveOwnTvTemplate", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
+  { nome: "saveTvContentDensity", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
   { nome: "saveTournamentReplay", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
   { nome: "sendCoHostInviteEmail", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "sendFriendRequest", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"constante","nome":"_AMIZADE_OPTS"} },

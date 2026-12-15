@@ -14,6 +14,7 @@ const { chromium } = require('@playwright/test');
     await page.addScriptTag({ path: source('domain/team-competition.js') });
     await page.addScriptTag({ path: source('domain/tv-result-visibility.js') });
     await page.addScriptTag({ path: source('tv-layout-core.js') });
+    await page.addScriptTag({ path: source('tv-content-density-core.js') });
     await page.evaluate(() => {
       window._collectAllMatches = t => t.matches;
       window._assignGlobalGameNumbers = t => t.matches.forEach(m => { m._gameNum = 49; });
@@ -24,6 +25,7 @@ const { chromium } = require('@playwright/test');
       window._editingTournament = {
         id: 'tour_1790628592058_c342a1e8f5068424887f1702a1633a44',
         name: 'TORNEIO REAL DA PRÉVIA',
+        tvLayout: window.ScoreplaceTvLayout.defaults(),
         logoUrl: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20width%3D%22400%22%20height%3D%22400%22/%3E',
         _nJogos: 1,
         courtNames: Array.from({ length:8 }, (_, i) => 'Quadra ' + (i + 1)),
@@ -33,6 +35,10 @@ const { chromium } = require('@playwright/test');
           scheduledAt: '2026-10-25T12:00:00Z', resultAt: '2026-10-25T12:30:00Z',
           p1: 'Ana / Bia', p2: 'Clara / Dora', scoreP1: 6, scoreP2: 3, winner: 'p1'
         }]
+      };
+      window.FirestoreDB = {
+        watchTvContentDensity: (id, onValue) => { queueMicrotask(() => onValue(null)); return () => {}; },
+        saveTvContentDensity: async (id, density) => { window.__savedDensity = {id,density}; }
       };
     });
     await page.addScriptTag({ path: source('views/tv-live.js') });
@@ -52,6 +58,16 @@ const { chromium } = require('@playwright/test');
     assert.match(preview, /TORNEIO REAL DA PRÉVIA/);
     assert.match(preview, /Ana/);
     assert.match(preview, /6/);
+    assert.equal(await page.evaluate(() => {
+      const t = structuredClone(window._editingTournament);
+      const normal = window._tvLiveBuildSnapshot(t, Date.now(), {contentDensity:window.ScoreplaceTvContentDensity.defaults()});
+      const implicit = window._tvLiveBuildSnapshot(t, Date.now());
+      return window._tvLiveBodyHtml(normal) === window._tvLiveBodyHtml(implicit);
+    }), true, 'densidade padrão preserva o HTML da TV');
+    await page.locator('[data-tv-density="rankings"]').selectOption('large');
+    await page.waitForFunction(() => document.querySelector('[data-tv-frame]')?.contentDocument?.querySelector('.tv-density-rankings-large'));
+    await page.locator('[data-tv-save-density]').click();
+    assert.equal(await page.evaluate(() => window.__savedDensity.density.rankings), 'large');
     assert(await page.locator('[data-tv-add-bracket-button]').count() >= 3,
       'cada categoria tem um botão visível para colocar sua chave');
     const courtGeometry = () => page.evaluate(() => {
@@ -75,7 +91,7 @@ const { chromium } = require('@playwright/test');
       layout.sections.rankings.visible = false;
       layout.sections.results.visible = false;
       Object.assign(layout.sections.upcoming, { x:50, y:10, w:50, h:72 });
-      window._tvEditorSetLayout(layout);
+      window._tvEditorSetLayout(layout, 'user');
     });
     const aligned = await page.locator('[data-tv-box="upcoming"]').boundingBox();
     await page.mouse.move(aligned.x + 30, aligned.y + 20);
@@ -98,7 +114,7 @@ const { chromium } = require('@playwright/test');
     assert.equal(await page.locator('[data-tv-guide-y-end]').evaluate(el => el.style.display), 'none');
     assert.equal(await page.locator('[data-tv-guide-intermediate]').count(), 0,
       'as guias intermediárias desaparecem ao soltar o box');
-    await page.evaluate(() => window._tvEditorSetLayout(window.ScoreplaceTvLayout.defaults()));
+    await page.evaluate(() => window._tvEditorSetLayout(window.ScoreplaceTvLayout.defaults(), 'user'));
     await page.locator('[data-tv-add-bracket-button="Fem Diamante"]').click();
     assert.equal(await page.locator('[data-tv-box="bracket-0"]').count(), 1,
       'botão direto coloca a chave da categoria sem alterar os boxes existentes');
@@ -112,7 +128,7 @@ const { chromium } = require('@playwright/test');
     await page.evaluate(() => {
       const layout = window.ScoreplaceTvLayout.defaults();
       layout.sections.qr.y = 50;
-      window._tvEditorSetLayout(layout);
+      window._tvEditorSetLayout(layout, 'user');
     });
     await page.locator('[data-tv-qr-bottom]').click();
     assert.equal(await page.evaluate(() => {
@@ -180,6 +196,8 @@ const { chromium } = require('@playwright/test');
         window.__savedTvPatch = patch;
       } };
     });
+    await page.locator('[data-tv-background-mode]').selectOption('custom');
+    await page.locator('[data-tv-background]').fill('#112233');
     assert.equal(await page.evaluate(() => window._tvEditorHasChanges()), true);
     await page.locator('[data-tv-save-live]').click();
     assert.deepEqual(await page.evaluate(() => Object.keys(window.__savedTvPatch).sort()), ['id','tvLayout','tvScreens']);
@@ -334,13 +352,14 @@ const { chromium } = require('@playwright/test');
     assert.equal(await page.locator('[data-tv-screen-list] option').count(), 2, 'as telas gravadas voltam ao editor');
     await page.locator('[data-tv-screen-list]').selectOption('2');
     assert.equal(await page.locator('[data-tv-background]').inputValue(), '#223344');
+    assert.equal(await page.locator('[data-tv-screen-list]').inputValue(), '2');
     await page.locator('[data-tv-show-screen]').click();
     assert.equal(await page.evaluate(() => window.__savedTvPatch.tvActiveScreen), 1,
       'organizador pode colocar a segunda tela no ar durante o torneio');
     assert.deepEqual(await page.evaluate(() => Object.keys(window.__savedTvPatch).sort()), ['id', 'tvActiveScreen'],
       'trocar a tela no ar preserva as geometrias gravadas');
-    assert.equal(await page.evaluate(() => window._tvLiveBuildSnapshot({ ...window._editingTournament,
-      tvScreens:window._tvEditorReadScreens(), tvActiveScreen:1 }).tvLayout.background), '#223344');
+    assert.equal(await page.evaluate((saved) => window._tvLiveBuildSnapshot({ ...window._editingTournament,
+      tvScreens:saved, tvActiveScreen:1 }).tvLayout.background, savedScreens), '#223344');
     await page.locator('[data-tv-delete-screen]').click();
     assert.equal(await page.locator('[data-tv-screen-list] option').count(), 1);
     assert.equal(await page.evaluate(() => window._tvEditorHasChanges()), true);
@@ -351,7 +370,7 @@ const { chromium } = require('@playwright/test');
       document.getElementById('form').innerHTML = '<details id="tv-personalization"><summary>Personalização</summary><div id="tv-layout-editor"></div></details><div id="fase1-box">Formato</div>';
       const next = window.ScoreplaceTvLayout.defaults();
       next.background = '#445566';
-      window._tvEditorSetLayout(next);
+      window._tvEditorSetLayout(next, 'user');
     });
     await page.waitForSelector('[data-tv-background][value="#445566"]', { state: 'attached' });
     assert.equal(await page.evaluate(() => window._tvEditorReadLayout().background), '#445566');
@@ -468,7 +487,7 @@ const { chromium } = require('@playwright/test');
       Object.assign(layout.sections.results, { x:67, y:9.7, w:33, h:44.6, visible:true });
       Object.assign(layout.sections.upcoming, { x:67, y:55.4, w:25.2, h:44.6, visible:true });
       Object.assign(layout.sections.qr, { x:92.2, y:67, w:7.8, h:33, visible:true });
-      window._tvEditorSetLayout(layout);
+      window._tvEditorSetLayout(layout, 'user');
     });
     await page.waitForFunction(() => {
       const doc = document.querySelector('[data-tv-frame]')?.contentDocument;
@@ -537,15 +556,24 @@ const { chromium } = require('@playwright/test');
       window.FirestoreDB = { getTvTemplates:async()=>[] };
       window._tvEditorSetLayout(null);
     });
-    await page.locator('[data-tv-template-list] option[value="builtin-cult"]').waitFor({state:'attached'});
-    await page.locator('[data-tv-template-list]').selectOption('builtin-cult');
+    await page.locator('[data-tv-template-list] option[value="builtin-super8"]').waitFor({state:'attached'});
+    await page.locator('[data-tv-template-list]').selectOption('builtin-super8');
     await page.locator('[data-tv-load-template]').click();
     assert.equal(await page.evaluate(() => window._tvEditorReadLayout().sections.courts.w),67,
-      'modelo CULT conserva a área de quadras e o encerramento automático');
-    await page.locator('[data-tv-template-list]').selectOption('builtin-moveer');
+      'modelo Super 8 conserva a área de quadras e o encerramento automático');
+    await page.locator('[data-tv-template-list]').selectOption('builtin-rei-rainha');
     await page.locator('[data-tv-load-template]').click();
     assert.equal(await page.evaluate(() => window._tvEditorReadLayout().sections.rankings.w),34.2);
-    assert.equal(await page.locator('[data-rotation-placement]').inputValue(),'group');
+    assert.equal(await page.locator('[data-rotation-placement]').inputValue(),'screen');
+    await page.locator('[data-tv-template-list]').selectOption('builtin-camis');
+    await page.locator('[data-tv-load-template]').click();
+    assert.deepEqual(await page.evaluate(() => {
+      const layout=window._tvEditorReadLayout();
+      return [layout.sections.courts.w,layout.sections.rankings.visible,layout.sections.qr.x];
+    }),[67,false,92.2]);
+    await page.locator('[data-tv-template-list]').selectOption('builtin-neon');
+    await page.locator('[data-tv-load-template]').click();
+    assert.equal(await page.evaluate(() => window._tvEditorReadLayout().sections.rankings.visible),true);
     await page.evaluate(() => window._tvEditorSetLayout(null));
     await page.evaluate(() => {
       window._editingTournament.id = 'tour_1795032904592_b767e74d477070775d1086045c6bfe12';
@@ -690,13 +718,29 @@ const { chromium } = require('@playwright/test');
       fmt2:{parceria:'fixa'},courtCount:6,combinedCategories:['Fem B'],
       phases:[{kind:'classification',classification:{structure:'groups',partnerRotation:'groups',
         rotationCategoryRules:[{category:'Fem B',groupFormation:{mode:'size',value:4}}]}},
-        {kind:'elimination',source:{type:'previous_phase',scope:'per_group'}}]}; });
+        {kind:'elimination',source:{type:'previous_phase',scope:'per_group'}}]};
+      window._tvLiveBuildSnapshot=() => ({tvLayout:window.ScoreplaceTvLayout.groupVariantPreset()});
+    });
     await quartetPage.addScriptTag({path:source('views/tv-layout-editor.js')});
     await quartetPage.waitForSelector('[data-tv-box="rankings"]',{state:'attached'});
-    assert.equal(await quartetPage.evaluate(() => window.ScoreplaceTvLayout.isGroupVariant(window._tvEditorReadLayout())),true,
+    assert.equal(await quartetPage.evaluate(() => document.querySelector('[data-tv-box="rankings"]').style.width),'34.2%',
       'editor sem layout salvo abre na mesma variante central da TV');
+    assert.deepEqual(await quartetPage.evaluate(() => ({layout:window._tvEditorReadLayout(),screens:window._tvEditorReadScreens(),changed:window._tvEditorHasChanges()})),
+      {layout:null,screens:null,changed:false},'abrir a prévia automática não grava um layout no torneio');
+    await quartetPage.evaluate(() => { document.getElementById('tv-personalization').open=true; });
+    await quartetPage.locator('[data-tv-template-list]').selectOption('builtin-rei-rainha');
+    await quartetPage.locator('[data-tv-load-template]').click();
+    assert.equal(await quartetPage.evaluate(() => window._tvEditorHasChanges()),true,
+      'escolher explicitamente o mesmo modelo automático ainda é uma escolha persistível');
+    await quartetPage.evaluate(() => { window.AppStore={addTournament:async patch=>{window.__quartetPatch=patch;}}; });
+    await quartetPage.evaluate(() => window._tvEditorSaveChanges());
+    assert.equal(await quartetPage.evaluate(() => !!window.__quartetPatch.tvLayout && !!window.__quartetPatch.tvScreens),true);
     assert.deepEqual(await quartetPage.evaluate(() => window._tvEditorReadEffectiveResultVisibility()),{version:1,hidden:[]},
       'sem escolha editorial, resultados do quarteto permanecem visíveis');
+    await quartetPage.evaluate(() => { delete window._tvLiveBuildSnapshot; window._tvEditorSetLayout(null,'load'); });
+    assert.equal(await quartetPage.locator('[data-tv-save-template]').isDisabled(),true,
+      'sem o construtor da TV, o fallback local não pode virar modelo salvo');
+    assert.equal(await quartetPage.evaluate(() => window._tvEditorHasChanges()),false);
     await quartetPage.close();
     console.log('✓ editor TV: dados reais, layout, upload múltiplo, prévia, ordem e configuração persistida');
   } finally { await browser.close(); }

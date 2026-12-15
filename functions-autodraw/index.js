@@ -8,6 +8,7 @@ const { getMessaging } = require('firebase-admin/messaging');
 const { getStorage } = require('firebase-admin/storage');
 const { randomUUID, randomInt, createHash } = require('crypto');
 const _operationReceipt = require('./operation-receipt-core');
+const _tvContentDensity = require('./tv-content-density-core');
 const _rehearsal = require('./tournament-rehearsal');
 const _drawCheckpoint = require('./tournament-draw-checkpoint');
 const _operationDay = require('./operation-day');
@@ -1018,6 +1019,31 @@ function _isTournamentAdmin(t, uid) {
   if (Array.isArray(t.adminUids) && t.adminUids.length > 0 && t.adminUids.indexOf(uid) !== -1) return true;
   return false;
 }
+
+exports.saveTvContentDensity = onCall(async request => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
+  const input = request.data || {};
+  const id = String(input.tournamentId || '');
+  if (id.startsWith('sb_') || !/^tour_[0-9]{13}_[a-f0-9]{32}$/.test(id))
+    throw new HttpsError('invalid-argument', 'Identificador de torneio inválido.');
+  if (Object.keys(input).some(key => key !== 'tournamentId' && key !== 'density'))
+    throw new HttpsError('invalid-argument', 'Pedido de densidade inválido.');
+  if (!input.density || typeof input.density !== 'object' || Array.isArray(input.density))
+    throw new HttpsError('invalid-argument', 'Densidade da TV ausente.');
+  let density;
+  try { density = _tvContentDensity.normalize(input.density); }
+  catch (error) { throw new HttpsError('invalid-argument', error.message); }
+  const ref = db.collection('tournaments').doc(id);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError('not-found', 'Torneio não encontrado.');
+    if (!_isTournamentAdmin(snap.data(), uid))
+      throw new HttpsError('permission-denied', 'Só a organização pode ajustar a TV.');
+    tx.set(ref.collection('tvPresentation').doc('current'), density);
+  });
+  return {density};
+});
 
 /* Concluir o sorteio e divulgá-lo são decisões separadas. Um torneio privado
  * materializa chave e agenda somente para a organização, sem anúncio ou aviso.
