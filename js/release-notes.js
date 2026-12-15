@@ -1,4 +1,4 @@
-// 2.7.203 — Atualização consolidada de produção com as correções validadas desde a última publicação.
+// 2.7.203 — Na TV, até 16 grupos classificatórios do dia ficam visíveis sem rolagem: a grade se ajusta à altura disponível e o título da classificação permanece fixo. Com mais grupos, a lista continua rolável. A escolha da segunda tela mantém o controle em tela cheia, e o logo do Paineiras aparece redondo acima do QR Code.
 // 2.7.202 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.201 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.200 — Atualização consolidada de produção com as correções validadas desde a última publicação.
