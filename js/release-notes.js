@@ -1,3 +1,4 @@
+// 2.7.208 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.207 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.206 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // Próximo corte web — Restaurar ensaio com sorteio preservado volta aos mesmos grupos e jogos sem chamadas, placares ou W.O.; a ficha usa a fotografia pós-sorteio confirmada pelo servidor.
