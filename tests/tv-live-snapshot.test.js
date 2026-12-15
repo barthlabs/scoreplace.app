@@ -302,6 +302,22 @@ assert(queueBoard.nextGames.every(game=>game.series?.length===3),
   'cada chamada de quarteto mostra seus três jogos dentro de uma única vaga da fila');
 assert(new Set(queueBoard.nextGames.map(game=>game.category)).size>1,
   'a janela de doze chamadas atravessa as categorias do dia');
+const priorQuartetOccupancy=window.ScoreplaceCourtOccupancy;
+vm.runInContext(fs.readFileSync(path.join(root,'js/domain/court-occupancy.js'),'utf8'),context);
+const officialQuartet={...queueTournament,externalOfficialDraw:{schema:2},
+  matches:queueTournament.matches.filter(game=>!/^extra-[2-6]-/.test(String(game.id)))
+    .map(game=>game.id==='extra-0-0'
+    ? {...game,court:'Quadra 2',scheduledCourt:'Quadra 2'}
+    : game.id==='extra-1-0' ? {...game,court:'Quadra 1',scheduledCourt:'Quadra 1'} : game)};
+const officialQuartetBoard=window._tvLiveBuildSnapshot(officialQuartet,
+  Date.parse('2026-10-22T21:45:00Z'),{moveerOnAir:true});
+const firstOfficialIndex=officialQuartetBoard.nextGames.findIndex(game=>game.number===40);
+const secondOfficialIndex=officialQuartetBoard.nextGames.findIndex(game=>game.number===43);
+assert(firstOfficialIndex>=0 && secondOfficialIndex>=0 && secondOfficialIndex<firstOfficialIndex,
+  'com horário igual, a ordem oficial das quadras prevalece sobre o número do jogo na TV: '+
+  officialQuartetBoard.nextGames.map(game=>game.number).join(','));
+if(priorQuartetOccupancy===undefined)delete window.ScoreplaceCourtOccupancy;
+else window.ScoreplaceCourtOccupancy=priorQuartetOccupancy;
 const eliminationQueue={...queueTournament,
   scheduleWindow:{interleavedPlan:{}},
   matches:queueTournament.matches.filter(game=>!/^extra-[45]-/.test(String(game.id))).concat({

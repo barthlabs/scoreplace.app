@@ -1181,7 +1181,7 @@
       // Isso não altera a autorização operacional para chamar a eliminatória.
       var quartetClassification = nextGames.filter(function (game) { return !isEliminationGame(game); });
       var quartetElimination = nextGames.filter(isEliminationGame);
-      quartetClassification.sort(function (a, b) {
+      quartetClassification.sort(officialQueueCompare || function (a, b) {
         return timestamp(a.source?.scheduledAt) - timestamp(b.source?.scheduledAt) ||
           Number(a.number || 0) - Number(b.number || 0);
       });
