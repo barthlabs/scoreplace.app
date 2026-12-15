@@ -1,3 +1,4 @@
+// Próximo corte web — O editor da TV mostra a prévia com o mesmo desenho da transmissão. O organizador pode escolher modelos Rei/Rainha, Super 8, Neon e Camis e ajustar o tamanho das seções durante o torneio; abrir a prévia não altera a configuração salva.
 // 2.7.204 — A classificação da TV aproveita a altura disponível para distribuir os grupos do dia. O logo do torneio permanece estável durante as atualizações da transmissão.
 // 2.7.203 — Na TV, até 16 grupos classificatórios do dia ficam visíveis sem rolagem: a grade se ajusta à altura disponível e o título da classificação permanece fixo. Com mais grupos, a lista continua rolável. A escolha da segunda tela mantém o controle em tela cheia, e o logo do Paineiras aparece redondo acima do QR Code.
 // 2.7.202 — Atualização consolidada de produção com as correções validadas desde a última publicação.
@@ -2080,6 +2081,7 @@ window._RELEASE_NOTES_HTML = (function () {
       '<p>Nos grupos oficiais, a organização pode substituir atletas e placeholders. Vitórias, saldo de games e a resolução de empate por sorteio presencial do árbitro são escolhas do torneio; quando necessário, a organização registra a ordem sorteada. A eliminatória de grupos já formados mostra os jogos com vagas pendentes desde o sorteio inicial.</p>' +
       '<p>A agenda ganhou controles de horários, quadras e distribuição por categoria, além de avisos de capacidade. A grade começa vazia e mostra somente as categorias colocadas pelo organizador, em blocos coloridos por categoria e fase; o bloco inteiro pode ser arrastado e o X retira a categoria. Os ajustes das categorias ficam recolhidos por padrão, e o arraste junto às bordas rola a grade para alcançar outros horários e quadras. A classificação por times, os títulos por posição, o envio do regulamento e os resultados recentes da TV passaram a usar escolhas explícitas do torneio.</p>' +
       '<p>A edição e a criação compartilham a configuração do torneio; a tabela fixa de rodízio e a previsão de término também usam regras configuráveis. As novas escolhas não dependem do nome do evento.</p>' +
+      '<p>O editor da TV mostra uma prévia com o desenho da transmissão. O organizador pode usar modelos Rei/Rainha, Super 8, Neon e Camis e escolher mais itens ou itens maiores por seção, inclusive durante o torneio. Abrir a prévia não muda a configuração salva.</p>' +
     '</div>' +
     // v2.7.84 — ordem prevista e combinação ausente.
     '<div style="margin-bottom:1rem;padding:14px 16px;">' +
