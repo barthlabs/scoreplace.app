@@ -20,13 +20,13 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
       window._currentBracketTournament = { id:'copa',name:'Copa',matches:[{ id:'jogo', p1:'Ana',p2:'Bea',
         scoreP1:6, scoreP2:1, winner:'p1', scheduledAt:new Date().toISOString(), resultAt:new Date().toISOString() }] };
       window._findTournamentById = () => window._currentBracketTournament;
+      window.getScreenDetails = () => Promise.reject(new Error('sem permissão no teste'));
       document.querySelector('#open').onclick = window._tvLiveToggle;
     });
     const opened = page.waitForEvent('popup',{timeout:5000});
     await page.click('#open');
+    await page.getByRole('button',{name:'Abrir a TV em janela manualmente'}).click();
     const tv = await opened;
-    await tv.getByRole('button',{name:'Detectar telas'}).click();
-    await tv.locator('#tv-monitor-picker [data-tv-monitor="0"], #tv-monitor-picker [data-tv-monitor="manual"]').first().click();
     await tv.locator('#tv-sponsor').waitFor({state:'attached'});
     await tv.evaluate(encoded => {
       window.loadedUrls = [];
