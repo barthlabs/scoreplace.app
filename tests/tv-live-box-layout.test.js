@@ -367,6 +367,20 @@ const compactFitSource=tvSource.slice(fitStart,fitEnd)+tvSource.slice(compactFit
       });
       assert(refreshed.titleTop>=refreshed.panelTop && refreshed.repeat===0 && refreshed.clonedTitle===0,
         'atualização do conteúdo mantém o título fora do ciclo: '+JSON.stringify(refreshed));
+      const logoNodes=await livePage.evaluate(()=>{
+        const root=document.getElementById('tv-root');
+        const markup='<div class="tv-qr"><img class="tv-qr-tournament-logo-event-image" src="event.svg" alt=""><img class="tv-qr-tournament-logo" src="plain.svg" alt="Logo"></div>'+
+          '<header class="tv-header"><img src="header.svg" alt=""></header><img class="tv-placed-logo" src="placed.svg" alt="Logo">';
+        root.innerHTML=markup;
+        const selectors=['.tv-qr img.tv-qr-tournament-logo-event-image','.tv-qr img.tv-qr-tournament-logo','.tv-header > img','img.tv-placed-logo'];
+        const before=selectors.map(selector=>root.querySelector(selector));
+        window.__tvReplaceMarkup(markup);
+        const same=selectors.map((selector,index)=>root.querySelector(selector)===before[index]);
+        window.__tvReplaceMarkup(markup.replace('src="event.svg"','src="event-new.svg"'));
+        return {same,changed:root.querySelector(selectors[0])!==before[0],src:root.querySelector(selectors[0]).getAttribute('src')};
+      });
+      assert(logoNodes.same.every(Boolean)&&logoNodes.changed&&logoNodes.src==='event-new.svg',
+        'imagens iguais conservam o nó carregado; src novo substitui: '+JSON.stringify(logoNodes));
       await livePage.close();
       const savedLayoutPage=await browser.newPage({viewport:{width:1920,height:1080}});
       await savedLayoutPage.setContent(fs.readFileSync(quartetCapture,'utf8').replace(' tv-quartet-preset',''),
@@ -402,13 +416,16 @@ const compactFitSource=tvSource.slice(fitStart,fitEnd)+tvSource.slice(compactFit
             return {name:+getComputedStyle(name).width.replace('px',''),arrows:+getComputedStyle(arrows).width.replace('px','')};
           });
           const nameOverflow=[...document.querySelectorAll('.tv-standing-name')].filter(name=>
-            name.getBoundingClientRect().width>name.parentElement.clientWidth+1).length;
-          return {count:cards.length,overflow:cards.filter(card=>card.scrollHeight>card.clientHeight+2).length,
+            name.getBoundingClientRect().right>name.parentElement.getBoundingClientRect().right+1).length;
+          const grid=scroller.querySelector('.tv-moveer-standings-grid');
+          const scale=Number((grid.style.transform.match(/scale\(([^)]+)\)/)||[])[1]||1);
+          return {count:cards.length,scale,overflow:cards.filter(card=>card.scrollHeight>card.clientHeight+2).length,
             categories:document.querySelectorAll('.tv-standing-category').length,
             scrollable:scroller.scrollHeight>scroller.clientHeight+2,scrolled:scroller.scrollTop>before,lastVisible,
             repeats:scroller.querySelectorAll('[data-tv-loop-repeat]').length,compact:!!compact,nameOverflow,widths};
         });
         assert.equal(sizes.count,variant.count,`${variant.count} grupos protegidos ficam na tela`);
+        if(variant.count===1) assert(sizes.scale<=1.35+0.001,'um grupo respeita teto de ampliação');
         assert.equal(sizes.overflow,0,`${variant.count} grupos não cortam as tabelas`);
         assert(sizes.categories>0,'grupos continuam dentro de blocos de categoria');
         if(variant.count<=16) assert(sizes.compact && !sizes.scrolled && sizes.lastVisible && sizes.repeats===0,
@@ -451,11 +468,17 @@ const compactFitSource=tvSource.slice(fitStart,fitEnd)+tvSource.slice(compactFit
           const large=await quartetPage.evaluate(()=>{
             window._tvFitCompactRankings();
             const scroller=document.querySelector('.tv-quartet-variant .tv-rankings-scroll');
+            const grid=scroller.querySelector('.tv-moveer-standings-grid');
             const last=[...scroller.querySelectorAll('.tv-fast8-standing')].at(-1);
             return {lastVisible:last.getBoundingClientRect().bottom<=scroller.getBoundingClientRect().bottom+2,
+              gap:scroller.getBoundingClientRect().bottom-last.getBoundingClientRect().bottom,
+              visualHeight:grid.offsetHeight*Number((grid.style.transform.match(/scale\(([^)]+)\)/)||[])[1]||1),
+              height:scroller.clientHeight,
               repeats:scroller.querySelectorAll('[data-tv-loop-repeat]').length,scrollTop:scroller.scrollTop};
           });
           assert(large.lastVisible && large.repeats===0 && large.scrollTop===0,'16 grupos cabem sem rolagem ou duplicação em 1920×1080');
+          assert(large.gap<35 && large.visualHeight<=large.height+1,
+            '16 grupos ocupam a altura disponível sem vazamento em 1920×1080: '+JSON.stringify(large));
         }
       }
       await quartetPage.close();

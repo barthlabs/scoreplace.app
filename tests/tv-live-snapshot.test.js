@@ -9,7 +9,7 @@ const parentHandlers = {};
 const parentIntervals = [];
 const parentActiveIntervals = new Set();
 const liveButton = { attributes: {}, style: {}, setAttribute(name, value) { this.attributes[name] = value; } };
-const window = { _collectAllMatches: t => t.matches, _tourLogoSrc: t => t.logo,
+const window = { _collectAllMatches: t => t.matches, _tourLogoSrc: t => t.logoUrl || t.logoData || t.logo,
   _personAvatarHtml: (uid, name) => '<img class="tv-player-photo" src="photo-' + encodeURIComponent(uid || name) + '" alt="">',
   addEventListener(name, fn) { parentHandlers[name] = fn; },
   location: { origin: 'https://scoreplace.app' },
@@ -1093,6 +1093,16 @@ window.FirestoreDB = { db: { collection() { return { doc() { return { collection
   onSnapshot(callback) { matchListener = callback; return () => { matchUnsubscribed = true; }; }
 }; } }; } }; } } };
 openNoAr();
+const originalLogo=t.logo;
+t.logo='';
+window._tvLiveRefresh();
+assert.match(tvRoot.innerHTML, /src="logo\.png"/, 'ausência transitória mantém o logo na TV aberta');
+assert.equal(t.logo, '', 'a lembrança não altera o torneio carregado');
+t.logo='logo-new.png';
+window._tvLiveRefresh();
+assert.match(tvRoot.innerHTML, /src="logo-new\.png"/, 'logo atualizado substitui o anterior');
+t.logo=originalLogo;
+window._tvLiveRefresh();
 assert.match(tvRoot.innerHTML, /<h1>NEON NIGHTMARE<\/h1><button id="tv-fullscreen-action"[^>]*>⛶ Tela cheia<\/button><time id="tv-now">/,
   'ação de tela cheia fica entre o título e o relógio');
 assert.equal(fullscreenRequests, 0, 'a abertura não solicita tela cheia antes de confirmar a janela destacada');
