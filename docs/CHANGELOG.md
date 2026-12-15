@@ -1,3 +1,7 @@
+## Próximo corte web — 15/dez/2026 (seletor da TV)
+
+- O seletor de monitor do No Ar fica no controle e detecta as telas ao abrir. A janela da TV só abre depois da escolha do monitor; quando o navegador exigir, um clique no botão da TV conclui a tela cheia.
+
 ## Próximo corte web — 15/dez/2026 (fila da TV e placar de ensaio)
 
 - A TV de Rei/Rainha mostra primeiro os quartetos classificatórios ainda não chamados. Semifinais previstas entram na janela de 12 posições somente quando houver espaço depois desses grupos, sem serem anunciadas como próxima chamada.

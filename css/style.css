@@ -348,6 +348,16 @@ a:hover {
   filter: none !important;
 }
 
+#tv-monitor-picker { position:fixed; inset:0; z-index:99999; display:grid; place-items:center; padding:20px; box-sizing:border-box; background:rgba(0,0,0,.7); color:var(--text-main); }
+#tv-monitor-picker .tv-monitor-dialog { width:min(520px,100%); max-height:calc(100vh - 40px); overflow:auto; padding:24px; box-sizing:border-box; border:2px solid var(--border-color); border-radius:14px; background:var(--bg-card); box-shadow:0 20px 80px rgba(0,0,0,.5); }
+#tv-monitor-picker h2 { margin:0 0 12px; color:var(--text-bright); font-size:1.4rem; }
+#tv-monitor-picker p { margin:0; line-height:1.45; color:var(--text-main); }
+#tv-monitor-picker .tv-monitor-list { display:grid; gap:12px; margin:20px 0; }
+#tv-monitor-picker button { min-height:52px; padding:10px 16px; border:2px solid var(--border-color); border-radius:10px; background:var(--bg-card-hover); color:var(--text-main); font:700 18px Arial,sans-serif; cursor:pointer; text-align:left; }
+#tv-monitor-picker button:hover,#tv-monitor-picker button:focus-visible { outline:2px solid var(--text-main); outline-offset:2px; }
+#tv-monitor-picker button:disabled { opacity:.55; cursor:not-allowed; }
+#tv-monitor-picker small { display:block; font-size:14px; color:var(--text-muted); }
+
 /* v0.17.52: removido o override de v0.17.47 que forçava tokens dark
    nesses overlays. Pedido do usuário: "na partida casual o fundo está
    sempre escuro. deveria respeitar o tema escolhido pelo usuário."

@@ -16,9 +16,10 @@ const window = { _collectAllMatches: t => t.matches, _tourLogoSrc: t => t.logoUr
   _tournamentUrl: id => `https://scoreplace.app/#tournaments/${id}`,
   _qrCodeUrl: url => `https://qr.example/?data=${encodeURIComponent(url)}` };
 let pickerClick, pickerElement;
-const document = { fullscreenElement:null, body:{appendChild(){}},
+const document = { fullscreenElement:null, body:{appendChild(){}}, addEventListener(){}, removeEventListener(){},
   createElement() { return {style:{},innerHTML:'',appendChild(){},remove(){},
-    addEventListener(name,fn){if(name==='click') { pickerClick=fn; pickerElement=this; }},querySelector(){return null;} }; },
+    addEventListener(name,fn){if(name==='click') { pickerClick=fn; pickerElement=this; }},
+    querySelector(){return {focus(){},textContent:''};},querySelectorAll(){return [];} }; },
   querySelectorAll: selector => selector === '[data-tv-live-button]' ? [liveButton] : [] };
 const context = vm.createContext({ window, document, Date:TestDate, Number, String, Array, Set, URL, TextEncoder,
   setInterval: fn => { parentIntervals.push(fn); parentActiveIntervals.add(parentIntervals.length); return parentIntervals.length; },
@@ -1141,6 +1142,7 @@ window.open = () => null;
 window.showToast = message => { toast = message; };
 openNoAr();
 assert.match(toast, /Permita abrir/, 'popup bloqueado informa o organizador');
+window._tvLiveToggle();
 const tvRoot = { innerHTML: '' };
 let popupHtml = '';
 let wakeRequests = 0;
@@ -1157,6 +1159,7 @@ const picker={innerHTML:'',_screens:[],remove(){},addEventListener(name,fn){if(n
 const fakePopup = { name:'scoreplace-live-tv-neon-test', closed: false,
   locationbar:{visible:false},
   screenX:64, screenY:64, outerWidth:1024, outerHeight:640,
+  moveTo(x,y){this.screenX=x;this.screenY=y;}, resizeTo(){},
   navigator: { wakeLock: { request: type => {
   assert.equal(type, 'screen'); wakeRequests++; return Promise.resolve({ addEventListener() {}, release: () => Promise.resolve() });
 } } }, document: {
@@ -1427,13 +1430,10 @@ assert.equal(liveScoreUnsubscribed, true, 'janela fechada encerra a assinatura d
 assert.equal(liveButton.attributes['aria-pressed'], 'false', 'fechar a página apaga o NO AR');
 fakePopup.closed = false;
 openNoAr({availLeft:1600,availTop:0,availWidth:1280,availHeight:720});
-fakePopup.screenX=64;
+assert.equal(fakePopup.screenX,1600,'a janela abre na tela escolhida');
+const beforeTvFullscreenClick = fullscreenRequests;
 fullscreenHandlers.click[1]({target:{closest:()=>fullscreenButton}});
-assert.equal(fullscreenRequests,4,'a seleção tenta a tela cheia no monitor escolhido mesmo antes de mover a janela');
-assert.match(fullscreenButton.textContent,/Mova a TV/);
-fakePopup.screenX=1650;
-fullscreenHandlers.click[1]({target:{closest:()=>fullscreenButton}});
-assert.equal(fullscreenRequests,5,'mover a TV libera o clique seguinte sem depender de resize');
+assert.equal(fullscreenRequests,beforeTvFullscreenClick+1,'o botão da TV pede tela cheia na tela escolhida');
 const reopenedGeneration = Number(popupHtml.match(/,gen=(\d+),origin=/)[1]);
 assert(reopenedGeneration > childWindow.__tvGeneration, 'reabrir cria uma geração mais recente');
 assert.equal(liveButton.attributes['aria-pressed'], 'false', 'reabrir espera confirmação da nova página');

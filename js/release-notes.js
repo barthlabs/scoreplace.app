@@ -1,4 +1,5 @@
 // 2.7.210 — Atualização consolidada de produção com as correções validadas desde a última publicação.
+// Próximo corte web — O seletor de tela do No Ar aparece no controle e detecta os monitores ao abrir. A janela da TV só é criada após a escolha da tela; se o navegador exigir, o botão da TV conclui a tela cheia.
 // Próximo corte web — Na TV Rei/Rainha, os grupos classificatórios pendentes seguem a ordem oficial das quadras e vêm antes das semifinais previstas; estas aparecem apenas quando cabem na janela de próximos jogos. O placar simulado do ensaio privado ativo passa a ser gravado normalmente após o sorteio.
 // 2.7.209 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.208 — Atualização consolidada de produção com as correções validadas desde a última publicação.
