@@ -2207,6 +2207,8 @@
     '.tv-quartet-variant .tv-standing-category-grid>.tv-fast8-standing{overflow:visible}' +
     '.tv-quartet-variant .tv-fast8-standing td:first-child{font-size:.78em}' +
     '.tv-quartet-variant .tv-quartet-compact .tv-fast8-standing table{font-size:max(11px,min(.74vw,1.1vh))}' +
+    '.tv-quartet-variant .tv-quartet-compact .tv-fast8-standing th:nth-child(2),.tv-quartet-variant .tv-quartet-compact .tv-fast8-standing td:nth-child(2){width:53%}' +
+    '.tv-quartet-variant .tv-quartet-compact .tv-fast8-standing th:nth-child(3),.tv-quartet-variant .tv-quartet-compact .tv-fast8-standing td:nth-child(3){width:6%}' +
     '.tv-quartet-variant .tv-quartet-compact .tv-fast8-standing th,.tv-quartet-variant .tv-quartet-compact .tv-fast8-standing td{padding-top:0;padding-bottom:0}' +
     '.tv-quartet-variant .tv-quartet-compact .tv-standing-category{padding-top:0;padding-bottom:0}' +
     '.tv-quartet-variant .tv-quartet-compact .tv-fast8-standing-heading{font-size:max(11px,min(.82vw,1.2vh));line-height:1}' +

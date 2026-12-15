@@ -4,6 +4,10 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { chromium } = require('@playwright/test');
+const tvSource=fs.readFileSync(path.join(__dirname,'../js/views/tv-live.js'),'utf8');
+const fitStart=tvSource.indexOf('  function fitStandingNames(doc) {');
+const fitEnd=tvSource.indexOf('  window._tvFitStandingNames = fitStandingNames;',fitStart);
+assert(fitStart>=0&&fitEnd>fitStart);
 
 (async () => {
   const capture = path.join(os.tmpdir(), `scoreplace-tv-${process.pid}.html`);
@@ -369,18 +373,36 @@ const { chromium } = require('@playwright/test');
         'layout de quarteto salvo mantém título e relógio nas bordas: '+JSON.stringify(savedHeader));
       await savedLayoutPage.close();
       for (const variant of quartetVariants) {
-        if(variant.count===16) await quartetPage.setViewportSize({width:1512,height:893});
+        if(variant.count===16) await quartetPage.setViewportSize({width:1512,height:826});
         await quartetPage.setContent(fs.readFileSync(variant.path,'utf8'),{waitUntil:'domcontentloaded'});
+        if(variant.count===16) await quartetPage.evaluate(()=>{
+          const root=document.getElementById('tv-root');
+          const names=root.querySelectorAll('.tv-standing-name');
+          if(names.length<43) throw new Error('fixture de 16 grupos incompleto');
+          [0,18,42].forEach(index=>{names[index].textContent='M'.repeat(14);});
+        });
+        if(variant.count===16) {
+          await quartetPage.addScriptTag({content:tvSource.slice(fitStart,fitEnd)+'window._tvFitStandingNames=fitStandingNames;'});
+          assert.equal(await quartetPage.evaluate(()=>window._tvFitStandingNames()),true,
+            'nomes sintéticos longos devem caber no modo compacto');
+        }
         const sizes=await quartetPage.evaluate(()=>{
           const cards=[...document.querySelectorAll('.tv-quartet-variant .tv-fast8-standing')];
           const scroller=document.querySelector('.tv-quartet-variant .tv-rankings-scroll');
           const before=scroller.scrollTop;
           scroller.scrollTop=scroller.scrollHeight;
           const lastVisible=cards.at(-1).getBoundingClientRect().bottom<=scroller.getBoundingClientRect().bottom+2;
+          const compact=document.querySelector('.tv-rankings.tv-quartet-compact');
+          const widths=[...document.querySelectorAll('.tv-fast8-standing table')].map(table=>{
+            const name=table.querySelector('td:nth-child(2)'),arrows=table.querySelector('th:nth-child(3)');
+            return {name:+getComputedStyle(name).width.replace('px',''),arrows:+getComputedStyle(arrows).width.replace('px','')};
+          });
+          const nameOverflow=[...document.querySelectorAll('.tv-standing-name')].filter(name=>
+            name.getBoundingClientRect().width>name.parentElement.clientWidth+1).length;
           return {count:cards.length,overflow:cards.filter(card=>card.scrollHeight>card.clientHeight+2).length,
             categories:document.querySelectorAll('.tv-standing-category').length,
             scrollable:scroller.scrollHeight>scroller.clientHeight+2,scrolled:scroller.scrollTop>before,lastVisible,
-            repeats:scroller.querySelectorAll('[data-tv-loop-repeat]').length};
+            repeats:scroller.querySelectorAll('[data-tv-loop-repeat]').length,compact:!!compact,nameOverflow,widths};
         });
         assert.equal(sizes.count,variant.count,`${variant.count} grupos protegidos ficam na tela`);
         assert.equal(sizes.overflow,0,`${variant.count} grupos não cortam as tabelas`);
@@ -389,9 +411,21 @@ const { chromium } = require('@playwright/test');
           'treze grupos em categorias desiguais permanecem alcançáveis por rolagem contínua');
         if(variant.count===16) assert.equal(sizes.categories,4,'dezesseis grupos ocupam quatro blocos de categoria');
         if(variant.count===16) {
-          assert(!sizes.scrollable && sizes.repeats===0,'16 grupos cabem sem rolagem ou duplicação em 1512×893');
+          assert(sizes.compact && sizes.nameOverflow===0,'modo compacto preserva nomes longos: '+JSON.stringify(sizes));
+          assert(sizes.widths.length===16&&sizes.widths.every(col=>col.name>125&&col.arrows>12),
+            'nomes e setas mantêm largura mensurável: '+JSON.stringify(sizes.widths));
+          assert(!sizes.scrollable && sizes.repeats===0,'16 grupos cabem sem rolagem ou duplicação em 1512×826');
+          await quartetPage.setViewportSize({width:1512,height:893});
+          const medium=await quartetPage.evaluate(()=>{
+            if(!window._tvFitStandingNames()) throw new Error('nomes não cabem em 1512×893');
+            const scroller=document.querySelector('.tv-quartet-variant .tv-rankings-scroll');
+            return {scrollable:scroller.scrollHeight>scroller.clientHeight+2,
+              repeats:scroller.querySelectorAll('[data-tv-loop-repeat]').length};
+          });
+          assert(!medium.scrollable && medium.repeats===0,'16 grupos cabem sem rolagem em 1512×893');
           await quartetPage.setViewportSize({width:1920,height:1080});
           const large=await quartetPage.evaluate(()=>{
+            if(!window._tvFitStandingNames()) throw new Error('nomes não cabem em 1920×1080');
             const scroller=document.querySelector('.tv-quartet-variant .tv-rankings-scroll');
             return {scrollable:scroller.scrollHeight>scroller.clientHeight+2,
               repeats:scroller.querySelectorAll('[data-tv-loop-repeat]').length};
