@@ -1,3 +1,8 @@
+## Próximo corte web — 15/dez/2026 (fila da TV e placar de ensaio)
+
+- A TV de Rei/Rainha mostra primeiro os quartetos classificatórios ainda não chamados. Semifinais previstas entram na janela de 12 posições somente quando houver espaço depois desses grupos, sem serem anunciadas como próxima chamada.
+- O criador pode simular placares no ensaio privado ativo pré-sorteio mesmo quando a chave já foi gerada, sem que a validação de taxa do sorteio bloqueie a transição de fase. As regras de cobrança dos demais torneios permanecem.
+
 ## Próximo corte web — 12/dez/2026 (controles do torneio)
 
 - O organizador encontra o botão de tela cheia ao lado do atalho para os controles do torneio, também em janelas estreitas. O mesmo botão permite sair da tela cheia; navegadores sem suporte mostram o aviso existente.

@@ -313,6 +313,47 @@ assert.equal(eliminationBoard.nextGames.length,12,'a eliminatória preenche a d�
 assert.equal(eliminationBoard.nextGames.at(-1).number,90);
 assert.match(eliminationBoard.nextGames.at(-1).a,/Vencedor do Grupo 1/);
 assert.equal(eliminationBoard.nextGames.at(-1).blocked,true,'vaga futura não vira confronto chamável sem atletas definidos');
+const earlyElimination={...queueTournament,scheduleWindow:{interleavedPlan:{}},
+  matches:queueTournament.matches.concat({...eliminationQueue.matches.at(-1),_gameNum:19,
+    scheduledGameNumber:19,scheduledAt:'2026-10-22T21:00:00Z'})};
+window._bracketOperationsSelect=()=>({next:earlyElimination.matches.at(-1),
+  queue:[earlyElimination.matches.at(-1)],active:[],pending:[],waitingForTie:false});
+const earlyBoard=window._tvLiveBuildSnapshot(earlyElimination,Date.parse('2026-10-22T21:45:00Z'),{moveerOnAir:true});
+assert.equal(earlyBoard.nextGame?.number,1,'prévia operacional da semifinal não substitui a próxima sessão pendente');
+assert.equal(earlyBoard.nextGames[0]?.number,1,'semifinal projetada não ultrapassa o próximo quarteto classificatório');
+assert.equal(earlyBoard.nextGames.length,12,'a janela tem duas posições por quadra');
+assert(!earlyBoard.nextGames.some(game=>game.number===19),'semifinal antes da hora fica fora da janela de doze');
+const earlyHtml=window._tvLiveBodyHtml(earlyBoard);
+assert.match(earlyHtml,/tv-upcoming-pinned[^]*?tv-upcoming-first[^]*?JOGO 1/,
+  'o destaque dourado acompanha o próximo grupo, não a semifinal');
+delete window._bracketOperationsSelect;
+const nearBoard=window._tvLiveBuildSnapshot({...eliminationQueue,
+  matches:eliminationQueue.matches.map(game=>game.id==='preview-elimination'?{...game,_gameNum:19,
+    scheduledGameNumber:19,scheduledAt:'2026-10-22T21:00:00Z'}:game)},
+  Date.parse('2026-10-22T21:45:00Z'),{moveerOnAir:true});
+assert.equal(nearBoard.nextGames.at(-1)?.number,19,'semifinal aparece quando entra na janela de doze posições');
+assert.equal(nearBoard.nextGames.at(-1)?.blocked,true,'prévia de semifinal não vira chamada');
+const completedClassification={...eliminationQueue,matches:eliminationQueue.matches.map(game=>
+  Number(game.phaseIndex||0)===0?{...game,winner:'p1',resultAt:'2026-10-22T21:30:00Z'}:
+    {...game,p1:'Dupla A',p2:'Dupla B'})};
+window._bracketOperationsSelect=()=>({next:completedClassification.matches.at(-1),
+  queue:[completedClassification.matches.at(-1)],active:[],pending:[],waitingForTie:false});
+const eliminationReadyBoard=window._tvLiveBuildSnapshot(completedClassification,
+  Date.parse('2026-10-22T21:45:00Z'),{moveerOnAir:true});
+assert.equal(eliminationReadyBoard.nextGame?.number,90,'sem grupos pendentes, a semifinal definida continua sendo a próxima chamada');
+assert.equal(eliminationReadyBoard.nextGames[0]?.number,90,'a semifinal definida ocupa a primeira posição da TV');
+const blockedQuartets={...earlyElimination,matches:earlyElimination.matches.map(game=>
+  Number(game.phaseIndex||0)>0?{...game,p1:'Dupla A',p2:'Dupla B'}:game)};
+const priorConflict=window.ScoreplaceNextMatch.conflictsWithActive;
+window.ScoreplaceNextMatch.conflictsWithActive=game=>Number(game.phaseIndex||0)===0;
+window._bracketOperationsSelect=()=>({next:blockedQuartets.matches.at(-1),
+  queue:[blockedQuartets.matches.at(-1)],active:[],pending:[],waitingForTie:false});
+const blockedQuartetsBoard=window._tvLiveBuildSnapshot(blockedQuartets,
+  Date.parse('2026-10-22T21:45:00Z'),{moveerOnAir:true});
+assert.equal(blockedQuartetsBoard.nextGames[0]?.number,19,
+  'sem quarteto chamável, a semifinal definida continua destacada mesmo com outros grupos previstos');
+window.ScoreplaceNextMatch.conflictsWithActive=priorConflict;
+delete window._bracketOperationsSelect;
 window._bracketOperationsGroup=originalQueueGroup;
 assert(!crowdedBoard.moveerRows.some(row=>row.label==='Grupo 9'),'grupo de outro dia não entra');
 assert(!window._tvLiveBuildSnapshot(sixTournament,Date.parse('2026-10-22T21:45:00Z')).moveerRows.some(row=>

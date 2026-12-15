@@ -110,6 +110,13 @@ function tx() {
   assert.doesNotThrow(() => write(writeTx, ref, { ...privateRehearsal, matches:[{}] },
     privateRehearsal, { ...ctx, preDrawRehearsalWaiver:true }),
     'flag da rota automática atravessa o gravador e libera somente a taxa');
+  const rehearsalWithDraw = { ...privateRehearsal, matches:[{id:'j1'}] };
+  assert.doesNotThrow(() => write(writeTx, ref, { ...rehearsalWithDraw, phaseRounds:[{}] },
+    rehearsalWithDraw, { ...ctx, preDrawRehearsalWaiver:true }),
+    'ensaio preDraw com chave já criada pode materializar fase após o placar');
+  assert.throws(() => write(writeTx, ref, { ...rehearsalWithDraw, phaseRounds:[{}] },
+    rehearsalWithDraw, ctx), /Taxa do torneio pendente/,
+    'participante sem dispensa não pode materializar fase sem quitação');
   assert.throws(() => write(writeTx, ref, { ...privateRehearsal, matches:[{}], testModeEnabled:false },
     privateRehearsal, { ...ctx, preDrawRehearsalWaiver:true }), /Taxa do torneio pendente/,
     'mudança de modo na transação invalida a dispensa');

@@ -909,23 +909,34 @@
     }
     if (groupQuartetOnAir && groupVariant) {
       var eligibleSessionKeys = new Set((eligibleGroups || []).map(function (entry) { return entry.group.key; }));
+      var operationalNext = nextMatch;
       function canAnnounceSession(group) {
         var first = group && firstSessionGame(group);
         return !!(first && eligibleSessionKeys.has(group.key) && !calledSessionKeys.has(group.key) &&
           (!window.ScoreplaceNextMatch?.fullyPresent || window.ScoreplaceNextMatch.fullyPresent(t, first)) &&
           (!window.ScoreplaceNextMatch?.conflictsWithActive || !window.ScoreplaceNextMatch.conflictsWithActive(first, activePlayers)));
       }
-      if (!nextMatch || isCalledQuartetGame(nextMatch)) {
+      function sessionOrder(a, b) {
+        var firstA = firstSessionGame(a), firstB = firstSessionGame(b);
+        return t.externalOfficialDraw && window.ScoreplaceGroupAlternation?.compareOfficialQueue
+          ? window.ScoreplaceGroupAlternation.compareOfficialQueue(t, firstA, firstB)
+          : timestamp(firstA.scheduledAt) - timestamp(firstB.scheduledAt) ||
+            Number(firstA._gameNum || firstA.scheduledGameNumber || 0) - Number(firstB._gameNum || firstB.scheduledGameNumber || 0);
+      }
+      if (!nextMatch || isCalledQuartetGame(nextMatch) || Number(nextMatch.phaseIndex || 0) > 0) {
         var queuedSession = nextQueue.map(function (game) { return quartetSessionByGame.get(String(game.id)); })
           .find(canAnnounceSession);
-        var fallbackSessions = quartetSessions.filter(canAnnounceSession).sort(function (a, b) {
-          var firstA = firstSessionGame(a), firstB = firstSessionGame(b);
-          return t.externalOfficialDraw && window.ScoreplaceGroupAlternation?.compareOfficialQueue
-            ? window.ScoreplaceGroupAlternation.compareOfficialQueue(t, firstA, firstB)
-            : timestamp(firstA.scheduledAt) - timestamp(firstB.scheduledAt) ||
-              Number(firstA._gameNum || firstA.scheduledGameNumber || 0) - Number(firstB._gameNum || firstB.scheduledGameNumber || 0);
-        });
-        nextMatch = firstSessionGame(queuedSession || fallbackSessions[0] || null);
+        var fallbackSessions = quartetSessions.filter(canAnnounceSession).sort(sessionOrder);
+        var previewSession = quartetSessions.filter(function (group) {
+          return eligibleSessionKeys.has(group.key) && !calledSessionKeys.has(group.key) &&
+            firstSessionGame(group) && !occupancy.isFinished(firstSessionGame(group));
+        }).sort(sessionOrder)[0];
+        var operationalEliminationReady = operationalNext && Number(operationalNext.phaseIndex || 0) > 0 &&
+          window.ScoreplaceNextMatch?.knownSide(operationalNext.p1) &&
+          window.ScoreplaceNextMatch.knownSide(operationalNext.p2);
+        nextMatch = firstSessionGame(queuedSession || fallbackSessions[0] ||
+          (!operationalEliminationReady && previewSession) || null) ||
+          (operationalNext && Number(operationalNext.phaseIndex || 0) > 0 ? operationalNext : null);
       }
       nextQueue = (nextMatch ? [nextMatch] : []).concat(nextQueue).filter(function (game, index, list) {
         var group = game && quartetSessionByGame.get(String(game.id));
@@ -1163,6 +1174,30 @@
       nextGames.sort(function (a,b) { return Number(a.officialNumber || a.number || Infinity) -
         Number(b.officialNumber || b.number || Infinity); });
       if (fixed) nextGames=[fixed].concat(nextGames.filter(function (game) { return game !== fixed; }));
+    }
+    if (groupQuartetOnAir && groupVariant) {
+      // Na janela pública, cada quarteto ainda não chamado ocupa uma posição.
+      // A chave prevista só entra depois desses grupos, quando houver vaga.
+      // Isso não altera a autorização operacional para chamar a eliminatória.
+      var quartetClassification = nextGames.filter(function (game) { return !isEliminationGame(game); });
+      var quartetElimination = nextGames.filter(isEliminationGame);
+      quartetClassification.sort(function (a, b) {
+        return timestamp(a.source?.scheduledAt) - timestamp(b.source?.scheduledAt) ||
+          Number(a.number || 0) - Number(b.number || 0);
+      });
+      if (nextMatch && (Number(nextMatch.phaseIndex || 0) === 0 ||
+          (window.ScoreplaceNextMatch?.knownSide(nextMatch.p1) &&
+            window.ScoreplaceNextMatch.knownSide(nextMatch.p2)))) {
+        var quartetPinned = quartetClassification.concat(quartetElimination).find(function (game) {
+          return game.source === nextMatch;
+        });
+        if (quartetPinned) {
+          quartetClassification = quartetClassification.filter(function (game) { return game !== quartetPinned; });
+          quartetElimination = quartetElimination.filter(function (game) { return game !== quartetPinned; });
+          quartetClassification.unshift(quartetPinned);
+        }
+      }
+      nextGames = quartetClassification.concat(quartetElimination);
     }
     var upcomingSlots = 2 * Math.max(1, courtNames.length);
     nextGames = nextGames.reduce(function (visible, game) {

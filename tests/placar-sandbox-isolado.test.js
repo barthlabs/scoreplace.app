@@ -12,6 +12,7 @@ assert(start >= 0 && end > start);
 const writes = [];
 const reads = [];
 const calls = [];
+const writeContexts = [];
 const ref = (path) => ({
   path,
   id: path.split('/').at(-1),
@@ -32,7 +33,8 @@ const context = {
   db,
   _assertSandboxDrawOwner: async () => { calls.push('owner'); },
   _leTorneio: async () => activeTournament,
-  _antesDoMotor: () => ({}),
+  _antesDoMotor: t => ({ creatorUid:t.creatorUid }),
+  _rehearsal: { OWNER_UID:'owner' },
   _enrichParticipantsFromProfiles: () => {},
   _scoreAuditSnapshot: (value) => value,
   _outboxDocIdPart: (value) => value,
@@ -43,8 +45,9 @@ const context = {
   assertSurplusMatchMayStartFn: () => {},
   applyResultFn: (t) => { calls.push('motor'); t.matches[0].winner = 'p1'; return { ok: true, outcome: 'applied' }; },
   _reconcileSurplusBeforeWrite: () => {},
-  _gravaTorneio: (_tx, target) => {
+  _gravaTorneio: (_tx, target, after, before, writeContext) => {
     calls.push('grava');
+    writeContexts.push(writeContext);
     tx.set(target);
     tx.set(target.collection(activeSandbox ? 'resultsSandbox' : 'results').doc('j1'));
     return { clean: {} };
@@ -98,6 +101,24 @@ vm.runInNewContext(source.slice(start, end), context);
   const simulated = await context._aplicaPlacarNaTransacao(db, 'tour_test', 'j1', { action: 'set-score' },
     { uid: 'owner' }, 'Resultado simulado na quadra: jogo 1', false);
   assert.equal(simulated.ok, true, 'simulação continua disponível com o teste ativo');
+  activeTournament = { id:'tour_test', creatorUid:'owner', testModeEnabled:true,
+    isPublic:false, organizerOnly:true, notificationsMuted:true,
+    rehearsal:{state:'active',mode:'preDraw'}, billingContract:{schema:1},
+    matches:[{id:'j1'}] };
+  const preDrawResult = await context._aplicaPlacarNaTransacao(db, 'tour_test', 'j1', { action:'set-score' },
+    {uid:'owner'}, 'Resultado simulado na quadra: jogo 1', false);
+  assert.equal(preDrawResult.ok,true,'ensaio pré-sorteio pode ter chave já criada e gravar placar');
+  assert.equal(writeContexts.at(-1).preDrawRehearsalWaiver,true,'criador recebe a exceção existente do ensaio');
+  activeTournament.matches[0].winner=null;
+  const participantResult = await context._aplicaPlacarNaTransacao(db, 'tour_test', 'j1', { action:'set-score' },
+    {uid:'participant'}, '', false);
+  assert.equal(participantResult.ok,true,'participante ainda usa a rota normal de placar');
+  assert.equal(writeContexts.at(-1).preDrawRehearsalWaiver,false,'participante não recebe a dispensa da cobrança');
+  activeTournament.matches[0].winner=null;
+  activeTournament.creatorUid='other';
+  await context._aplicaPlacarNaTransacao(db, 'tour_test', 'j1', { action:'set-score' },
+    {uid:'owner'}, 'Resultado simulado na quadra: jogo 1', false);
+  assert.equal(writeContexts.at(-1).preDrawRehearsalWaiver,false,'dono não dispensa cobrança de torneio alheio');
   reads.length = writes.length = calls.length = 0;
   activeTournament = { id: 'tour_test', matches: [{ id: 'j1' }],
     history: [{ seedChoiceAccepted: true, ignoredPendingMatchIds: ['j1'] }] };

@@ -3557,7 +3557,12 @@ async function _aplicaPlacarNaTransacao(db, tId, matchId, payload, ator, logMess
       }
     }
     _reconcileSurplusBeforeWrite(t, tId, _tAntes);
-    const b = _gravaTorneio(tx, ref, t, _tAntes, { agoraIso: _agoraIsoTx }); // clobber-free; divide se o marcador mandar
+    // O próprio estado do ensaio, conferido antes e depois por assertCanDraw,
+    // limita a dispensa. O placar não passa pela opção autoStructured do sorteio.
+    const b = _gravaTorneio(tx, ref, t, _tAntes, {
+      agoraIso: _agoraIsoTx,
+      preDrawRehearsalWaiver: ator.uid === _rehearsal.OWNER_UID && _tAntes.creatorUid === ator.uid
+    }); // clobber-free; divide se o marcador mandar
     // O mesmo commit do placar contém o antes/depois. Diferentemente do histórico de
     // interface, este recibo não depende de um cliente chegar ao fim da operação e não é
     // reescrito quando o espelho ou o documento principal forem podados.
