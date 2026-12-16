@@ -76,6 +76,8 @@ const t = { id: 'neon-test', name: 'NEON NIGHTMARE', logo: 'logo.png', courtName
     match(7, 'Quadra 7', 'PHANTOM', 'VORTEX', { winner: 'p2', scoreP1: 1, scoreP2: 6, resultAt: '2026-10-22T19:00:00Z' })
   ] };
 const snapshot = window._tvLiveBuildSnapshot(t, Date.parse('2026-10-22T21:02:10Z'));
+assert.doesNotMatch(window._tvLiveBodyHtml(snapshot),/Aguardando chamada/,
+  'quadras vazias da TV padrão não mostram aviso de espera');
 const quartetGames = [1,2,3].map((number) => ({id:'quartet-'+number,_gameNum:number,
   scheduledGameNumber:number,category:'Fem B',phaseIndex:0,round:1,monarchGroup:0,
   isMonarch:true,groupName:'Grupo 1',team1:['Atleta 1','Atleta 2'],team2:['Atleta 3','Atleta 4'],
@@ -100,6 +102,17 @@ assert.doesNotMatch(window._tvLiveBodyHtml(quartetBoard),/tv-moveer-standing-bra
   'o painel de quarteto não mostra patrocinadores');
 assert.doesNotMatch(window._tvLiveBodyHtml(quartetBoard),/tv-moveer-idle-court[\s\S]*?tv-moveer-brand/,
   'quadra livre do quarteto não recebe arte de patrocinador');
+const emptyQuartetCourt=window._tvLiveBodyHtml(quartetBoard).match(/<article class="tv-court empty[^>]*data-tv-court="Quadra 2"[^>]*>([\s\S]*?)<\/article>/);
+assert(emptyQuartetCourt,'quadra 2 vazia permanece no painel');
+assert.match(emptyQuartetCourt[1],/^<div class="tv-court-top"><h2>Quadra 2<\/h2><\/div>$/,
+  'quadra livre usa só o mesmo cabeçalho do jogo ativo');
+assert.doesNotMatch(window._tvLiveBodyHtml(quartetBoard),/Aguardando chamada/,
+  'TV não adiciona texto de espera nas quadras livres');
+const hiddenCourtBoard=JSON.parse(JSON.stringify(quartetBoard));
+hiddenCourtBoard.tvLayout.card.court=false;
+const hiddenEmptyCourt=window._tvLiveBodyHtml(hiddenCourtBoard).match(/<article class="tv-court empty[^>]*data-tv-court="Quadra 2"[^>]*>([\s\S]*?)<\/article>/);
+assert(hiddenEmptyCourt,'a quadra vazia continua presente quando o título está oculto');
+assert.equal(hiddenEmptyCourt[1],'','a opção de ocultar quadra deixa o cartão vazio sem texto');
 const countBoard = window._tvLiveBuildSnapshot({...t,id:'quartet-tv-count',teamCompetition:{enabled:false},
   courtNames:['Quadra 1','Quadra 2'],matches:quartetGames,maxParticipantsByCategory:{'Fem B':4},
   phases:[{kind:'classification',classification:{structure:'groups',partnerRotation:'groups',
@@ -1578,9 +1591,9 @@ if (process.env.SP_TV_CAPTURE_CUSTOM) {
 if (process.env.SP_TV_CAPTURE_CAMIS) fs.writeFileSync(process.env.SP_TV_CAPTURE_CAMIS,
   popupHtml.replace('<div id="tv-root"></div>', '<div id="tv-root">' + camisHtml + '</div>'));
 assert.equal(require('node:crypto').createHash('sha256').update(window._tvLiveBodyHtml(snapshot)).digest('hex'),
-  'f5c29a5eaf2d87cc9f752679fa42448af5d61101426702f4a6e84a5f959b2c51','Neon HTML remains byte-identical to the pre-fix reference');
+  'fd0ad53b53e69b9adeedf43752155d1a87fe8be246191ac74dc49327c3b6c535','Neon HTML includes the approved empty-court header');
 assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).digest('hex'),
-  'e18d565c76af323bc4fee07a35943935e30a4777b64037eee4fe5b26c00fc8a8','Rei/Rainha HTML remains byte-identical to the pre-fix reference');
+  '9e9a5a847007396c5ac5aa40baeeb4dd37568856d7e7b269ca92c5ea701b5626','Rei/Rainha HTML includes the approved empty-court header');
 {
   const real=require('./render-harness').window;
   window._super8StandingsGroups=real._super8StandingsGroups;
@@ -2045,6 +2058,9 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
     'fotos e nomes da quadra direita seguem a mesma orientação da esquerda');
   assert.equal((html.match(/class="tv-court /g)||[]).length,6,'MOVEER reutiliza os cards de quadra da TV CULT');
   assert.equal((html.match(/data-tv-brand="court-/g)||[]).length,1,'só a quadra livre recebe marca');
+  assert.match(html,/<article class="tv-court empty tv-moveer-idle-court"[^>]*><div class="tv-court-top"><h2>[^<]+<\/h2><\/div><span class="tv-moveer-brand/,
+    'quadra livre Moveer mantém a marca fora do cabeçalho');
+  assert.doesNotMatch(html,/Aguardando chamada/,'quadra livre com marca não mostra aviso de espera');
   const staggeredBrands=window._tvLiveBodyHtml({...board,moveerAt:120000});
   const standingBrand=staggeredBrands.match(/data-tv-brand="standing">(<[^>]+>)/);
   const idleBrand=staggeredBrands.match(/data-tv-brand="court-[^"]+">(<[^>]+>)/);

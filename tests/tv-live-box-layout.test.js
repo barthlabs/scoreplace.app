@@ -45,6 +45,34 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
     const html = fs.readFileSync(capture, 'utf8').replace(/<script src="[^"]*match-timing[^>]*><\/script>/, '');
     const browser = await chromium.launch();
     try {
+      async function assertEmptyCourtHeader(page, variant) {
+        const geometry = await page.evaluate(() => {
+          const active=document.querySelector('.tv-court-active .tv-court-top h2');
+          const empty=document.querySelector('.tv-court.empty');
+          const header=empty?.querySelector('.tv-court-top');
+          const title=header?.querySelector('h2');
+          if(!active || !empty || !header || !title) return null;
+          const a=active.getBoundingClientRect(),ac=active.closest('.tv-court').getBoundingClientRect(),b=title.getBoundingClientRect();
+          const h=header.getBoundingClientRect(),c=empty.getBoundingClientRect();
+          const style=getComputedStyle(empty);
+          return {active:{top:a.top-ac.top,left:a.left-ac.left,font:parseFloat(getComputedStyle(active).fontSize)},
+            empty:{top:b.top-c.top,left:b.left-c.left,width:b.width,font:parseFloat(getComputedStyle(title).fontSize)},
+            header:{left:h.left,right:h.right,width:h.width},card:{left:c.left,right:c.right},
+            padding:{left:parseFloat(style.paddingLeft),right:parseFloat(style.paddingRight)},
+            text:empty.textContent.trim()};
+        });
+        assert(geometry,`${variant}: quadra chamada e livre têm cabeçalho medível`);
+        assert(Math.abs(geometry.empty.top-geometry.active.top)<=2 &&
+          Math.abs(geometry.empty.left-geometry.active.left)<=2 &&
+          Math.abs(geometry.empty.font-geometry.active.font)<.1,
+        `${variant}: título da quadra livre mantém posição e fonte do chamado: ${JSON.stringify(geometry)}`);
+        assert(Math.abs(geometry.header.left-(geometry.card.left+geometry.padding.left))<=2 &&
+          Math.abs(geometry.header.right-(geometry.card.right-geometry.padding.right))<=2,
+        `${variant}: cabeçalho vazio ocupa a largura útil do cartão: ${JSON.stringify(geometry)}`);
+        assert.match(geometry.text,/^Quadra \d+$/);
+        if(variant==='quarteto') assert(Math.abs(geometry.empty.width-geometry.header.width)<=2,
+          `quarteto: título vazio ocupa o cabeçalho: ${JSON.stringify(geometry)}`);
+      }
       for (const viewport of [{ width: 2048, height: 1152 }, { width: 1440, height: 900 }]) {
         const page = await browser.newPage({ viewport });
         const errors = [];
@@ -52,6 +80,7 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
         // A fixture inclui QR externo fictício; "load" espera a rede sem acrescentar
         // evidência à geometria que este teste mede.
         await page.setContent(html, { waitUntil: 'domcontentloaded' });
+        await assertEmptyCourtHeader(page,'padrão');
         await page.evaluate(() => {
           document.querySelectorAll('.tv-team-tag,.tv-result-team').forEach(el => { el.textContent = 'BLACKOUT'; });
           document.querySelectorAll('.tv-upcoming .tv-result-players span').forEach(el => {
@@ -138,6 +167,16 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
       const moveerHtml=fs.readFileSync(moveerCapture,'utf8').replaceAll('/assets/moveer-2026/tv/',
         'file://'+path.join(__dirname,'../assets/moveer-2026/tv/')+'/');
       await moveerPage.setContent(moveerHtml,{waitUntil:'domcontentloaded'});
+      const idleBrand=await moveerPage.evaluate(()=>{
+        const card=document.querySelector('.tv-moveer-idle-court');
+        const heading=card?.querySelector('.tv-court-top');
+        const brand=card?.querySelector('.tv-moveer-brand');
+        if(!card||!heading||!brand)return null;
+        const c=card.getBoundingClientRect(),h=heading.getBoundingClientRect(),b=brand.getBoundingClientRect();
+        return {centerDelta:Math.abs((b.left+b.right-c.left-c.right)/2),belowHeading:b.top>=h.bottom,inside:b.bottom<=c.bottom+1};
+      });
+      assert(idleBrand&&idleBrand.centerDelta<=2&&idleBrand.belowHeading&&idleBrand.inside,
+        'marca da quadra livre Moveer fica centralizada abaixo do título: '+JSON.stringify(idleBrand));
       const moveerBoxes=await moveerPage.evaluate(()=>{
         const box=name=>document.querySelector('.tv-custom-'+name).getBoundingClientRect();
         const courts=box('courts'),rankings=box('rankings'),results=box('results'),upcoming=box('upcoming'),qr=box('qr');
@@ -359,6 +398,7 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
       await livePage.addScriptTag({content:courtFitSource});
       for (const viewport of [{width:1512,height:982},{width:1920,height:1080}]) {
         await livePage.setViewportSize(viewport);
+        await assertEmptyCourtHeader(livePage,'quarteto');
         const courtNames=await livePage.evaluate(()=>{
           const card=document.querySelector('.tv-quartet-variant .tv-court-active');
           if(!card) return null;
