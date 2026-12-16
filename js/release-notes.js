@@ -1,3 +1,4 @@
+// 2.7.214 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.213 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.212 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // Próximo corte web — Na TV No Ar, quadras sem partida chamada mostram só o nome da quadra no mesmo cabeçalho e tamanho do cartão com jogo, sem o aviso “Aguardando chamada”.
