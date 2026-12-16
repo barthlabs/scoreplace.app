@@ -40,8 +40,8 @@ console.log('\nO REPLAY APARECE — MESMO COM ALGO EM TELA CHEIA');
 
 // A saída NO AR continua em janela própria e a ação de tela cheia ocorre nela.
 // O placar/replay permanece independente na janela principal.
-ok(/requestFullscreen/.test(tv) && /window\.open\(/.test(tv),
-   'a saída NO AR usa janela separada com tela cheia por clique');
+ok(/popup,fullscreen,left=/.test(tv) && /window\.open\(/.test(tv),
+   'a saída NO AR abre uma janela separada em tela cheia no monitor escolhido');
 
 // ── O caminho de hoje: uma tela só ────────────────────────────────────────────
 // `_openLiveScoring` remove o overlay anterior e cria o SEU, que é o que o usuário

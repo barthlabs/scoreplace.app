@@ -7,6 +7,14 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
   const browser = await chromium.launch();
   try {
     const context = await browser.newContext({viewport:null});
+    // O teste é de rodízio; Chromium headless mantém barra interna mesmo com a
+    // feature fullscreen. Simule só a geometria já validada no seletor.
+    await context.addInitScript(() => {
+      if (location.pathname === '/tv-live.html') {
+        Object.defineProperty(window,'innerWidth',{configurable:true,get:()=>1280});
+        Object.defineProperty(window,'innerHeight',{configurable:true,get:()=>720});
+      }
+    });
     const origin = 'https://tv.example.test';
     await context.route(origin + '/**', route => route.request().url().includes('/tv-live.html')
       ? route.fulfill({ path:'tv-live.html', contentType:'text/html' })
@@ -32,17 +40,11 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
       window._findTournamentById = () => window._currentBracketTournament;
       document.querySelector('#open').onclick = window._tvLiveToggle;
     });
-    const opened = page.waitForEvent('popup',{timeout:5000});
     await page.click('#open');
+    await page.getByRole('button',{name:/HDMI virtual/}).waitFor();
+    const opened = page.waitForEvent('popup',{timeout:5000});
+    await page.getByRole('button',{name:/HDMI virtual/}).click();
     const tv = await opened;
-    await tv.getByRole('button',{name:/HDMI virtual/}).waitFor();
-    await tv.evaluate(()=>{
-      let position=window.screenX;
-      Object.defineProperty(window,'screenX',{configurable:true,get:()=>position});
-      const move=window.moveTo.bind(window);
-      window.moveTo=(x,y)=>{position=x;move(x,y);};
-    });
-    await tv.getByRole('button',{name:/HDMI virtual/}).click();
     await tv.locator('#tv-sponsor').waitFor({state:'attached'});
     try { await page.waitForFunction(() => typeof window._tvLiveRefresh === 'function',null,{timeout:5000}); }
     catch (error) { throw new Error('TV não iniciou: '+JSON.stringify(await page.evaluate(() => ({

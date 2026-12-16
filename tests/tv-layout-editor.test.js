@@ -20,6 +20,12 @@ const { chromium } = require('@playwright/test');
       browserContextId:targetInfo.browserContextId,setting:'granted'});
     await cdp.send('Browser.setPermission',{permission:{name:'fullscreen',allowWithoutGesture:true},origin,
       browserContextId:targetInfo.browserContextId,setting:'granted'});
+    await page.context().addInitScript(() => {
+      if (location.pathname === '/tv-live.html') {
+        Object.defineProperty(window,'innerWidth',{configurable:true,get:()=>screen.width});
+        Object.defineProperty(window,'innerHeight',{configurable:true,get:()=>screen.height});
+      }
+    });
     await page.setContent('<div id="form"><details id="tv-personalization"><summary>Personalização</summary><div id="tv-layout-editor"></div></details><div id="visibility">Visibilidade</div><div id="fase1-box">Formato</div></div>');
     const source = file => path.join(__dirname, '../js/', file);
     await page.addScriptTag({ path: source('domain/match-day.js') });
@@ -433,10 +439,11 @@ const { chromium } = require('@playwright/test');
       button.onclick = () => window._tvLiveToggle();
       document.body.appendChild(button);
     });
-    const livePopupPromise = page.waitForEvent('popup',{timeout:5000});
     await page.locator('#open-tv-test').click();
+    await page.getByRole('button',{name:/Tela principal/}).waitFor();
+    const livePopupPromise = page.waitForEvent('popup',{timeout:5000});
+    await page.getByRole('button',{name:/Tela principal/}).click();
     const popup = await livePopupPromise;
-    await popup.getByRole('button',{name:/Tela principal/}).click();
     try { await popup.locator('#tv-root').waitFor(); }
     catch (error) { throw new Error('TV não iniciou: '+await page.evaluate(() => window.__tvLastToast),{cause:error}); }
     assert.equal(await page.evaluate(() => document.fullscreenElement), null,
@@ -475,10 +482,11 @@ const { chromium } = require('@playwright/test');
         ? { matches:true, media:query, addListener(){}, removeListener(){}, addEventListener(){}, removeEventListener(){} }
         : actualMatchMedia(query);
     });
-    const standalonePopupPromise = page.waitForEvent('popup',{timeout:5000});
     await page.locator('#open-tv-test').click();
+    await page.getByRole('button',{name:/Tela principal/}).waitFor();
+    const standalonePopupPromise = page.waitForEvent('popup',{timeout:5000});
+    await page.getByRole('button',{name:/Tela principal/}).click();
     const standalonePopup = await standalonePopupPromise;
-    await standalonePopup.getByRole('button',{name:/Tela principal/}).click();
     await standalonePopup.waitForSelector('#tv-root');
     assert.equal(await page.locator('iframe[title^="TV · "]').count(), 0,
       'mesmo no modo instalado a TV fica em outra janela, sem substituir o controle');
