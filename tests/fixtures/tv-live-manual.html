@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ensaio local da TV</title>
+  <style>
+    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#12466d;color:#fff;font:20px Arial}
+    main{text-align:center}button{font:700 24px Arial;padding:16px 24px;margin:8px;border:0;border-radius:12px;cursor:pointer}
+    #status{min-height:2em;color:#ffe47c}small{display:block;margin-top:20px}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Ensaio local do NO AR</h1>
+    <button id="fullscreen">Tela cheia do controle</button>
+    <button id="onair">NO AR</button>
+    <p id="status" role="status"></p>
+    <small>Dados fictícios nesta página. Nenhuma chamada ou placar do torneio é lido ou alterado.</small>
+  </main>
+  <script>
+    window.ScoreplaceMatchDay={matchDay(){},timestamp(){},localDay(){},eventZone(){}};
+    window._currentBracketTournament={id:'sb_tv_manual',name:'ENSAIO LOCAL · TV',matches:[]};
+    window._findTournamentById=()=>window._currentBracketTournament;
+    window._collectAllMatches=()=>[];
+    window.showToast=message=>{document.getElementById('status').textContent=message;};
+    document.getElementById('fullscreen').onclick=()=>document.fullscreenElement
+      ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    document.getElementById('onair').onclick=()=>window._tvLiveToggle();
+  </script>
+  <script src="../../js/views/tv-live.js"></script>
+  <script>
+    window._tvLiveIsComplete=()=>true;
+    window._tvLiveBuildSnapshot=()=>({});
+    window._tvLiveBodyHtml=()=>'<div style="height:100vh;display:grid;place-items:center;background:#080c14;color:white;font:700 5vw Arial">ENSAIO LOCAL · TV</div>';
+  </script>
+</body>
+</html>

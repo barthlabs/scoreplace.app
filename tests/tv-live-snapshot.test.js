@@ -31,6 +31,7 @@ const context = vm.createContext({ window, document, Date:TestDate, Number, Stri
       dispatchWindow('message', { source:tv, origin:window.location.origin,
         data:{ type:'scoreplace-tv-ready', nonce:new URL(window._testPopupUrl).hash.slice(1) } });
     }
+    if (ms <= 120) fn();
     return 1;
   },
   clearTimeout() {},
@@ -54,9 +55,14 @@ vm.runInContext(fs.readFileSync(path.join(root, 'js/domain/group-alternation.js'
 vm.runInContext(fs.readFileSync(path.join(root, 'js/views/tv-live.js'), 'utf8'), context);
 function openNoAr(screen) {
   screen ||= {availLeft:1600,availTop:0,availWidth:1280,availHeight:720};
+  pickerClick=null; pickerElement=null;
   window._tvLiveToggle();
-  pickerElement._screens=[screen];
-  if (typeof pickerClick === 'function') pickerClick({target:{closest:()=>({getAttribute:()=> '0'})}});
+  if (pickerElement && typeof pickerClick === 'function') {
+    pickerElement._screens=[screen];
+    pickerClick({target:{closest:()=>({getAttribute:()=> '0'})}});
+    dispatchWindow('message',{source:window._testReadyPopup,origin:window.location.origin,
+      data:{type:'scoreplace-tv-selection',nonce:new URL(window._testPopupUrl).hash.slice(1),status:'ok'}});
+  }
 }
 const tvSource=fs.readFileSync(path.join(root,'js/views/tv-live.js'),'utf8');
 const monarchGroupName=new Function(tvSource.slice(tvSource.indexOf('  function monarchGroupName('),
@@ -1180,22 +1186,28 @@ t.callTime = 1;
 t.warmupTime = 1;
 t.gameDuration = 1;
 window.screenX = 0; window.screenY = 0; window.outerWidth = 1440; window.outerHeight = 900;
-const picker={innerHTML:'',_screens:[],remove(){},addEventListener(name,fn){if(name==='click'){pickerClick=fn;pickerElement=this;}},querySelector(){return null;}};
+const picker={innerHTML:'',_screens:[],remove(){},addEventListener(name,fn){if(name==='click'){pickerClick=fn;pickerElement=this;}},removeEventListener(){},
+  querySelector(){return {focus(){},textContent:''};},querySelectorAll(){return [];} };
 const fakePopup = { name:'scoreplace-live-tv-neon-test', closed: false,
   location:{pathname:'/tv-live.html'},
   locationbar:{visible:false},
   screenX:64, screenY:64, outerWidth:1024, outerHeight:640,
   moveTo(x,y){this.screenX=x;this.screenY=y;}, resizeTo(){},
+  getScreenDetails(){return Promise.resolve({screens:picker._screens});},
+  reportTvSelection(status,reason){dispatchWindow('message',{source:this,origin:window.location.origin,
+    data:{type:'scoreplace-tv-selection',nonce:new URL(window._testPopupUrl).hash.slice(1),status,reason}});},
   navigator: { wakeLock: { request: type => {
   assert.equal(type, 'screen'); wakeRequests++; return Promise.resolve({ addEventListener() {}, release: () => Promise.resolve() });
 } } }, document: {
   visibilityState: 'visible', fullscreenElement:{},
   head:{appendChild(){},insertAdjacentHTML(_where,html){popupStyles+=html;},querySelector(){return null;}},
-  body:{appendChild(element){if(element.textContent && element.textContent.startsWith('(function(){'))
+  body:{appendChild(element){if(element.id==='tv-monitor-picker') pickerElement=element;
+    if(element.textContent && element.textContent.startsWith('(function(){'))
     popupHtml='<!doctype html><html><head>'+popupStyles+'</head><body><div id="tv-root"></div><div id="tv-sponsor" hidden></div><div id="tv-connection"></div><script>'+element.textContent+'</script></body></html>'; }},
-  createElement(){return {style:{},textContent:''};},
-  documentElement: {},
+  createElement(tag){return tag==='div' ? picker : {style:{},textContent:''};},
+  documentElement: {requestFullscreen(){return Promise.resolve();}},
   addEventListener: onFullscreen,
+  removeEventListener(){},
   getElementById: id => id === 'tv-root' ? tvRoot : id === 'tv-monitor-picker' ? picker : { addEventListener() {} },
   querySelector: () => null,
   querySelectorAll: selector => selector === '[data-tv-start]' ? [tvTimer] : []

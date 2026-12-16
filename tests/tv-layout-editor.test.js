@@ -435,8 +435,8 @@ const { chromium } = require('@playwright/test');
     });
     const livePopupPromise = page.waitForEvent('popup',{timeout:5000});
     await page.locator('#open-tv-test').click();
-    await page.getByRole('button',{name:/Tela principal/}).click();
     const popup = await livePopupPromise;
+    await popup.getByRole('button',{name:/Tela principal/}).click();
     try { await popup.locator('#tv-root').waitFor(); }
     catch (error) { throw new Error('TV não iniciou: '+await page.evaluate(() => window.__tvLastToast),{cause:error}); }
     assert.equal(await page.evaluate(() => document.fullscreenElement), null,
@@ -460,7 +460,7 @@ const { chromium } = require('@playwright/test');
     });
     const headerPositions = await popup.evaluate(() => {
       const bounds = selector => document.querySelector(selector).getBoundingClientRect();
-      return { title:bounds('.tv-header h1'), action:document.querySelector('#tv-fullscreen-action'), clock:bounds('#tv-now') };
+      return { title:bounds('.tv-header h1'), clock:bounds('#tv-now') };
     });
     assert.ok(headerPositions.title.right <= headerPositions.clock.left,
       'nome e relógio do cabeçalho não se sobrepõem na janela da TV');
@@ -477,8 +477,8 @@ const { chromium } = require('@playwright/test');
     });
     const standalonePopupPromise = page.waitForEvent('popup',{timeout:5000});
     await page.locator('#open-tv-test').click();
-    await page.getByRole('button',{name:/Tela principal/}).click();
     const standalonePopup = await standalonePopupPromise;
+    await standalonePopup.getByRole('button',{name:/Tela principal/}).click();
     await standalonePopup.waitForSelector('#tv-root');
     assert.equal(await page.locator('iframe[title^="TV · "]').count(), 0,
       'mesmo no modo instalado a TV fica em outra janela, sem substituir o controle');

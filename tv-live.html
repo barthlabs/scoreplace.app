@@ -10,6 +10,12 @@
   <div id="tv-sponsor" hidden></div>
   <div id="tv-connection">Carregando jogos do servidor…</div>
   <script>
+    window.reportTvSelection = function (status, reason) {
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage({ type: 'scoreplace-tv-selection', nonce: location.hash.slice(1),
+          status: status, reason: reason || '' }, location.origin);
+      }
+    };
     if (window.opener && !window.opener.closed) {
       window.opener.postMessage({ type: 'scoreplace-tv-ready', nonce: location.hash.slice(1) }, location.origin);
     }

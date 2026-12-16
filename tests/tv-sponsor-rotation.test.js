@@ -34,8 +34,15 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
     });
     const opened = page.waitForEvent('popup',{timeout:5000});
     await page.click('#open');
-    await page.getByRole('button',{name:/HDMI virtual/}).click();
     const tv = await opened;
+    await tv.getByRole('button',{name:/HDMI virtual/}).waitFor();
+    await tv.evaluate(()=>{
+      let position=window.screenX;
+      Object.defineProperty(window,'screenX',{configurable:true,get:()=>position});
+      const move=window.moveTo.bind(window);
+      window.moveTo=(x,y)=>{position=x;move(x,y);};
+    });
+    await tv.getByRole('button',{name:/HDMI virtual/}).click();
     await tv.locator('#tv-sponsor').waitFor({state:'attached'});
     try { await page.waitForFunction(() => typeof window._tvLiveRefresh === 'function',null,{timeout:5000}); }
     catch (error) { throw new Error('TV não iniciou: '+JSON.stringify(await page.evaluate(() => ({

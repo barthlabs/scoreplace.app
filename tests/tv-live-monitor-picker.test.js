@@ -1,44 +1,9 @@
 'use strict';
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const { chromium } = require('@playwright/test');
-
-const source = fs.readFileSync(path.join(__dirname, '../js/views/tv-live.js'), 'utf8');
-const controlSource = fs.readFileSync(path.join(__dirname, '../js/views/tournaments.js'), 'utf8');
-const controlBegin = controlSource.indexOf('window._syncTournamentControlFullscreen = function () {');
-const controlEnd = controlSource.indexOf("if (typeof document !== 'undefined'", controlBegin);
-assert(controlBegin >= 0 && controlEnd > controlBegin);
-const fullscreenControl = { document:{fullscreenElement:{},querySelectorAll:()=>[]}, window:{
-  _tvLiveControlFullscreenWatch:true,_tvLiveControlFullscreenWarned:false,notifications:0,
-  showNotification(){ this.notifications++; }
-} };
-vm.runInNewContext(controlSource.slice(controlBegin,controlEnd),fullscreenControl);
-for (let i=0;i<2;i++) {
-  fullscreenControl.document.fullscreenElement={};
-  fullscreenControl.window._syncTournamentControlFullscreen();
-  fullscreenControl.document.fullscreenElement=null;
-  fullscreenControl.window._syncTournamentControlFullscreen();
-}
-assert.equal(fullscreenControl.window.notifications,2);
-
-const begin=source.indexOf('  function isDetachedTvWindow(tv) {');
-const end=source.indexOf('  function closePendingPicker() {',begin);
-assert(begin>=0&&end>begin);
-const guard={window:{},popup:null,popupDetachedAtOpen:false};
-vm.runInNewContext(source.slice(begin,end)+
-  '\nwindow.isDetachedTvWindow=isDetachedTvWindow;window.tvWindowOnScreen=tvWindowOnScreen;',guard);
-const detached={closed:false};
-guard.popup=detached;
-assert.equal(guard.window.isDetachedTvWindow(detached),false);
-guard.popupDetachedAtOpen=true;
-assert.equal(guard.window.isDetachedTvWindow(detached),true);
-detached.closed=true;
-assert.equal(guard.window.isDetachedTvWindow(detached),false);
+const {chromium}=require('@playwright/test');
 
 (async()=>{
-  const browser=await chromium.launch({channel:process.env.TV_BROWSER_CHANNEL || 'chromium'});
+  const browser=await chromium.launch({channel:'chromium'});
   const origin='https://tv.example.test';
   async function setup(context) {
     await context.route(origin+'/**',route=>route.request().url().includes('/tv-live.html')
@@ -53,12 +18,11 @@ assert.equal(guard.window.isDetachedTvWindow(detached),false);
       window._currentBracketTournament={id:'other-format',name:'Outro torneio'};
       window._findTournamentById=()=>window._currentBracketTournament;
       window._collectAllMatches=()=>[];
+      window.showToast=message=>window.__tvLastToast=message;
+      document.querySelector('#tv').onclick=()=>window._tvLiveToggle();
+      document.querySelector('#full').onclick=()=>document.documentElement.requestFullscreen();
       const realOpen=window.open.bind(window);
       window.open=(...args)=>{window.__tvOpenFeatures=args[2];return realOpen(...args);};
-      document.querySelector('#tv').onclick=()=>window._tvLiveToggle();
-      document.querySelector('#full').onclick=()=>document.fullscreenElement
-        ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-      window.showToast=message=>{window.__tvLastToast=message;};
     });
     await page.addScriptTag({path:'js/views/tv-live.js'});
     await page.evaluate(()=>{
@@ -68,117 +32,140 @@ assert.equal(guard.window.isDetachedTvWindow(detached),false);
     });
     return page;
   }
+  async function permissions(context,page,{windowManagement='granted',fullscreen='granted'}={}) {
+    const cdp=await context.newCDPSession(page);
+    const {targetInfo}=await cdp.send('Target.getTargetInfo');
+    await cdp.send('Emulation.addScreen',{left:1600,top:0,width:1280,height:720,label:'HDMI virtual'});
+    await cdp.send('Browser.setPermission',{permission:{name:'window-management'},origin,
+      browserContextId:targetInfo.browserContextId,setting:windowManagement});
+    await cdp.send('Browser.setPermission',{permission:{name:'fullscreen',allowWithoutGesture:true},origin,
+      browserContextId:targetInfo.browserContextId,setting:fullscreen});
+    return cdp;
+  }
   try {
     const context=await browser.newContext({viewport:null});
     const page=await setup(context);
-    const cdp=await context.newCDPSession(page);
-    const {targetInfo}=await cdp.send('Target.getTargetInfo');
-    const {screenInfo}=await cdp.send('Emulation.addScreen',
-      {left:1600,top:0,width:1280,height:720,label:'HDMI virtual'});
-    await cdp.send('Browser.setPermission',{permission:{name:'window-management'},origin,
-      browserContextId:targetInfo.browserContextId,setting:'granted'});
-    await cdp.send('Browser.setPermission',{permission:{name:'fullscreen',allowWithoutGesture:true},origin,
-      browserContextId:targetInfo.browserContextId,setting:'granted'});
+    await permissions(context,page);
     await page.locator('#full').click();
     assert.equal(await page.evaluate(()=>!!document.fullscreenElement),true);
-    const before=context.pages().length;
-    await page.locator('#tv').click();
-    await page.getByRole('dialog',{name:'Onde mostrar a tela No ar?'}).waitFor();
-    await page.getByRole('button',{name:/HDMI virtual/}).waitFor();
-    assert.equal(context.pages().length,before,'nenhum popup antes de escolher o monitor');
-    assert.equal(await page.evaluate(()=>!!document.fullscreenElement),true);
-    assert.equal(await page.getByRole('button',{name:/Tela principal/}).isDisabled(),true);
     const opening=page.waitForEvent('popup');
-    await page.getByRole('button',{name:/HDMI virtual/}).click();
+    await page.locator('#tv').click();
     const tv=await opening;
-    assert.match(await page.evaluate(()=>window.__tvOpenFeatures),/popup,fullscreen,left=1600,top=0,width=1280,height=720/);
-    assert.equal(context.pages().length,before+1);
-    assert.equal(await page.locator('#tv-monitor-picker').count(),0);
-    assert.equal(await page.evaluate(()=>!!document.fullscreenElement),true);
+    await tv.getByRole('button',{name:/HDMI virtual/}).first().waitFor();
+    assert((await tv.evaluate(()=>window.screenX))<1600,'seletor abre na tela do controle');
+    await tv.evaluate(()=>window.opener.postMessage({type:'scoreplace-tv-selection',nonce:'antigo',status:'ok'},location.origin));
+    assert.equal(await tv.locator('#tv-monitor-picker').count(),1,'nonce antigo não libera a TV');
+    assert.equal(await page.locator('#tv-monitor-picker').count(),0,'seletor visual fica sobre a tela do controle');
     assert.match(tv.url(),/\/tv-live\.html\?v=/);
-    assert.equal(await tv.title(),'TV · Outro torneio');
-    assert.equal(await tv.evaluate(()=>!!document.fullscreenElement),true,
-      'a TV entra em tela cheia sem clique na janela nova');
-    assert.equal(await tv.locator('#tv-fullscreen-action').count(),0,
-      'a TV não oferece botão de tela cheia');
-    await tv.locator('.test-tv-board').waitFor();
-    assert.equal(await tv.evaluate(()=>!!window.opener),true,'heartbeat mantém o controle como opener');
-    assert.equal(await page.evaluate(()=>!!document.fullscreenElement),true,
-      'controle continua em tela cheia depois da TV');
-    const closing=tv.waitForEvent('close');
-    await page.evaluate(()=>window._tvLiveToggle());
-    await closing;
-    await page.evaluate(()=>{
-      const open=window.open;
-      window.open=(...args)=>{
-        const tv=open(...args);
-        Object.defineProperty(tv,'screenX',{configurable:true,get:()=>0});
-        return tv;
+    assert.equal(await tv.evaluate(()=>locationbar.visible),false);
+    assert.equal(await page.evaluate(()=>!!document.fullscreenElement),true);
+    assert.equal(await tv.getByRole('button',{name:/Tela principal/}).isDisabled(),true);
+    await tv.evaluate(()=>{
+      window.__order=[];
+      window.__position=window.screenX;
+      Object.defineProperty(window,'screenX',{configurable:true,get:()=>window.__position});
+      const move=window.moveTo.bind(window),resize=window.resizeTo.bind(window);
+      window.moveTo=(...args)=>{window.__order.push(['move',navigator.userActivation.isActive]);window.__position=args[0];return move(...args);};
+      window.resizeTo=(...args)=>{window.__order.push(['resize',navigator.userActivation.isActive]);return resize(...args);};
+      const full=document.documentElement.requestFullscreen.bind(document.documentElement);
+      document.documentElement.requestFullscreen=(...args)=>{
+        window.__order.push(['fullscreen',navigator.userActivation.isActive,args.length]);
+        return full(...args).then(value=>{window.__order.push(['resolved']);return value;},error=>{window.__order.push(['rejected',error.message]);throw error;});
       };
     });
-    await page.locator('#tv').click();
-    await page.getByRole('button',{name:/HDMI virtual/}).waitFor();
+    await tv.getByRole('button',{name:/HDMI virtual/}).first().click();
+    try { await tv.locator('.test-tv-board').waitFor({timeout:5000}); }
+    catch (error) { throw new Error('TV não iniciou: '+JSON.stringify(await tv.evaluate(()=>({
+      text:document.querySelector('#tv-monitor-picker p')?.textContent,
+      full:!!document.fullscreenElement,position:window.screenX,order:window.__order
+    }))),{cause:error}); }
+    assert.deepEqual(await tv.evaluate(()=>window.__order.slice(0,3).map(row=>row[0])),['move','resize','fullscreen']);
+    assert.deepEqual(await tv.evaluate(()=>window.__order.slice(0,3).map(row=>row[1])),[true,true,true],
+      'movimento e fullscreen usam o mesmo clique no popup');
+    assert.deepEqual(await tv.evaluate(()=>window.__order[2][2]),0,'pedido de fullscreen sem opções');
+    assert.equal(await tv.evaluate(()=>!!document.fullscreenElement),true);
+    assert.equal(await tv.evaluate(()=>window.screenX),1600);
+    assert.equal(await tv.locator('#tv-fullscreen-action').count(),0);
+    assert.equal(await tv.locator('#tv-monitor-picker').count(),0);
+    assert.equal(await page.evaluate(()=>!!document.fullscreenElement),true,'controle conserva tela cheia');
+    const closed=tv.waitForEvent('close');
+    await page.evaluate(()=>window._tvLiveToggle());
+    await closed;
+
     const wrongOpening=page.waitForEvent('popup');
-    await page.getByRole('button',{name:/HDMI virtual/}).click();
+    await page.locator('#tv').click();
     const wrongTv=await wrongOpening;
-    assert.equal(await page.getByRole('button',{name:/HDMI virtual/}).isDisabled(),true,
-      'a escolha desativa novos cliques enquanto a posição da TV é verificada');
-    await wrongTv.waitForEvent('close');
-    assert.match(await page.evaluate(()=>window.__tvLastToast),/abriu a TV em outra tela/);
-    assert.equal(await page.locator('#tv-monitor-picker').count(),1,
-      'uma TV na tela errada fecha sem sumir com o seletor do controle');
-    await page.getByRole('button',{name:'Cancelar'}).click();
-    await cdp.send('Emulation.removeScreen',{screenId:screenInfo.id});
-    await page.locator('#tv').click();
-    await page.getByRole('dialog',{name:'Onde mostrar a tela No ar?'}).waitFor();
-    await page.getByRole('button',{name:/Tela principal/}).waitFor();
-    assert.equal(context.pages().length,before);
-    await page.getByRole('button',{name:'Cancelar'}).click();
-    assert.equal(await page.locator('#tv-monitor-picker').count(),0);
-    assert.equal(context.pages().length,before);
-    await page.locator('#full').click();
-    await page.evaluate(()=>{window.getScreenDetails=()=>Promise.reject(new Error('denied'));});
-    await page.locator('#tv').click();
-    await page.getByText(/Não foi possível detectar as telas/).waitFor();
-    assert.equal(await page.getByRole('button',{name:/Abrir a TV em janela manualmente/}).count(),0);
-    await page.getByRole('button',{name:'Cancelar'}).click();
+    await wrongTv.getByRole('button',{name:/HDMI virtual/}).first().waitFor();
+    await wrongTv.evaluate(()=>{
+      window.__fullscreenCalls=0;
+      Object.defineProperty(window,'screenX',{configurable:true,get:()=>0});
+      const full=document.documentElement.requestFullscreen.bind(document.documentElement);
+      document.documentElement.requestFullscreen=(...args)=>{window.__fullscreenCalls++;return full(...args);};
+    });
+    await wrongTv.getByRole('button',{name:/HDMI virtual/}).first().click();
+    await wrongTv.getByText(/não moveu a TV/).waitFor();
+    assert.equal(await wrongTv.locator('#tv-monitor-picker').count(),1);
+    assert.equal(await wrongTv.getByRole('button',{name:/HDMI virtual/}).first().isDisabled(),false);
+    assert.equal(await wrongTv.evaluate(()=>window.__fullscreenCalls),0,
+      'não pede tela cheia antes de confirmar a posição escolhida');
+    assert.equal(await wrongTv.evaluate(()=>!!document.fullscreenElement),false);
+    const wrongClosed=wrongTv.waitForEvent('close');
+    await wrongTv.getByRole('button',{name:'Cancelar'}).click();
+    await wrongClosed;
     await context.close();
 
     const deniedContext=await browser.newContext({viewport:null});
     const deniedPage=await setup(deniedContext);
-    const deniedCdp=await deniedContext.newCDPSession(deniedPage);
-    const {targetInfo:deniedTarget}=await deniedCdp.send('Target.getTargetInfo');
-    await deniedCdp.send('Emulation.addScreen',
-      {left:1600,top:0,width:1280,height:720,label:'HDMI virtual'});
-    await deniedCdp.send('Browser.setPermission',{permission:{name:'window-management'},origin,
-      browserContextId:deniedTarget.browserContextId,setting:'granted'});
-    await deniedCdp.send('Browser.setPermission',{permission:{name:'fullscreen',allowWithoutGesture:true},origin,
-      browserContextId:deniedTarget.browserContextId,setting:'denied'});
-    await deniedPage.locator('#tv').click();
-    await deniedPage.getByRole('button',{name:/HDMI virtual/}).waitFor();
+    await permissions(deniedContext,deniedPage,{windowManagement:'denied'});
     const deniedOpening=deniedPage.waitForEvent('popup');
-    await deniedPage.getByRole('button',{name:/HDMI virtual/}).click();
+    await deniedPage.locator('#tv').click();
     const deniedTv=await deniedOpening;
-    await deniedTv.waitForEvent('close');
-    assert.match(await deniedPage.evaluate(()=>window.__tvLastToast),/bloqueou a tela cheia automática/);
-    assert.equal(await deniedPage.locator('#tv-monitor-picker').count(),1,
-      'bloqueio deixa o seletor e o aviso no controle');
-    assert.equal(await deniedPage.getByRole('button',{name:/HDMI virtual/}).isDisabled(),false);
-
-    await deniedCdp.send('Browser.setPermission',{permission:{name:'fullscreen',allowWithoutGesture:true},origin,
-      browserContextId:deniedTarget.browserContextId,setting:'granted'});
+    await deniedTv.getByText(/negou o gerenciamento/).waitFor();
+    assert.equal(await deniedTv.getByRole('button',{name:/HDMI virtual/}).count(),0);
+    assert.equal(await deniedTv.getByRole('button',{name:/janela manualmente/}).count(),0);
+    assert.equal(deniedTv.isClosed(),false,'seletor continua aberto após negar gerenciamento');
+    const deniedClosed=deniedTv.waitForEvent('close');
+    await deniedTv.keyboard.press('Escape').catch(()=>{});
+    await deniedClosed;
+    await deniedPage.evaluate(()=>{window.__realTvOpen=window.open;window.open=()=>null;});
+    await deniedPage.locator('#tv').click();
+    assert.match(await deniedPage.evaluate(()=>window.__tvLastToast),/Permita abrir uma janela/);
+    await deniedPage.evaluate(()=>{window.open=window.__realTvOpen;});
     await deniedContext.route(origin+'/tv-live.html*',route=>route.fulfill({contentType:'text/html',
       body:'<!doctype html><title>TV sem handshake</title>'}));
     const staleOpening=deniedPage.waitForEvent('popup');
-    await deniedPage.getByRole('button',{name:/HDMI virtual/}).click();
+    await deniedPage.locator('#tv').click();
     const staleTv=await staleOpening;
     await staleTv.evaluate(()=>window.opener.postMessage({type:'scoreplace-tv-ready',nonce:'antigo'},location.origin));
-    assert.equal(await staleTv.isClosed(),false,'ready de outra tentativa não libera a TV');
+    assert.equal(staleTv.isClosed(),false,'nonce de outra abertura não inicia a TV');
     await staleTv.waitForEvent('close',{timeout:7000});
     assert.match(await deniedPage.evaluate(()=>window.__tvLastToast),/não carregou/);
-    assert.equal(await deniedPage.getByRole('button',{name:/HDMI virtual/}).isDisabled(),false,
-      'timeout reabilita a escolha no controle');
     await deniedContext.close();
-    console.log('✓ seletor no controle, detecção automática, janela única e tela cheia preservada');
+
+    const blockedContext=await browser.newContext({viewport:null});
+    const blockedPage=await setup(blockedContext);
+    await permissions(blockedContext,blockedPage);
+    const blockedOpening=blockedPage.waitForEvent('popup');
+    await blockedPage.locator('#tv').click();
+    const blockedTv=await blockedOpening;
+    await blockedTv.getByRole('button',{name:/HDMI virtual/}).first().waitFor();
+    await blockedTv.evaluate(()=>{
+      let position=window.screenX;
+      Object.defineProperty(window,'screenX',{configurable:true,get:()=>position});
+      const move=window.moveTo.bind(window);
+      window.moveTo=(x,y)=>{position=x;move(x,y);};
+      document.documentElement.requestFullscreen=()=>Promise.reject(new Error('recusado no teste'));
+    });
+    await blockedTv.getByRole('button',{name:/HDMI virtual/}).first().click();
+    try { await blockedTv.getByText(/bloqueou a tela cheia/).waitFor({timeout:5000}); }
+    catch (error) { throw new Error('Bloqueio não apareceu: '+JSON.stringify(await blockedTv.evaluate(()=>({
+      text:document.querySelector('#tv-monitor-picker p')?.textContent,
+      full:!!document.fullscreenElement,position:window.screenX
+    }))),{cause:error}); }
+    assert.equal(await blockedTv.getByRole('button',{name:/HDMI virtual/}).first().isDisabled(),false);
+    assert.equal(await blockedTv.evaluate(()=>!!document.fullscreenElement),false);
+    assert.equal(await blockedTv.locator('.test-tv-board').count(),0);
+    await blockedContext.close();
+    console.log('✓ seletor sobre o controle, gesto no popup, tela cheia e falhas seguras');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
