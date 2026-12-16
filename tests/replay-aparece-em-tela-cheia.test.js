@@ -35,13 +35,14 @@ function ok(c, m) { if (c) { console.log('  ✓ ' + m); return; } falhas++; cons
 const replay = fs.readFileSync(path.join(ROOT, 'js', 'views', 'match-replay.js'), 'utf8');
 const bui = fs.readFileSync(path.join(ROOT, 'js', 'views', 'bracket-ui.js'), 'utf8');
 const tv = fs.readFileSync(path.join(ROOT, 'js', 'views', 'tv-live.js'), 'utf8');
+const tvPage = fs.readFileSync(path.join(ROOT, 'tv-live.html'), 'utf8');
 
 console.log('\nO REPLAY APARECE — MESMO COM ALGO EM TELA CHEIA');
 
 // A saída NO AR continua em janela própria e a ação de tela cheia ocorre nela.
 // O placar/replay permanece independente na janela principal.
-ok(/popup,fullscreen,left=/.test(tv) && /window\.open\(/.test(tv),
-   'a saída NO AR abre uma janela separada em tela cheia no monitor escolhido');
+ok(/window\.open\(url, '_blank', 'popup,/.test(tv) && /request\.call\(document\.documentElement, \{ navigationUI:'hide', screen:screen \}\)/.test(tvPage),
+   'a saída NO AR abre janela separada e o clique nela pede tela cheia na tela escolhida');
 
 // ── O caminho de hoje: uma tela só ────────────────────────────────────────────
 // `_openLiveScoring` remove o overlay anterior e cria o SEU, que é o que o usuário

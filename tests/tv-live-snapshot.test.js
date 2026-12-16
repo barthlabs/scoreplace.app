@@ -52,14 +52,15 @@ function openNoAr(screen) {
   screen ||= {availLeft:1600,availTop:0,availWidth:1280,availHeight:720};
   screen = { ...screen, left:screen.availLeft, top:screen.availTop,
     width:screen.availWidth, height:screen.availHeight };
-  pickerClick=null; pickerElement=null;
   window._tvLiveToggle();
-  if (pickerElement && typeof pickerClick === 'function') {
-    pickerElement._screens=[screen];
-    pickerClick({target:{closest:()=>({getAttribute:()=> '0'})}});
-    if (window._testReadyPopup && window._testPopupUrl) dispatchWindow('message',{
-      source:window._testReadyPopup,origin:window.location.origin,
-      data:{type:'scoreplace-tv-ready',nonce:new URL(window._testPopupUrl).hash.slice(1)}});
+  if (window._testReadyPopup && window._testPopupUrl) {
+    const nonce=new URL(window._testPopupUrl).hash.slice(1);
+    dispatchWindow('message',{source:window._testReadyPopup,origin:window.location.origin,
+      data:{type:'scoreplace-tv-ready',nonce,capability:'picker-v1'}});
+    window._testReadyPopup.screenX=screen.left;
+    window._testReadyPopup.screenY=screen.top;
+    dispatchWindow('message',{source:window._testReadyPopup,origin:window.location.origin,
+      data:{type:'scoreplace-tv-selection',nonce,status:'fullscreen',screen:{left:screen.left,top:screen.top,width:screen.width,height:screen.height}}});
   }
 }
 const tvSource=fs.readFileSync(path.join(root,'js/views/tv-live.js'),'utf8');
@@ -1171,8 +1172,7 @@ window._currentBracketTournament = t;
 window.open = () => null;
 window.showToast = message => { toast = message; };
 openNoAr();
-assert.match(pickerElement.innerHTML, /Permita a janela/, 'popup bloqueado informa no seletor do controle');
-window._tvLiveToggle();
+assert.match(toast, /bloqueou a janela/, 'popup bloqueado informa no controle');
 const tvRoot = { innerHTML: '' };
 let popupHtml = '<!doctype html><html><head></head><body><div id="tv-root"></div><div id="tv-sponsor" hidden></div><div id="tv-connection"></div>';
 let popupStyles = '';
@@ -1192,8 +1192,9 @@ const fakePopup = { name:'scoreplace-live-tv-neon-test', closed: false,
   screenX:64, screenY:64, outerWidth:1024, outerHeight:640,
   moveTo(x,y){this.screenX=x;this.screenY=y;}, resizeTo(){},
   getScreenDetails(){return Promise.resolve({screens:picker._screens});},
-  reportTvSelection(status,reason){dispatchWindow('message',{source:this,origin:window.location.origin,
-    data:{type:'scoreplace-tv-selection',nonce:new URL(window._testPopupUrl).hash.slice(1),status,reason}});},
+  reportTvSelection(status,reason,screen){dispatchWindow('message',{source:this,origin:window.location.origin,
+    data:{type:'scoreplace-tv-selection',nonce:new URL(window._testPopupUrl).hash.slice(1),status,reason,screen}});},
+  postMessage(){},
   navigator: { wakeLock: { request: type => {
   assert.equal(type, 'screen'); wakeRequests++; return Promise.resolve({ addEventListener() {}, release: () => Promise.resolve() });
 } } }, document: {
@@ -1206,7 +1207,7 @@ const fakePopup = { name:'scoreplace-live-tv-neon-test', closed: false,
   documentElement: {requestFullscreen(){return Promise.resolve();}},
   addEventListener: onFullscreen,
   removeEventListener(){},
-  getElementById: id => id === 'tv-root' ? tvRoot : id === 'tv-monitor-picker' ? picker : { addEventListener() {} },
+  getElementById: id => id === 'tv-root' ? tvRoot : id === 'tv-monitor-picker' ? picker : { addEventListener(){}, remove(){} },
   querySelector: () => null,
   querySelectorAll: selector => selector === '[data-tv-start]' ? [tvTimer] : []
 }, focus() {}, close() { this.closed = true; } };
@@ -1215,8 +1216,7 @@ window._testReadyPopup=fakePopup;
 fakePopup.opener=window;
 window.open = (url,_target,features) => { openCalls++; window._testPopupUrl=url; fakePopup.closed=false;
   window._testOpenFeatures=features;
-  fakePopup.screenX=Number(/left=(-?\d+)/.exec(features)[1]);
-  fakePopup.screenY=Number(/top=(-?\d+)/.exec(features)[1]);
+  fakePopup.screenX=64; fakePopup.screenY=64;
   popupStyles='';
   popupHtml='<!doctype html><html><head></head><body><div id="tv-root"></div><div id="tv-sponsor" hidden></div><div id="tv-connection"></div>'; return fakePopup; };
 window._findTournamentById = () => t;
@@ -1522,8 +1522,8 @@ assert.equal(reloadButton.attributes['aria-pressed'], 'false', 'após reload fec
 const liveSource = fs.readFileSync(path.join(root, 'js/views/tv-live.js'), 'utf8');
 assert.doesNotMatch(popupHtml, /tv-fullscreen-action|about:blank/,
   'janela NO AR não oferece botão de tela cheia nem documento vazio');
-assert.match(window._testOpenFeatures, /popup,fullscreen,left=1600,top=0,width=1280,height=720/,
-  'tela cheia é solicitada na abertura diretamente no monitor escolhido');
+assert.match(window._testOpenFeatures, /popup,width=600,height=500/,
+  'NO AR abre a página própria antes do clique de escolha no popup');
 assert.match(popupHtml, /root\.replaceChildren\.apply\(root,Array\.from\(draft\.childNodes\)\);fit\(\)/,
   'TV continua ajustando a grade após atualizar resultados e quadras');
 assert.doesNotMatch(fs.readFileSync(path.join(root, 'js/views/tournaments.js'), 'utf8'), /window\._tvMode\(/,

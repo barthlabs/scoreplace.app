@@ -40,15 +40,15 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
       window._findTournamentById = () => window._currentBracketTournament;
       document.querySelector('#open').onclick = window._tvLiveToggle;
     });
-    await page.click('#open');
-    await page.getByRole('button',{name:/HDMI virtual/}).waitFor();
     const opened = page.waitForEvent('popup',{timeout:5000});
-    await page.getByRole('button',{name:/HDMI virtual/}).click();
+    await page.click('#open');
     const tv = await opened;
+    await tv.getByRole('button',{name:/HDMI virtual/}).first().waitFor();
+    await tv.getByRole('button',{name:/HDMI virtual/}).first().click();
     await tv.locator('#tv-sponsor').waitFor({state:'attached'});
     try { await page.waitForFunction(() => typeof window._tvLiveRefresh === 'function',null,{timeout:5000}); }
     catch (error) { throw new Error('TV não iniciou: '+JSON.stringify(await page.evaluate(() => ({
-      toast:window.__tvLastToast, picker:!!document.querySelector('#tv-monitor-picker'), popup:!!window._tvLiveRefresh
+      toast:window.__tvLastToast, popup:!!window._tvLiveRefresh
     }))),{cause:error}); }
     await tv.evaluate(encoded => {
       window.loadedUrls = [];

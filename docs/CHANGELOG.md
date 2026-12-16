@@ -1,6 +1,6 @@
-## Próximo corte web — 15/dez/2026 (seletor da TV)
+## Próximo corte web — 16/dez/2026 (tela cheia da TV)
 
-- O seletor de monitor do No Ar fica no controle e detecta as telas ao abrir. A janela da TV só abre depois da escolha do monitor; quando o navegador exigir, um clique no botão da TV conclui a tela cheia.
+- O No Ar abre a página própria da TV em uma janela separada. A escolha do monitor nessa janela usa o mesmo clique para entrar em tela cheia na tela escolhida, sem barra de endereço ou botão adicional. O controle continua na tela original. Se o Chrome negar a tela cheia, a TV permanece aberta e o controle mostra o aviso.
 
 ## Próximo corte web — 15/dez/2026 (fila da TV e placar de ensaio)
 

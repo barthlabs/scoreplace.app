@@ -4,21 +4,123 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>TV · Scoreplace</title>
+  <style id="tv-picker-style">
+    #tv-monitor-picker{position:fixed;inset:0;z-index:100;display:grid;place-items:center;box-sizing:border-box;padding:16px;background:#0d1728;color:#fff;font:16px Arial,sans-serif}
+    #tv-monitor-picker .tv-monitor-dialog{width:min(560px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:24px;background:#15243a;border:1px solid #88aace;border-radius:14px;box-shadow:0 18px 45px #0009}
+    #tv-monitor-picker h2{margin:0 0 8px;font-size:1.45rem;line-height:1.15}
+    #tv-monitor-picker p{margin:0 0 18px;color:#d8e5f3;line-height:1.4}
+    #tv-monitor-picker .tv-monitor-list{display:grid;gap:10px}
+    #tv-monitor-picker button{width:100%;min-height:48px;padding:10px 14px;text-align:left;background:#274567;border:1px solid #8db5df;border-radius:8px;color:#fff;font:700 16px Arial,sans-serif;cursor:pointer}
+    #tv-monitor-picker button small{display:block;margin-top:3px;color:#d8e5f3;font-size:13px;font-weight:400}
+    #tv-monitor-picker button:disabled{opacity:.55;cursor:not-allowed}
+    #tv-monitor-picker button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+    #tv-monitor-picker .tv-monitor-cancel{margin-top:14px;text-align:center;background:transparent}
+  </style>
 </head>
 <body style="margin:0;background:#080c14;color:#fff">
   <div id="tv-root"></div>
   <div id="tv-sponsor" hidden></div>
-  <div id="tv-connection">Carregando jogos do servidor…</div>
+  <div id="tv-connection" hidden>Carregando jogos do servidor…</div>
+  <div id="tv-monitor-picker" role="dialog" aria-modal="true" aria-labelledby="tv-monitor-title"><div class="tv-monitor-dialog"><h2 id="tv-monitor-title">Onde mostrar a tela No ar?</h2><p role="status">Detectando monitores…</p></div></div>
   <script>
-    window.reportTvSelection = function (status, reason) {
-      if (window.opener && !window.opener.closed) {
-        window.opener.postMessage({ type: 'scoreplace-tv-selection', nonce: location.hash.slice(1),
-          status: status, reason: reason || '' }, location.origin);
+    (function () {
+      'use strict';
+      var nonce = location.hash.slice(1), owner = window.opener;
+      var picker = document.getElementById('tv-monitor-picker');
+      var details = null, screens = [], control = null, controlFullscreen = false;
+      var configured = false, choosing = false, sequence = 0, statusMessage = '';
+      function send(type, extra) {
+        if (owner && !owner.closed) owner.postMessage(Object.assign({ type:type, nonce:nonce }, extra || {}), location.origin);
       }
-    };
-    if (window.opener && !window.opener.closed) {
-      window.opener.postMessage({ type: 'scoreplace-tv-ready', nonce: location.hash.slice(1) }, location.origin);
-    }
+      function geometry(screen) {
+        return { left:Number(screen.left), top:Number(screen.top), width:Number(screen.width), height:Number(screen.height) };
+      }
+      function sameScreen(a, b) {
+        return a && b && (Number.isFinite(b.x) && Number.isFinite(b.y)
+          ? b.x >= a.left && b.x < a.left + a.width && b.y >= a.top && b.y < a.top + a.height
+          : Number(a.left) === Number(b.left) && Number(a.top) === Number(b.top));
+      }
+      function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+          return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+        });
+      }
+      function render(message) {
+        if (!picker || choosing) return;
+        if (typeof message === 'string') statusMessage = message;
+        var list = configured ? screens.map(function (screen, index) {
+          var occupied = controlFullscreen && sameScreen(screen, control);
+          var label = String(screen.label || '').trim() || 'Tela ' + (index + 1);
+          return '<button type="button" data-tv-monitor="' + index + '"' + (occupied ? ' disabled' : '') + '>' +
+            (screen.isPrimary ? 'Tela principal' : 'Tela secundária') + '<small>' + escapeHtml(label) + ' · ' +
+            Number(screen.width) + ' × ' + Number(screen.height) + (occupied ? ' · controle em tela cheia' : '') +
+            '</small></button>';
+        }).join('') : '';
+        picker.innerHTML = '<div class="tv-monitor-dialog"><h2 id="tv-monitor-title">Onde mostrar a tela No ar?</h2>' +
+          '<p role="status">' + escapeHtml(statusMessage || (configured && screens.length < 2 ?
+            'A segunda tela não foi detectada. Confira a conexão e tente novamente.' :
+            'Escolha a tela da TV. O controle continua na tela atual.')) + '</p>' +
+          '<div class="tv-monitor-list">' + list + '<button type="button" data-tv-monitor="retry">Detectar telas</button></div>' +
+          '<button type="button" class="tv-monitor-cancel" data-tv-monitor="cancel">Cancelar</button></div>';
+      }
+      function loadScreens() {
+        var current = ++sequence;
+        render('Detectando monitores…');
+        if (typeof window.getScreenDetails !== 'function') { screens = []; render('O Chrome não disponibilizou a detecção de telas.'); return; }
+        Promise.resolve(window.getScreenDetails()).then(function (next) {
+          if (current !== sequence || choosing) return;
+          if (details && details.removeEventListener) details.removeEventListener('screenschange', loadScreens);
+          details = next;
+          if (details && details.addEventListener) details.addEventListener('screenschange', loadScreens);
+          screens = Array.from(details.screens || []).sort(function (a, b) { return Number(!!b.isPrimary) - Number(!!a.isPrimary); });
+          render('');
+        }).catch(function () {
+          if (current !== sequence || choosing) return;
+          screens = [];
+          render('O Chrome negou a detecção de telas. Clique em Detectar telas para tentar novamente.');
+        });
+      }
+      window.reportTvSelection = function (status, reason, screen) {
+        send('scoreplace-tv-selection', { status:status, reason:reason || '', screen:screen ? geometry(screen) : null });
+      };
+      window.addEventListener('message', function (event) {
+        if (event.source !== owner || event.origin !== location.origin || !event.data ||
+            event.data.type !== 'scoreplace-tv-config' || event.data.nonce !== nonce) return;
+        control = event.data.control;
+        controlFullscreen = event.data.controlFullscreen === true;
+        configured = true;
+        render();
+      });
+      picker.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-tv-monitor]');
+        if (!button || choosing) return;
+        var value = button.getAttribute('data-tv-monitor');
+        if (value === 'retry') { loadScreens(); return; }
+        if (value === 'cancel') { window.reportTvSelection('cancel'); window.close(); return; }
+        if (!configured) return;
+        var screen = screens[Number(value)];
+        if (!screen || controlFullscreen && sameScreen(screen, control)) return;
+        choosing = true;
+        picker.querySelectorAll('button').forEach(function (item) { item.disabled = true; });
+        var request = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+        function windowed(error) {
+          try {
+            window.moveTo(Number(screen.availLeft ?? screen.left), Number(screen.availTop ?? screen.top));
+            window.resizeTo(Number(screen.availWidth || screen.width), Number(screen.availHeight || screen.height));
+          } catch (ignored) {}
+          window.reportTvSelection('windowed', error && error.message || 'O Chrome não abriu a TV em tela cheia.', screen);
+        }
+        if (!request) { windowed(new Error('Tela cheia indisponível neste navegador.')); return; }
+        try {
+          // O clique ainda está ativo nesta janela quando pedimos tela cheia.
+          Promise.resolve(request.call(document.documentElement, { navigationUI:'hide', screen:screen }))
+            .then(function () { window.reportTvSelection('fullscreen', '', screen); })
+            .catch(windowed);
+        } catch (error) { windowed(error); }
+      });
+      send('scoreplace-tv-ready', { capability:'picker-v1' });
+      loadScreens();
+    })();
   </script>
 </body>
 </html>

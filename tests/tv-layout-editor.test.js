@@ -439,11 +439,11 @@ const { chromium } = require('@playwright/test');
       button.onclick = () => window._tvLiveToggle();
       document.body.appendChild(button);
     });
-    await page.locator('#open-tv-test').click();
-    await page.getByRole('button',{name:/Tela principal/}).waitFor();
     const livePopupPromise = page.waitForEvent('popup',{timeout:5000});
-    await page.getByRole('button',{name:/Tela principal/}).click();
+    await page.locator('#open-tv-test').click();
     const popup = await livePopupPromise;
+    await popup.getByRole('button',{name:/Tela principal/}).waitFor();
+    await popup.getByRole('button',{name:/Tela principal/}).click();
     try { await popup.locator('#tv-root').waitFor(); }
     catch (error) { throw new Error('TV não iniciou: '+await page.evaluate(() => window.__tvLastToast),{cause:error}); }
     assert.equal(await page.evaluate(() => document.fullscreenElement), null,
@@ -475,18 +475,18 @@ const { chromium } = require('@playwright/test');
     const closeFirstPopup = popup.waitForEvent('close');
     await page.evaluate(() => window._tvLiveToggle());
     await closeFirstPopup;
-    // Seleção e redetecção de monitores no controle são testadas em tv-live-monitor-picker.test.js.
+    // Seleção e redetecção no popup são testadas em tv-live-monitor-picker.test.js.
     await page.evaluate(() => {
       const actualMatchMedia = window.matchMedia.bind(window);
       window.matchMedia = query => query === '(display-mode: standalone)'
         ? { matches:true, media:query, addListener(){}, removeListener(){}, addEventListener(){}, removeEventListener(){} }
         : actualMatchMedia(query);
     });
-    await page.locator('#open-tv-test').click();
-    await page.getByRole('button',{name:/Tela principal/}).waitFor();
     const standalonePopupPromise = page.waitForEvent('popup',{timeout:5000});
-    await page.getByRole('button',{name:/Tela principal/}).click();
+    await page.locator('#open-tv-test').click();
     const standalonePopup = await standalonePopupPromise;
+    await standalonePopup.getByRole('button',{name:/Tela principal/}).waitFor();
+    await standalonePopup.getByRole('button',{name:/Tela principal/}).click();
     await standalonePopup.waitForSelector('#tv-root');
     assert.equal(await page.locator('iframe[title^="TV · "]').count(), 0,
       'mesmo no modo instalado a TV fica em outra janela, sem substituir o controle');
