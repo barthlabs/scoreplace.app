@@ -134,14 +134,14 @@
       "mode": "only"
     },
     "assignMatchCourt": {
-      "backendCommit": "a93e13e1c9c118ea978ad9915cab6dd079df6a09",
-      "deployedAt": "2026-12-11T14:19:03.994Z",
+      "backendCommit": "84f854aadea8603a16af54acf84bd2b21e1a5f53",
+      "deployedAt": "2026-12-16T11:27:14.901Z",
       "result": "success",
       "mode": "only"
     },
     "applyMatchResult": {
-      "backendCommit": "4aba1e184f0102f74c3742fb303b082d446d2a70",
-      "deployedAt": "2026-12-15T21:56:33.997Z",
+      "backendCommit": "84f854aadea8603a16af54acf84bd2b21e1a5f53",
+      "deployedAt": "2026-12-16T11:27:14.901Z",
       "result": "success",
       "mode": "only"
     },
@@ -164,8 +164,8 @@
       "mode": "only"
     },
     "endMatchOnCourt": {
-      "backendCommit": "a93e13e1c9c118ea978ad9915cab6dd079df6a09",
-      "deployedAt": "2026-12-11T14:19:03.994Z",
+      "backendCommit": "84f854aadea8603a16af54acf84bd2b21e1a5f53",
+      "deployedAt": "2026-12-16T11:27:14.901Z",
       "result": "success",
       "mode": "only"
     },
