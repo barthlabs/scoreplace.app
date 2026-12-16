@@ -1,3 +1,4 @@
+// Próximo corte web — Na TV No Ar, quadras sem partida chamada mostram só o nome da quadra no mesmo cabeçalho e tamanho do cartão com jogo, sem o aviso “Aguardando chamada”.
 // 2.7.211 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.210 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // Próximo corte web — O seletor de tela do No Ar aparece no controle, respeita o zoom do painel e detecta os monitores ao abrir. A janela da TV só é criada após a escolha da tela; se o navegador exigir, o botão da TV conclui a tela cheia.
