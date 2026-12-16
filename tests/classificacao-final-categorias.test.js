@@ -43,6 +43,50 @@ const t = { id:'categorias-final', status:'active', rulesContractVersion:2,
   titleAwards:[{scope:'category', label:'Categoria A', winnerName:a.pairs[0].label}],
   matches:a.matches.concat(b.matches) };
 
+const pendingGroup = structuredClone(t);
+pendingGroup.matches.find(m => m.id === a.matches[0].id).winner = null;
+assert.deepEqual(Array.from(W._categoryFinalPlacements(pendingGroup), s => s.category), ['Categoria B'],
+  'jogo de grupo pendente oculta somente a classificação final da própria categoria');
+pendingGroup.matches.find(m => m.id === a.matches[0].id).winner = a.matches[0].winner;
+assert.equal(W._categoryFinalPlacements(pendingGroup).length, 2,
+  'fechar o último jogo faz a classificação final aparecer');
+
+const ghostSlot = structuredClone(t);
+const ghostMatch = ghostSlot.matches.find(m => m.id === a.matches[0].id);
+ghostMatch.winner = null;
+ghostMatch.team1 = ['Convidada X']; ghostMatch.team1SlotIds = ['ghostmon:synthetic-x'];
+assert.equal(W._categoryFinalPlacements(ghostSlot).length, 2,
+  'slot ghost sem resultado não bloqueia a classificação final');
+const ghostLegacy = structuredClone(ghostSlot);
+ghostLegacy.ligaGhosts = ['Convidada X'];
+delete ghostLegacy.matches.find(m => m.id === a.matches[0].id).team1SlotIds;
+assert.equal(W._categoryFinalPlacements(ghostLegacy).length, 2,
+  'nome ghost legado sem slot também não bloqueia');
+
+const sitOut = structuredClone(t);
+Object.assign(sitOut.matches.find(m => m.id === a.matches[0].id), { winner:null, isSitOut:true });
+assert.equal(W._categoryFinalPlacements(sitOut).length, 2, 'folga não bloqueia');
+const tied = structuredClone(t);
+Object.assign(tied.matches.find(m => m.id === a.matches[0].id), { winner:'draw', draw:true });
+assert.deepEqual(Array.from(W._categoryFinalPlacements(tied), s => s.category), ['Categoria B'],
+  'empate sem vencedor decidido não publica posição final');
+const noPairs = structuredClone(t);
+noPairs.matches.filter(m => m.phaseIndex === 1 && m.category === 'Categoria A')
+  .forEach(m => { m.p1='TBD'; m.p2='TBD'; });
+assert.deepEqual(Array.from(W._categoryFinalPlacements(noPairs), s => s.category), ['Categoria B'],
+  'chave ainda sem duplas identificadas não publica todos em primeiro lugar');
+
+const stale = structuredClone(t);
+stale.groups = structuredClone(H.E.prevPhaseGroups(t));
+const staleGroup = stale.groups.find(g => g.category === 'Categoria A');
+staleGroup.rounds = [{ matches:structuredClone(staleGroup.matches) }];
+staleGroup.rounds[0].matches[0].winner = null;
+assert.deepEqual(Array.from(W._categoryFinalPlacements(stale), s => s.category), ['Categoria B'],
+  'rodada efetiva pendente prevalece sobre g.matches antigo');
+staleGroup.rounds[0].matches[0].winner = staleGroup.matches[0].winner;
+assert.equal(W._categoryFinalPlacements(stale).length, 2,
+  'fechar a rodada efetiva libera a seção sem usar o cache antigo');
+
 let sections = W._categoryFinalPlacements(t);
 const partialHtml = W._renderPodiumsAndClassif(t);
 assert.equal((partialHtml.match(/Classificação · Categoria/g) || []).length, 2,

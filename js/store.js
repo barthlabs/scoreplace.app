@@ -16372,6 +16372,25 @@ window._categoryFinalPlacements = function (t) {
     return !m.isMonarch && m.bracket !== 'group' && m.bracket !== 'grandfinal' &&
       m.bracket !== 'thirdplace' && !m.isThirdPlace;
   });
+  function effectiveGroupMatches(g) {
+    return (g && g.rounds && g.rounds[0] ? g.rounds[0].matches : g && g.matches) || [];
+  }
+  function resolvedGroupMatch(m) {
+    return !!(m && (m.isBye || m.isSitOut || (m.winner && m.winner !== 'draw' && !m.draw)));
+  }
+  // Mesma regra de _isGhostMon em bracket-logic.js: slot primeiro; nome só
+  // para documentos legados sem identidade de slot.
+  function ghostGroupMatch(m) {
+    if (!m) return false;
+    var ghosts = Array.isArray(t.ligaGhosts) ? t.ligaGhosts : [];
+    return ['team1', 'team2'].some(function (key) {
+      var slots = Array.isArray(m[key + 'SlotIds']) ? m[key + 'SlotIds'] : [];
+      var names = Array.isArray(m[key]) ? m[key] : String(m[key === 'team1' ? 'p1' : 'p2'] || '').split(' / ');
+      return slots.some(function (slot) { return String(slot || '').indexOf('ghostmon:') === 0; }) ||
+        names.some(function (name, index) { return !slots[index] && ghosts.indexOf(name) !== -1; });
+    });
+  }
+  var raw = window._phasesEngine.prevPhaseGroups(Object.assign({}, t, { matches: all }));
   var terminal = (t.combinedCategories || []).filter(function (category) {
     return window._phasesEngine.categoryEndsInRanking && window._phasesEngine.categoryEndsInRanking(t, category);
   });
@@ -16380,10 +16399,11 @@ window._categoryFinalPlacements = function (t) {
   var categories = [];
   tierMatches.forEach(function (m) { var c = String(m.category || ''); if (categories.indexOf(c) < 0) categories.push(c); });
   terminal.forEach(function (category) {
-    var games = all.filter(function (m) { return m && Number(m.phaseIndex || 0) === 0 && m.category === category; });
-    if (games.length && games.every(function (m) { return m.winner || m.isBye; }) && categories.indexOf(category) < 0) categories.push(category);
+    var games = raw.filter(function (g) { return g && String(g.category || '') === String(category); })
+      .reduce(function (out, g) { return out.concat(effectiveGroupMatches(g)); }, []);
+    if (games.length && games.every(function (m) { return resolvedGroupMatch(m) || ghostGroupMatch(m); }) &&
+        categories.indexOf(category) < 0) categories.push(category);
   });
-  var raw = window._phasesEngine.prevPhaseGroups(Object.assign({}, t, { matches: all }));
   function idOf(row) { return row && row.uid ? 'uid:' + String(row.uid) : row && row.manualParticipantId ? 'manual:' + String(row.manualParticipantId) : 'name:' + String(row && (row.name || row.displayName) || ''); }
   function positionalUids(m, side) {
     var uids = typeof window._slotUidsPositional === 'function' ? window._slotUidsPositional(m, side, t) : [];
@@ -16433,7 +16453,11 @@ window._categoryFinalPlacements = function (t) {
       : categoryGroups;
     // A incompleteza só bloqueia a própria linha. Em especial, um grupo sem jogo Rei/Rainha
     // na Prata não pode apagar uma classificação Ouro já definida.
-    if (!gs.length || gs.some(function (g) { return !(g.matches || []).some(function (m) { return m.isMonarch; }); })) return null;
+    if (!gs.length || gs.some(function (g) {
+      var games = effectiveGroupMatches(g);
+      return !games.some(function (m) { return m && m.isMonarch; }) ||
+        games.some(function (m) { return m && !resolvedGroupMatch(m) && !ghostGroupMatch(m); });
+    })) return null;
     var standings = [];
     gs.forEach(function (g) {
       groupRows(g, category).forEach(function (row) {
@@ -16441,7 +16465,7 @@ window._categoryFinalPlacements = function (t) {
       });
     });
     var primary = ['games_diff', 'wins'].indexOf(t.rankingPrimary) >= 0 ? t.rankingPrimary : 'points';
-    var groupMatches = gs.reduce(function (out, g) { return out.concat(g.matches || []); }, []);
+    var groupMatches = gs.reduce(function (out, g) { return out.concat(effectiveGroupMatches(g)); }, []);
     if (restrictToLine) groupMatches = groupMatches.filter(function (m) {
       var left = sideIdentityKeys(m, 'p1'), right = sideIdentityKeys(m, 'p2');
       return left.length && right.length && left.every(function (k) { return lineRoster[k]; }) &&
@@ -16510,6 +16534,7 @@ window._categoryFinalPlacements = function (t) {
       if (pairs[key]) { if (!pairs[key].members.length && found.length) pairs[key].members = found; return; }
       pairs[key] = { members:found, label:label }; pairCount++;
     }); });
+    if (!pairCount && terminal.indexOf(category) < 0) return null;
     var placed = window._classifEntriesFromMatches(t, lm);
     if (window.ScoreplaceGroupAlternation && !window.ScoreplaceGroupAlternation.thirdPlace(phase) &&
         (!phase.elimination || phase.elimination.bracketType === 'single') && window._phasesEngine.combinedPairMetrics) {
