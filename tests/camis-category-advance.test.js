@@ -143,8 +143,10 @@ const freshGroups = () => { reads++; return [{ name:'R1 Grupo B', category:'Fem 
   rows:[{name:'Bianca'}, {name:'Leticia'}, {name:'Nina'}],
   matches:[0,1,2].map(id => ({id:'b'+id,winner:'Bianca'})) }]; };
 let qualifiedNames = null;
+let materializeCalls = 0;
 const freshEngine = { prevPhaseGroups:freshGroups, projectPhaseCfg:() => ({}),
   materializeNextPhase:(_, standingsForGroup) => {
+    materializeCalls++;
     qualifiedNames = standingsForGroup(freshGroups()[0]).map(row => row.name);
     return {ok:true};
   } };
@@ -167,6 +169,55 @@ assert.deepEqual(Array.from(freshAdvance({ id:'fresh-groups', currentPhaseIndex:
   ['Fem Diamante']);
 assert(reads >= 2 && qualifiedNames.join(',') === 'Bianca,Nina,Leticia',
   'desempate decidido é preservado quando a materialização relê o grupo');
+const officialMatch = id => ({ id, category:'Fem Diamante', phaseIndex:1,
+  scheduledAt:'2026-11-13T16:00:00Z', scheduledGameNumber:77, p1:'TBD', p2:'TBD' });
+const formedPlan = { schema:2, blocks:[
+  {kind:'groups',phaseIndex:0,category:'Fem Diamante',groupNumber:1,games:3},
+  {kind:'elimination',phaseIndex:1,category:'Fem Diamante',courts:[1,2],games:2}
+] };
+const formedBase = { id:'formed-grid-v2', currentPhaseIndex:0, phaseBracketPlanVersion:1,
+  fmt2:{eliminatoria:{openingGroupSource:'formed',openReiRainha:true}},
+  phaseBracketPlanV1:{matches:[officialMatch('official-1'),officialMatch('official-2')]},
+  phases:[{},{}], combinedCategories:['Fem Diamante'],
+  scheduleWindow:{interleavedPlan:formedPlan} };
+const installed = structuredClone(formedBase);
+installed.matches = [officialMatch('official-1'),officialMatch('official-2')];
+installed.externalOfficialDraw = {finalReservations:[{category:'Fem Diamante',officialGameNumber:100}]};
+const callsBeforeInstalled = materializeCalls;
+assert.deepEqual(Array.from(freshAdvance(installed, installed.id, '2026-11-13T13:00:00Z')), ['Fem Diamante'],
+  'chave formada já instalada só recupera o marcador após último jogo do grupo');
+assert.equal(materializeCalls, callsBeforeInstalled, 'não cria uma segunda chave');
+assert.equal(installed.matches.length, 2, 'IDs e capacidade da grade permanecem');
+assert.equal(installed.phaseCategoryMaterialized['Fem Diamante'].count, 2);
+assert.deepEqual(Array.from(freshAdvance(installed, installed.id, '2026-11-13T13:00:01Z')), [],
+  'segunda chamada com marcador é idempotente');
+const withBye = structuredClone(formedBase);
+withBye.phaseBracketPlanV1.matches.push({...officialMatch('official-bye'),isBye:true});
+withBye.matches = [officialMatch('official-1'),officialMatch('official-2'),
+  {...officialMatch('official-bye'),isBye:true}];
+assert.deepEqual(Array.from(freshAdvance(withBye, withBye.id, '2026-11-13T13:00:00Z')), ['Fem Diamante'],
+  'bye no plano não torna incompleto o conjunto de jogos reais');
+assert.equal(withBye.phaseCategoryMaterialized['Fem Diamante'].count, 2);
+const partial = structuredClone(formedBase);
+partial.matches = [officialMatch('official-1')];
+const beforePartial = materializeCalls;
+assert.deepEqual(Array.from(freshAdvance(partial, partial.id, '2026-11-13T13:00:00Z')), [],
+  'chave parcial não bloqueia o placar de outra categoria');
+assert.equal(materializeCalls, beforePartial, 'chave parcial não chama materializeNextPhase');
+assert.equal(partial.phaseCategoryMaterialized, undefined, 'chave parcial não recebe marcador');
+const divergent = structuredClone(formedBase);
+divergent.matches = [{...officialMatch('unexpected-official'),officialGroupBracket:true}];
+const beforeDivergent = materializeCalls;
+assert.deepEqual(Array.from(freshAdvance(divergent, divergent.id, '2026-11-13T13:00:00Z')), [],
+  'IDs oficiais estranhos ao plano não geram outra chave');
+assert.equal(materializeCalls, beforeDivergent, 'grade divergente não chama materializeNextPhase');
+assert.equal(divergent.phaseCategoryMaterialized, undefined);
+const zeroInstalled = structuredClone(formedBase);
+zeroInstalled.matches = [];
+const beforeZero = materializeCalls;
+assert.deepEqual(Array.from(freshAdvance(zeroInstalled, zeroInstalled.id, '2026-11-13T13:00:00Z')), ['Fem Diamante'],
+  'zero IDs mantém o caminho legado');
+assert.equal(materializeCalls, beforeZero + 1);
 const plannedV2 = { id:'official-grid-v2', currentPhaseIndex:0, phaseBracketPlanVersion:1,
   phases:[{},{}], combinedCategories:['Fem Diamante'], scheduleWindow:{interleavedPlan:{schema:2,
     blocks:[{kind:'groups',phaseIndex:0,category:'Fem Diamante',groupNumber:1,games:3},

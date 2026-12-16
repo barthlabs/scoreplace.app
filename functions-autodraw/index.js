@@ -8064,6 +8064,14 @@ function _materializeInterleavedReadyCategories(t, tId, nowIso) {
   const materialized = [];
   for (const category of (t.combinedCategories || []).map(String)) {
     if ((currentCfg.classification && currentCfg.classification.rotationCategoryRules && phaseEngine.categoryEndsInRanking(t, category)) || (t.phaseCategoryMaterialized && t.phaseCategoryMaterialized[category])) continue;
+    const formedOpening = t.phaseBracketPlanVersion === 1 && plan.schema === 2 &&
+      t.fmt2?.eliminatoria?.openingGroupSource === 'formed' &&
+      t.fmt2?.eliminatoria?.openReiRainha === true &&
+      !t.teamCompetition?.enabled && !t.teamCompetition?.schedule?.enabled;
+    const plannedCategoryMatches = formedOpening && Array.isArray(t.phaseBracketPlanV1?.matches)
+      ? t.phaseBracketPlanV1.matches.filter(m => m && String(m.category) === category && Number(m.phaseIndex) === 1 && !m.isBye)
+      : [];
+    const preinstalledPlan = plannedCategoryMatches.length > 0;
     // Uma chave oficial pode ter sido instalada pela operação antes do último
     // placar classificatório. Se seus jogos já ocupam todos os slots publicados,
     // reparar o marcador em vez de tentar gerar a chave outra vez: a segunda
@@ -8075,7 +8083,7 @@ function _materializeInterleavedReadyCategories(t, tId, nowIso) {
       count + (Array.isArray(block.courts) ? block.courts.length : 0), 0);
     const existingOfficial = officialBracket ? (t.matches || []).filter(m => m &&
       m.category === category && Number(m.phaseIndex) === 1 && m.officialGroupBracket && !m.isBye) : [];
-    if (expectedOfficial > 0 && existingOfficial.length === expectedOfficial &&
+    if (!preinstalledPlan && expectedOfficial > 0 && existingOfficial.length === expectedOfficial &&
         new Set(existingOfficial.map(m => String(m.id))).size === expectedOfficial &&
         existingOfficial.every(m => m.id && m.scheduledAt && Number.isInteger(Number(m._gameNum || m.scheduledGameNumber)))) {
       t.phaseCategoryMaterialized = t.phaseCategoryMaterialized || {};
@@ -8097,6 +8105,49 @@ function _materializeInterleavedReadyCategories(t, tId, nowIso) {
       return matches.length === expected && matches.every(m => m && (m.winner || m.isBye));
     });
     if (!done) continue;
+    if (preinstalledPlan) {
+      const plannedIds = new Set(plannedCategoryMatches.map(m => String(m.id)));
+      const existing = (t.matches || []).filter(m => m && String(m.category) === category &&
+        Number(m.phaseIndex) === 1 && !m.isBye);
+      const existingIds = new Set(existing.map(m => String(m.id)));
+      const installed = [...plannedIds].filter(id => existingIds.has(id)).length;
+      if (installed === 0 && existing.length) {
+        console.warn('[interleavedOfficialBracket] IDs divergentes', {
+          tournamentId:tId, category, phaseIndex:1, planned:plannedIds.size,
+          installed, actual:existingIds.size
+        });
+        continue;
+      }
+      if (installed > 0) {
+        const complete = plannedIds.size === plannedCategoryMatches.length &&
+          existingIds.size === existing.length && existingIds.size === plannedIds.size &&
+          [...plannedIds].every(id => existingIds.has(id)) &&
+          existing.every(m => m.id && m.scheduledAt &&
+            Number.isInteger(Number(m._gameNum || m.scheduledGameNumber)));
+        if (!complete) {
+          console.warn('[interleavedOfficialBracket] chave parcial', {
+            tournamentId:tId, category, phaseIndex:1, planned:plannedIds.size,
+            installed, actual:existingIds.size
+          });
+          continue;
+        }
+        const officialFinal = t.externalOfficialDraw?.finalReservations?.find(item => item.category === category);
+        if (officialFinal) {
+          if (existing.length === 1) existing[0].officialGameNumber = officialFinal.officialGameNumber;
+          else console.warn('[interleavedOfficialBracket] final ainda não única', {
+            tournamentId:tId, category, phaseIndex:1, actual:existing.length
+          });
+        }
+        _applyProjectedSchedule(t);
+        if (typeof drawWindow._assignGlobalGameNumbers === 'function') drawWindow._assignGlobalGameNumbers(t);
+        t.phaseCategoryMaterialized = t.phaseCategoryMaterialized || {};
+        t.phaseCategoryMaterialized[category] = { at:nowIso, count:existing.length };
+        materialized.push(category);
+        continue;
+      }
+      // Sem nenhum ID instalado, conservar a materialização legada. Ela também
+      // atende planos preparados na retomada do sorteio, sem chave pré-instalada.
+    }
     // A planilha oficial já fixou as duplas desta categoria. Uma simples
     // automática da classificação não pode voltar a bloquear suas oitavas.
     const tieRule = t.fmt2 && t.fmt2.tieResolution;
