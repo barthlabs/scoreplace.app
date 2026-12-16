@@ -1188,7 +1188,7 @@ const picker={innerHTML:'',_screens:[],remove(){},addEventListener(name,fn){if(n
   querySelector(){return {focus(){},textContent:''};},querySelectorAll(){return [];} };
 const fakePopup = { name:'scoreplace-live-tv-neon-test', closed: false,
   location:{pathname:'/tv-live.html'},
-  locationbar:{visible:false},
+  locationbar:{visible:true},
   screenX:64, screenY:64, outerWidth:1024, outerHeight:640,
   moveTo(x,y){this.screenX=x;this.screenY=y;}, resizeTo(){},
   getScreenDetails(){return Promise.resolve({screens:picker._screens});},
@@ -1212,6 +1212,7 @@ const fakePopup = { name:'scoreplace-live-tv-neon-test', closed: false,
 }, focus() {}, close() { this.closed = true; } };
 let openCalls = 0;
 window._testReadyPopup=fakePopup;
+fakePopup.opener=window;
 window.open = (url,_target,features) => { openCalls++; window._testPopupUrl=url; fakePopup.closed=false;
   window._testOpenFeatures=features;
   fakePopup.screenX=Number(/left=(-?\d+)/.exec(features)[1]);

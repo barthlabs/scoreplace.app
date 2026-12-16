@@ -2870,26 +2870,35 @@
     function fullscreenOnChosenScreen() {
       return tvWindowFullscreen(tv, selectedScreen);
     }
-    function verify(attempt) {
-      if (screenPicker !== picker || !tv || tv.closed) return;
-      if (controlWasFullscreen && !document.fullscreenElement) {
-        fail('O Chrome tirou o controle da tela cheia. A TV não foi iniciada.');
+    function keepWindowedTv(message) {
+      if (!tv || tv.closed || !selectedScreen || !tvWindowOnScreen(tv, selectedScreen)) {
+        fail(message);
         return;
       }
+      window._tvLiveControlFullscreenWatch = controlWasFullscreen;
+      window._tvLiveControlFullscreenWarned = false;
+      startTv(tournament, selectedScreen, true);
+      if (popup === tv && typeof window.showNotification === 'function')
+        window.showNotification('TV aberta sem tela cheia', message + ' A transmissão continua na tela escolhida.', 'warning');
+      if (typeof window._syncTournamentControlFullscreen === 'function') window._syncTournamentControlFullscreen();
+    }
+    function verify(attempt) {
+      if (screenPicker !== picker || !tv || tv.closed) return;
       if (fullscreenOnChosenScreen()) {
         cleanup();
         window._tvLiveControlFullscreenWatch = controlWasFullscreen;
         window._tvLiveControlFullscreenWarned = false;
         startTv(tournament, selectedScreen);
+        if (typeof window._syncTournamentControlFullscreen === 'function') window._syncTournamentControlFullscreen();
       } else if (attempt < 12) setTimeout(function () { verify(attempt + 1); }, 150);
-      else fail('O Chrome não abriu a TV em tela cheia na tela escolhida.');
+      else keepWindowedTv('O Chrome não abriu a TV em tela cheia.');
     }
     function onReady(event) {
       if (event.source !== tv || event.origin !== window.location.origin ||
           !event.data || event.data.type !== 'scoreplace-tv-ready' || event.data.nonce !== nonce ||
           popup !== tv || tv.closed) return;
       clearTimeout(readyTimer);
-      if (tv.location.pathname !== '/tv-live.html' || !tv.locationbar || tv.locationbar.visible !== false) {
+      if (tv.location.pathname !== '/tv-live.html' || tv.opener !== window) {
         fail('O Chrome não abriu a TV em uma janela separada.');
         return;
       }
@@ -2897,16 +2906,16 @@
       if (fullscreenOnChosenScreen()) { verify(0); return; }
       var element = tv.document.documentElement;
       var request = element && (element.requestFullscreen || element.webkitRequestFullscreen);
-      if (!request) { fail('O Chrome não oferece tela cheia automática para a TV.'); return; }
+      if (!request) { keepWindowedTv('O Chrome não oferece tela cheia automática para a TV.'); return; }
       try {
         Promise.resolve(request.call(element, { screen: selectedScreen })).then(function () {
           if (screenPicker === picker && popup === tv) verify(0);
         }).catch(function () {
           if (screenPicker === picker && popup === tv)
-            fail('O Chrome bloqueou a tela cheia automática. Permita tela cheia automática para scoreplace.app nas configurações do site.');
+            keepWindowedTv('O Chrome bloqueou a tela cheia automática.');
         });
       } catch (error) {
-        fail('O Chrome bloqueou a tela cheia automática. Permita tela cheia automática para scoreplace.app nas configurações do site.');
+        keepWindowedTv('O Chrome bloqueou a tela cheia automática.');
       }
     }
     function onClick(event) {
@@ -2955,7 +2964,7 @@
     if (!tournament) return;
     showMonitorPicker(tournament);
   };
-  function startTv(tournament, screen) {
+  function startTv(tournament, screen, allowWindowed) {
     var id = String(tournament.id || '');
     var tv = popup;
     if (!pickerPending || !tv || tv.closed) { closePendingPicker(); return; }
@@ -2968,10 +2977,12 @@
     syncButton();
     try {
       var doc = tv.document;
-      if (!tvWindowFullscreen(tv, screen) || tv.location.pathname !== '/tv-live.html' ||
+      if ((!allowWindowed && !tvWindowFullscreen(tv, screen)) ||
+          (allowWindowed && !tvWindowOnScreen(tv, screen)) || tv.location.pathname !== '/tv-live.html' ||
           !doc.getElementById('tv-root')) throw new Error('A janela da TV não está pronta em tela cheia.');
       doc.title = 'TV · ' + tournament.name;
-      doc.head.insertAdjacentHTML('beforeend', styles + '<style>#tv-sponsor{position:fixed;inset:0;z-index:10;background:#080c14;display:grid;grid-auto-rows:minmax(0,1fr);pointer-events:none}#tv-sponsor[hidden]{display:none}#tv-sponsor img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain}#tv-connection{position:fixed;right:1vw;bottom:1vw;z-index:20;padding:.4em .7em;border-radius:.5em;background:#7f1d1d;color:#fff;font-weight:800}#tv-connection[hidden]{display:none}</style>');
+      doc.getElementById('tv-root').innerHTML = '<div class="tv-loading"><strong>' + esc(tournament.name || 'Scoreplace') + '</strong><span>Carregando jogos do servidor…</span></div>';
+      doc.head.insertAdjacentHTML('beforeend', styles + '<style>#tv-sponsor{position:fixed;inset:0;z-index:10;background:#080c14;display:grid;grid-auto-rows:minmax(0,1fr);pointer-events:none}#tv-sponsor[hidden]{display:none}#tv-sponsor img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain}.tv-loading{min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1rem;background:#080c14;color:#fff;font:clamp(24px,3vw,56px) Arial;text-align:center}.tv-loading span{font-size:.45em;color:#dbeafe}#tv-connection{position:fixed;right:1vw;bottom:1vw;z-index:20;padding:.4em .7em;border-radius:.5em;background:#7f1d1d;color:#fff;font-weight:800}#tv-connection[hidden]{display:none}</style>');
       var timingScript = doc.createElement('script');
       timingScript.src = window.location.origin + '/js/domain/match-timing.js?v=' + encodeURIComponent(window.SCOREPLACE_VERSION || '');
       doc.head.appendChild(timingScript);
