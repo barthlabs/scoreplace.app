@@ -6,12 +6,15 @@ const root = path.join(__dirname, '..');
 let nowMs = Date.now();
 class TestDate extends Date { static now() { return nowMs; } }
 const parentHandlers = {};
+const windowHandlers = {};
+function dispatchWindow(name, event) { (windowHandlers[name] || []).slice().forEach(fn => fn(event)); }
 const parentIntervals = [];
 const parentActiveIntervals = new Set();
 const liveButton = { attributes: {}, style: {}, setAttribute(name, value) { this.attributes[name] = value; } };
 const window = { _collectAllMatches: t => t.matches, _tourLogoSrc: t => t.logoUrl || t.logoData || t.logo,
   _personAvatarHtml: (uid, name) => '<img class="tv-player-photo" src="photo-' + encodeURIComponent(uid || name) + '" alt="">',
-  addEventListener(name, fn) { parentHandlers[name] = fn; },
+  addEventListener(name, fn) { (windowHandlers[name] ||= []).push(fn); if (!parentHandlers[name]) parentHandlers[name] = fn; },
+  removeEventListener(name, fn) { windowHandlers[name] = (windowHandlers[name] || []).filter(item => item !== fn); },
   location: { origin: 'https://scoreplace.app' },
   _tournamentUrl: id => `https://scoreplace.app/#tournaments/${id}`,
   _qrCodeUrl: url => `https://qr.example/?data=${encodeURIComponent(url)}` };
@@ -22,6 +25,15 @@ const document = { fullscreenElement:null, body:{appendChild(){}}, addEventListe
     querySelector(){return {focus(){},textContent:''};},querySelectorAll(){return [];} }; },
   querySelectorAll: selector => selector === '[data-tv-live-button]' ? [liveButton] : [] };
 const context = vm.createContext({ window, document, Date:TestDate, Number, String, Array, Set, URL, TextEncoder,
+  setTimeout: (fn, ms) => {
+    if (ms === 5000 && window._testReadyPopup) {
+      const tv = window._testReadyPopup;
+      dispatchWindow('message', { source:tv, origin:window.location.origin,
+        data:{ type:'scoreplace-tv-ready', nonce:new URL(window._testPopupUrl).hash.slice(1) } });
+    }
+    return 1;
+  },
+  clearTimeout() {},
   setInterval: fn => { parentIntervals.push(fn); parentActiveIntervals.add(parentIntervals.length); return parentIntervals.length; },
   clearInterval: id => { parentActiveIntervals.delete(id); } });
 vm.runInContext(fs.readFileSync(path.join(root, 'js/domain/team-competition.js'), 'utf8'), context);
@@ -41,9 +53,10 @@ vm.runInContext(fs.readFileSync(path.join(root, 'js/domain/scheduled-elimination
 vm.runInContext(fs.readFileSync(path.join(root, 'js/domain/group-alternation.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(root, 'js/views/tv-live.js'), 'utf8'), context);
 function openNoAr(screen) {
+  screen ||= {availLeft:1600,availTop:0,availWidth:1280,availHeight:720};
   window._tvLiveToggle();
-  if (screen) pickerElement._screens=[screen];
-  if (typeof pickerClick === 'function') pickerClick({target:{closest:()=>({getAttribute:()=> screen ? '0' : 'manual'})}});
+  pickerElement._screens=[screen];
+  if (typeof pickerClick === 'function') pickerClick({target:{closest:()=>({getAttribute:()=> '0'})}});
 }
 const tvSource=fs.readFileSync(path.join(root,'js/views/tv-live.js'),'utf8');
 const monarchGroupName=new Function(tvSource.slice(tvSource.indexOf('  function monarchGroupName('),
@@ -1157,11 +1170,10 @@ openNoAr();
 assert.match(toast, /Permita abrir/, 'popup bloqueado informa o organizador');
 window._tvLiveToggle();
 const tvRoot = { innerHTML: '' };
-let popupHtml = '';
+let popupHtml = '<!doctype html><html><head></head><body><div id="tv-root"></div><div id="tv-sponsor" hidden></div><div id="tv-connection"></div>';
+let popupStyles = '';
 let wakeRequests = 0;
-let fullscreenRequests = 0;
 const fullscreenHandlers = {};
-const fullscreenButton = { hidden:false, textContent:'', title:'' };
 const onFullscreen = (name, fn) => (fullscreenHandlers[name] ||= []).push(fn);
 const tvTimer = { start:Date.now() - 15000, getAttribute() { return String(this.start); }, textContent:'', className:'', title:'' };
 t.callTime = 1;
@@ -1170,29 +1182,31 @@ t.gameDuration = 1;
 window.screenX = 0; window.screenY = 0; window.outerWidth = 1440; window.outerHeight = 900;
 const picker={innerHTML:'',_screens:[],remove(){},addEventListener(name,fn){if(name==='click'){pickerClick=fn;pickerElement=this;}},querySelector(){return null;}};
 const fakePopup = { name:'scoreplace-live-tv-neon-test', closed: false,
+  location:{pathname:'/tv-live.html'},
   locationbar:{visible:false},
   screenX:64, screenY:64, outerWidth:1024, outerHeight:640,
   moveTo(x,y){this.screenX=x;this.screenY=y;}, resizeTo(){},
   navigator: { wakeLock: { request: type => {
   assert.equal(type, 'screen'); wakeRequests++; return Promise.resolve({ addEventListener() {}, release: () => Promise.resolve() });
 } } }, document: {
-  open() {}, write(html) { popupHtml = html; }, close() {},
-  visibilityState: 'visible', fullscreenElement:null,
-  head:{appendChild(){},querySelector(){return null;}}, createElement(){return {style:{},textContent:''};},
-  documentElement: { requestFullscreen() {
-    fullscreenRequests++;
-    if (fullscreenRequests === 1) return Promise.reject(new Error('fullscreen requires a user gesture'));
-    fakePopup.document.fullscreenElement = this;
-    fullscreenHandlers.fullscreenchange.forEach(fn => fn());
-    return Promise.resolve();
-  } },
+  visibilityState: 'visible', fullscreenElement:{},
+  head:{appendChild(){},insertAdjacentHTML(_where,html){popupStyles+=html;},querySelector(){return null;}},
+  body:{appendChild(element){if(element.textContent && element.textContent.startsWith('(function(){'))
+    popupHtml='<!doctype html><html><head>'+popupStyles+'</head><body><div id="tv-root"></div><div id="tv-sponsor" hidden></div><div id="tv-connection"></div><script>'+element.textContent+'</script></body></html>'; }},
+  createElement(){return {style:{},textContent:''};},
+  documentElement: {},
   addEventListener: onFullscreen,
-  getElementById: id => id === 'tv-root' ? tvRoot : id === 'tv-fullscreen-action' ? fullscreenButton : id === 'tv-monitor-picker' ? picker : { addEventListener() {} },
+  getElementById: id => id === 'tv-root' ? tvRoot : id === 'tv-monitor-picker' ? picker : { addEventListener() {} },
   querySelector: () => null,
   querySelectorAll: selector => selector === '[data-tv-start]' ? [tvTimer] : []
 }, focus() {}, close() { this.closed = true; } };
 let openCalls = 0;
-window.open = () => { openCalls++; fakePopup.closed=false; return fakePopup; };
+window._testReadyPopup=fakePopup;
+window.open = (url,_target,features) => { openCalls++; window._testPopupUrl=url; fakePopup.closed=false;
+  fakePopup.screenX=Number(/left=(-?\d+)/.exec(features)[1]);
+  fakePopup.screenY=Number(/top=(-?\d+)/.exec(features)[1]);
+  popupStyles='';
+  popupHtml='<!doctype html><html><head></head><body><div id="tv-root"></div><div id="tv-sponsor" hidden></div><div id="tv-connection"></div>'; return fakePopup; };
 window._findTournamentById = () => t;
 let matchListener, matchUnsubscribed = false;
 let liveScoreListener, liveScoreUnsubscribed = false;
@@ -1215,17 +1229,10 @@ window._tvLiveRefresh();
 assert.match(tvRoot.innerHTML, /src="logo-new\.png"/, 'logo atualizado substitui o anterior');
 t.logo=originalLogo;
 window._tvLiveRefresh();
-assert.match(tvRoot.innerHTML, /<h1>NEON NIGHTMARE<\/h1><button id="tv-fullscreen-action"[^>]*>⛶ Tela cheia<\/button><time id="tv-now">/,
-  'ação de tela cheia fica entre o título e o relógio');
-assert.equal(fullscreenRequests, 1, 'o clique no monitor tenta abrir a TV em tela cheia automaticamente');
-fullscreenHandlers.click[0]({ target:{ closest: () => fullscreenButton } });
-assert.equal(fullscreenRequests, 2, 'o botão permite repetir o pedido se o navegador bloquear a tela cheia automática');
-fullscreenHandlers.click[0]({ target:{ closest: () => fullscreenButton } });
-assert.equal(fullscreenRequests, 3, 'um novo gesto também pode repetir a tela cheia');
-assert.equal(fullscreenButton.hidden, true, 'o botão some depois que a TV ocupa a tela');
-fakePopup.document.fullscreenElement = null;
-fullscreenHandlers.fullscreenchange.forEach(fn => fn());
-assert.equal(fullscreenButton.hidden, false, 'o botão volta ao sair da tela cheia');
+assert.match(tvRoot.innerHTML, /<h1>NEON NIGHTMARE<\/h1><time id="tv-now">/,
+  'título e relógio da TV não têm botão intermediário');
+assert.doesNotMatch(popupHtml, /tv-fullscreen-action|about:blank/,
+  'documento da TV não traz botão nem URL vazia');
 assert.equal(typeof matchListener, 'function', 'a tela assina os jogos canônicos');
 const updated = { ...t.matches[2], courtCalledAt: new Date(Date.now() - 5000).toISOString() };
 delete updated._gameNum;
@@ -1444,9 +1451,7 @@ assert.equal(liveButton.attributes['aria-pressed'], 'false', 'fechar a página a
 fakePopup.closed = false;
 openNoAr({availLeft:1600,availTop:0,availWidth:1280,availHeight:720});
 assert.equal(fakePopup.screenX,1600,'a janela abre na tela escolhida');
-const beforeTvFullscreenClick = fullscreenRequests;
-fullscreenHandlers.click[1]({target:{closest:()=>fullscreenButton}});
-assert.equal(fullscreenRequests,beforeTvFullscreenClick+1,'o botão da TV pede tela cheia na tela escolhida');
+assert.doesNotMatch(popupHtml,/tv-fullscreen-action/,'janela reaberta também não oferece clique de tela cheia');
 const reopenedGeneration = Number(popupHtml.match(/,gen=(\d+),origin=/)[1]);
 assert(reopenedGeneration > childWindow.__tvGeneration, 'reabrir cria uma geração mais recente');
 assert.equal(liveButton.attributes['aria-pressed'], 'false', 'reabrir espera confirmação da nova página');
@@ -1497,19 +1502,16 @@ assert.equal(!!reloadWindow._tvLiveWindow, false, 'após reload ignora heartbeat
 reloadHandlers.message({origin:'https://scoreplace.app',source:fakePopup,
   data:{type:'scoreplace-tv-heartbeat',id:t.id,gen:reopenedGeneration,visible:true}});
 assert.equal(reloadButton.attributes['aria-pressed'], 'true', 'após reload recupera a TV nomeada viva');
-const fullscreenBeforeMissingBar=fullscreenRequests;
 fakePopup.closed=false;
 delete fakePopup.locationbar;
-fullscreenHandlers.click[0]({ target:{ closest: () => fullscreenButton } });
-assert.equal(fakePopup.closed,true,'botão antigo não reativa a janela após o controle encerrar a TV');
-assert.equal(fullscreenRequests,fullscreenBeforeMissingBar,'janela encerrada não solicita fullscreen');
+fakePopup.close();
 reloadIntervals[0]();
 assert.equal(reloadButton.attributes['aria-pressed'], 'false', 'após reload fechar a TV apaga o botão');
 const liveSource = fs.readFileSync(path.join(root, 'js/views/tv-live.js'), 'utf8');
-assert.match(popupHtml, /tv-fullscreen-action/,
-  'janela NO AR oferece controle de tela cheia para a TV');
+assert.doesNotMatch(popupHtml, /tv-fullscreen-action|about:blank/,
+  'janela NO AR não oferece botão de tela cheia nem documento vazio');
 assert.match(liveSource, /requestFullscreen\.call\(doc\.documentElement/,
-  'tela cheia é solicitada pelo clique na própria janela da TV');
+  'tela cheia é solicitada automaticamente após escolher o monitor');
 assert.match(popupHtml, /root\.replaceChildren\.apply\(root,Array\.from\(draft\.childNodes\)\);fit\(\)/,
   'TV continua ajustando a grade após atualizar resultados e quadras');
 assert.doesNotMatch(fs.readFileSync(path.join(root, 'js/views/tournaments.js'), 'utf8'), /window\._tvMode\(/,
@@ -1591,9 +1593,9 @@ if (process.env.SP_TV_CAPTURE_CUSTOM) {
 if (process.env.SP_TV_CAPTURE_CAMIS) fs.writeFileSync(process.env.SP_TV_CAPTURE_CAMIS,
   popupHtml.replace('<div id="tv-root"></div>', '<div id="tv-root">' + camisHtml + '</div>'));
 assert.equal(require('node:crypto').createHash('sha256').update(window._tvLiveBodyHtml(snapshot)).digest('hex'),
-  'fd0ad53b53e69b9adeedf43752155d1a87fe8be246191ac74dc49327c3b6c535','Neon HTML includes the approved empty-court header');
+  '81a006561df2e9218fe67552d7517d429ba543515bd71e80e5f7019980dfaedb','Neon HTML includes the approved empty-court header without fullscreen control');
 assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).digest('hex'),
-  '9e9a5a847007396c5ac5aa40baeeb4dd37568856d7e7b269ca92c5ea701b5626','Rei/Rainha HTML includes the approved empty-court header');
+  '49a8acb6b54d09ec9248d0fd92f7a4c7dbd802e74188f11abca6b6187a3b800f','Rei/Rainha HTML includes the approved empty-court header without fullscreen control');
 {
   const real=require('./render-harness').window;
   window._super8StandingsGroups=real._super8StandingsGroups;

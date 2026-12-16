@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TV · Scoreplace</title>
+</head>
+<body style="margin:0;background:#080c14;color:#fff">
+  <div id="tv-root"></div>
+  <div id="tv-sponsor" hidden></div>
+  <div id="tv-connection">Carregando jogos do servidor…</div>
+  <script>
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage({ type: 'scoreplace-tv-ready', nonce: location.hash.slice(1) }, location.origin);
+    }
+  </script>
+</body>
+</html>

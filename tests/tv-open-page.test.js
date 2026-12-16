@@ -45,5 +45,39 @@ for (const [text, background] of [['#f8fafc','#10243a'],['#d6e6f2','#10243a'],['
 const vite = fs.readFileSync(path.join(root, 'vite.config.mjs'), 'utf8');
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 assert.match(vite, /join\(ROOT, 'open\.html'\)/);
-for (const asset of ['/open.html', '/js/lojas-config.js', '/js/domain/next-match.js']) assert.ok(sw.includes(`'${asset}'`), `pré-cache ${asset}`);
-console.log('✓ página do QR: destinos, flags, sandbox, contraste e pré-cache');
+assert.match(vite, /join\(ROOT, 'tv-live\.html'\)/);
+for (const asset of ['/open.html', '/tv-live.html', '/js/lojas-config.js', '/js/domain/next-match.js'])
+  assert.ok(sw.includes(`'${asset}'`), `pré-cache ${asset}`);
+const tvHtml=fs.readFileSync(path.join(root,'tv-live.html'),'utf8');
+assert.match(tvHtml,/scoreplace-tv-ready/);
+assert.doesNotMatch(tvHtml,/about:blank|tv-fullscreen-action|chatgpt|gpt-monitor/i);
+const tvRoute=sw.slice(sw.indexOf('function _respostaTv(event) {'),sw.indexOf('function _navegacaoRedePrimeiro(event) {'));
+assert.match(sw,/pathname === '\/tv-live\.html'\) return _respostaTv\(event\)/);
+async function tvFallback(kind,hasCache=true) {
+  const seen=[];
+  const cached=hasCache?new Response(tvHtml,{status:200}):undefined;
+  const ctx={Request,Response,Promise,PRAZO_NAVEGACAO_MS:1800,CACHE_NAME:'scoreplace-test',
+    setTimeout:fn=>{if(kind==='timeout')queueMicrotask(fn);},
+    fetch:req=>{
+      assert.equal(req.cache,'reload','TV consulta rede sem usar cache HTTP antigo');
+      if(kind==='timeout')return new Promise(()=>{});
+      if(kind==='offline')return Promise.reject(new Error('offline'));
+      return Promise.resolve(new Response('erro',{status:503}));
+    },
+    caches:{open:async()=>({match:async(key,options)=>{
+      seen.push(key);
+      assert.equal(options.ignoreSearch,true);
+      return cached;
+    }})}
+  };
+  vm.runInNewContext(tvRoute+'globalThis.runTv=_respostaTv;',ctx);
+  const response=await ctx.runTv({request:{url:'https://scoreplace.app/tv-live.html?v=2.7.213'}});
+  assert.deepEqual(seen,['/tv-live.html'],'fallback da TV nunca consulta o shell da SPA');
+  if(hasCache)assert.match(await response.text(),/scoreplace-tv-ready/);
+  else assert.equal(response.status,503,'sem cache, a TV falha sem exibir a SPA');
+}
+(async()=>{
+  for(const kind of ['timeout','offline','non-200'])await tvFallback(kind);
+  await tvFallback('offline',false);
+  console.log('✓ QR e TV: destinos, precache e fallback isolado em timeout, offline e HTTP 503');
+})().catch(error=>{console.error(error);process.exitCode=1;});

@@ -107,6 +107,7 @@ var STATIC_ASSETS = [
   '/',
   '/index.html',
   '/open.html',
+  '/tv-live.html',
   '/css/style.css',
   '/css/components.css',
   '/css/layout.css',
@@ -468,10 +469,37 @@ function _shellCoerenteDoCache(event) {
  * `<meta sp-shell>`, percebe que aquela versão não é a atual e atualiza. */
 var PRAZO_NAVEGACAO_MS = 1800;
 
+function _respostaTv(event) {
+  var req = new Request(event.request.url, { cache: 'reload', credentials: 'same-origin', redirect: 'follow' });
+  var rede = fetch(req).then(function(resp) {
+    if (resp && resp.status === 200) {
+      var copia = resp.clone();
+      caches.open(CACHE_NAME).then(function(cache) { return cache.put(event.request, copia); }).catch(function() {});
+    }
+    return resp;
+  });
+  var prazo = new Promise(function(resolve) {
+    setTimeout(function() { resolve(null); }, PRAZO_NAVEGACAO_MS);
+  });
+  function fallback() {
+    return caches.open(CACHE_NAME).then(function(cache) {
+      return cache.match('/tv-live.html', { ignoreSearch: true });
+    }).then(function(cached) {
+      return cached || new Response('Tela No Ar indisponível sem conexão.', {
+        status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      });
+    });
+  }
+  return Promise.race([rede, prazo]).then(function(resp) {
+    return resp && resp.status === 200 ? resp : fallback();
+  }).catch(fallback);
+}
+
 function _navegacaoRedePrimeiro(event) {
   // `cache:'reload'` pula o cache HTTP do navegador — sem isto o `max-age` do Hosting
   // devolveria um index velho DE DENTRO do navegador, com o SW inocente.
   var req = new Request(event.request.url, { cache: 'reload', credentials: 'same-origin', redirect: 'follow' });
+  if (new URL(event.request.url).pathname === '/tv-live.html') return _respostaTv(event);
   var _estourou = false;
   var _prazo = new Promise(function(resolve) {
     setTimeout(function() { _estourou = true; resolve('__PRAZO__'); }, PRAZO_NAVEGACAO_MS);

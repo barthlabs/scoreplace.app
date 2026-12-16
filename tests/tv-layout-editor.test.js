@@ -7,6 +7,19 @@ const { chromium } = require('@playwright/test');
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+    const origin='https://tv.example.test';
+    await page.context().route(origin+'/**',route=>route.request().url().includes('/tv-live.html')
+      ? route.fulfill({path:'tv-live.html',contentType:'text/html'})
+      : route.request().resourceType()==='script'
+        ? route.fulfill({path:'js/domain/match-timing.js',contentType:'application/javascript'})
+        : route.fulfill({body:'<!doctype html><title>Editor TV</title>',contentType:'text/html'}));
+    await page.goto(origin);
+    const cdp=await page.context().newCDPSession(page);
+    const {targetInfo}=await cdp.send('Target.getTargetInfo');
+    await cdp.send('Browser.setPermission',{permission:{name:'window-management'},origin,
+      browserContextId:targetInfo.browserContextId,setting:'granted'});
+    await cdp.send('Browser.setPermission',{permission:{name:'fullscreen',allowWithoutGesture:true},origin,
+      browserContextId:targetInfo.browserContextId,setting:'granted'});
     await page.setContent('<div id="form"><details id="tv-personalization"><summary>Personalização</summary><div id="tv-layout-editor"></div></details><div id="visibility">Visibilidade</div><div id="fase1-box">Formato</div></div>');
     const source = file => path.join(__dirname, '../js/', file);
     await page.addScriptTag({ path: source('domain/match-day.js') });
@@ -409,12 +422,12 @@ const { chromium } = require('@playwright/test');
       logoCircleComputed.radius === '50%' && logoCircleComputed.clip.startsWith('circle('),
       'logo circular da TV é recortado em círculo na caixa personalizada');
     await page.evaluate(() => {
-      // O teste seguinte verifica o botão fullscreen sem outro box sintético sobre ele.
+      // O teste seguinte verifica o cabeçalho da TV sem controle sobreposto.
       window._editingTournament.tvScreens = null;
       window._editingTournament.tvLayout.sections.logo.visible = false;
       window._currentBracketTournament = window._editingTournament;
       window._findTournamentById = () => window._editingTournament;
-      window.getScreenDetails = () => Promise.reject(new Error('sem permissão no teste'));
+      window.showToast = message => { window.__tvLastToast = message; };
       const button = document.createElement('button');
       button.id = 'open-tv-test'; button.textContent = 'Abrir TV';
       button.onclick = () => window._tvLiveToggle();
@@ -422,9 +435,10 @@ const { chromium } = require('@playwright/test');
     });
     const livePopupPromise = page.waitForEvent('popup',{timeout:5000});
     await page.locator('#open-tv-test').click();
-    await page.getByRole('button',{name:'Abrir a TV em janela manualmente'}).click();
+    await page.getByRole('button',{name:/Tela principal/}).click();
     const popup = await livePopupPromise;
-    await popup.locator('#tv-root').waitFor();
+    try { await popup.locator('#tv-root').waitFor(); }
+    catch (error) { throw new Error('TV não iniciou: '+await page.evaluate(() => window.__tvLastToast),{cause:error}); }
     assert.equal(await page.evaluate(() => document.fullscreenElement), null,
       'a transmissão não coloca a janela de controle em tela cheia');
     assert.equal(await page.evaluate(() => window._tvLiveWindow === null), false,
@@ -463,7 +477,7 @@ const { chromium } = require('@playwright/test');
     });
     const standalonePopupPromise = page.waitForEvent('popup',{timeout:5000});
     await page.locator('#open-tv-test').click();
-    await page.getByRole('button',{name:'Abrir a TV em janela manualmente'}).click();
+    await page.getByRole('button',{name:/Tela principal/}).click();
     const standalonePopup = await standalonePopupPromise;
     await standalonePopup.waitForSelector('#tv-root');
     assert.equal(await page.locator('iframe[title^="TV · "]').count(), 0,

@@ -6,28 +6,41 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 (async () => {
   const browser = await chromium.launch();
   try {
-    const context = await browser.newContext();
+    const context = await browser.newContext({viewport:null});
     const origin = 'https://tv.example.test';
-    await context.route(origin + '/**', route => route.request().resourceType() === 'script'
-      ? route.fulfill({ path:'js/domain/match-timing.js', contentType:'application/javascript' })
-      : route.fulfill({ body:'<button id="open">No ar</button>', contentType:'text/html' }));
+    await context.route(origin + '/**', route => route.request().url().includes('/tv-live.html')
+      ? route.fulfill({ path:'tv-live.html', contentType:'text/html' })
+      : route.request().resourceType() === 'script'
+        ? route.fulfill({ path:'js/domain/match-timing.js', contentType:'application/javascript' })
+        : route.fulfill({ body:'<button id="open">No ar</button>', contentType:'text/html' }));
     const page = await context.newPage();
     await page.goto(origin);
+    const cdp=await context.newCDPSession(page);
+    const {targetInfo}=await cdp.send('Target.getTargetInfo');
+    await cdp.send('Emulation.addScreen',{left:1600,top:0,width:1280,height:720,label:'HDMI virtual'});
+    await cdp.send('Browser.setPermission',{permission:{name:'window-management'},origin,
+      browserContextId:targetInfo.browserContextId,setting:'granted'});
+    await cdp.send('Browser.setPermission',{permission:{name:'fullscreen',allowWithoutGesture:true},origin,
+      browserContextId:targetInfo.browserContextId,setting:'granted'});
     for (const file of ['js/domain/match-day.js','js/domain/match-timing.js','js/domain/next-match.js','js/domain/tv-result-visibility.js','js/tv-layout-core.js','js/views/tv-live.js'])
       await page.addScriptTag({ path:file });
     await page.evaluate(() => {
       window._warn = (area,error) => { window.lastTvError = String(area)+' '+(error && error.stack); };
+      window.showToast = message => { window.__tvLastToast = message; };
       window._currentBracketTournament = { id:'copa',name:'Copa',matches:[{ id:'jogo', p1:'Ana',p2:'Bea',
         scoreP1:6, scoreP2:1, winner:'p1', scheduledAt:new Date().toISOString(), resultAt:new Date().toISOString() }] };
       window._findTournamentById = () => window._currentBracketTournament;
-      window.getScreenDetails = () => Promise.reject(new Error('sem permissão no teste'));
       document.querySelector('#open').onclick = window._tvLiveToggle;
     });
     const opened = page.waitForEvent('popup',{timeout:5000});
     await page.click('#open');
-    await page.getByRole('button',{name:'Abrir a TV em janela manualmente'}).click();
+    await page.getByRole('button',{name:/HDMI virtual/}).click();
     const tv = await opened;
     await tv.locator('#tv-sponsor').waitFor({state:'attached'});
+    try { await page.waitForFunction(() => typeof window._tvLiveRefresh === 'function',null,{timeout:5000}); }
+    catch (error) { throw new Error('TV não iniciou: '+JSON.stringify(await page.evaluate(() => ({
+      toast:window.__tvLastToast, picker:!!document.querySelector('#tv-monitor-picker'), popup:!!window._tvLiveRefresh
+    }))),{cause:error}); }
     await tv.evaluate(encoded => {
       window.loadedUrls = [];
       window.testImages = [];
