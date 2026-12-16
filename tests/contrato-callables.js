@@ -74,6 +74,7 @@ const TABELA = [
   { nome: "applyTournamentWO", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
   { nome: "assignCanonicalPlaceholderCategoryBatch", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "assignMatchCourt", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
+  { nome: "setOrganizerDistribution", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
   { nome: "autoAssignTournamentCategories", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
   { nome: "backfillAllUserTrophies", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "cacheVenuePhoto", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },

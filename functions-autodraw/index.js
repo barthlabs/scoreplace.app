@@ -220,7 +220,7 @@ try {
 
 // Versão DESTE código de function. Sobe junto com a do app a cada deploy — é o que prova,
 // no log, qual build atendeu a chamada. Ver [[feedback_indicate_version_on_deploy]].
-const CF_VERSION = '2.2.72';
+const CF_VERSION = '2.2.73';
 const TEST_DEVELOPER_UID = 'B17n7JCXYOfqahlcLZ0fKxGGyUu1';
 const TEST_AUDIENCE_PREVIEW_UID = 'OkQJOEkLMchgKYFZb8nLJm7nLPH2'; // Kelly Barth
 
@@ -1246,9 +1246,9 @@ async function _assertSandboxDrawOwner(tx, snap, uid) {
   }
 }
 
-function _scheduleLocalDay(iso) {
+function _scheduleLocalDay(iso, timeZone) {
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone:'America/Sao_Paulo', year:'numeric', month:'2-digit', day:'2-digit'
+    timeZone:timeZone || 'America/Sao_Paulo', year:'numeric', month:'2-digit', day:'2-digit'
   }).formatToParts(new Date(iso));
   const value = type => (parts.find(part => part.type === type) || {}).value;
   return `${value('year')}-${value('month')}-${value('day')}`;
@@ -5133,6 +5133,115 @@ exports.closeRound = onCall(async (request) => {
 // ─── Atribuição de quadra: intenção administrativa estreita ─────────────────
 // O preflight CORS chega sem o ID token; o invoker do Cloud Run precisa admitir
 // essa entrada para que a callable valide login e papel de organizador abaixo.
+// O organizador pode reorganizar a chamada por bloco após o sorteio. Os números
+// e documentos de jogo continuam oficiais: só este metadado do torneio muda.
+exports.setOrganizerDistribution = onCall({ invoker: 'public' }, async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
+  const data = request.data || {};
+  const tId = String(data.tournamentId || '').trim();
+  const sandbox = data.sandbox === true;
+  if (!tId || sandbox !== tId.startsWith('sb_')) throw new HttpsError('not-found', 'Torneio não encontrado.');
+  if (Object.keys(data).some(key => !['tournamentId','sandbox','operationId','expectedRevision','restore','blocks'].includes(key)))
+    throw new HttpsError('invalid-argument', 'Pedido de distribuição inválido.');
+  const restore = data.restore === true;
+  if (!Number.isSafeInteger(Number(data.expectedRevision)) || Number(data.expectedRevision) < 0) throw new HttpsError('invalid-argument', 'Revisão da distribuição inválida.');
+  if (!restore && (!Array.isArray(data.blocks) || data.blocks.length > 300)) throw new HttpsError('invalid-argument', 'Blocos de distribuição inválidos.');
+  const ref = db.collection(sandbox ? 'sandboxes' : 'tournaments').doc(tId);
+  let receipt;
+  try {
+    receipt = _operationReceipt.prepare({ operationId:data.operationId, actorUid:uid, parentPath:ref.path,
+      kind:'organizer-distribution', target:tId, action:restore?'restore':'save',
+      payload:{ sandbox, expectedRevision:Number(data.expectedRevision), restore, blocks:restore?[]:data.blocks } });
+  } catch (e) { throw new HttpsError('invalid-argument', e.message); }
+  const receiptRef = ref.collection('operationReceipts').doc(receipt.id);
+  return db.runTransaction(async tx => {
+    const initial = await tx.get(ref);
+    if (sandbox) await _assertSandboxDrawOwner(tx, initial, uid);
+    const t = await _leTorneio(tx, ref, tId);
+    if (!t) throw new HttpsError('not-found', 'Torneio não encontrado.');
+    if (!_isTournamentAdmin(t, uid)) throw new HttpsError('permission-denied', 'Só a organização pode alterar a distribuição.');
+    await _operationProtocolGuard(tx, ref, data.operationId);
+    const prior = await tx.get(receiptRef);
+    if (prior.exists) {
+      if (!_operationReceipt.matches(prior.data(), receipt)) throw new HttpsError('failed-precondition', 'operationId já pertence a outra ação.');
+      return _operationReceipt.replay(prior.data());
+    }
+    const currentRevision = Number(t.organizerDistributionRevision || 0);
+    if (Number(data.expectedRevision) !== currentRevision) throw new HttpsError('aborted', 'A distribuição foi alterada em outra tela. Atualize o torneio e tente novamente.');
+    if (!t._hasDrawnBracket && !(Array.isArray(t.matches) && t.matches.length)) throw new HttpsError('failed-precondition', 'O sorteio ainda não foi realizado.');
+    const all = typeof drawWindow._collectAllMatches === 'function' ? drawWindow._collectAllMatches(t) : (t.matches || []);
+    const effective = drawWindow.ScoreplaceEffectiveScheduleSlot;
+    if (!effective) throw new HttpsError('internal', 'Resolvedor de distribuição indisponível.');
+    const groups = new Map();
+    all.filter(m => m && !m.isBye && !m.isSitOut).forEach(m => {
+      const key = effective.reservationKey(m);
+      if (!key) return;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(m);
+    });
+    const names = Array.isArray(t.courtNames) && t.courtNames.length ? t.courtNames.map(String) :
+      Array.from({length:Math.max(1,Number(t.courtCount)||1)},(_,i)=>'Quadra '+(i+1));
+    const allowedDays = new Set((t.scheduleWindow && Array.isArray(t.scheduleWindow.days) ? t.scheduleWindow.days : []).map(day => String(day.date || day.day || day.ymd || '').slice(0,10)));
+    const scheduleZone = allowedDays.size ? await _fusoDoEvento(t, tx) : null;
+    if (allowedDays.size && !(scheduleZone && scheduleZone.tz)) throw new HttpsError('failed-precondition', 'Não foi possível determinar o fuso horário do torneio para validar a data.');
+    let blocks = [];
+    if (!restore) {
+      const seen = new Set();
+      blocks = data.blocks.map(block => {
+        if (!block || Object.keys(block).some(key => !['key','order','startAt','baseStartAt','court'].includes(key))) throw new HttpsError('invalid-argument', 'O bloco contém campos não permitidos.');
+        const key = String(block.key || '');
+        if (!groups.has(key) || seen.has(key)) throw new HttpsError('invalid-argument', 'Grupo inválido ou repetido na distribuição.');
+        seen.add(key);
+        const order = Number(block.order), start = Date.parse(String(block.startAt || '')), base = Date.parse(String(block.baseStartAt || ''));
+        const court = String(block.court || '');
+        if (!Number.isSafeInteger(order) || order < 0 || !Number.isFinite(start) || !Number.isFinite(base) || (court && !names.includes(court))) throw new HttpsError('invalid-argument', 'Horário, ordem ou quadra inválidos.');
+        const date = _scheduleLocalDay(new Date(start).toISOString(), scheduleZone && scheduleZone.tz);
+        if (allowedDays.size && !allowedDays.has(date)) throw new HttpsError('failed-precondition', 'O horário escolhido está fora das datas configuradas no torneio.');
+        const groupMatches = groups.get(key);
+        const firstTimes = groupMatches.map(m => Date.parse(String(m.scheduledAt || ''))).filter(Number.isFinite);
+        if (!firstTimes.length || Math.abs(Math.min(...firstTimes) - base) > 1000) throw new HttpsError('failed-precondition', 'A grade base mudou. Atualize a distribuição antes de salvar.');
+        const firstMatch = groupMatches.find(m => m.scheduledCourt || m.court);
+        const originalCourt = String(firstMatch && (firstMatch.scheduledCourt || firstMatch.court) || '');
+        const unchanged = start === base && (!court || court === originalCourt);
+        if (!unchanged && groupMatches.some(effective.immutable)) throw new HttpsError('failed-precondition', 'Um jogo desse grupo já foi chamado ou iniciado; a distribuição não pode movê-lo.');
+        return { key, order, startAt:new Date(start).toISOString(), baseStartAt:new Date(base).toISOString(), court };
+      });
+      if (seen.size !== groups.size) throw new HttpsError('invalid-argument', 'A distribuição precisa incluir todos os grupos e fases.');
+      const orders = blocks.map(block => block.order);
+      if (new Set(orders).size !== orders.length || orders.some(order => order >= orders.length)) throw new HttpsError('invalid-argument', 'A ordem dos blocos precisa ser contínua e sem repetições.');
+      const proposed = Object.assign({}, t, { organizerDistributionOverride:{ schema:1, blocks } });
+      const conflictKeys = schedule => {
+        const entries=all.filter(m=>m && !m.isBye && !m.isSitOut && !effective.immutable(m)).map(m=>{
+          const slot=effective.resolveOperationalSlot(schedule,m),at=Date.parse(String(slot.scheduledAt||''));
+          const people=[m.p1,m.p2].concat(Array.isArray(m.team1)?m.team1:[],Array.isArray(m.team2)?m.team2:[]).filter(Boolean).map(v=>String(v).trim().toLocaleLowerCase());
+          return {id:String(m.id),at,court:String(slot.court||''),people};
+        }).filter(item=>Number.isFinite(item.at));
+        const result=new Set();
+        for(let i=0;i<entries.length;i++) for(let j=i+1;j<entries.length;j++) {
+          const a=entries[i],b=entries[j];
+          if(a.at!==b.at) continue;
+          const ids=[a.id,b.id].sort().join('|');
+          if(a.court && a.court===b.court) result.add('court|'+ids);
+          if(a.people.some(person=>b.people.includes(person))) result.add('athlete|'+ids);
+        }
+        return result;
+      };
+      const oldConflicts=conflictKeys(t), nextConflicts=conflictKeys(proposed);
+      for(const conflict of nextConflicts) if(!oldConflicts.has(conflict)) {
+        throw new HttpsError('failed-precondition', conflict.startsWith('court|') ? 'Dois jogos ficariam no mesmo horário e quadra.' : 'Um atleta ficaria escalado em duas quadras no mesmo horário.');
+      }
+    }
+    const nextRevision = currentRevision + 1;
+    const patch = { organizerDistributionRevision:nextRevision, organizerDistributionGeneration:Number(t.organizerDistributionGeneration || 0)+1,
+      organizerDistributionOverride:restore ? FieldValue.delete() : { schema:1, blocks, updatedAt:new Date().toISOString(), updatedBy:uid } };
+    tx.update(ref, patch);
+    const reply = { ok:true, revision:nextRevision, restored:restore };
+    tx.create(receiptRef, _operationReceipt.document(receipt, reply, Date.now()));
+    return reply;
+  });
+});
+
 exports.assignMatchCourt = onCall({ invoker: 'public' }, async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');

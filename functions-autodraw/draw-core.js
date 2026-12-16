@@ -49,6 +49,9 @@ g.window._warn = function () {};
 g.window._log = function () {};
 g.window._error = function () { console.error.apply(console, arguments); };
 
+// Slot operacional editado pelo organizador; compartilhado com o navegador.
+require('./vendor/effective-schedule-slot.js');
+
 // ── ITEM 3 · Fase 4 (v4.5.85): resolução de nome VIVO por uid NO SERVIDOR ─────────
 // O storage é só-uid (o cliente sanitiza no save). O motor de sorteio (vendored) lê
 // p.displayName/p1Name → com entrada só-uid o pool por NOME descarta a pessoa (Liga

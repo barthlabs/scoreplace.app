@@ -54,6 +54,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const SUITES = [
+  'tests/effective-schedule-slot.test.js',
   'tests/configurar-criterios-torneio.test.js',
   'tests/criteria-signature-update-emulator.test.js',
   'tests/formed-opening-config-summary.test.js',
@@ -1068,6 +1069,7 @@ const SUITES = [
   'tests/official-groups-core.test.js',
   'tests/official-groups-rules.test.js',
   'tests/official-group-slot-emulator.test.js',
+  'tests/organizer-distribution-emulator.test.js',
   'tests/formed-opening-detail-browser.test.js',
   'tests/camis-large-monarch-visibility.test.js',
   'tests/propor-datas-organizador-ve-todos-os-grupos.test.js',
@@ -2635,6 +2637,7 @@ const PRENDEM_PORTA = [
   'tests/placeholder-category-batch-emulator.test.js', // partilha o hub do Firebase CLI
   'tests/criteria-signature-update-emulator.test.js', // Firestore real emulado e hub compartilhado
   'tests/official-group-slot-emulator.test.js', // mesmas portas 8093/9092 e Functions 5011
+  'tests/organizer-distribution-emulator.test.js', // codebase autodraw: portas 8080/9099/5001
 ];
 const EXCLUSIVAS = new Set(MEXEM_NO_REPO.concat(PRENDEM_PORTA));
 

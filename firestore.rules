@@ -820,7 +820,8 @@ service cloud.firestore {
           // de jogos vindos de abas antigas nunca podem sobrescrevê-la.
           'participantSlotReplacements', 'tvLayout', 'tvScreens', 'tvActiveScreen', 'tvRotation', 'testModeEnabled', 'testModeVisibilityBefore', 'testAudiencePreviewUid',
           'preserveDrawOnTestReset', 'drawCheckpoint', 'rehearsal',
-          'phaseBracketPlanV1', 'phaseBracketPlanVersion', 'editorDraftV1'
+          'phaseBracketPlanV1', 'phaseBracketPlanVersion', 'editorDraftV1',
+          'organizerDistributionOverride', 'organizerDistributionRevision', 'organizerDistributionGeneration'
         ])
         && cobrancaClienteNaoGeraChave()
         && rosterLegadoProtegidoAposMigracao()

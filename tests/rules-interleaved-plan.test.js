@@ -37,6 +37,9 @@ async function req(uid,fields,mask){const r=await fetch(url+(mask?'?updateMask.f
   out.marker=await req(uid,{phaseCategoryMaterialized:M({'Fem Diamante':I(1)})},'phaseCategoryMaterialized');
   out.officialPlan=await req(uid,{phaseBracketPlanV1:M({schema:I(1),fromPhaseIndex:I(0),phaseIndex:I(2),matches:A([])})},'phaseBracketPlanV1');
   out.officialPlanVersion=await req(uid,{phaseBracketPlanVersion:I(2)},'phaseBracketPlanVersion');
+  out.distributionOverride=await req(uid,{organizerDistributionOverride:M({schema:I(1),blocks:A([])})},'organizerDistributionOverride');
+  out.distributionRevision=await req(uid,{organizerDistributionRevision:I(1)},'organizerDistributionRevision');
+  out.distributionGeneration=await req(uid,{organizerDistributionGeneration:I(1)},'organizerDistributionGeneration');
   const fullSet=await fetch(url,{method:'PATCH',headers:{Authorization:'Bearer '+tok(uid),'Content-Type':'application/json'},
     body:JSON.stringify({fields:{creatorUid:S(uid),name:S('Tentativa de sobrescrever'),status:S('active'),
       scheduleWindow:M({interleavedPlan:M({schema:I(1)})}),
@@ -74,8 +77,11 @@ try {
   expected.officialPlan=403;
   expected.officialPlanVersion=403;
   expected.officialPlanFullSet=403;
+  expected.distributionOverride=403;
+  expected.distributionRevision=403;
+  expected.distributionGeneration=403;
   for (const [key,status] of Object.entries(expected)) {
     if (got[key] !== status) throw Error(key + ': esperado ' + status + ', veio ' + got[key]);
   }
-  console.log('✓ grade intercalada: edição comum passa; TV, jogos, fases, formato, desempate, plano e marcador são exclusivos do servidor');
+  console.log('✓ grade intercalada: edição comum passa; TV, jogos, fases, formato, desempate, plano, distribuição e marcador são exclusivos do servidor');
 } finally { fs.rmSync(dir, { recursive:true, force:true }); }

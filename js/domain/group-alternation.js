@@ -81,12 +81,14 @@
     return 0;
   }
   function compareOfficialQueue(t,a,b) {
+    var effective = root.ScoreplaceEffectiveScheduleSlot;
     var names = Array.isArray(t && t.courtNames) ? t.courtNames.map(String) :
       typeof (t && t.courtNames) === 'string' ? t.courtNames.split(',').map(function (name) { return name.trim(); }).filter(Boolean) : [];
     if (!names.length) for (var i=1, count=Number(t && t.courtCount) || 0; i<=count; i++) names.push('Quadra ' + i);
-    function at(m) { var time=Date.parse(m && m.scheduledAt || ''); return Number.isFinite(time) ? time : Infinity; }
+    function at(m) { var slot=effective && effective.resolveOperationalSlot(t,m); var time=Date.parse(slot && slot.scheduledAt || m && m.scheduledAt || ''); return Number.isFinite(time) ? time : Infinity; }
     function court(m) {
-      var name=String(m && (m.scheduledCourt || m.court) || '');
+      var slot=effective && effective.resolveOperationalSlot(t,m);
+      var name=String(slot && slot.court || m && (m.scheduledCourt || m.court) || '');
       var index=names.indexOf(name);
       return index<0 ? Infinity : index;
     }
@@ -175,6 +177,15 @@
     var phaseIndex = Number(t && t.currentPhaseIndex || 0), rows = sequence(t, matches).filter(function (e) {
       return Number(e.match.phaseIndex || 0) === phaseIndex;
     });
+    var effective=root.ScoreplaceEffectiveScheduleSlot;
+    function slotFor(m) { return helpers && typeof helpers.slotFor==='function' ? helpers.slotFor(m) : effective && effective.resolveOperationalSlot(t,m) || {scheduledAt:m && m.scheduledAt,court:m && (m.scheduledCourt || m.court)}; }
+    function compareOperational(a,b) {
+      var left=slotFor(a),right=slotFor(b),lo=Number(left.callOrder),ro=Number(right.callOrder);
+      if(Number.isFinite(lo)&&Number.isFinite(ro)&&lo!==ro)return lo-ro;
+      var la=Date.parse(left.scheduledAt||''),ra=Date.parse(right.scheduledAt||'');
+      if(Number.isFinite(la)&&Number.isFinite(ra)&&la!==ra)return la-ra;
+      return compareQueue(a,b);
+    }
     released = released || {};
     var active = occupancy && occupancy.activeMatches(matches, released, t) || [];
     function finished(m) { return !!(released[String(m.id)] || occupancy && occupancy.isFinished(m) || m.courtReleasedAt); }
@@ -182,12 +193,14 @@
     var incomplete = !!(t && Number(t._nJogos) > new Set((matches || []).filter(Boolean).map(function (m) { return String(m.id); })).size);
     function courts() { return settings.courts.slice(); }
     function plannedCourt(m) {
+      var effectiveSlot=slotFor(m);
+      if (effectiveSlot.court) return String(effectiveSlot.court);
       if (m.scheduledCourt) return String(m.scheduledCourt);
       var g=groupFor(m,settings.groups);
       if (m.court && !m.courtCalledAt) return String(m.court);
       if (!g) return String(m.court || '');
       var peers=rows.filter(function(e) {return e.group.key===g.key && Number(e.match.round || 1)===Number(m.round || 1);})
-        .map(function(e) {return e.match;}).sort(compareQueue);
+        .map(function(e) {return e.match;}).sort(compareOperational);
       return g.courts[Math.max(0,peers.findIndex(function(peer) {return String(peer.id)===String(m.id);})) % g.courts.length];
     }
     function check(m, court) {
@@ -215,7 +228,7 @@
     var waiting=(matches || []).filter(function(m) {
       if(!m || m.id==null || Number(m.phaseIndex || 0)!==phaseIndex || m.isBye || m.isSitOut || issued(m) || seenWaiting.has(String(m.id))) return false;
       seenWaiting.add(String(m.id));return true;
-    }).sort(compareQueue);
+    }).sort(compareOperational);
     var free = occupancy ? occupancy.freeCourts(settings.courts, active) : [];
     var byCourt={};
     settings.courts.forEach(function(court) {
@@ -227,7 +240,7 @@
       var ac=plannedCourt(a),bc=plannedCourt(b),af=free.includes(ac),bf=free.includes(bc);
       if(af!==bf) return af?-1:1;
       var at=Date.parse(releasedByCourt[ac]?.releasedAt || '') || 0,bt=Date.parse(releasedByCourt[bc]?.releasedAt || '') || 0;
-      return bt-at || compareQueue(a,b) || settings.courts.indexOf(ac)-settings.courts.indexOf(bc);
+      return bt-at || compareOperational(a,b) || settings.courts.indexOf(ac)-settings.courts.indexOf(bc);
     });
     var available=heads.filter(function(m) {
       return free.includes(plannedCourt(m)) && check(m,plannedCourt(m)).ok && !next.conflictsWithActive(m,active);

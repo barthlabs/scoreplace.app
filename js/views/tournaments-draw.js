@@ -99,6 +99,10 @@ window._clearDrawRuntimeFlags = function (t) {
 // (t.phases, t.scoring, categorias, tiebreakers…). Base do re-sorteio e do reset.
 window._clearTournamentDraw = function (t) {
   if (!t) return;
+  // A nova chave começa sem alterações operacionais herdadas do sorteio anterior.
+  t.organizerDistributionOverride = null;
+  t.organizerDistributionRevision = Number(t.organizerDistributionRevision || 0) + 1;
+  t.organizerDistributionGeneration = Number(t.organizerDistributionGeneration || 0) + 1;
   // re-sorteio começa com a lousa limpa: o registro de integração tardia não pode sobreviver.
   try { delete t.lateIntegrated; } catch (e) { t.lateIntegrated = null; }
   // v4.5.6: o reset já restaura o elenco (waitlist/standby → participants abaixo). Descarta

@@ -1687,9 +1687,11 @@ window._bracketOperationsSelect = function (t) {
     var b = m.p2 || (Array.isArray(m.team2) ? m.team2.join(' / ') : '');
     return known(a) && known(b);
   }).map(function (m) { return { item: { m: m, tId: t.id } }; });
-  var officialQueueCompare = t.externalOfficialDraw && window.ScoreplaceGroupAlternation?.compareOfficialQueue
-    ? function (a, b) { return window.ScoreplaceGroupAlternation.compareOfficialQueue(t, a, b); }
-    : t.externalOfficialDraw && window.ScoreplaceGroupAlternation?.compareQueue;
+  var officialQueueCompare = window.ScoreplaceEffectiveScheduleSlot?.compareCallOrder
+    ? function (a, b) { return window.ScoreplaceEffectiveScheduleSlot.compareCallOrder(t, a, b); }
+    : t.externalOfficialDraw && window.ScoreplaceGroupAlternation?.compareOfficialQueue
+      ? function (a, b) { return window.ScoreplaceGroupAlternation.compareOfficialQueue(t, a, b); }
+      : t.externalOfficialDraw && window.ScoreplaceGroupAlternation?.compareQueue;
   upcoming.sort(officialQueueCompare ? function (a, b) {
     return officialQueueCompare(a.item.m, b.item.m);
   } : window._dashboardNextMatchCompare || function (a, b) {
