@@ -49,5 +49,11 @@ git('add','.');git('commit','-qm','runtime change');
 assert.strictEqual(ultimoAutodrawImplantavel(root),git('rev-parse','HEAD'));
 assert(!mesmoAutodrawPublicado(root,source),'subtree divergente não pode ser considerado publicado');
 assert(!mesmoAutodrawPublicado(root,'bad-sha'));
+fs.rmSync(path.join(codebase,'vendor/match-day.js'));
+fs.rmSync(path.join(codebase,'vendor/monarch-series-group.js'));
+git('add','-u');git('commit','-qm','historical source without series module');
+const preSeries=FILES.filter(file=>file!=='vendor/match-day.js'&&file!=='vendor/monarch-series-group.js');
+assert.strictEqual(digestForCommit(git('rev-parse','HEAD'),root),digestFiles(codebase,preSeries,file=>fs.readFileSync(file)),
+  'digest histórico continua verificável quando o módulo novo ainda não existia');
 fs.rmSync(root,{recursive:true,force:true});
 console.log('✓ digest archive/checkout, leitor fs e seleção do commit implantável');

@@ -3,9 +3,15 @@
 
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
-const { FILES, LEGACY_FILES, digestFor, digestFiles } = require('../functions-autodraw/court-capability-digest');
+const { FILES, LEGACY_FILES, digestFiles } = require('../functions-autodraw/court-capability-digest');
+const PRE_SERIES_FILES = FILES.filter(file => file !== 'vendor/match-day.js' && file !== 'vendor/monarch-series-group.js');
+function requiredForArchive(files) {
+  const currentSource = files.get('court-capability-digest.js').toString('utf8').includes('vendor/monarch-series-group.js');
+  const currentFiles = files.has('vendor/match-day.js') && files.has('vendor/monarch-series-group.js');
+  return currentSource || currentFiles ? FILES : PRE_SERIES_FILES;
+}
 
-function filesFromTar(tar, requiredFiles = FILES) {
+function filesFromTar(tar, requiredFiles = FILES, collectedFiles = requiredFiles) {
   const files = new Map();
   for (let offset = 0; offset + 512 <= tar.length;) {
     const header = tar.subarray(offset, offset + 512);
@@ -20,7 +26,7 @@ function filesFromTar(tar, requiredFiles = FILES) {
     if (dataStart + size > tar.length) throw new Error(`archive truncado em ${archivePath}`);
     if (archivePath.startsWith('functions-autodraw/')) {
       const relative = archivePath.slice('functions-autodraw/'.length);
-      if (requiredFiles.includes(relative)) {
+      if (collectedFiles.includes(relative)) {
         if (files.has(relative)) throw new Error(`arquivo duplicado no archive: ${relative}`);
         files.set(relative, tar.subarray(dataStart, dataStart + size));
       }
@@ -37,12 +43,17 @@ function archiveFilesForCommit(commit, root) {
   const tar = execFileSync('git', ['archive', '--format=tar', commit, 'functions-autodraw'], {
     cwd:root, maxBuffer:64 * 1024 * 1024
   });
-  return filesFromTar(tar);
+  const files = filesFromTar(tar, PRE_SERIES_FILES, FILES);
+  const required = requiredForArchive(files);
+  const missing = required.filter(file => !files.has(file));
+  if (missing.length) throw new Error(`archive sem fontes centrais: ${missing.join(', ')}`);
+  return files;
 }
 
 function digestForCommit(commit, root = path.join(__dirname, '..')) {
   const files = archiveFilesForCommit(commit, root);
-  return digestFor('functions-autodraw', (_file, relative) => {
+  const required = requiredForArchive(files);
+  return digestFiles('functions-autodraw', required, (_file, relative) => {
     const bytes = files.get(relative);
     if (!bytes) throw new Error(`fonte central ausente no archive: ${relative}`);
     return bytes;
