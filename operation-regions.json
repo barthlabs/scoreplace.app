@@ -7,7 +7,7 @@
   ],
   "services": {
     "sp-op-court-v2": {
-      "digest": "6b7158a70fa10505467e2ce2d75cd66386542dc15f22302492e7e3b394c2d569",
+      "digest": "11b22702338a90e7817f07fb4985b14aa5aec21f4b5f1f2bb761cb926ce6c5ad",
       "urls": {
         "us-east1": "https://sp-op-court-v2-4f45krjr3a-ue.a.run.app",
         "us-east4": "https://sp-op-court-v2-4f45krjr3a-uk.a.run.app",
@@ -48,7 +48,7 @@
       "centralSourceDigest": "d2b2dc71a9f58a9228cfebb484cf8fcf448e9153ca7d5393d1cb5ca33f1244b0"
     },
     "sp-op-control-v2": {
-      "digest": "a54cd09da806b8e09fbbd56f05bb7eb1f56779a8d77d22c024e6a832a60863c6",
+      "digest": "6fba7c4033645d2b765eb26a98d116b31804b9b5eaaa754e64cdd432abcf8b11",
       "urls": {
         "us-east1": "https://sp-op-control-v2-4f45krjr3a-ue.a.run.app",
         "us-east4": "https://sp-op-control-v2-4f45krjr3a-uk.a.run.app",
