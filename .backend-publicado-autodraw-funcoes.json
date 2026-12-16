@@ -726,6 +726,12 @@
       "deployedAt": "2026-12-15T15:29:11.870Z",
       "result": "success",
       "mode": "only"
+    },
+    "setOrganizerDistribution": {
+      "backendCommit": "373f98a9ea4c8129a586ce7c700974495c4c03de",
+      "deployedAt": "2026-12-16T22:59:59.967Z",
+      "result": "success",
+      "mode": "only"
     }
   }
 }
