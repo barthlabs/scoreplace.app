@@ -21,16 +21,11 @@ const window = { _collectAllMatches: t => t.matches, _tourLogoSrc: t => t.logoUr
 let pickerClick, pickerElement;
 const document = { fullscreenElement:null, body:{appendChild(){}}, addEventListener(){}, removeEventListener(){},
   createElement() { return {style:{},innerHTML:'',appendChild(){},remove(){},
-    addEventListener(name,fn){if(name==='click') { pickerClick=fn; pickerElement=this; }},
+    addEventListener(name,fn){if(name==='click') { pickerClick=fn; pickerElement=this; }},removeEventListener(){},
     querySelector(){return {focus(){},textContent:''};},querySelectorAll(){return [];} }; },
   querySelectorAll: selector => selector === '[data-tv-live-button]' ? [liveButton] : [] };
 const context = vm.createContext({ window, document, Date:TestDate, Number, String, Array, Set, URL, TextEncoder,
   setTimeout: (fn, ms) => {
-    if (ms === 5000 && window._testReadyPopup) {
-      const tv = window._testReadyPopup;
-      dispatchWindow('message', { source:tv, origin:window.location.origin,
-        data:{ type:'scoreplace-tv-ready', nonce:new URL(window._testPopupUrl).hash.slice(1) } });
-    }
     if (ms <= 120) fn();
     return 1;
   },
@@ -55,13 +50,16 @@ vm.runInContext(fs.readFileSync(path.join(root, 'js/domain/group-alternation.js'
 vm.runInContext(fs.readFileSync(path.join(root, 'js/views/tv-live.js'), 'utf8'), context);
 function openNoAr(screen) {
   screen ||= {availLeft:1600,availTop:0,availWidth:1280,availHeight:720};
+  screen = { ...screen, left:screen.availLeft, top:screen.availTop,
+    width:screen.availWidth, height:screen.availHeight };
   pickerClick=null; pickerElement=null;
   window._tvLiveToggle();
   if (pickerElement && typeof pickerClick === 'function') {
     pickerElement._screens=[screen];
     pickerClick({target:{closest:()=>({getAttribute:()=> '0'})}});
-    dispatchWindow('message',{source:window._testReadyPopup,origin:window.location.origin,
-      data:{type:'scoreplace-tv-selection',nonce:new URL(window._testPopupUrl).hash.slice(1),status:'ok'}});
+    if (window._testReadyPopup && window._testPopupUrl) dispatchWindow('message',{
+      source:window._testReadyPopup,origin:window.location.origin,
+      data:{type:'scoreplace-tv-ready',nonce:new URL(window._testPopupUrl).hash.slice(1)}});
   }
 }
 const tvSource=fs.readFileSync(path.join(root,'js/views/tv-live.js'),'utf8');
@@ -1173,7 +1171,7 @@ window._currentBracketTournament = t;
 window.open = () => null;
 window.showToast = message => { toast = message; };
 openNoAr();
-assert.match(toast, /Permita abrir/, 'popup bloqueado informa o organizador');
+assert.match(pickerElement.innerHTML, /Permita a janela/, 'popup bloqueado informa no seletor do controle');
 window._tvLiveToggle();
 const tvRoot = { innerHTML: '' };
 let popupHtml = '<!doctype html><html><head></head><body><div id="tv-root"></div><div id="tv-sponsor" hidden></div><div id="tv-connection"></div>';
@@ -1215,6 +1213,7 @@ const fakePopup = { name:'scoreplace-live-tv-neon-test', closed: false,
 let openCalls = 0;
 window._testReadyPopup=fakePopup;
 window.open = (url,_target,features) => { openCalls++; window._testPopupUrl=url; fakePopup.closed=false;
+  window._testOpenFeatures=features;
   fakePopup.screenX=Number(/left=(-?\d+)/.exec(features)[1]);
   fakePopup.screenY=Number(/top=(-?\d+)/.exec(features)[1]);
   popupStyles='';
@@ -1522,8 +1521,8 @@ assert.equal(reloadButton.attributes['aria-pressed'], 'false', 'após reload fec
 const liveSource = fs.readFileSync(path.join(root, 'js/views/tv-live.js'), 'utf8');
 assert.doesNotMatch(popupHtml, /tv-fullscreen-action|about:blank/,
   'janela NO AR não oferece botão de tela cheia nem documento vazio');
-assert.match(liveSource, /requestFullscreen\.call\(doc\.documentElement/,
-  'tela cheia é solicitada automaticamente após escolher o monitor');
+assert.match(window._testOpenFeatures, /popup,fullscreen,left=1600,top=0,width=1280,height=720/,
+  'tela cheia é solicitada na abertura diretamente no monitor escolhido');
 assert.match(popupHtml, /root\.replaceChildren\.apply\(root,Array\.from\(draft\.childNodes\)\);fit\(\)/,
   'TV continua ajustando a grade após atualizar resultados e quadras');
 assert.doesNotMatch(fs.readFileSync(path.join(root, 'js/views/tournaments.js'), 'utf8'), /window\._tvMode\(/,

@@ -53,6 +53,7 @@ const _courtOccupancy = require('./vendor/court-occupancy.js');
 const _phaseCallOrder = require('./vendor/phase-call-order.js');
 const _phaseGridPlan = require('./vendor/phase-grid-plan.js');
 const _monarchCourtSeries = require('./monarch-court-series.js');
+const _monarchSeriesGroup = require('./vendor/monarch-series-group.js');
 const _courtCapabilityDigest = require('./court-capability-digest.js');
 const ScoreplaceRefereeRoster = require('./vendor/referee-roster.js');
 const _tvResultVisibility = require('./vendor/tv-result-visibility.js');
@@ -5265,16 +5266,9 @@ exports.assignMatchCourt = onCall({ invoker: 'public' }, async (request) => {
              !drawWindow.ScoreplaceNextMatch.knownSide(m.p2))) {
           throw _drawFail('failed-precondition', 'Esta eliminatória depende da definição das duplas classificadas.', { tId, matchId });
         }
-        if (m.isMonarch === true && !m.isTieBreak && !t.externalOfficialDraw && Array.isArray(t.scheduleWindow?.days) &&
-            t.scheduleWindow.days.length === 1 && m.monarchGroup != null && m.round != null && (m.category || m.rotationSeries)) {
-          const series = all.filter(item => item && item.isMonarch === true && !item.isTieBreak &&
-            String(item.category || '') === String(m.category) &&
-            Number(item.phaseIndex || 0) === Number(m.phaseIndex || 0) &&
-            String(item.round) === String(m.round) && String(item.monarchGroup) === String(m.monarchGroup));
-          if (series.length === 3) {
-            series.sort((a, b) => Number(a._gameNum || a.scheduledGameNumber || 0) -
-              Number(b._gameNum || b.scheduledGameNumber || 0) ||
-              Date.parse(a.scheduledAt || '') - Date.parse(b.scheduledAt || '') || String(a.id).localeCompare(String(b.id)));
+        if (m.isMonarch === true && !m.isTieBreak && !t.externalOfficialDraw) {
+          const series = _monarchSeriesGroup.groupFor(t, m, all);
+          if (series) {
             // Encerrar um jogo sem placar mantém a série na quadra e chama o
             // seguinte. O marcador de liberação, portanto, também conclui a
             // etapa operacional anterior para fins de ordem de chamada.
@@ -5642,16 +5636,9 @@ exports.endMatchOnCourt = onCall({ invoker: 'public' }, async (request) => {
       if (!m.court || !(m.courtCalledAt || m.startedAt) || hasScore)
         throw new HttpsError('failed-precondition', 'O jogo precisa estar em quadra e sem resultado.');
       let completedSeries = null;
-      if (m.isMonarch === true && !m.isTieBreak && Array.isArray(t.scheduleWindow?.days) &&
-          t.scheduleWindow.days.length === 1 && m.monarchGroup != null && m.round != null && (m.category || m.rotationSeries)) {
-        const series = all.filter(item => item && item.isMonarch === true && !item.isTieBreak &&
-          String(item.category || '') === String(m.category) &&
-          Number(item.phaseIndex || 0) === Number(m.phaseIndex || 0) &&
-          String(item.round) === String(m.round) && String(item.monarchGroup) === String(m.monarchGroup));
-        if (series.length === 3) {
-          series.sort((a, b) => Number(a._gameNum || a.scheduledGameNumber || 0) -
-            Number(b._gameNum || b.scheduledGameNumber || 0) ||
-            Date.parse(a.scheduledAt || '') - Date.parse(b.scheduledAt || '') || String(a.id).localeCompare(String(b.id)));
+      if (m.isMonarch === true && !m.isTieBreak) {
+        const series = _monarchSeriesGroup.groupFor(t, m, all);
+        if (series) {
           const completeAfterRelease = series.every(item => String(item.id) === matchId ||
             _courtOccupancy.isFinished(item) || released[String(item.id)]);
           if (completeAfterRelease) completedSeries = series;

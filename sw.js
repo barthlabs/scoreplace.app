@@ -146,6 +146,7 @@ var STATIC_ASSETS = [
   '/js/views/dashboard.js',
   '/js/views/tournament-date-card.js',
   '/js/domain/match-day.js',
+  '/js/domain/monarch-series-group.js',
   '/js/views/tournaments-utils.js',
   '/js/views/weather.js',
   '/js/views/tournaments-sharing.js',

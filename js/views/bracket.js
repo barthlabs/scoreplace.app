@@ -2057,7 +2057,8 @@ window._bracketMonarchGroupLabel = function (t, group, legacy) {
 function _bracketOperationsGroup(t, m, allMatches, onCourt) {
   if (!m || !m.isMonarch || !Array.isArray(allMatches)) return null;
   var days = t && t.scheduleWindow && t.scheduleWindow.days;
-  if (!onCourt && (!Array.isArray(days) || days.length !== 1)) return null;
+  if (!onCourt && (!Array.isArray(days) || days.length !== 1) &&
+      !(window.ScoreplaceMonarchSeriesGroup && window.ScoreplaceMonarchSeriesGroup.groupFor(t, m, allMatches))) return null;
   var byId = new Map();
   allMatches.forEach(function (match) { if (match && match.id != null && !byId.has(String(match.id))) byId.set(String(match.id), match); });
   var rounds = (t.rounds || []).slice();
@@ -12299,8 +12300,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
     : '');
 
   var _seriesSuffix = '';
-  if (m.isMonarch && m.id && t && Array.isArray(t.scheduleWindow && t.scheduleWindow.days) &&
-      t.scheduleWindow.days.length === 1 && typeof window._collectAllMatches === 'function') {
+  if (m.isMonarch && m.id && t && typeof window._collectAllMatches === 'function') {
     var _seriesGroup = _bracketOperationsGroup(t, m, window._collectAllMatches(t));
     var _seriesIndex = _seriesGroup && _seriesGroup.matches.findIndex(function (game) { return String(game.id) === String(m.id); });
     if (_seriesGroup && _seriesIndex >= 0) _seriesSuffix = ' (' + (_seriesIndex + 1) + '/3)';

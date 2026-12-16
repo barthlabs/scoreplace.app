@@ -6,7 +6,8 @@ const path = require('path');
 
 const LEGACY_FILES = ['court-capability-digest.js', 'index.js', 'monarch-court-series.js'].sort();
 const FILES = [...LEGACY_FILES, 'tournament-create.js', 'tournament-summary-core.js',
-  'tournament-summary-reconcile.js', 'vendor/tournaments-utils.js'].sort();
+  'tournament-summary-reconcile.js', 'vendor/tournaments-utils.js',
+  'vendor/match-day.js', 'vendor/monarch-series-group.js'].sort();
 
 function fsReader(file) { return fs.readFileSync(file); }
 

@@ -70,6 +70,7 @@ const context = {
   _rehearsal: require('../functions-autodraw/tournament-rehearsal.js'),
   _matchTiming: require('../js/domain/match-timing.js'),
   _monarchCourtSeries: require('../functions-autodraw/monarch-court-series.js'),
+  _monarchSeriesGroup: require('../functions-autodraw/vendor/monarch-series-group.js'),
   _courtCapabilityDigest: { digestFor: () => 'central-test' },
   process: { env:{ SP_SOURCE_DIGEST:'regional-test' } },
   __dirname:'functions-autodraw',
@@ -447,14 +448,14 @@ const game = (id, court, scheduledAt = '2026-10-22T21:00:00.000Z') => ({ id, cou
   const seriesGame = (id, number, group) => ({ ...game(id, 'Quadra 4', '2026-10-20T17:00:00.000Z'),
     _gameNum: number, isMonarch: true, category: 'Fem Diamante', round: 1,
     monarchGroup: group, phaseIndex: 0, p1: 'A / B', p2: 'C / D' });
-  tournament.scheduleWindow = { days: [{ day: '2026-10-20' }] };
+  tournament.scheduleWindow = { days: [{ day: '2026-10-20' }, { day: '2026-10-21' }] };
   tournament.matches = [seriesGame('first', 19, 6), seriesGame('second', 20, 6),
     seriesGame('third', 21, 6), seriesGame('other', 22, 7), seriesGame('another', 25, 8)];
   courtStates.set(statePath, { released: {}, postponed: [], postponedReady: [], revision: 0 });
   assert.equal((await postpone('first', 0, 'ad0a63ec-581a-4da9-bd1a-7b4a11fd8c2e')).changed, true);
   await assert.rejects(callable(request('tour_test', 'second', 'Quadra 5', true)),
     e => e.code === 'failed-precondition' && /Jogo 19/.test(e.message),
-    'o segundo jogo da série não pode ser chamado antes do primeiro');
+    'em agenda de dois dias, o segundo jogo da série não pode ser chamado antes do primeiro');
   assert.equal((await callable(request('tour_test', 'other', 'Quadra 5', true))).changed, true);
   assert.deepEqual(Array.from(courtStates.get(statePath).postponedReady), ['first'],
     'chamar outro bloco devolve o primeiro jogo pulado');
