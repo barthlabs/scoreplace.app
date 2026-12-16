@@ -1,13 +1,23 @@
 'use strict';
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { chromium } = require('@playwright/test');
 
 (async () => {
   const browser = await chromium.launch({ channel:'chromium' });
   const origin = 'https://tv.example.test';
-  async function setup(context) {
+  async function setup(context, fakeFullscreen = false) {
     await context.route(origin + '/**', route => route.request().url().includes('/tv-live.html')
-      ? route.fulfill({ path:'tv-live.html', contentType:'text/html' })
+      ? route.fulfill({ body: fakeFullscreen
+        ? fs.readFileSync('tv-live.html', 'utf8').replace('</head>', `<script>
+          Object.defineProperty(document, 'fullscreenElement', { configurable:true, get(){ return window.__tvFullscreen || null; } });
+          document.documentElement.requestFullscreen = function(options) {
+            window.__tvRequestedScreen = options && options.screen && options.screen.label;
+            window.__tvFullscreen = document.documentElement;
+            return Promise.resolve();
+          };
+        </script></head>`)
+        : fs.readFileSync('tv-live.html', 'utf8'), contentType:'text/html' })
       : route.fulfill({ contentType:'text/html', body:'<button id="tv">No ar</button><button id="full">Tela cheia controle</button>' }));
     const page = await context.newPage();
     page.__errors = [];
@@ -48,17 +58,32 @@ const { chromium } = require('@playwright/test');
     const tv = await opening;
     assert.match(await page.evaluate(() => window.__tvOpenFeatures), /popup,fullscreen,left=1600,top=0,width=1280,height=720/);
     assert.match(tv.url(), /\/tv-live\.html\?v=/);
-    assert.equal(await tv.locator('#tv-monitor-picker').count(), 0, 'TV não contém seletor nem botão de tela cheia');
-    assert.deepEqual(await tv.evaluate(() => [screenX, screenY, outerWidth, outerHeight]), [1600, 0, 1280, 720]);
-    assert.equal(await tv.locator('#tv-fullscreen-action').count(), 0);
-    assert.equal(await tv.evaluate(() => innerHeight < screen.height - 24), true,
-      'Chromium headless ignora fullscreen e conserva barra de 67 px');
-    await page.getByText(/não abriu a TV em tela cheia/).waitFor({ timeout:8000 });
+    await page.getByText(/bloqueou a tela cheia automática/).waitFor({ timeout:8000 });
     assert.equal(tv.isClosed(), true, 'falha fecha a TV parcial');
     assert.equal(await page.evaluate(() => !!document.fullscreenElement), true, 'controle permanece em tela cheia');
     await page.getByRole('button', { name:'Cancelar' }).click();
     assert.deepEqual(page.__errors, [], 'falha de fullscreen não gera exceção no controle');
     await context.close();
+
+    const granted = await browser.newContext({ viewport:null });
+    const grantedPage = await setup(granted, true);
+    const grantedCdp = await granted.newCDPSession(grantedPage);
+    const { targetInfo: grantedTarget } = await grantedCdp.send('Target.getTargetInfo');
+    await grantedCdp.send('Emulation.addScreen', { left:1600, top:0, width:1280, height:720, label:'HDMI virtual' });
+    await grantedCdp.send('Browser.setPermission', { permission:{ name:'window-management' }, origin,
+      browserContextId:grantedTarget.browserContextId, setting:'granted' });
+    await grantedPage.locator('#full').click();
+    await grantedPage.locator('#tv').click();
+    await grantedPage.getByRole('button', { name:/HDMI virtual/ }).first().waitFor();
+    const grantedOpening = grantedPage.waitForEvent('popup');
+    await grantedPage.getByRole('button', { name:/HDMI virtual/ }).first().click();
+    const grantedTv = await grantedOpening;
+    await grantedPage.locator('#tv-monitor-picker').waitFor({ state:'detached' });
+    assert.equal(await grantedTv.evaluate(() => window.__tvRequestedScreen), 'HDMI virtual');
+    assert.equal(await grantedTv.locator('#tv-fullscreen-action').count(), 0);
+    assert.equal(await grantedPage.evaluate(() => !!document.fullscreenElement), true,
+      'controle segue em tela cheia quando a TV aceita a solicitação');
+    await granted.close();
 
     const denied = await browser.newContext({ viewport:null });
     const deniedPage = await setup(denied);

@@ -2894,7 +2894,20 @@
         return;
       }
       popupDetachedAtOpen = true;
-      verify(0);
+      if (fullscreenOnChosenScreen()) { verify(0); return; }
+      var element = tv.document.documentElement;
+      var request = element && (element.requestFullscreen || element.webkitRequestFullscreen);
+      if (!request) { fail('O Chrome não oferece tela cheia automática para a TV.'); return; }
+      try {
+        Promise.resolve(request.call(element, { screen: selectedScreen })).then(function () {
+          if (screenPicker === picker && popup === tv) verify(0);
+        }).catch(function () {
+          if (screenPicker === picker && popup === tv)
+            fail('O Chrome bloqueou a tela cheia automática. Permita tela cheia automática para scoreplace.app nas configurações do site.');
+        });
+      } catch (error) {
+        fail('O Chrome bloqueou a tela cheia automática. Permita tela cheia automática para scoreplace.app nas configurações do site.');
+      }
     }
     function onClick(event) {
       var button = event.target.closest('[data-tv-monitor]');
