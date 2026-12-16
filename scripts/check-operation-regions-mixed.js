@@ -27,11 +27,11 @@ function validateRows(rows, version, options) {
   // SHA fixado para este corte; no próximo release regional, atualizar junto com
   // sync-operation-regions-current.js e os manifestos, antes de abrir o Hosting.
   const releaseCommit = '470c6c972130c2d4225952f214755d622595e0a6';
-  const scoreRefreshCommit = 'ac31788def819e2efd575957263bda1cb4c60f28';
+  const scoreRefreshCommit = '84f854aadea8603a16af54acf84bd2b21e1a5f53';
   // O manifesto registra a revisão efetivamente publicada para chamada e controle.
   // Mudanças em outros arquivos de functions-autodraw (por exemplo, um vendor usado
   // no sorteio) não alteram a imagem desses dois serviços na malha regional.
-  const courtControlRefreshCommit = '6de58da0904d06baaf682afe8ab23f61fe319b66';
+  const courtControlRefreshCommit = '84f854aadea8603a16af54acf84bd2b21e1a5f53';
   const regions = version === 'v2'
     ? ['us-east1', 'us-east4', 'us-south1']
     : ['us-east1', 'us-east4', 'us-south1', 'us-central1', 'southamerica-east1'];
