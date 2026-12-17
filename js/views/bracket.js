@@ -14809,17 +14809,15 @@ function renderStandings(t, isOrg, canEnterResult, readyBannerHtml, progressBarH
                 var _nomeVivo = (typeof window._liveRowName === 'function')
                   ? window._liveRowName(s) : s.name;
                 var _txt = (typeof window._rowNameHtml === 'function' ? window._rowNameHtml : function (s, h) { return h; })(s, window._safeHtml(_nomeVivo));
-                var _edit = typeof window._standingAthleteEditHtml === 'function'
-                  ? window._standingAthleteEditHtml(t, s, _nomeVivo, g.category || '') : '';
-                if (typeof window._openPlayerProfile !== 'function') return _txt + _edit;
+                if (typeof window._openPlayerProfile !== 'function') return _txt;
                 // SEM UID NÃO ABRE FICHA (regra do dono: "sempre por uid, a menos que seja
                 // nome digitado"). Antes o nome saía clicável com `uid:''` e a ficha caía em
                 // resolução por NOME — que nem funciona aqui, porque o save stripa o nome de
                 // toda entrada com uid. Sem uid = fictício/nome digitado: só texto.
-                if (!s.uid) return (typeof window._camisManualNameLinkHtml === 'function'
-                  ? window._camisManualNameLinkHtml(t,_nomeVivo,_txt) : _txt) + _edit;
+                if (!s.uid) return typeof window._camisManualNameLinkHtml === 'function'
+                  ? window._camisManualNameLinkHtml(t,_nomeVivo,_txt) : _txt;
                 return window._personProfileLinkHtml(s.uid, s.name, _txt,
-                  '', '', ' data-player-profile-tournament="' + window._safeHtml(String(t.id || '')) + '"') + _edit;
+                  '', '', ' data-player-profile-tournament="' + window._safeHtml(String(t.id || '')) + '"');
               };
               var _gstRows = _gst.map(function(s, idx) {
                 var _pos = idx + 1, _md = _pos === 1 ? '🥇' : _pos === 2 ? '🥈' : _pos === 3 ? '🥉' : '';
@@ -14833,6 +14831,9 @@ function renderStandings(t, isOrg, canEnterResult, readyBannerHtml, progressBarH
                 // mandando na cor (o W.O. é o acionável; a presença é informativa).
                 var _isPres = !_isRed && !_isAmb && _gstPresente(s);
                 var _nmColor = _isRed ? '#f87171' : _isAmb ? '#fbbf24' : _isPres ? '#4ade80' : 'var(--text-bright)';
+                var _editName = typeof window._liveRowName === 'function' ? window._liveRowName(s) : s.name;
+                var _edit = typeof window._standingAthleteEditHtml === 'function'
+                  ? window._standingAthleteEditHtml(t, s, _editName, g.category || '') : '';
                 var _presDot = _isPres
                   ? '<span title="Presente no local" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 4px rgba(34,197,94,0.7);margin-right:5px;vertical-align:middle;"></span>'
                   : '';
@@ -14885,7 +14886,7 @@ function renderStandings(t, isOrg, canEnterResult, readyBannerHtml, progressBarH
                    * 1º–4º (`--text-bright`), não a vermelha do nome: o vermelho conta o que
                    * aconteceu AQUI, e a indicação conta onde ela está — duas informações
                    * diferentes não podem ter a mesma cor. */
-                  '<td class="sp-group-standing-athlete" style="padding:3px 6px;color:' + window._spCor(_nmColor, 'color') + ';">' + (_md ? _md + ' ' : '') + _presDot + '<span class="sp-standing-athlete-name">' + _gstNameHtml(s) + '</span>' + _woTag + _grupoNovoTag + (typeof window._reiRainhaInvictoCrown === 'function' ? window._reiRainhaInvictoCrown(t, _gst, s, { groupDone: gDone }) : '') + (typeof window._contactPersonIconHtml === 'function' ? window._contactPersonIconHtml(t, s.uid, s.name, { sameGroup: _gHasMe }) : '') + '</td>' +
+                  '<td class="sp-group-standing-athlete" style="padding:3px 6px;color:' + window._spCor(_nmColor, 'color') + ';">' + (_md ? _md + ' ' : '') + _presDot + _gstNameHtml(s) + _woTag + _grupoNovoTag + _edit + (typeof window._reiRainhaInvictoCrown === 'function' ? window._reiRainhaInvictoCrown(t, _gst, s, { groupDone: gDone }) : '') + (typeof window._contactPersonIconHtml === 'function' ? window._contactPersonIconHtml(t, s.uid, s.name, { sameGroup: _gHasMe }) : '') + '</td>' +
                   '<td style="padding:3px 5px;text-align:center;">' + window._standingMovementHtml(_gstMovement[s.key]) + '</td>' +
                   (_advPtsOn ? '<td ' + (typeof window._paCellHandlers === 'function' ? window._paCellHandlers(t.id, s.name, g.category || '') : '') + ' style="padding:3px 6px;text-align:center;color:var(--sp-c-fbbf24,#fbbf24);font-weight:700;cursor:pointer;-webkit-touch-callout:none;user-select:none;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px;">' + (typeof s.points === 'number' ? s.points : 0) + '</td>' : '') +
                   '<td style="padding:3px 6px;text-align:center;color:var(--sp-c-4ade80,#4ade80);font-weight:700;">' + (s.wins || 0) + '</td>' +

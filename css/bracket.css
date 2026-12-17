@@ -268,8 +268,7 @@ mark[data-bracket-search-highlight] { background:rgba(34,197,94,.25);color:#86ef
 .sp-group-standing-scroll { max-width:100%;overflow-x:auto;scrollbar-width:thin; }
 .sp-group-standing-grid { min-width:440px;table-layout:auto; }
 .sp-group-standing-grid th:nth-child(2),.sp-group-standing-grid td.sp-group-standing-athlete { min-width:158px; }
-.sp-group-standing-athlete .sp-standing-athlete-name { display:inline-flex;align-items:center;gap:3px;max-width:100%;vertical-align:middle; }
-.sp-group-standing-athlete .sp-standing-athlete-name > .sp-person-name-link { min-width:0;overflow-wrap:normal;word-break:normal;text-wrap:balance; }
+.sp-group-standing-athlete .sp-person-name-link { overflow-wrap:normal;word-break:normal;text-wrap:balance; }
 .sp-monarch-standings-table { min-width:440px;table-layout:auto; }
 .sp-monarch-standings-name { min-width:158px; }
 .sp-monarch-standings-name .sp-monarch-standings-box { gap:4px;overflow:visible; }
