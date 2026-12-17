@@ -5185,7 +5185,7 @@ exports.setOrganizerDistribution = onCall({ invoker: 'public' }, async (request)
     const allowedDays = new Set((t.scheduleWindow && Array.isArray(t.scheduleWindow.days) ? t.scheduleWindow.days : []).map(day => String(day.date || day.day || day.ymd || '').slice(0,10)));
     const scheduleZone = allowedDays.size ? await _fusoDoEvento(t, tx) : null;
     if (allowedDays.size && !(scheduleZone && scheduleZone.tz)) throw new HttpsError('failed-precondition', 'Não foi possível determinar o fuso horário do torneio para validar a data.');
-    let blocks = [];
+    let blocks = [], perMatchOverrides = {};
     if (!restore) {
       const seen = new Set();
       blocks = data.blocks.map(block => {
@@ -5201,16 +5201,48 @@ exports.setOrganizerDistribution = onCall({ invoker: 'public' }, async (request)
         const groupMatches = groups.get(key);
         const firstTimes = groupMatches.map(m => Date.parse(String(m.scheduledAt || ''))).filter(Number.isFinite);
         if (!firstTimes.length || Math.abs(Math.min(...firstTimes) - base) > 1000) throw new HttpsError('failed-precondition', 'A grade base mudou. Atualize a distribuição antes de salvar.');
-        const firstMatch = groupMatches.find(m => m.scheduledCourt || m.court);
-        const originalCourt = String(firstMatch && (firstMatch.scheduledCourt || firstMatch.court) || '');
-        const unchanged = start === base && (!court || court === originalCourt);
-        if (!unchanged && groupMatches.some(effective.immutable)) throw new HttpsError('failed-precondition', 'Um jogo desse grupo já foi chamado ou iniciado; a distribuição não pode movê-lo.');
+        // A resolução operacional ignora a substituição em cada jogo já chamado,
+        // iniciado ou concluído. Jogos futuros do mesmo grupo ainda podem ser
+        // remanejados sem reescrever o histórico.
         return { key, order, startAt:new Date(start).toISOString(), baseStartAt:new Date(base).toISOString(), court };
       });
       if (seen.size !== groups.size) throw new HttpsError('invalid-argument', 'A distribuição precisa incluir todos os grupos e fases.');
       const orders = blocks.map(block => block.order);
       if (new Set(orders).size !== orders.length || orders.some(order => order >= orders.length)) throw new HttpsError('invalid-argument', 'A ordem dos blocos precisa ser contínua e sem repetições.');
-      const proposed = Object.assign({}, t, { organizerDistributionOverride:{ schema:1, blocks } });
+      // Blocos mistos podem ter partidas já chamadas/concluídas junto com partidas
+      // futuras. Materializamos overrides individuais apenas para as futuras: a
+      // resolução no cliente e no servidor não depende de reinterpretar o bloco e
+      // nenhum horário/quadra dos jogos imutáveis entra na gravação operacional.
+      perMatchOverrides = {};
+      blocks.forEach(block => {
+        const groupMatches = groups.get(block.key) || [];
+        if (!groupMatches.some(effective.immutable)) return;
+        const start = Date.parse(block.startAt), base = Date.parse(block.baseStartAt), delta = start - base;
+        groupMatches.forEach(match => {
+          if (effective.immutable(match)) return;
+          const at = Date.parse(String(match.scheduledAt || ''));
+          if (!match.id || !Number.isFinite(at) || !Number.isFinite(delta)) return;
+          perMatchOverrides[String(match.id)] = {
+            scheduledAt:new Date(at + delta).toISOString(),
+            court:block.court || String(match.scheduledCourt || match.court || ''),
+            order:block.order
+          };
+        });
+      });
+      const distribution = { schema:1, blocks, matches:perMatchOverrides };
+      const proposed = Object.assign({}, t, { organizerDistributionOverride:distribution });
+      // Regra de integridade no servidor: mesmo que o cliente envie um bloco com
+      // horário/quadra diferentes, cada jogo immutable deve resolver exatamente para
+      // o slot gravado originalmente. Só entradas mutáveis podem ter override por ID.
+      for (const match of all.filter(m => m && !m.isBye && !m.isSitOut && effective.immutable(m))) {
+        const baseSlot = effective.resolveBaseSlot(t, match);
+        const nextSlot = effective.resolveOperationalSlot(proposed, match);
+        const hasIndividualOverride = Object.prototype.hasOwnProperty.call(perMatchOverrides, String(match.id || ''));
+        if (hasIndividualOverride || nextSlot.scheduledAt !== baseSlot.scheduledAt || nextSlot.court !== baseSlot.court ||
+            nextSlot.scheduledGameNumber !== baseSlot.scheduledGameNumber) {
+          throw new HttpsError('failed-precondition', 'Jogos já chamados ou com resultado não podem mudar de horário ou quadra.');
+        }
+      }
       const conflictKeys = schedule => {
         const entries=all.filter(m=>m && !m.isBye && !m.isSitOut && !effective.immutable(m)).map(m=>{
           const slot=effective.resolveOperationalSlot(schedule,m),at=Date.parse(String(slot.scheduledAt||''));
@@ -5234,7 +5266,8 @@ exports.setOrganizerDistribution = onCall({ invoker: 'public' }, async (request)
     }
     const nextRevision = currentRevision + 1;
     const patch = { organizerDistributionRevision:nextRevision, organizerDistributionGeneration:Number(t.organizerDistributionGeneration || 0)+1,
-      organizerDistributionOverride:restore ? FieldValue.delete() : { schema:1, blocks, updatedAt:new Date().toISOString(), updatedBy:uid } };
+      organizerDistributionOverride:restore ? FieldValue.delete() : Object.assign({ schema:1, blocks, updatedAt:new Date().toISOString(), updatedBy:uid },
+        { matches:Object.fromEntries(Object.entries(perMatchOverrides)) }) };
     tx.update(ref, patch);
     const reply = { ok:true, revision:nextRevision, restored:restore };
     tx.create(receiptRef, _operationReceipt.document(receipt, reply, Date.now()));

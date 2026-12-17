@@ -2319,4 +2319,36 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
   window._super8StandingsGroups=priorGroups;window._computeMonarchStandings=priorStanding;
   window._phaseClassifiedCount=priorCutoff;window._categoryFinalPlacements=priorPlacements;
 }
+// A classificação geral da TV só ocupa o painel durante a janela útil da categoria.
+{
+  const priorCompute=window._computeStandings;
+  window._computeStandings=(_t,category)=>[{name:'Atleta '+category,wins:0,losses:0,played:0}];
+  const match=(id,category,phase,scheduledAt,extra={})=>({id,_gameNum:id,scheduledGameNumber:id,
+    category,phaseIndex:phase,scheduledAt,p1:'Atleta A',p2:'Atleta B',...extra});
+  const tournament={id:'tv-category-windows',name:'Outro torneio',courtNames:['Quadra 1'],
+    combinedCategories:['Fem A','Masc C','Fem Tarde'],phases:[{kind:'classification'},{kind:'elimination'}],
+    matches:[
+      match(1,'Fem A',0,'2026-12-17T12:00:00Z',{winner:'p1',resultAt:'2026-12-17T14:00:00Z'}),
+      match(2,'Fem A',0,'2026-12-17T13:00:00Z',{winner:'p2',resultAt:'2026-12-17T14:30:00Z'}),
+      match(3,'Fem A',1,'2026-12-17T15:00:00Z',{winner:'p1',resultAt:'2026-12-17T16:00:00Z'}),
+      match(4,'Masc C',0,'2026-12-17T15:00:00Z'),
+      match(5,'Fem Tarde',0,'2026-12-17T17:00:00Z')
+    ]};
+  const sectionsAt=time=>window._tvLiveBuildSnapshot(tournament,Date.parse(time)).rankings.map(row=>row.title);
+  const beforeCall={...tournament,matches:tournament.matches.map(game=>({...game,winner:undefined,resultAt:undefined,completedAt:undefined}))};
+  assert.deepEqual(window._tvLiveBuildSnapshot(beforeCall,Date.parse('2026-12-17T08:59:59Z')).rankings.map(row=>row.title).sort(),['Fem A','Masc C','Fem Tarde'].sort(),
+    'antes da primeira chamada do dia, todas as categorias do dia informam a programação');
+  const calledTournament={...tournament,matches:tournament.matches.map(game=>game.id===1
+    ? {...game,courtCalledAt:'2026-12-17T12:00:00Z'}:game)};
+  const sectionsCalledAt=time=>window._tvLiveBuildSnapshot(calledTournament,Date.parse(time)).rankings.map(row=>row.title);
+  assert(!sectionsCalledAt('2026-12-17T13:59:59Z').includes('Masc C'),'categoria distante só entra uma hora antes');
+  assert(!sectionsCalledAt('2026-12-17T15:59:59Z').includes('Fem Tarde'),'categoria da tarde ainda não ocupa o centro');
+  assert(sectionsCalledAt('2026-12-17T16:00:00Z').includes('Fem Tarde'),'categoria entra uma hora antes do primeiro jogo previsto');
+  assert(sectionsCalledAt('2026-12-17T14:00:00Z').includes('Masc C'),'categoria próxima entra na janela de uma hora');
+  assert(sectionsAt('2026-12-17T15:00:00Z').includes('Fem A'),'classificação concluída permanece enquanto a final está pendente');
+  assert(sectionsAt('2026-12-17T16:09:59Z').includes('Fem A'),'classificação final permanece durante os dez minutos de exibição');
+  assert(!sectionsAt('2026-12-17T16:10:01Z').includes('Fem A'),'categoria concluída sai após dez minutos');
+  assert(sectionsAt('2026-12-17T16:10:01Z').includes('Masc C'),'o espaço passa para categoria ainda por decidir');
+  window._computeStandings=priorCompute;
+}
 console.log('✓ TV: 6 quadras chamadas, relógio, placar ao vivo, 3 resultados e saldo geral por time; MOVEER com grupos e patrocinadores');

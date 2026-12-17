@@ -4053,3 +4053,4 @@ window._RELEASE_NOTES_HTML = (function () {
   return html;
 })();
 // 2.4.26 — O controle administrativo de inscrições usa somente “Abrir inscrições” ou “Fechar inscrições”, sem rótulo composto ou texto ambíguo.
+// 2.7.221 — A TV exibe as classificações conforme a programação do dia, com janela de uma hora e retenção após as finais, e tenta novamente carregar o logo do local. A distribuição pós-sorteio usa grade com arrastar e soltar, preserva números, grava horários só dos jogos futuros em grupos mistos e permite restaurar a ordem original.

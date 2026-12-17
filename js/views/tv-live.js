@@ -221,6 +221,80 @@
       }).filter(function (row) { return row.name; }) };
     }).filter(function (section) { return section.rows.length; });
   }
+  // A classificação central da TV acompanha a janela real de cada categoria:
+  // não ocupa espaço antes dos jogos, permanece durante as finais e sai pouco
+  // depois de encerrada a categoria. Resultados antigos seguem no painel próprio.
+  function onAirRankingSections(t, matches, sections, now, isFinished) {
+    var byCategory = new Map();
+    (matches || []).forEach(function (game) {
+      if (!game || game.isBye || game.isSitOut || game.isTieBreak || !game.category) return;
+      var category = String(game.category);
+      if (!byCategory.has(category)) byCategory.set(category, []);
+      byCategory.get(category).push(game);
+    });
+    var phaseEngine = window._phasesEngine;
+    var zone = eventZone(t);
+    var configuredDay = t.testModeEnabled === true && t.scheduleWindow && Array.isArray(t.scheduleWindow.days)
+      ? t.scheduleWindow.days.find(function (item) { return item && /^\d{4}-\d{2}-\d{2}$/.test(String(item.day || '').slice(0,10)); }) : null;
+    var day = configuredDay ? String(configuredDay.day).slice(0,10) : localDay(now, zone);
+    var allDays = Array.from(new Set((matches || []).filter(Boolean).map(function (game) { return matchDay(game, zone); }).filter(Boolean)));
+    if (!configuredDay && allDays.length && !allDays.includes(day)) {
+      // Fora das datas efetivas do evento, ancora a TV no dia de jogos mais próximo.
+      var nowDay = Date.parse(day + 'T12:00:00Z');
+      allDays.sort(function (a,b) { return Math.abs(Date.parse(a+'T12:00:00Z')-nowDay)-Math.abs(Date.parse(b+'T12:00:00Z')-nowDay); });
+      day = allDays[0];
+    }
+    var dayMatches = (matches || []).filter(function (game) { return game && matchDay(game, zone) === day; });
+    var firstCallOfDay = dayMatches.some(function (game) {
+      return !!(game.courtCalledAt || game.startedAt || game.resultAt || game.completedAt || isFinished(game));
+    });
+    function resultAt(game) { return timestamp(game.resultAt || game.completedAt); }
+    function terminal(m) {
+      return !m.isBye && !m.isSitOut && !m.isTieBreak;
+    }
+    return (sections || []).filter(function (section) {
+      var category = String(section.title || '');
+      if (!category || category === 'Geral' || category === 'Times' || category === 'Duplas') return true;
+      var games = byCategory.get(category) || [];
+      if (!games.length) return false;
+      games = games.filter(function (game) { return matchDay(game, zone) === day; });
+      if (!games.length) return false;
+      var classification = games.filter(function (game) {
+        var phase = Number(game.phaseIndex || 0), cfg = t.phases?.[phase];
+        return game.isMonarch || cfg?.kind === 'classification' ||
+          (phase === 0 && cfg?.kind !== 'elimination');
+      });
+      if (!classification.length) return false;
+      var scheduled = classification.map(function (game) { return timestamp(game.scheduledAt); }).filter(Boolean);
+      var firstAt = scheduled.length ? Math.min.apply(null, scheduled) : 0;
+      var categoryStarted = games.some(function (game) {
+        return !!(game.courtCalledAt || game.startedAt || game.resultAt || game.completedAt || isFinished(game));
+      });
+      // Antes da primeira chamada do dia, a grade inteira informa a programação.
+      // Depois, uma categoria futura só entra na hora anterior ao seu primeiro jogo;
+      // quando começa, permanece até a decisão final e mais dez minutos.
+      if (firstCallOfDay && !categoryStarted && firstAt && now < firstAt - 60 * 60000) return false;
+      if (!firstCallOfDay && firstAt && now < firstAt) return true;
+      var classificationDone = classification.every(isFinished);
+      if (!classificationDone) return !firstCallOfDay || categoryStarted || !firstAt || now >= firstAt - 60 * 60000;
+      var allCategoryGames = games.filter(terminal);
+      var elimination = allCategoryGames.filter(function (game) {
+        return Number(game.phaseIndex || 0) > 0 || t.phases?.[Number(game.phaseIndex || 0)]?.kind === 'elimination';
+      });
+      var endsInRanking = typeof phaseEngine?.categoryEndsInRanking === 'function'
+        ? phaseEngine.categoryEndsInRanking(t, category) : elimination.length === 0 && (t.phases || []).length < 2;
+      if (endsInRanking) {
+        var lastClassificationResult = Math.max(0, ...classification.map(resultAt));
+        // Sem timestamp confiável, não escondemos uma classificação concluída.
+        return !lastClassificationResult || now <= lastClassificationResult + 10 * 60000;
+      }
+      if (!elimination.length) return true; // A eliminatória ainda pode estar sendo materializada.
+      var eliminationDone = elimination.every(isFinished);
+      if (!eliminationDone) return true;
+      var lastFinalResult = Math.max(0, ...elimination.map(resultAt));
+      return !lastFinalResult || now <= lastFinalResult + 10 * 60000;
+    });
+  }
   function bracketSections(t, matches) {
     var categories = Array.isArray(t.combinedCategories) ? t.combinedCategories.map(String) : [];
     var actual = matches.filter(function (m) {
@@ -1369,6 +1443,8 @@
       primary:'#5e16a3', secondary:'#00d5e9', title:'#ffffff'
     };
     var realGames = matches.filter(function (m) { return m && !m.isBye && !m.isSitOut && Number(m.scheduledGameNumber || m._gameNum || m.matchNumber) > 0; });
+    var rankings = onAirRankingSections(t, matches, rankingSections(t, matches, teams), now,
+      function (game) { return occupancy.isFinished(game); });
     var tournamentComplete = realGames.some(function (m) { return Number(m.phaseIndex || 0) > 0; }) &&
       realGames.every(occupancy.isFinished) && !allActive.length;
     return { id: String(t.id || ''), name: String(t.name || ''), logo: typeof window._tourLogoSrc === 'function' ? window._tourLogoSrc(t) : '',
@@ -1380,7 +1456,7 @@
       qrUrl: qrUrl, qrImage: typeof window._qrCodeUrl === 'function' ? window._qrCodeUrl(qrUrl, 320, false) :
         'https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=' + encodeURIComponent(qrUrl) + '&bgcolor=ffffff&color=1a1e2e&margin=10',
       courts: courtCards, nextGame: nextGame, nextGames: nextGames, tournamentComplete:tournamentComplete, waitingForTie:!!(nextSelection && nextSelection.waitingForTie),
-      rankings: rankingSections(t, matches, teams), results: results, resultDay: resultDay,
+      rankings: rankings, results: results, resultDay: resultDay,
       resultsVisibilityError: !!resultsPolicy.error,
       finalPlacements: typeof window._categoryFinalPlacements === 'function'
         ? window._categoryFinalPlacements(t).filter(function (section) {
@@ -3056,14 +3132,23 @@
     }
     window._tvLiveRefresh = refresh;
     refresh();
-    if (!(typeof window._tourLogoSrc === 'function' && window._tourLogoSrc(tournament)) &&
-        tournament.venuePlaceId && typeof window._venueLogoByPlaceId === 'function') {
+    function loadVenueLogo(attemptsLeft) {
+      if (popupTournamentId !== id || venueLogo || !tournament.venuePlaceId ||
+          typeof window._venueLogoByPlaceId !== 'function') return;
+      var currentVenue = typeof window._findTournamentById === 'function'
+        ? window._findTournamentById(id) : tournament;
+      if (!currentVenue || String(currentVenue.venuePlaceId || '') !== String(tournament.venuePlaceId)) return;
+      if (typeof window._tourLogoSrc === 'function' && window._tourLogoSrc(currentVenue)) return;
       Promise.resolve(window._venueLogoByPlaceId(tournament.venuePlaceId)).then(function (info) {
-        if (popupTournamentId !== id || !info || !info.logoData) return;
-        venueLogo = info.logoData;
-        refresh();
-      }).catch(function () { /* o QR continua disponível sem logo do local */ });
+        if (popupTournamentId !== id) return;
+        if (info && info.logoData) { venueLogo = info.logoData; refresh(); return; }
+        // A TV pode abrir antes de VenueDB inicializar; o primeiro null não é cacheado.
+        if (attemptsLeft > 0) setTimeout(function () { loadVenueLogo(attemptsLeft - 1); }, 800);
+      }).catch(function () {
+        if (attemptsLeft > 0) setTimeout(function () { loadVenueLogo(attemptsLeft - 1); }, 800);
+      });
     }
+    loadVenueLogo(20);
     if (!popup) return;
     if (tick) clearInterval(tick);
     tick = setInterval(refresh, 1000);
