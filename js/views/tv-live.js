@@ -874,8 +874,11 @@
       moveerRows = eligibleGroups.map(function (entry) {
         var group = entry.group;
         var category = String(group.matches[0].category || '');
+        var movementGroup = Object.assign({}, group.roster || {}, { matches:group.matches });
         var standings = typeof window._computeMonarchStandings === 'function'
-          ? window._computeMonarchStandings(Object.assign({}, group.roster, { matches:group.matches }), t, category) || [] : [];
+          ? window._computeMonarchStandings(movementGroup, t, category) || [] : [];
+        var movement = typeof window._monarchStandingMovement === 'function'
+          ? window._monarchStandingMovement(movementGroup, t, category, standings, 0, occupancy.isFinished) : {};
         var finished = group.matches.filter(function (game) { return occupancy.isFinished(game); }).length;
         var categoryRules = window.ScoreplaceGroupAlternation?.categoryRules?.(t,0) || [];
         var rule = categoryRules.find(function (item) {
@@ -892,7 +895,7 @@
             ? window._phaseClassifiedCount(t, standings.length, category, Number(group.matches[0].phaseIndex || 0)) : 0,
           standings:standings.map(function (person) { return { name:person.name, wins:person.wins || 0,
             losses:person.losses || 0, played:person.played || 0, gamesWon:person.gamesWon || 0,
-            gamesLost:person.gamesLost || 0, change:0 }; }) };
+            gamesLost:person.gamesLost || 0, change:movement[person.key] || 0 }; }) };
       });
       if (courtCards.length) courtCards[0].moveerGroups = moveerRows;
     }
