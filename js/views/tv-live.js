@@ -1595,15 +1595,10 @@
         '<button type="button" data-tv-series-step="-1" aria-label="Jogo anterior">‹</button>' +
         '<strong>JOGO ' + esc(shownNumber(selectedSeriesGame)) + ' (' + esc(selectedSeriesGame.seriesPosition) + '/' + esc(selectedSeriesGame.seriesLength) + ')</strong>' +
         '<button type="button" data-tv-series-step="1" aria-label="Próximo jogo">›</button></span>';
-      var phaseWithCategory = card.phase || '';
-      if (/^Classificatória\b/i.test(phaseWithCategory) && card.category &&
-          phaseWithCategory.indexOf(onAirCategoryTitle(card.category)) < 0)
-        phaseWithCategory = 'Classificatória · ' + onAirCategoryTitle(card.category) +
-          (card.groupName ? ' · ' + card.groupName : '');
       return '<article class="tv-court tv-court-active tv-court-series-focus' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '>' +
         '<div class="tv-court-top"><h2>' + (options.court ? esc(card.name) + ' · ' + seriesNav : '') + '</h2>' +
-        '<b class="tv-court-phase">' + esc(phaseWithCategory) + '</b>' +
-        (options.category && phaseWithCategory.indexOf(onAirCategoryTitle(card.category)) < 0 ? '<span>' + esc(onAirCategoryTitle(card.category)) + '</span>' : '') +
+        '<b class="tv-court-phase">' + esc(card.phase || '') + '</b>' +
+        (options.category ? '<span>' + esc(onAirCategoryTitle(card.category)) + '</span>' : '') +
         '</div><div class="tv-series-focus-games">' + focusedGames + '</div></article>';
     }
     if (card.series && !options.singleActiveGame) return '<article class="tv-court tv-court-series"' + identity + '><div class="tv-court-top"><h2>' + (options.court ? esc(card.name) + gameHeading : '') + '</h2><b class="tv-court-phase">' + esc(card.phase || '') + '</b>' + (options.category ? '<span>' + esc(onAirCategoryTitle(card.category)) + '</span>' : '') + '</div><div class="tv-series-games">' +
@@ -1627,10 +1622,7 @@
       (options.category ? '<em>' + esc(onAirCategoryTitle(card.category)) + '</em>' : '') + '</div>' +
       sideHtml(card.a, card.ta, card.scoreA, options, card.aUids, false) + '<div class="tv-versus">VS</div>' + sideHtml(card.b, card.tb, card.scoreB, options, card.bUids, true) +
       (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '">00:00:00</strong></div>' : '') + '</div></article>';
-    var activePhase = card.phase || '';
-    if (/^Classificatória\b/i.test(activePhase) && card.category && activePhase.indexOf(onAirCategoryTitle(card.category)) < 0)
-      activePhase = 'Classificatória · ' + onAirCategoryTitle(card.category) + (card.groupName ? ' · ' + card.groupName : '');
-    return '<article class="tv-court tv-court-active' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '><div class="tv-court-top"><h2>' + (options.court ? esc(card.name) + gameHeading : '') + '</h2><b class="tv-court-phase">' + esc(activePhase) + '</b>' + (options.category && activePhase.indexOf(onAirCategoryTitle(card.category)) < 0 ? '<span>' + esc(onAirCategoryTitle(card.category)) + '</span>' : '') + '</div>' +
+    return '<article class="tv-court tv-court-active' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '><div class="tv-court-top"><h2>' + (options.court ? esc(card.name) + gameHeading : '') + '</h2><b class="tv-court-phase">' + esc(card.phase || '') + '</b>' + (options.category ? '<span>' + esc(onAirCategoryTitle(card.category)) + '</span>' : '') + '</div>' +
       sideHtml(card.a, card.ta, card.scoreA, options, card.aUids, false) + '<div class="tv-versus">VS</div>' + sideHtml(card.b, card.tb, card.scoreB, options, card.bUids, true) +
       (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '">00:00:00</strong></div>' : '') + '</article>';
   }

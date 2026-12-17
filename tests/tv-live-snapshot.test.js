@@ -1272,8 +1272,8 @@ assert.match(tvRoot.innerHTML, /ÚLTIMOS RESULTADOS/);
 assert.doesNotMatch(tvRoot.innerHTML, /CHAMADO|EM JOGO/);
 assert.match(tvRoot.innerHTML, /class="tv-team-tag">VORTEX<\/span><div class="tv-players"><span><img class="tv-player-photo"[^>]*>VORTEX 1<\/span><span><img class="tv-player-photo"[^>]*>Parceira<\/span>/,
   'card da TV mantém etiqueta vertical do time e atletas em linhas, como na chave');
-assert.match(tvRoot.innerHTML, /<h2>Quadra 4 · JOGO 1<\/h2><b class="tv-court-phase">[^<]+<\/b><span>Fem Light<\/span>/,
-  'quadra e jogo ficam à esquerda, fase no centro e categoria à direita');
+assert.match(tvRoot.innerHTML, /<h2>Quadra 4 · JOGO 1<\/h2><b class="tv-court-phase">Classificatória · Fem Light<\/b>/,
+  'quadra, jogo, fase e categoria aparecem juntos no cabeçalho');
 assert.match(tvRoot.innerHTML, /class="tv-court-footer"><strong data-tv-start=/,
   'timer aparece sozinho abaixo do confronto');
 assert.doesNotMatch(tvRoot.innerHTML, /ÚLTIMOS 3 RESULTADOS/);
