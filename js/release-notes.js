@@ -1,3 +1,4 @@
+// 2.7.229 — A chamada de um jogo agora só aceita quadra livre. Se a quadra prevista estiver ocupada, o controle sugere uma vaga livre; trocar jogos em andamento exige confirmação explícita.
 // 2.7.228 — A classificação na TV mostra quantas posições cada atleta subiu ou desceu desde o resultado anterior. A busca de atleta leva ao grupo de classificação correspondente, com o nome completo visível e o cabeçalho identificando categoria e grupo.
 // 2.7.227 — A TV No Ar mostra o jogo ativo sem setas de navegação; a linha operacional mantém o controle da série. A classificação indica com seta e número quantas posições cada atleta subiu ou desceu desde o último placar.
 // Próximo corte web — Encerrar o jogo 1 ou 2 da série Rei/Rainha sem placar já coloca o próximo na mesma quadra; o terceiro libera a quadra. A TV permite percorrer os três jogos com setas, mostra categoria e grupo no cabeçalho e recupera o foco do controle ao abrir a tela escolhida.

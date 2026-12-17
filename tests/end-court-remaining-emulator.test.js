@@ -240,11 +240,10 @@ async function run() {
     'sorteio externo permite chamar rodada posterior antes da primeira');
   await assert.rejects(externalCall('A-1-0','Quadra 2'),/já está em quadra/,
     'chamada livre ainda impede atleta simultânea em duas quadras');
-  const replacement=await externalCall('B-1-0','Quadra 1');
-  assert.equal(replacement.replaced.matchId,'A-2-0',
-    'nova chamada na quadra ocupada libera o jogo anterior');
+  await assert.rejects(externalCall('B-1-0','Quadra 1'),/Quadra ocupada/,
+    'nova chamada não substitui jogo que ainda está na quadra');
   const externalState=(await externalRef.collection('courtState').doc('main').get()).data();
-  assert(externalState.released['A-2-0']);
+  assert(!externalState.released?.['A-2-0']);
   const oldGame=(await externalRef.collection('matches').doc('A-2-0').get()).data().jogo;
   assert.equal(oldGame.winner,undefined,'liberação não fabrica vencedor');
   assert.equal(oldGame.scoreP1,undefined,'liberação não fabrica placar');

@@ -7688,7 +7688,8 @@ function _syncMatchCourtCopies(tId, matchId, value, persisted) {
       option.classList.toggle('sp-court-occupied', busy);
       option.textContent = option.value + (busy ? ' · ocupada' : ' · livre');
     });
-    var free = courtOptions.some(function (option) { return !option.disabled; });
+    var free = courtOptions.some(function (option) { return !option.disabled &&
+      !(occupancy && occupancy.occupant(active, option.value, matchId)); });
     var stored = persisted == null ? node.getAttribute('data-persisted-court') || '' : String(persisted);
     if (persisted != null) node.setAttribute('data-persisted-court', stored);
     var storedBusy = !!(stored && occupancy && occupancy.occupant(active, stored, matchId));
@@ -7705,15 +7706,22 @@ function _syncMatchCourtCopies(tId, matchId, value, persisted) {
       node.value = stored;
       node.disabled = node.disabled || !stored;
     } else {
-      var requestedFree = value && courtOptions.some(function (option) { return option.value === value && !option.disabled; });
-      var preferred = courtOptions.find(function (option) { return option.value === stored && !option.disabled; });
-      node.value = requestedFree ? value : (preferred ? preferred.value : ((courtOptions.find(function (option) { return !option.disabled; }) || {}).value || ''));
+      var requestedFree = value && courtOptions.some(function (option) { return option.value === value && !option.disabled &&
+        !(occupancy && occupancy.occupant(active, option.value, matchId)); });
+      var preferred = courtOptions.find(function (option) { return option.value === stored && !option.disabled &&
+        !(occupancy && occupancy.occupant(active, option.value, matchId)); });
+      var firstFree = courtOptions.find(function (option) { return !option.disabled &&
+        !(occupancy && occupancy.occupant(active, option.value, matchId)); });
+      node.value = requestedFree ? value : (preferred ? preferred.value : (firstFree ? firstFree.value : ''));
     }
     var selectedBusy = !!(node.value && occupancy && occupancy.occupant(active, node.value, matchId));
     node.classList.toggle('sp-court-placeholder-busy', !node.value && (storedBusy || !free || selectedBusy));
     var row = node.closest('.sp-match-operational');
     var button = row && row.querySelector('button.sp-match-confirm');
-    if (button) button.disabled = !!(edit && edit.calling) || _matchConflictOutsideCourt(m, active, node.value, occupancy) || !!(fastGate && !fastGate.ok) || button.getAttribute('data-call-allowed-today') !== '1' || !node.value;
+    if (button) button.disabled = !!(edit && edit.calling) ||
+      !!(node.value && occupancy && occupancy.occupant(active, node.value, matchId)) ||
+      _matchConflictOutsideCourt(m, active, node.value, occupancy) || !!(fastGate && !fastGate.ok) ||
+      button.getAttribute('data-call-allowed-today') !== '1' || !node.value;
   });
 }
 
@@ -7729,6 +7737,10 @@ window._assignMatchCourtFromSelect = function(select, tId, matchId) {
   var all = current && typeof window._collectAllMatches === 'function' ? window._collectAllMatches(current) : [];
   var candidate = all.find(function (item) { return item && String(item.id) === String(matchId); });
   var occupancy = window.ScoreplaceCourtOccupancy;
+  if (candidate && requested && occupancy && occupancy.occupant(
+      occupancy.activeMatches(all, window._bracketCourtReleased(tId), current), requested, matchId)) {
+    return Promise.reject(new Error('Quadra ocupada. Escolha uma quadra livre ou use a troca de quadras.'));
+  }
   if (candidate && occupancy && _matchConflictOutsideCourt(candidate,
       occupancy.activeMatches(all, window._bracketCourtReleased(tId), current), requested, occupancy)) {
     return Promise.reject(new Error('Uma das duplas já está em quadra.'));
@@ -7883,6 +7895,8 @@ window._confirmMatchCourtCall = function(button, tId, matchId, dayConfirmed) {
     var active = occupancy ? occupancy.activeMatches(all, released, current) : [];
     if (!candidate || candidate.startedAt || released[String(matchId)] ||
         (occupancy && occupancy.isFinished(candidate))) throw new Error('Este jogo já não está disponível para chamada.');
+    if (occupancy && occupancy.occupant(active, court, matchId))
+      throw new Error('Quadra ocupada. Escolha uma quadra livre ou use a troca de quadras.');
     if (_matchConflictOutsideCourt(candidate, active, court, occupancy))
       throw new Error('Uma das duplas já está em outra quadra. Chame outro jogo.');
     if (current && window.ScoreplaceGroupAlternation && window.ScoreplaceGroupAlternation.enabled(current)) {
@@ -12279,11 +12293,13 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
     var _gameOrder = Number(matchNum);
     var _orderedCourt = Number.isInteger(_gameOrder) && _gameOrder > 0 && _cardCourts.length
       ? _cardCourts[(_gameOrder - 1) % _cardCourts.length] : '';
-    var _displayCourt = m.courtCalledAt ? _persistedCourt : _preferredCourt ||
-      (_cardCourts.includes(_persistedCourt) ? _persistedCourt : '') ||
-      (_orderedCourt && _freeCourts.includes(_orderedCourt) ? _orderedCourt : '') ||
+    var _displayCourt = m.courtCalledAt ? _persistedCourt :
+      (_preferredCourt && _freeCourts.includes(_preferredCourt) ? _preferredCourt : '') ||
+      (_suggestedCourt && _freeCourts.includes(_suggestedCourt) ? _suggestedCourt : '') ||
+      (_persistedCourt && _freeCourts.includes(_persistedCourt) ? _persistedCourt : '') ||
       (opts && opts.preferFirstFreeCourt && !m.courtCalledAt ? _freeCourts[0] : '') ||
-      (_suggestedCourt && _freeCourts.includes(_suggestedCourt) ? _suggestedCourt : '') || _freeCourts[0] || '';
+      (_orderedCourt && _freeCourts.includes(_orderedCourt) ? _orderedCourt : '') || _freeCourts[0] || '';
+    var _displayCourtBusy = !!(_displayCourt && _occupancy && _occupancy.occupant(_allForCourts, _displayCourt, m.id));
     var _busyPlaceholder = !_freeCourts.length;
     var _emptyCourtLabel = _busyPlaceholder ? _matchAllCourtsOccupiedLabel() : 'Sem quadra';
     var _emptyCourtDisabled = _busyPlaceholder || !!m.courtCalledAt || !!_persistedCourt;
@@ -12294,7 +12310,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
       return '<option value="' + window._safeHtml(court) + '"' + (_displayCourt === court ? ' selected' : '') + (gated ? ' disabled' : '') + (busy ? ' class="sp-court-occupied"' : '') + '>' + window._safeHtml(court) + (busy ? ' · ocupada' : ' · livre') + '</option>';
     }).join('');
     _playerInAnotherCourt = _matchConflictOutsideCourt(m, _allForCourts, _displayCourt, _occupancy) || !!(_fast8CardGate && _fast8CardGate.reason === 'fast8-player-busy');
-    _courtCardHtml = '<div class="sp-match-operational" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><label class="sp-match-court"><select aria-label="Quadra" data-match-id="' + window._safeHtml(String(m.id)) + '" data-persisted-court="' + window._safeHtml(_persistedCourt) + '" class="' + (_busyPlaceholder && !_displayCourt ? 'sp-court-placeholder-busy' : '') + '" onclick="event.stopPropagation()" onchange="window._assignMatchCourtFromSelect(this,\'' + _esc(tId) + '\',\'' + _esc(m.id) + '\').catch(function(){})">' + _courtOpts + '</select></label><button type="button" class="sp-match-confirm" data-call-allowed-today="' + (_callAllowedToday ? '1' : '0') + '" aria-label="Confirmar chamada para a quadra"' + ((!_callAllowedToday || !_displayCourt || _playerInAnotherCourt) ? ' disabled' : '') + (!_callAllowedToday ? ' title="' + window._safeHtml(_callDayMessage) + '"' : '') + ' onclick="event.stopPropagation();window._confirmMatchCourtCall(this,\'' + _esc(tId) + '\',\'' + _esc(m.id) + '\')" style="padding:4px 9px;border-radius:7px;border:1px solid #22c55e;background:#166534;color:#fff;font-weight:800;cursor:pointer;">' + (m.courtCalledAt ? '✓ OK' : 'OK') + '</button>' + (!_callAllowedToday ? '<span class="sp-match-call-day-hint">' + window._safeHtml(_callDayMessage) + '</span>' : '') + _estimatedTimeHtml + '</div>';
+    _courtCardHtml = '<div class="sp-match-operational" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><label class="sp-match-court"><select aria-label="Quadra" data-match-id="' + window._safeHtml(String(m.id)) + '" data-persisted-court="' + window._safeHtml(_persistedCourt) + '" class="' + (_busyPlaceholder && !_displayCourt ? 'sp-court-placeholder-busy' : '') + '" onclick="event.stopPropagation()" onchange="window._assignMatchCourtFromSelect(this,\'' + _esc(tId) + '\',\'' + _esc(m.id) + '\').catch(function(){})">' + _courtOpts + '</select></label><button type="button" class="sp-match-confirm" data-call-allowed-today="' + (_callAllowedToday ? '1' : '0') + '" aria-label="Confirmar chamada para a quadra"' + ((!_callAllowedToday || !_displayCourt || _displayCourtBusy || _playerInAnotherCourt) ? ' disabled' : '') + (!_callAllowedToday ? ' title="' + window._safeHtml(_callDayMessage) + '"' : '') + ' onclick="event.stopPropagation();window._confirmMatchCourtCall(this,\'' + _esc(tId) + '\',\'' + _esc(m.id) + '\')" style="padding:4px 9px;border-radius:7px;border:1px solid #22c55e;background:#166534;color:#fff;font-weight:800;cursor:pointer;">' + (m.courtCalledAt ? '✓ OK' : 'OK') + '</button>' + (!_callAllowedToday ? '<span class="sp-match-call-day-hint">' + window._safeHtml(_callDayMessage) + '</span>' : '') + _estimatedTimeHtml + '</div>';
     if (m.courtCalledAt && !_persistedCourt) _courtCardHtml = _courtCardHtml.replace('aria-label="Quadra"', 'aria-label="Quadra" disabled');
     if (_playerInAnotherCourt) {
       _courtCardHtml = _courtCardHtml.replace('aria-label="Quadra"', 'aria-label="Quadra" disabled title="' + (_cardCourtsFull ? window._safeHtml(_matchAllCourtsOccupiedLabel()) : 'Atleta já está em outra quadra') + '"')

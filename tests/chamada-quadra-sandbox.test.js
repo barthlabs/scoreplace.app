@@ -130,10 +130,11 @@ const game = (id, court, scheduledAt = '2026-10-22T21:00:00.000Z') => ({ id, cou
   await callable(developerCall());
   assert.ok(tournament.matches[0].courtCalledAt);
   tournament.matches.push(game('j2', 'Quadra 5'));
-  const rehearsalReplacement = await callable(developerCall('j2', 'Quadra 4'));
-  assert.equal(rehearsalReplacement.replaced.matchId, 'j1',
-    'nova chamada libera o jogo anterior da mesma quadra');
-  assert.ok(courtStates.get('tournaments/tour_test/courtState/main').released.j1);
+  await assert.rejects(callable(developerCall('j2', 'Quadra 4')),
+    e => e.code === 'failed-precondition' && /Quadra ocupada/.test(e.message),
+    'chamada em quadra ocupada exige escolha livre ou troca explícita');
+  assert.equal(courtStates.get('tournaments/tour_test/courtState/main').released?.j1, undefined,
+    'chamada recusada preserva o jogo que já está na quadra');
   tournament.matches[1] = game('j2', 'Quadra 5');
   const originalConflictCheck = context.drawWindow.ScoreplaceNextMatch.conflictsWithActive;
   context.drawWindow.ScoreplaceNextMatch.conflictsWithActive = () => true;
@@ -160,22 +161,24 @@ const game = (id, court, scheduledAt = '2026-10-22T21:00:00.000Z') => ({ id, cou
   await callable(request('tour_test', 'j2', 'Quadra 4'));
   assert.equal(tournament.matches[1].court, 'Quadra 4', 'seletor pode preparar quadra ainda ocupada');
   assert.equal(tournament.matches[1].courtCalledAt, undefined, 'seleção isolada não encerra o jogo anterior');
-  const occupiedCall = await callable(request('tour_test', 'j2', 'Quadra 4', true));
-  assert.equal(occupiedCall.replaced.matchId, 'j1');
-  assert.equal(tournament.matches[1].court, 'Quadra 4', 'nova chamada entra na quadra ocupada');
+  await assert.rejects(callable(request('tour_test', 'j2', 'Quadra 4', true)),
+    e => e.code === 'failed-precondition' && /Quadra ocupada/.test(e.message),
+    'chamada não substitui o jogo que ainda ocupa a quadra');
+  assert.equal(tournament.matches[1].court, 'Quadra 4', 'atribuição anterior permanece sem chamada');
   assert.equal(tournament.matches[0].resultAt, undefined, 'liberação não fabrica resultado');
-  assert.ok(courtStates.get('tournaments/tour_test/courtState/main').released.j1,
-    'jogo anterior segue para placares pendentes');
+  assert.equal(courtStates.get('tournaments/tour_test/courtState/main').released?.j1, undefined,
+    'chamada recusada não libera a quadra nem envia jogo a placares pendentes');
 
   tournament.matches = [game('next-after-tie', 'Quadra 5')];
   tournament.phaseTieDecisions = { 1: { groupA: { matches: [{
     id: 'tie-15A', court: 'Quadra 4', courtCalledAt: nowIso,
     p1: { key: 'athlete-a' }, p2: { key: 'athlete-b' }
   }] } } };
-  const tieReplacement = await callable(request('tour_test', 'next-after-tie', 'Quadra 4', true));
-  assert.equal(tieReplacement.replaced.matchId, 'tie-15A',
-    'nova chamada também libera o desempate anterior');
-  assert.ok(courtStates.get('tournaments/tour_test/courtState/main').released['tie-15A']);
+  await assert.rejects(callable(request('tour_test', 'next-after-tie', 'Quadra 4', true)),
+    e => e.code === 'failed-precondition' && /Quadra ocupada/.test(e.message),
+    'chamada não substitui desempate ainda em quadra');
+  assert.equal(courtStates.get('tournaments/tour_test/courtState/main').released?.['tie-15A'], undefined,
+    'desempate continua na quadra após chamada recusada');
   delete tournament.phaseTieDecisions;
 
   tournament.matches = [game('release-prod', 'Quadra 4'), game('follow-prod', 'Quadra 5')];

@@ -1041,8 +1041,8 @@ assert.match(confirmText,/amanhã.*Quer chamar mesmo assim.*horário real de ago
         const saved = selectors().map(el => [el.value, el.getAttribute('data-persisted-court')]);
         return { initial, rollback, saved, modelCourt: target.court };
       });
-      assert(courtState.initial.every(x => x.value === 'Quadra 4' && !x.red && !x.occupiedDisabled && !x.okDisabled), JSON.stringify(courtState));
-      assert.deepEqual(courtState.rollback, [['Quadra 4', 'Quadra 4'], ['Quadra 4', 'Quadra 4']]);
+      assert(courtState.initial.every(x => x.value === 'Quadra 5' && !x.red && !x.occupiedDisabled && !x.okDisabled), JSON.stringify(courtState));
+      assert.deepEqual(courtState.rollback, [['Quadra 5', 'Quadra 4'], ['Quadra 5', 'Quadra 4']]);
       assert.deepEqual(courtState.saved, [['Quadra 5', 'Quadra 5'], ['Quadra 5', 'Quadra 5']]);
       assert.equal(courtState.modelCourt, 'Quadra 5');
       const calledCourt = await real.evaluate(() => {
@@ -1102,7 +1102,10 @@ assert.match(confirmText,/amanhã.*Quer chamar mesmo assim.*horário real de ago
           else deferred[1].resolve({ data:{ ok:true } });
           await tick();
           const duringCall = button.disabled;
-          if (deferred[2]) deferred[2].resolve({ data:{ ok:true, courtCalledAt:new Date().toISOString() } });
+          if (deferred[2]) {
+            if (mode === 'occupied') deferred[2].reject(new Error('Quadra ocupada. Escolha uma quadra livre.'));
+            else deferred[2].resolve({ data:{ ok:true, courtCalledAt:new Date().toISOString() } });
+          }
           await tick();
           return { before, calls, interim, duringCall, value:select.value, persisted:select.dataset.persistedCourt,
             called:!!target.courtCalledAt, other:other.court, errors };
@@ -1123,8 +1126,9 @@ assert.match(confirmText,/amanhã.*Quer chamar mesmo assim.*horário real de ago
       assert.deepEqual(races.failure.calls, assignments);
       assert.deepEqual([races.failure.value, races.failure.persisted, races.failure.called], ['Quadra 2','Quadra 2',false]);
       assert(races.failure.errors.includes('erro de atribuição'));
-      assert.deepEqual(races.occupied.calls, [...assignments, ['change','Quadra 3',true]]);
-      assert(races.occupied.called && !races.occupied.errors.length && races.occupied.other === 'Quadra 3');
+      assert.deepEqual(races.occupied.calls, assignments);
+      assert(!races.occupied.called && races.occupied.errors.some(message => /Quadra ocupada/.test(message)) && races.occupied.other === 'Quadra 3',
+        'servidor pode recusar a chamada se a quadra foi ocupada durante a confirmação');
       await real.addStyleTag({path:'css/bracket.css'});
       const conflicts = await real.evaluate(async () => {
         document.body.innerHTML = '<main id="view-container"><section id="tourn-grid-container"></section><nav data-bracket-tabs-root="1" data-tournament-id="sb_conflict"></nav></main>';
@@ -1212,7 +1216,7 @@ assert.match(confirmText,/amanhã.*Quer chamar mesmo assim.*horário real de ago
       assert(conflicts.focusedBlocked.disabled && conflicts.sameSelect,'sincroniza sem recriar seletor focado');
       assert.equal(conflicts.calls,1,'após liberação a chamada pode chegar ao servidor');
       for(const state of [conflicts.full,conflicts.fullAgain]) {
-        assert.equal(state.border,'rgb(239, 68, 68)');assert(!state.disabled && !state.selectDisabled,JSON.stringify(state));
+        assert.equal(state.border,'rgb(239, 68, 68)');assert(state.disabled && !state.selectDisabled,JSON.stringify(state));
         assert(state.striped, 'todas as quadras ocupadas recebem o zebrado');
         assert.equal(state.warning,'Todas as quadras ocupadas');
       }
