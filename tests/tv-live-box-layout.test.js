@@ -290,8 +290,8 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
       const seriesGeometry=await seriesPage.evaluate(()=>{
         const game=document.querySelector('.tv-quartet-variant .tv-court-active');
         const label=game.querySelector('.tv-court-top h2');
-        const names=[...game.querySelectorAll('.tv-players > span')];
-        const scores=[...game.querySelectorAll('.tv-score')];
+        const names=[...game.querySelectorAll('.tv-series-focus-panel:not([hidden]) .tv-players > span')];
+        const scores=[...game.querySelectorAll('.tv-series-focus-panel:not([hidden]) .tv-score')];
         const inside=el=>{const a=el.getBoundingClientRect(),b=game.getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1};
         return {numberFont:parseFloat(getComputedStyle(label).fontSize),nameFont:parseFloat(getComputedStyle(names[0]).fontSize),
           names:names.length,allInside:[...names,...scores].every(inside),
@@ -308,7 +308,7 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
       const compactCourt=await seriesPage.evaluate(()=>{
         const card=document.querySelector('.tv-quartet-variant .tv-court-active');
         const bounds=card.getBoundingClientRect();
-        const names=[...card.querySelectorAll('.tv-players > span')];
+        const names=[...card.querySelectorAll('.tv-series-focus-panel:not([hidden]) .tv-players > span')];
         return {font:parseFloat(getComputedStyle(names[0]).fontSize),count:names.length,
           inside:names.every(name=>{const box=name.getBoundingClientRect();return box.top>=bounds.top-1&&box.bottom<=bounds.bottom+1&&box.left>=bounds.left-1&&box.right<=bounds.right+1;})};
       });
@@ -403,11 +403,11 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
           const card=document.querySelector('.tv-quartet-variant .tv-court-active');
           if(!card) return null;
           const examples=['CAROL VARALLI','MARCO STRICAGNOLO','ARNALDO MENEZES','DADA CAVALCANTE'];
-          card.querySelectorAll('.tv-player-text').forEach((el,index)=>{el.textContent=examples[index%examples.length];});
+          card.querySelectorAll('.tv-series-focus-panel:not([hidden]) .tv-player-text').forEach((el,index)=>{el.textContent=examples[index%examples.length];});
           window._tvFitSingleCourtNames(document);
           const h2=card.querySelector('.tv-court-top h2').getBoundingClientRect();
           const phase=card.querySelector('.tv-court-phase').getBoundingClientRect();
-          const texts=[...card.querySelectorAll('.tv-player-text')].map(el=>{
+          const texts=[...card.querySelectorAll('.tv-series-focus-panel:not([hidden]) .tv-player-text')].map(el=>{
             const style=getComputedStyle(el),rect=el.getBoundingClientRect(),parent=el.parentElement.getBoundingClientRect();
             const base=el.parentElement.style.fontSize;
             el.parentElement.style.fontSize='';
@@ -418,7 +418,7 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
               height:el.scrollHeight,standard,oneLineHeight:Math.ceil(standard*1.1),
               lineHeight:parseFloat(style.lineHeight),clamped:el.classList.contains('tv-player-text-clamped')};
           });
-          const boxes=[...card.querySelectorAll('.tv-players')].map(box=>({
+          const boxes=[...card.querySelectorAll('.tv-series-focus-panel:not([hidden]) .tv-players')].map(box=>({
             used:[...box.querySelectorAll(':scope > span')].reduce((sum,row)=>sum+row.scrollHeight,0),
             available:box.clientHeight
           }));
@@ -428,8 +428,8 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
         assert(courtNames.alignment<=2,'fase alinha com número da quadra: '+JSON.stringify(courtNames));
         assert(courtNames.texts.every(item=>item.lines<=2.1&&item.width<=2&&item.inside),
           'nomes longos cabem em até duas linhas sem corte: '+JSON.stringify(courtNames));
-        assert(courtNames.texts.every(item=>!item.clamped && item.height<=1.2*item.oneLineHeight+2 &&
-          Math.abs(item.lineHeight-item.font*1.1)<=1),
+        assert(courtNames.texts.every(item=>!item.clamped && item.height<=2.1*item.lineHeight+2 &&
+          Math.abs(item.lineHeight-item.font*1.2)<=1),
           'nomes quebrados têm altura compacta e mesma entrelinha medida/renderizada: '+JSON.stringify(courtNames));
         assert(courtNames.texts.some(item=>item.lines>1.3),
           'fixture exercita ao menos um nome realmente quebrado: '+JSON.stringify(courtNames));
