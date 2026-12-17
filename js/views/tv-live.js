@@ -221,6 +221,20 @@
       }).filter(function (row) { return row.name; }) };
     }).filter(function (section) { return section.rows.length; });
   }
+  function onAirCategoryTitle(value) {
+    var title = String(value || '').trim().replace(/\s+/g, ' ');
+    var parts = title.match(/^(Fem(?:inino)?|Masc(?:ulino)?)\s+(.+?)\s+([A-D](?:[+-])?|Iniciantes?)$/i);
+    if (!parts) return title;
+    var first = parts[2].trim(), second = parts[3].trim();
+    var grade = function (value) {
+      var key = value.toLocaleUpperCase('pt-BR');
+      return ({'A+':0,'A':1,'A-':2,'B+':3,'B':4,'B-':5,'C+':6,'C':7,'C-':8,
+        'D+':9,'D':10,'D-':11,'INICIANTE':12,'INICIANTES':12})[key];
+    };
+    var firstGrade = grade(first), secondGrade = grade(second);
+    if (firstGrade == null || secondGrade == null) return title;
+    return parts[1] + ' ' + (firstGrade <= secondGrade ? first + '/' + second : second + '/' + first);
+  }
   // A classificação central da TV acompanha a janela real de cada categoria:
   // não ocupa espaço antes dos jogos, permanece durante as finais e sai pouco
   // depois de encerrada a categoria. Resultados antigos seguem no painel próprio.
@@ -265,31 +279,68 @@
     function terminal(m) {
       return !m.isBye && !m.isSitOut && !m.isTieBreak;
     }
-    return (sections || []).filter(function (section) {
+    function orderMetric(game) {
+      var slot = operationalSlot(game), order = Number(slot.callOrder);
+      if (Number.isFinite(order)) return { kind:'block', value:order };
+      var number = Number(game && (game.officialGameNumber || game.scheduledGameNumber || game._gameNum || game.matchNumber));
+      return Number.isFinite(number) && number > 0 ? { kind:'game', value:number } : null;
+    }
+    var callMetrics = dayMatches.filter(function (game) {
+      return game && (game.courtCalledAt || game.startedAt || game.resultAt || game.completedAt || isFinished(game));
+    }).map(orderMetric).filter(Boolean);
+    var currentFrontier = callMetrics.length ? Math.max.apply(null, callMetrics.map(function (item) { return item.value; })) : null;
+    var courts = Math.max(1, Array.isArray(t.courtNames) && t.courtNames.length
+      ? t.courtNames.length : Number(t.courtCount) || 1);
+    var gameMinutes = Math.max(1, (Number(t.gameDuration) || 30) + (Number(t.callTime) || 0) + (Number(t.warmupTime) || 0));
+    var gamesPerCourtInHour = Math.max(1, Math.ceil(60 / gameMinutes));
+    var selected = (sections || []).map(function (section) {
       var category = String(section.title || '');
-      if (!category || category === 'Geral' || category === 'Times' || category === 'Duplas') return true;
+      if (!category || category === 'Geral' || category === 'Times' || category === 'Duplas')
+        return { section:section, firstAt:0, order:null };
       var games = byCategory.get(category) || [];
-      if (!games.length) return false;
+      if (!games.length) return null;
       games = games.filter(function (game) { return operationalDay(game, zone) === day; });
-      if (!games.length) return false;
+      if (!games.length) return null;
       var classification = games.filter(function (game) {
         var phase = Number(game.phaseIndex || 0), cfg = t.phases?.[phase];
         return game.isMonarch || cfg?.kind === 'classification' ||
           (phase === 0 && cfg?.kind !== 'elimination');
       });
-      if (!classification.length) return false;
+      if (!classification.length) return null;
       var scheduled = classification.map(function (game) { return timestamp(operationalSlot(game).scheduledAt); }).filter(Boolean);
       var firstAt = scheduled.length ? Math.min.apply(null, scheduled) : 0;
+      var categoryOrders = classification.map(orderMetric).filter(Boolean);
+      var categoryOrder = categoryOrders.length ? categoryOrders.sort(function (a,b) {
+        return (a.kind === b.kind ? a.value - b.value : (a.kind === 'block' ? -1 : 1));
+      })[0] : null;
       var categoryStarted = games.some(function (game) {
         return !!(game.courtCalledAt || game.startedAt || game.resultAt || game.completedAt || isFinished(game));
       });
       // Antes da primeira chamada do dia, a grade inteira informa a programação.
       // Depois, uma categoria futura só entra na hora anterior ao seu primeiro jogo;
-      // quando começa, permanece até a decisão final e mais dez minutos.
-      if (firstCallOfDay && !categoryStarted && (!firstAt || now < firstAt - 60 * 60000)) return false;
-      if (!firstCallOfDay && firstAt && now < firstAt) return true;
+      // quando horários empatam no início do evento, usa a fila operacional como
+      // desempate e limita a prévia ao que cabe na próxima janela de chamada.
+      if (firstCallOfDay && !categoryStarted) {
+        var inTimeWindow = firstAt > now && firstAt <= now + 60 * 60000;
+        var orderWindow = false;
+        if (currentFrontier != null && categoryOrder) {
+          var frontierKind = callMetrics.find(function (item) { return item.kind === categoryOrder.kind; });
+          var frontierValue = frontierKind ? Math.max.apply(null, callMetrics.filter(function (item) {
+            return item.kind === categoryOrder.kind;
+          }).map(function (item) { return item.value; })) : null;
+          var distance = categoryOrder.kind === 'block' ? courts : courts * gamesPerCourtInHour;
+          orderWindow = frontierValue != null && categoryOrder.value >= frontierValue &&
+            categoryOrder.value <= frontierValue + distance;
+        }
+        if (!inTimeWindow && !(firstAt && firstAt > now + 60 * 60000) && orderWindow) inTimeWindow = true;
+        if (!inTimeWindow) return null;
+      }
+      if (!firstCallOfDay && firstAt && now < firstAt) return { section:section, firstAt:firstAt, order:categoryOrder };
       var classificationDone = classification.every(isFinished);
-      if (!classificationDone) return !firstCallOfDay || categoryStarted || !firstAt || now >= firstAt - 60 * 60000;
+      if (!classificationDone && (!firstCallOfDay || categoryStarted || firstAt && now >= firstAt - 60 * 60000 ||
+          currentFrontier != null && categoryOrder && categoryOrder.value <= currentFrontier + (categoryOrder.kind === 'block' ? courts : courts * gamesPerCourtInHour)))
+        return { section:section, firstAt:firstAt, order:categoryOrder };
+      if (!classificationDone) return null;
       var allCategoryGames = games.filter(terminal);
       var elimination = allCategoryGames.filter(function (game) {
         return Number(game.phaseIndex || 0) > 0 || t.phases?.[Number(game.phaseIndex || 0)]?.kind === 'elimination';
@@ -299,13 +350,24 @@
       if (endsInRanking) {
         var lastClassificationResult = Math.max(0, ...classification.map(resultAt));
         // Sem timestamp confiável, não escondemos uma classificação concluída.
-        return !lastClassificationResult || now <= lastClassificationResult + 10 * 60000;
+        if (!lastClassificationResult || now <= lastClassificationResult + 10 * 60000)
+          return { section:section, firstAt:firstAt, order:categoryOrder };
+        return null;
       }
-      if (!elimination.length) return true; // A eliminatória ainda pode estar sendo materializada.
+      if (!elimination.length) return { section:section, firstAt:firstAt, order:categoryOrder }; // A eliminatória ainda pode estar sendo materializada.
       var eliminationDone = elimination.every(isFinished);
-      if (!eliminationDone) return true;
+      if (!eliminationDone) return { section:section, firstAt:firstAt, order:categoryOrder };
       var lastFinalResult = Math.max(0, ...elimination.map(resultAt));
-      return !lastFinalResult || now <= lastFinalResult + 10 * 60000;
+      return !lastFinalResult || now <= lastFinalResult + 10 * 60000
+        ? { section:section, firstAt:firstAt, order:categoryOrder } : null;
+    }).filter(Boolean);
+    selected.sort(function (a,b) {
+      return (a.firstAt || Infinity) - (b.firstAt || Infinity) ||
+        (a.order && b.order && a.order.kind === b.order.kind ? a.order.value - b.order.value : 0) ||
+        String(a.section.title || '').localeCompare(String(b.section.title || ''));
+    });
+    return selected.map(function (item) {
+      return Object.assign({}, item.section, { displayTitle:onAirCategoryTitle(item.section.title) });
     });
   }
   function bracketSections(t, matches) {
@@ -1663,7 +1725,8 @@
   }
   function rankingHtml(section, showTitle) {
     var byGames = section.ranking === 'games_diff';
-    return '<div class="tv-ranking-group" style="--tv-ranking-rows:' + section.rows.length + '">' + (showTitle ? '<h3>' + esc(section.title) + '</h3>' : '') + '<div class="tv-ranking-head"><span>#</span><span>' + (section.title === 'Duplas' ? 'DUPLA' : 'TIME') + '</span><span>' + (byGames ? 'SALDO' : 'PTS') + '</span><span>GAMES</span><span class="tv-win">V</span><span class="tv-loss">D</span><span>J</span></div>' + section.rows.map(function (row, index) {
+    var title = section.displayTitle || section.title;
+    return '<div class="tv-ranking-group" style="--tv-ranking-rows:' + section.rows.length + '">' + (showTitle ? '<h3>' + esc(title) + '</h3>' : '') + '<div class="tv-ranking-head"><span>#</span><span>' + (section.title === 'Duplas' ? 'DUPLA' : 'TIME') + '</span><span>' + (byGames ? 'SALDO' : 'PTS') + '</span><span>GAMES</span><span class="tv-win">V</span><span class="tv-loss">D</span><span>J</span></div>' + section.rows.map(function (row, index) {
       var value = section.ranking === 'games_diff' ? (row.gamesDiff >= 0 ? '+' : '') + row.gamesDiff : row.points;
       var color = section.colors[String(row.teamId || row.id)] || '#94a3b8';
       return '<div class="tv-ranking-row"><span>' + (index + 1) + '</span><strong class="tv-ranking-team" style="--team:' + esc(color) + '">' + esc(row.name) + '</strong><b>' + esc(value) + '</b><span>' + esc(row.gamesWon) + ' - ' + esc(row.gamesLost) + '</span><span class="tv-win">' + esc(row.wins) + '</span><span class="tv-loss">' + esc(row.losses) + '</span><span>' + esc(row.played) + '</span></div>';
