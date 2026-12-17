@@ -12299,7 +12299,9 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
       (_persistedCourt && _freeCourts.includes(_persistedCourt) ? _persistedCourt : '') ||
       (opts && opts.preferFirstFreeCourt && !m.courtCalledAt ? _freeCourts[0] : '') ||
       (_orderedCourt && _freeCourts.includes(_orderedCourt) ? _orderedCourt : '') || _freeCourts[0] || '';
-    var _displayCourtBusy = !!(_displayCourt && _occupancy && _occupancy.occupant(_allForCourts, _displayCourt, m.id));
+    // _freeCourts já exclui as quadras ocupadas por outros jogos, inclusive
+    // no renderer isolado usado pela tela de controle.
+    var _displayCourtBusy = !!(_displayCourt && !_freeCourts.includes(_displayCourt));
     var _busyPlaceholder = !_freeCourts.length;
     var _emptyCourtLabel = _busyPlaceholder ? _matchAllCourtsOccupiedLabel() : 'Sem quadra';
     var _emptyCourtDisabled = _busyPlaceholder || !!m.courtCalledAt || !!_persistedCourt;
