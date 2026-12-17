@@ -16287,7 +16287,9 @@ window._renderClassifBlock = function (t, clMap, opts) {
         g.entries.map(function (entry) {
           var _meB = (typeof window._classifEntryIsMe === 'function') && window._classifEntryIsMe(t, entry);
           var shown = displayName(entry);
-          return '<div data-classif-name="' + esc(shown) + '" style="font-size:0.84rem;font-weight:' + (_meB ? '800' : '600') + ';color:' + window._spCor((_meB ? '#34d399' : 'var(--text-bright,#f1f5f9)'), 'color') + ';padding:1px 0;">' + nameHtml(shown) + '</div>';
+          var editHtml = typeof window._standingAthleteEditHtml === 'function'
+            ? window._standingAthleteEditHtml(t, entry, shown, opts.category || '') : '';
+          return '<div data-classif-name="' + esc(shown) + '" class="sp-classif-athlete-row" style="font-size:0.84rem;font-weight:' + (_meB ? '800' : '600') + ';color:' + window._spCor((_meB ? '#34d399' : 'var(--text-bright,#f1f5f9)'), 'color') + ';padding:1px 0;">' + nameHtml(shown) + editHtml + '</div>';
         }).join('') +
         '</div>';
     }).join('');
@@ -16303,12 +16305,14 @@ window._renderClassifBlock = function (t, clMap, opts) {
       // sutil + borda à esquerda pra localizar no meio de dezenas de linhas.
       var _me = (typeof window._classifEntryIsMe === 'function') && window._classifEntryIsMe(t, e);
       if (_me) c = '#34d399';
+      var _editHtml = typeof window._standingAthleteEditHtml === 'function'
+        ? window._standingAthleteEditHtml(t, e, shown, opts.category || '') : '';
       var _rowSt = _me
         ? 'display:flex;align-items:center;gap:8px;padding:4px 12px;background:rgba(52,211,153,0.10);border-left:3px solid #34d399;'
         : 'display:flex;align-items:center;gap:8px;padding:4px 12px;';
-      return '<div data-classif-name="' + esc(shown) + '" style="' + _rowSt + '">' +
+      return '<div data-classif-name="' + esc(shown) + '" class="sp-classif-athlete-row" style="' + _rowSt + '">' +
         '<span style="min-width:30px;text-align:center;font-size:0.85rem;font-weight:800;color:' + window._spCor(c, 'color') + ';">' + pos + 'º</span>' +
-        '<span style="font-weight:' + (_me ? '800' : '600') + ';color:' + window._spCor(c, 'color') + ';font-size:0.85rem;flex:1;min-width:0;' + (e.isPair ? 'white-space:nowrap;overflow-x:auto;' : '') + '">' + nameHtml(shown) + '</span>' +
+        '<span style="font-weight:' + (_me ? '800' : '600') + ';color:' + window._spCor(c, 'color') + ';font-size:0.85rem;flex:1;min-width:0;' + (e.isPair ? 'white-space:nowrap;overflow-x:auto;' : '') + '">' + nameHtml(shown) + '</span>' + _editHtml +
         (pos <= 3 ? '<span style="font-size:1.05rem;flex-shrink:0;padding-right:4px;">' + medals[pos] + '</span>' : '') +
         '</div>';
     }).join('');

@@ -2393,6 +2393,44 @@ if (typeof document !== 'undefined' && !window._athleteSlotClickInstalled) {
   }, true);
 }
 
+// O mesmo editor de atleta pode ser aberto pela chave, pela classificação do
+// grupo ou pela classificação final. Para nomes digitados manualmente, resolve
+// o ID apenas quando há um único inscrito com esse nome; homônimos ficam sem
+// ação para evitar editar a pessoa errada.
+window._standingAthleteEditHtml = function(t, person, displayName, category) {
+  if (!t || !t.id || typeof window._souOrganizador !== 'function' || !window._souOrganizador(t) ||
+      typeof window._athleteEditButtonHtml !== 'function') return '';
+  person = person || {};
+  var personUids = Array.isArray(person.uids) ? person.uids.map(String) : [];
+  if (personUids.length > 1) return '';
+  var uid = String(person.uid || (personUids.length === 1 ? personUids[0] : ''));
+  var manualId = String(person.manualParticipantId || '');
+  if (uid.indexOf('manual:') === 0) { manualId = manualId || uid.slice(7); uid = ''; }
+  // Contas alteram o próprio nome no perfil; este lápis edita somente cadastro manual.
+  if (uid || !category || person.isPlaceholder === true || person.genericPlaceholderReservation === true ||
+      (typeof window._isPlaceholderName === 'function' && window._isPlaceholderName(displayName || person.name || ''))) return '';
+  if (!uid && !manualId) {
+    var wanted = String(displayName || person.name || '').trim().toLocaleLowerCase('pt-BR');
+    var wantedCategory = typeof window._displayTournamentCategory === 'function'
+      ? window._displayTournamentCategory(t, category) : category;
+    wantedCategory = String(wantedCategory || category).trim().toLocaleLowerCase('pt-BR');
+    var matches = (Array.isArray(t.participants) ? t.participants : []).filter(function(p) {
+      if (!p || typeof p !== 'object' || p.uid || !p.manualParticipantId) return false;
+      var name = String(p.displayName || p.name || '').trim().toLocaleLowerCase('pt-BR');
+      if (!wanted || name !== wanted) return false;
+      var labels = p.categories || [p.category || p.categoryId];
+      return (Array.isArray(labels) ? labels : [labels]).some(function(label) {
+        var shown = typeof window._displayTournamentCategory === 'function'
+          ? window._displayTournamentCategory(t, label) : label;
+        return String(shown || label || '').trim().toLocaleLowerCase('pt-BR') === wantedCategory;
+      });
+    });
+    if (matches.length === 1) manualId = String(matches[0].manualParticipantId);
+  }
+  if (!uid && !manualId) return '';
+  return window._athleteEditButtonHtml(t, uid, manualId, String(displayName || person.name || ''), category || '', true);
+};
+
 function _bracketOperationsAllStandingsHtml(t, matches) {
   if (typeof window._super8StandingsGroups !== 'function' ||
       typeof window._computeMonarchStandings !== 'function') return '';
@@ -13273,11 +13311,13 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
         (typeof window._teamNameBreakHtml === 'function' ? window._teamNameBreakHtml(window._liveRowName(s), window._currentBracketTournament) :
           (typeof window._nameWithCrown === 'function' && window._currentBracketTournament
             ? window._nameWithCrown(window._liveRowName(s), window._currentBracketTournament) : window._safeHtml(window._liveRowName(s)))));
+      var _standingEditButton = typeof window._standingAthleteEditHtml === 'function'
+        ? window._standingAthleteEditHtml(t, s, window._liveRowName(s), sg.category || '') : '';
       if (!s.uid && typeof window._camisManualNameLinkHtml === 'function')
         _nameCellHtml = window._camisManualNameLinkHtml(t,window._liveRowName(s),_nameCellHtml);
       var row = '<tr style="border-bottom:1px solid var(--border-color);' + (bg ? 'background:' + window._spCor(bg, 'background') + ';' : '') + '">' +
         '<td style="padding:6px 10px;font-weight:700;color:' + window._spCor(clr, 'color') + ';text-align:center;">' + (i + 1) + 'º</td>' +
-        '<td class="sp-monarch-standings-name" style="padding:6px 10px;font-weight:600;color:' + window._spCor((_presM ? '#4ade80' : 'var(--text-bright)'), 'color') + ';"><div class="sp-monarch-standings-box" data-sp-card-name-box data-sp-one-line-h="2.3rem" data-sp-two-line-h="2.3rem"><span class="sp-name-fit" data-maxrem="0.85" data-minrem="0.34" data-two-line-maxrem="0.85">' + _presDotM + _nameCellHtml + (typeof window._reiRainhaInvictoCrown === 'function' ? window._reiRainhaInvictoCrown(t, standings, s, { groupDone: groupDone }) : '') + '</span></div></td>' +
+        '<td class="sp-monarch-standings-name" style="padding:6px 10px;font-weight:600;color:' + window._spCor((_presM ? '#4ade80' : 'var(--text-bright)'), 'color') + ';"><div class="sp-monarch-standings-box" data-sp-card-name-box data-sp-one-line-h="2.3rem" data-sp-two-line-h="2.3rem"><span class="sp-name-fit" data-maxrem="0.85" data-minrem="0.34" data-two-line-maxrem="0.85">' + _presDotM + _nameCellHtml + (typeof window._reiRainhaInvictoCrown === 'function' ? window._reiRainhaInvictoCrown(t, standings, s, { groupDone: groupDone }) : '') + '</span>' + _standingEditButton + '</div></td>' +
         '<td style="padding:6px 5px;text-align:center;">' + window._standingMovementHtml(_monMovement[s.key]) + '</td>' +
         (_configuredColumns ? _configuredColumns.map(function(column) { return '<td style="padding:6px 10px;text-align:center;" title="'+window._safeHtml(column.title)+'">'+window._safeHtml(column.value(s))+'</td>'; }).join('') : (
         (_isSuperEightMon && _gamesPrimaryMonarch ? '<td style="padding:6px 10px;text-align:center;color:var(--sp-c-fbbf24,#fbbf24);font-weight:800;" title="Critério principal: saldo de games">' + (gameDiff >= 0 ? '+' : '') + gameDiff + '</td>' : '') +
@@ -13314,7 +13354,7 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
       '<th style="padding:6px 10px;text-align:center;color:var(--sp-c-8b5cf6,#8b5cf6);font-size:0.7rem;" title="Saldo de games">±G</th>' +
       '<th style="padding:6px 10px;text-align:center;color:var(--sp-c-f59e0b,#f59e0b);font-size:0.7rem;" title="Tie-breaks vencidos − perdidos">TB</th>'
     ) : '');
-    var standingsTable = '<table style="width:100%;border-collapse:collapse;font-size:0.82rem;margin-top:1rem;">' +
+    var standingsTable = '<table class="sp-monarch-standings-table" style="width:100%;border-collapse:collapse;font-size:0.82rem;margin-top:1rem;">' +
       '<thead><tr style="border-bottom:2px solid var(--border-color);">' +
       '<th tabindex="0" data-explain-title="Posição" data-explain="Lugar do participante na classificação atual." style="padding:6px 10px;text-align:center;color:var(--text-muted);font-size:0.7rem;" title="Posição na classificação">#</th>' +
       // ⭐ `width:100%` na coluna do nome: a tabela dá a ela toda a sobra depois que as
@@ -14769,15 +14809,17 @@ function renderStandings(t, isOrg, canEnterResult, readyBannerHtml, progressBarH
                 var _nomeVivo = (typeof window._liveRowName === 'function')
                   ? window._liveRowName(s) : s.name;
                 var _txt = (typeof window._rowNameHtml === 'function' ? window._rowNameHtml : function (s, h) { return h; })(s, window._safeHtml(_nomeVivo));
-                if (typeof window._openPlayerProfile !== 'function') return _txt;
+                var _edit = typeof window._standingAthleteEditHtml === 'function'
+                  ? window._standingAthleteEditHtml(t, s, _nomeVivo, g.category || '') : '';
+                if (typeof window._openPlayerProfile !== 'function') return _txt + _edit;
                 // SEM UID NÃO ABRE FICHA (regra do dono: "sempre por uid, a menos que seja
                 // nome digitado"). Antes o nome saía clicável com `uid:''` e a ficha caía em
                 // resolução por NOME — que nem funciona aqui, porque o save stripa o nome de
                 // toda entrada com uid. Sem uid = fictício/nome digitado: só texto.
-                if (!s.uid) return typeof window._camisManualNameLinkHtml === 'function'
-                  ? window._camisManualNameLinkHtml(t,_nomeVivo,_txt) : _txt;
+                if (!s.uid) return (typeof window._camisManualNameLinkHtml === 'function'
+                  ? window._camisManualNameLinkHtml(t,_nomeVivo,_txt) : _txt) + _edit;
                 return window._personProfileLinkHtml(s.uid, s.name, _txt,
-                  '', '', ' data-player-profile-tournament="' + window._safeHtml(String(t.id || '')) + '"');
+                  '', '', ' data-player-profile-tournament="' + window._safeHtml(String(t.id || '')) + '"') + _edit;
               };
               var _gstRows = _gst.map(function(s, idx) {
                 var _pos = idx + 1, _md = _pos === 1 ? '🥇' : _pos === 2 ? '🥈' : _pos === 3 ? '🥉' : '';
@@ -14843,7 +14885,7 @@ function renderStandings(t, isOrg, canEnterResult, readyBannerHtml, progressBarH
                    * 1º–4º (`--text-bright`), não a vermelha do nome: o vermelho conta o que
                    * aconteceu AQUI, e a indicação conta onde ela está — duas informações
                    * diferentes não podem ter a mesma cor. */
-                  '<td style="padding:3px 6px;color:' + window._spCor(_nmColor, 'color') + ';">' + (_md ? _md + ' ' : '') + _presDot + _gstNameHtml(s) + _woTag + _grupoNovoTag + (typeof window._reiRainhaInvictoCrown === 'function' ? window._reiRainhaInvictoCrown(t, _gst, s, { groupDone: gDone }) : '') + (typeof window._contactPersonIconHtml === 'function' ? window._contactPersonIconHtml(t, s.uid, s.name, { sameGroup: _gHasMe }) : '') + '</td>' +
+                  '<td class="sp-group-standing-athlete" style="padding:3px 6px;color:' + window._spCor(_nmColor, 'color') + ';">' + (_md ? _md + ' ' : '') + _presDot + '<span class="sp-standing-athlete-name">' + _gstNameHtml(s) + '</span>' + _woTag + _grupoNovoTag + (typeof window._reiRainhaInvictoCrown === 'function' ? window._reiRainhaInvictoCrown(t, _gst, s, { groupDone: gDone }) : '') + (typeof window._contactPersonIconHtml === 'function' ? window._contactPersonIconHtml(t, s.uid, s.name, { sameGroup: _gHasMe }) : '') + '</td>' +
                   '<td style="padding:3px 5px;text-align:center;">' + window._standingMovementHtml(_gstMovement[s.key]) + '</td>' +
                   (_advPtsOn ? '<td ' + (typeof window._paCellHandlers === 'function' ? window._paCellHandlers(t.id, s.name, g.category || '') : '') + ' style="padding:3px 6px;text-align:center;color:var(--sp-c-fbbf24,#fbbf24);font-weight:700;cursor:pointer;-webkit-touch-callout:none;user-select:none;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px;">' + (typeof s.points === 'number' ? s.points : 0) + '</td>' : '') +
                   '<td style="padding:3px 6px;text-align:center;color:var(--sp-c-4ade80,#4ade80);font-weight:700;">' + (s.wins || 0) + '</td>' +
@@ -14852,9 +14894,9 @@ function renderStandings(t, isOrg, canEnterResult, readyBannerHtml, progressBarH
                   (_gamesPrimaryGroup ? '<td style="padding:3px 6px;text-align:center;color:var(--text-muted);">' + (s.played ? Math.round(100 * s.wins / s.played) : 0) + '%</td>' : '') +
                 '</tr>';
               }).join('');
-              _grpStTable = '<div style="margin-bottom:0.6rem;background:var(--sp-g-0-0-0-018,rgba(0,0,0,0.18));border-radius:8px;padding:6px 9px;">' +
+              _grpStTable = '<div class="sp-group-standing-table" style="margin-bottom:0.6rem;background:var(--sp-g-0-0-0-018,rgba(0,0,0,0.18));border-radius:8px;padding:6px 9px;">' +
                 '<div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.4px;color:var(--sp-c-fbbf24,#fbbf24);font-weight:700;margin-bottom:3px;">📊 Classificação do grupo</div>' +
-                '<table style="width:100%;border-collapse:collapse;font-size:0.76rem;"><thead><tr style="color:var(--text-muted);font-size:0.58rem;text-transform:uppercase;"><th></th><th style="text-align:left;font-weight:600;">Jogador</th><th title="Variação desde a rodada anterior">' + window._standingMovementHeaderHtml() + '</th>' + (_advPtsOn ? '<th style="font-weight:600;color:var(--sp-c-fbbf24,#fbbf24);" title="Pontos Avançados — critério principal da classificação">💯 PA</th>' : '') + '<th style="font-weight:600;" title="Vitórias">V</th>' + (_gamesPrimaryGroup ? '<th style="font-weight:600;" title="Derrotas">D</th>' : '') + '<th style="font-weight:600;" title="' + (_gamesPrimaryGroup ? 'Saldo de games — critério principal' : 'Saldo de pontos — desempate') + '">' + (_gamesPrimaryGroup ? 'Saldo games' : 'Saldo') + '</th>' + (_gamesPrimaryGroup ? '<th style="font-weight:600;" title="Aproveitamento de vitórias">%</th>' : '') + '</tr></thead><tbody>' + _gstRows + '</tbody></table>' +
+                '<div class="sp-group-standing-scroll"><table class="sp-group-standing-grid" style="width:100%;border-collapse:collapse;font-size:0.76rem;"><thead><tr style="color:var(--text-muted);font-size:0.58rem;text-transform:uppercase;"><th></th><th style="text-align:left;font-weight:600;">Jogador</th><th title="Variação desde a rodada anterior">' + window._standingMovementHeaderHtml() + '</th>' + (_advPtsOn ? '<th style="font-weight:600;color:var(--sp-c-fbbf24,#fbbf24);" title="Pontos Avançados — critério principal da classificação">💯 PA</th>' : '') + '<th style="font-weight:600;" title="Vitórias">V</th>' + (_gamesPrimaryGroup ? '<th style="font-weight:600;" title="Derrotas">D</th>' : '') + '<th style="font-weight:600;" title="' + (_gamesPrimaryGroup ? 'Saldo de games — critério principal' : 'Saldo de pontos — desempate') + '">' + (_gamesPrimaryGroup ? 'Saldo games' : 'Saldo') + '</th>' + (_gamesPrimaryGroup ? '<th style="font-weight:600;" title="Aproveitamento de vitórias">%</th>' : '') + '</tr></thead><tbody>' + _gstRows + '</tbody></table></div>' +
               '</div>';
             }
           }
