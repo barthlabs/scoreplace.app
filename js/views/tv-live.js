@@ -225,6 +225,19 @@
   // não ocupa espaço antes dos jogos, permanece durante as finais e sai pouco
   // depois de encerrada a categoria. Resultados antigos seguem no painel próprio.
   function onAirRankingSections(t, matches, sections, now, isFinished) {
+    var effectiveSlots = window.ScoreplaceEffectiveScheduleSlot;
+    function operationalSlot(game) {
+      try {
+        if (effectiveSlots && typeof effectiveSlots.resolveOperationalSlot === 'function')
+          return effectiveSlots.resolveOperationalSlot(t, game) || {};
+      } catch (e) { /* cai para o horário original se a distribuição não puder ser lida */ }
+      return { scheduledAt: game && game.scheduledAt };
+    }
+    function operationalDay(game, zone) {
+      var slot = operationalSlot(game);
+      if (slot.scheduledAt) return localDay(timestamp(slot.scheduledAt), zone);
+      return matchDay(game, zone);
+    }
     var byCategory = new Map();
     (matches || []).forEach(function (game) {
       if (!game || game.isBye || game.isSitOut || game.isTieBreak || !game.category) return;
@@ -237,14 +250,14 @@
     var configuredDay = t.testModeEnabled === true && t.scheduleWindow && Array.isArray(t.scheduleWindow.days)
       ? t.scheduleWindow.days.find(function (item) { return item && /^\d{4}-\d{2}-\d{2}$/.test(String(item.day || '').slice(0,10)); }) : null;
     var day = configuredDay ? String(configuredDay.day).slice(0,10) : localDay(now, zone);
-    var allDays = Array.from(new Set((matches || []).filter(Boolean).map(function (game) { return matchDay(game, zone); }).filter(Boolean)));
+    var allDays = Array.from(new Set((matches || []).filter(Boolean).map(function (game) { return operationalDay(game, zone); }).filter(Boolean)));
     if (!configuredDay && allDays.length && !allDays.includes(day)) {
       // Fora das datas efetivas do evento, ancora a TV no dia de jogos mais próximo.
       var nowDay = Date.parse(day + 'T12:00:00Z');
       allDays.sort(function (a,b) { return Math.abs(Date.parse(a+'T12:00:00Z')-nowDay)-Math.abs(Date.parse(b+'T12:00:00Z')-nowDay); });
       day = allDays[0];
     }
-    var dayMatches = (matches || []).filter(function (game) { return game && matchDay(game, zone) === day; });
+    var dayMatches = (matches || []).filter(function (game) { return game && operationalDay(game, zone) === day; });
     var firstCallOfDay = dayMatches.some(function (game) {
       return !!(game.courtCalledAt || game.startedAt || game.resultAt || game.completedAt || isFinished(game));
     });
@@ -257,7 +270,7 @@
       if (!category || category === 'Geral' || category === 'Times' || category === 'Duplas') return true;
       var games = byCategory.get(category) || [];
       if (!games.length) return false;
-      games = games.filter(function (game) { return matchDay(game, zone) === day; });
+      games = games.filter(function (game) { return operationalDay(game, zone) === day; });
       if (!games.length) return false;
       var classification = games.filter(function (game) {
         var phase = Number(game.phaseIndex || 0), cfg = t.phases?.[phase];
@@ -265,7 +278,7 @@
           (phase === 0 && cfg?.kind !== 'elimination');
       });
       if (!classification.length) return false;
-      var scheduled = classification.map(function (game) { return timestamp(game.scheduledAt); }).filter(Boolean);
+      var scheduled = classification.map(function (game) { return timestamp(operationalSlot(game).scheduledAt); }).filter(Boolean);
       var firstAt = scheduled.length ? Math.min.apply(null, scheduled) : 0;
       var categoryStarted = games.some(function (game) {
         return !!(game.courtCalledAt || game.startedAt || game.resultAt || game.completedAt || isFinished(game));
@@ -273,7 +286,7 @@
       // Antes da primeira chamada do dia, a grade inteira informa a programação.
       // Depois, uma categoria futura só entra na hora anterior ao seu primeiro jogo;
       // quando começa, permanece até a decisão final e mais dez minutos.
-      if (firstCallOfDay && !categoryStarted && firstAt && now < firstAt - 60 * 60000) return false;
+      if (firstCallOfDay && !categoryStarted && (!firstAt || now < firstAt - 60 * 60000)) return false;
       if (!firstCallOfDay && firstAt && now < firstAt) return true;
       var classificationDone = classification.every(isFinished);
       if (!classificationDone) return !firstCallOfDay || categoryStarted || !firstAt || now >= firstAt - 60 * 60000;
