@@ -2359,7 +2359,7 @@
       'names.forEach(function(el){el.style.fontSize="";});if(!box.clientHeight||!names.length)return;' +
       'var size=parseFloat(window.getComputedStyle(names[0]).fontSize)||12;' +
       'while(box.scrollHeight>box.clientHeight+1&&size>10){size=Math.max(10,size-.5);names.forEach(function(el){el.style.fontSize=size+"px";});}});fitSeriesNames();fitSingleCourtNames();' +
-      'document.querySelectorAll(".tv-upcoming-series-game span span").forEach(function(name){name.style.fontSize="";name.style.whiteSpace="nowrap";' +
+      'document.querySelectorAll(".tv-upcoming-series-game span span").forEach(function(name){name.style.fontSize="";if(!name.clientWidth)return;name.style.whiteSpace="nowrap";' +
       'var size=parseFloat(window.getComputedStyle(name).fontSize)||12;' +
       'while(name.scrollWidth>name.clientWidth+1&&size>10){size=Math.max(10,size-.5);name.style.fontSize=size+"px";}' +
       'if(name.scrollWidth>name.clientWidth+1)name.style.whiteSpace="normal";});' +
