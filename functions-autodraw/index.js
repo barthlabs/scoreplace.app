@@ -220,7 +220,7 @@ try {
 
 // Versão DESTE código de function. Sobe junto com a do app a cada deploy — é o que prova,
 // no log, qual build atendeu a chamada. Ver [[feedback_indicate_version_on_deploy]].
-const CF_VERSION = '2.2.73';
+const CF_VERSION = '2.2.74';
 const TEST_DEVELOPER_UID = 'B17n7JCXYOfqahlcLZ0fKxGGyUu1';
 const TEST_AUDIENCE_PREVIEW_UID = 'OkQJOEkLMchgKYFZb8nLJm7nLPH2'; // Kelly Barth
 
@@ -5788,20 +5788,30 @@ exports.endMatchOnCourt = onCall({ invoker: 'public' }, async (request) => {
       }
       const auditRef = ref.collection('courtReleases').doc();
       const nextReleased = { ...released, [matchId]: agoraIso };
+      const before = _antesDoMotor(t);
+      const advanced = _monarchCourtSeries.advanceAfterRelease(t, m, all, agoraIso,
+        _courtOccupancy, _matchTiming, released);
+      if (advanced) _activateOfficialPhasePlanOnCall(t,
+        drawWindow._findMatch(t, advanced.matchId) || all.find(item => String(item.id) === advanced.matchId), agoraIso);
       const courtPatch = {
         revision: FieldValue.increment(1), released: nextReleased,
         lastReleasedByCourt:Object.assign({},state.lastReleasedByCourt || {},{[String(m.court)]:{matchId,releasedAt:agoraIso}}),
         postponed: (Array.isArray(state.postponed) ? state.postponed : []).map(String).filter(id => id !== matchId),
         postponedReady: (Array.isArray(state.postponedReady) ? state.postponedReady : []).map(String).filter(id => id !== matchId)
       };
-      const before = completedSeries ? _antesDoMotor(t) : null;
+      if (advanced) {
+        courtPatch.postponed = courtPatch.postponed.filter(id => id !== advanced.matchId);
+        courtPatch.postponedReady = courtPatch.postponedReady.filter(id => id !== advanced.matchId);
+      }
       const estimatedDurationMs = completedSeries
         ? _monarchCourtSeries.estimateLegacyDurations(t, completedSeries, agoraIso, _matchTiming) : null;
-      if (before && estimatedDurationMs) _gravaTorneio(tx, ref, t, before, { agoraIso });
+      if (advanced || estimatedDurationMs) _gravaTorneio(tx, ref, t, before, { agoraIso });
       tx.set(stateRef, courtPatch, { merge: true });
       tx.create(auditRef, { matchId, court: String(m.court), releasedAt: agoraIso, releasedBy: uid });
       return commitReply({ ok: true, changed: true, releasedAt: agoraIso,
-        estimatedDurationMs: estimatedDurationMs || null });
+        estimatedDurationMs: estimatedDurationMs || null,
+        advancedMatchId: advanced && advanced.matchId || null,
+        advancedCourt: advanced && advanced.court || null });
     }
     if (hasScore) {
       throw new HttpsError('failed-precondition', 'Resultado já lançado. Use Editar placar para corrigi-lo.');

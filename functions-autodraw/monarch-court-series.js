@@ -32,6 +32,38 @@ function advance(tournament, completed, matches, nowIso, occupancy, timing, rele
     startedAt: next.startedAt, courtClockBaseAt: next.courtClockBaseAt };
 }
 
+// Encerrar um jogo sem placar também conclui a passagem para o próximo jogo da
+// mesma série. O jogo encerrado permanece em Placares pendentes; a quadra passa
+// diretamente ao próximo confronto, sem entrar na fila geral de chamada.
+function advanceAfterRelease(tournament, releasedMatch, matches, nowIso, occupancy, timing, released) {
+  if (!releasedMatch || releasedMatch.isMonarch !== true || releasedMatch.isTieBreak ||
+      releasedMatch.monarchGroup == null || releasedMatch.round == null ||
+      (!releasedMatch.category && !releasedMatch.rotationSeries) || !releasedMatch.court ||
+      !releasedMatch.courtCalledAt || released && released[String(releasedMatch.id)]) return null;
+  const unique = new Map();
+  (matches || []).forEach(match => {
+    if (match && match.id != null && !unique.has(String(match.id))) unique.set(String(match.id), match);
+  });
+  const group = seriesGroup.groupFor(tournament, releasedMatch, Array.from(unique.values()));
+  if (!group) return null;
+  const at = group.findIndex(match => String(match.id) === String(releasedMatch.id));
+  if (at < 0 || at === 2) return null;
+  const next = group[at + 1];
+  if (!next || occupancy.isFinished(next) || next.courtCalledAt || next.startedAt || next.pendingResult ||
+      next.isBye || next.isSitOut || released && released[String(next.id)]) return null;
+  const court = String(releasedMatch.court);
+  if (Array.from(unique.values()).some(match => String(match.id) !== String(releasedMatch.id) &&
+      String(match.id) !== String(next.id) && String(match.court || '') === court &&
+      !released?.[String(match.id)] && occupancy.occupiesCourt(match))) return null;
+  const offset = timing.config(tournament);
+  next.court = court;
+  next.courtCalledAt = nowIso;
+  next.startedAt = nowIso;
+  next.courtClockBaseAt = new Date(Date.parse(nowIso) - (offset.call + offset.warmup) * 60000).toISOString();
+  return { matchId:String(next.id), court, courtCalledAt:next.courtCalledAt,
+    startedAt:next.startedAt, courtClockBaseAt:next.courtClockBaseAt };
+}
+
 // Séries chamadas antes do relógio individual não têm fronteiras confiáveis
 // entre os três jogos. Ao encerrar a série, repartir o tempo efetivo total em
 // três durações iguais, sem reescrever horários de chamada ou placares.
@@ -65,4 +97,4 @@ function estimateAfterFinalResult(tournament, match, matches, endedAt, timing, o
   return estimateLegacyDurations(tournament, group, endedAt, timing);
 }
 
-module.exports = { advance, estimateLegacyDurations, estimateAfterFinalResult };
+module.exports = { advance, advanceAfterRelease, estimateLegacyDurations, estimateAfterFinalResult };

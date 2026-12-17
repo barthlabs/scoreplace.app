@@ -7549,10 +7549,12 @@ window._endMatchOnCourt = function (tId, matchId, button, endWholeBlock) {
     var data = (res && res.data) || res || {};
     if (!data.ok) throw new Error('Não foi possível liberar a quadra.');
     var releasedCount = Array.isArray(data.releasedMatchIds) ? data.releasedMatchIds.length : 0;
-    if (typeof showNotification === 'function') showNotification(blockMode ? 'Bloco encerrado' : 'Quadra liberada',
-      data.changed === false ? 'Nenhum jogo restante para encerrar.' : blockMode && releasedCount > 1
-        ? releasedCount + ' jogos enviados para Placares pendentes.'
-        : 'Jogo enviado para Placares pendentes.', 'success');
+    if (typeof showNotification === 'function') showNotification(blockMode ? 'Bloco encerrado' : data.advancedMatchId ? 'Série avançou na mesma quadra' : 'Quadra liberada',
+      data.changed === false ? 'Nenhum jogo restante para encerrar.' : data.advancedMatchId
+        ? 'Jogo enviado para Placares pendentes. O próximo jogo da série já ocupa a Quadra ' + data.advancedCourt + '.'
+        : blockMode && releasedCount > 1
+          ? releasedCount + ' jogos enviados para Placares pendentes.'
+          : 'Jogo enviado para Placares pendentes.', 'success');
     return data;
   }).catch(function (error) {
     if (typeof showNotification === 'function') showNotification('Quadra não liberada', error && error.message || 'Tente novamente.', 'error');

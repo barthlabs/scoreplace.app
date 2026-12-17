@@ -152,13 +152,14 @@
       var active = String(game.id) === String(current.id);
       var sideWinner = done && typeof window._matchWinnerSide === 'function' ? window._matchWinnerSide(game) : 0;
       var a = sideName(t, game, 'p1'), b = sideName(t, game, 'p2');
-      return { number: game._gameNum || game.scheduledGameNumber || game.matchNumber || '', officialNumber:game.officialGameNumber,
+      return { id:String(game.id || ''), number: game._gameNum || game.scheduledGameNumber || game.matchNumber || '', officialNumber:game.officialGameNumber,
         seriesPosition:index + 1, seriesLength:games.length,
         a:a, b:b, aUids:sideUids(t, game, 'p1'), bUids:sideUids(t, game, 'p2'),
         ta: teamFor(game, 1, teams), tb: teamFor(game, 2, teams),
         scoreA: done || active ? (game.wo ? 'W.O.' : gameScore(game, 1, done)) : '',
         scoreB: done || active ? (game.wo ? 'W.O.' : gameScore(game, 2, done)) : '',
         status: done ? 'done' : active ? 'active' : 'waiting', winnerSide: sideWinner,
+        timerStart:timestamp(game.courtClockBaseAt || game.courtCalledAt || game.startedAt),
         latestUpdate: String(game.id || '') === latestUpdateId };
     });
   }
@@ -1580,6 +1581,30 @@
     if (!card.number && !card.a && !card.b) return '<article class="tv-court empty' + (moveerIdleLogo ? ' tv-moveer-idle-court' : '') + '"' + identity + '>' +
       (options.court ? '<div class="tv-court-top"><h2>' + esc(card.name) + '</h2></div>' : '') +
       (moveerIdleLogo ? moveerBrandHtml(moveerIdleLogo,moveerBrandSlot) : '') + '</article>';
+    if (card.series && options.singleActiveGame) {
+      var currentIndex = Math.max(0, card.series.findIndex(function (game) { return game.status === 'active'; }));
+      var focusedGames = card.series.map(function (game, index) {
+        return '<div class="tv-series-focus-panel" data-tv-series-panel="' + index + '" data-tv-game-number="' + esc(shownNumber(game)) + '"' + (index === currentIndex ? '' : ' hidden') + '>' +
+          sideHtml(game.a, game.ta, game.scoreA, options, game.aUids, false) + '<div class="tv-versus">VS</div>' +
+          sideHtml(game.b, game.tb, game.scoreB, options, game.bUids, true) +
+          (options.timer && game.timerStart ? '<div class="tv-court-footer"><strong data-tv-start="' + game.timerStart + '">00:00:00</strong></div>' : '') + '</div>';
+      }).join('');
+      var selectedSeriesGame = card.series[currentIndex] || card.series[0];
+      var seriesNav = '<span class="tv-series-nav" data-tv-series-index="' + currentIndex + '">' +
+        '<button type="button" data-tv-series-step="-1" aria-label="Jogo anterior">‹</button>' +
+        '<strong>JOGO ' + esc(shownNumber(selectedSeriesGame)) + ' (' + esc(selectedSeriesGame.seriesPosition) + '/' + esc(selectedSeriesGame.seriesLength) + ')</strong>' +
+        '<button type="button" data-tv-series-step="1" aria-label="Próximo jogo">›</button></span>';
+      var phaseWithCategory = card.phase || '';
+      if (/^Classificatória\b/i.test(phaseWithCategory) && card.category &&
+          phaseWithCategory.indexOf(onAirCategoryTitle(card.category)) < 0)
+        phaseWithCategory = 'Classificatória · ' + onAirCategoryTitle(card.category) +
+          (card.groupName ? ' · ' + card.groupName : '');
+      return '<article class="tv-court tv-court-active tv-court-series-focus' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '>' +
+        '<div class="tv-court-top"><h2>' + (options.court ? esc(card.name) + ' · ' + seriesNav : '') + '</h2>' +
+        '<b class="tv-court-phase">' + esc(phaseWithCategory) + '</b>' +
+        (options.category && phaseWithCategory.indexOf(onAirCategoryTitle(card.category)) < 0 ? '<span>' + esc(onAirCategoryTitle(card.category)) + '</span>' : '') +
+        '</div><div class="tv-series-focus-games">' + focusedGames + '</div></article>';
+    }
     if (card.series && !options.singleActiveGame) return '<article class="tv-court tv-court-series"' + identity + '><div class="tv-court-top"><h2>' + (options.court ? esc(card.name) + gameHeading : '') + '</h2><b class="tv-court-phase">' + esc(card.phase || '') + '</b>' + (options.category ? '<span>' + esc(onAirCategoryTitle(card.category)) + '</span>' : '') + '</div><div class="tv-series-games">' +
       card.series.map(function (game) {
         function side(label, uids, score, direction, outcome) {
@@ -1601,7 +1626,10 @@
       (options.category ? '<em>' + esc(onAirCategoryTitle(card.category)) + '</em>' : '') + '</div>' +
       sideHtml(card.a, card.ta, card.scoreA, options, card.aUids, false) + '<div class="tv-versus">VS</div>' + sideHtml(card.b, card.tb, card.scoreB, options, card.bUids, true) +
       (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '">00:00:00</strong></div>' : '') + '</div></article>';
-    return '<article class="tv-court tv-court-active' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '><div class="tv-court-top"><h2>' + (options.court ? esc(card.name) + gameHeading : '') + '</h2><b class="tv-court-phase">' + esc(card.phase || '') + '</b>' + (options.category ? '<span>' + esc(onAirCategoryTitle(card.category)) + '</span>' : '') + '</div>' +
+    var activePhase = card.phase || '';
+    if (/^Classificatória\b/i.test(activePhase) && card.category && activePhase.indexOf(onAirCategoryTitle(card.category)) < 0)
+      activePhase = 'Classificatória · ' + onAirCategoryTitle(card.category) + (card.groupName ? ' · ' + card.groupName : '');
+    return '<article class="tv-court tv-court-active' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '><div class="tv-court-top"><h2>' + (options.court ? esc(card.name) + gameHeading : '') + '</h2><b class="tv-court-phase">' + esc(activePhase) + '</b>' + (options.category && activePhase.indexOf(onAirCategoryTitle(card.category)) < 0 ? '<span>' + esc(onAirCategoryTitle(card.category)) + '</span>' : '') + '</div>' +
       sideHtml(card.a, card.ta, card.scoreA, options, card.aUids, false) + '<div class="tv-versus">VS</div>' + sideHtml(card.b, card.tb, card.scoreB, options, card.bUids, true) +
       (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '">00:00:00</strong></div>' : '') + '</article>';
   }
@@ -2286,6 +2314,11 @@
       'if(!same)ensureCycle();var list=root.querySelector(".tv-results-list");' +
       'if(!same){resultPosition=list&&list.getAttribute("data-result-day")===day&&resultCycle?top%resultCycle:0;' +
       'if(list)list.scrollTop=resultPosition;}syncResultPin();resultAt=Date.now();};' +
+      'document.addEventListener("click",function(event){var button=event.target&&event.target.closest&&event.target.closest("[data-tv-series-step]");if(!button)return;' +
+      'var nav=button.closest("[data-tv-series-index]"),card=button.closest(".tv-court-series-focus"),panels=card&&card.querySelectorAll("[data-tv-series-panel]");if(!nav||!panels||!panels.length)return;' +
+      'var index=(Number(nav.getAttribute("data-tv-series-index"))||0),step=Number(button.getAttribute("data-tv-series-step"))||0;index=(index+step+panels.length)%panels.length;' +
+      'nav.setAttribute("data-tv-series-index",String(index));panels.forEach(function(panel,i){panel.hidden=i!==index;});' +
+      'var selected=panels[index],heading=nav.querySelector("strong"),number=selected&&selected.getAttribute("data-tv-game-number");if(heading&&number)heading.textContent="JOGO "+number+" ("+(index+1)+"/"+panels.length+")";});' +
       'function advance(){if(window.__tvGeneration!==gen)return;var now=Date.now();if(now-lastFrameAt<32){window.requestAnimationFrame(advance);return;}lastFrameAt=now;var elapsed=Math.min(64,Math.max(0,now-resultAt));resultAt=now;' +
       'var list=document.querySelector(".tv-results-list");if(list&&resultCycle&&document.visibilityState==="visible"&&' +
       '!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)){' +
@@ -2389,6 +2422,7 @@
 
     '</style>');
   styles = styles.replace('</style>',
+    '.tv-court-series-focus .tv-series-nav{display:inline-flex;align-items:center;gap:.3em;margin-left:.25em;color:#fff;white-space:nowrap}.tv-court-series-focus .tv-series-nav button{border:0;border-radius:.2em;background:#164e73;color:#fff;font:inherit;font-weight:900;line-height:1;padding:.05em .25em;cursor:pointer}.tv-series-focus-games{display:flex;flex:1;min-height:0;flex-direction:column}.tv-series-focus-panel{display:flex;flex:1;min-height:0;flex-direction:column}.tv-series-focus-panel[hidden]{display:none}.tv-court-series-focus .tv-court-top{flex:none;flex-wrap:wrap}.tv-court-series-focus .tv-court-top h2{white-space:nowrap}.tv-court-series-focus .tv-court-phase{flex:1;min-width:0;text-align:right;font-size:clamp(.65rem,.9vw,1.1rem)}' +
     '.tv-custom-qr{z-index:20}.tv-focus-card,.tv-focus-standing{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;padding:.7vw;background:color-mix(in srgb,var(--tv-primary) 18%,#0d1b2e);border:1px solid color-mix(in srgb,var(--tv-secondary) 30%,#1b3f61);border-radius:.7vw}' +
     '.tv-focus-card h2,.tv-focus-standing h2{flex:none;margin:0 0 .4vw;color:#7dd3fc;font-size:clamp(.85rem,1.1vw,1.5rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tv-focus-category{flex:none;margin:-.2vw 0 .4vw;color:#cbd5e1;font-size:clamp(.65rem,.8vw,1rem);font-weight:700}' +
     '.tv-focus-side{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.4vw;min-height:0;flex:1;padding:.2vw .5vw;background:#222;border-radius:.4vw}.tv-focus-winner{background:#123b2b}' +
@@ -2805,6 +2839,13 @@
         Number(tv.innerWidth) >= Number(screen.width) - 24 &&
         Number(tv.innerHeight) >= Number(screen.height) - 24));
   }
+  function returnFocusToControl() {
+    // The TV opens in its own window. Chromium activates that new window when it
+    // enters fullscreen, which can leave the operator looking at the TV instead
+    // of the controls on the original display. Keep the TV rendering on its
+    // selected screen, then put keyboard/mouse focus back on the control window.
+    try { window.focus(); } catch (error) {}
+  }
   function closePendingPicker() {
     var pending = popup;
     if (pending && !pending.closed) { try { pending.close(); } catch (error) {} }
@@ -2853,6 +2894,7 @@
       if (popup === tv && typeof window.showNotification === 'function')
         window.showNotification('TV aberta sem tela cheia', message + ' A transmissão continua aberta.', 'warning');
       if (typeof window._syncTournamentControlFullscreen === 'function') window._syncTournamentControlFullscreen();
+      returnFocusToControl();
     }
     function verify(attempt) {
       if (popup !== tv || tv.closed) return;
@@ -2862,6 +2904,7 @@
         cleanup();
         startTv(tournament, selectedScreen);
         if (typeof window._syncTournamentControlFullscreen === 'function') window._syncTournamentControlFullscreen();
+        returnFocusToControl();
       } else if (attempt < 12) setTimeout(function () { verify(attempt + 1); }, 150);
       else keepWindowedTv('O Chrome não confirmou a tela cheia na tela escolhida.');
     }

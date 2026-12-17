@@ -1,3 +1,9 @@
+## Próximo corte web — avanço automático da série e controles da TV
+
+- Ao encerrar sem placar o jogo 1 ou 2 de uma série Rei/Rainha, o próximo confronto assume imediatamente a mesma quadra; o jogo encerrado fica em Placares pendentes. O terceiro jogo libera a quadra.
+- A tela No Ar apresenta setas para percorrer os jogos da série e identifica a categoria e o grupo no cabeçalho da quadra.
+- Ao abrir a transmissão no monitor escolhido, a janela original do operador recupera o foco. A tela No Ar continua aberta no monitor de destino.
+
 ## Próximo corte web — 16/dez/2026 (tela cheia da TV)
 
 - O No Ar abre a página própria da TV em uma janela separada. A escolha do monitor nessa janela usa o mesmo clique para entrar em tela cheia na tela escolhida, sem barra de endereço ou botão adicional. O controle continua na tela original. Se o Chrome negar a tela cheia, a TV permanece aberta e o controle mostra o aviso.
