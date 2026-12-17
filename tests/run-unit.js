@@ -54,6 +54,9 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const SUITES = [
+  // Executa o build reproduzível antes de qualquer emulador ou suíte pesada: ele monta
+  // `www/` três vezes e pode demorar quando o host já está sob carga.
+  'tests/build-www-deterministico.test.js',
   'tests/effective-schedule-slot.test.js',
   'tests/configurar-criterios-torneio.test.js',
   'tests/criteria-signature-update-emulator.test.js',
@@ -1102,7 +1105,6 @@ const SUITES = [
   'tests/explore-participant-identity.test.js',
   'tests/account-merge-uid-identity.test.js',
   'tests/waitlist-domain.test.js',
-  'tests/build-www-deterministico.test.js',
   'tests/divisao-rodadas-por-fase.test.js',
   // 2.1.99 — o runner passou a rodar em PARALELO. Três suítes corrompem arquivo do repo
   // de propósito (store.js, index.html) e precisam rodar SOZINHAS; quem ler esses arquivos
