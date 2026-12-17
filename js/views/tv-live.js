@@ -147,12 +147,13 @@
       return Number(a._gameNum || a.scheduledGameNumber || 0) - Number(b._gameNum || b.scheduledGameNumber || 0) ||
         timestamp(a.scheduledAt) - timestamp(b.scheduledAt);
     });
-    return games.map(function (game) {
+    return games.map(function (game, index) {
       var done = occupancy.isFinished(game);
       var active = String(game.id) === String(current.id);
       var sideWinner = done && typeof window._matchWinnerSide === 'function' ? window._matchWinnerSide(game) : 0;
       var a = sideName(t, game, 'p1'), b = sideName(t, game, 'p2');
       return { number: game._gameNum || game.scheduledGameNumber || game.matchNumber || '', officialNumber:game.officialGameNumber,
+        seriesPosition:index + 1, seriesLength:games.length,
         a:a, b:b, aUids:sideUids(t, game, 'p1'), bUids:sideUids(t, game, 'p2'),
         ta: teamFor(game, 1, teams), tb: teamFor(game, 2, teams),
         scoreA: done || active ? (game.wo ? 'W.O.' : gameScore(game, 1, done)) : '',
@@ -222,6 +223,7 @@
     }).filter(function (section) { return section.rows.length; });
   }
   function onAirCategoryTitle(value) {
+    if (window.ScoreplacePhaseCallOrder?.categoryTitle) return window.ScoreplacePhaseCallOrder.categoryTitle(value);
     var title = String(value || '').trim().replace(/\s+/g, ' ');
     var parts = title.match(/^(Fem(?:inino)?|Masc(?:ulino)?)\s+(.+?)\s+([A-D](?:[+-])?|Iniciantes?)$/i);
     if (!parts) return title;
@@ -239,135 +241,8 @@
   // não ocupa espaço antes dos jogos, permanece durante as finais e sai pouco
   // depois de encerrada a categoria. Resultados antigos seguem no painel próprio.
   function onAirRankingSections(t, matches, sections, now, isFinished) {
-    var effectiveSlots = window.ScoreplaceEffectiveScheduleSlot;
-    function operationalSlot(game) {
-      try {
-        if (effectiveSlots && typeof effectiveSlots.resolveOperationalSlot === 'function')
-          return effectiveSlots.resolveOperationalSlot(t, game) || {};
-      } catch (e) { /* cai para o horário original se a distribuição não puder ser lida */ }
-      return { scheduledAt: game && game.scheduledAt };
-    }
-    function operationalDay(game, zone) {
-      var slot = operationalSlot(game);
-      if (slot.scheduledAt) return localDay(timestamp(slot.scheduledAt), zone);
-      return matchDay(game, zone);
-    }
-    var byCategory = new Map();
-    (matches || []).forEach(function (game) {
-      if (!game || game.isBye || game.isSitOut || game.isTieBreak || !game.category) return;
-      var category = String(game.category);
-      if (!byCategory.has(category)) byCategory.set(category, []);
-      byCategory.get(category).push(game);
-    });
-    var phaseEngine = window._phasesEngine;
-    var zone = eventZone(t);
-    var configuredDay = t.testModeEnabled === true && t.scheduleWindow && Array.isArray(t.scheduleWindow.days)
-      ? t.scheduleWindow.days.find(function (item) { return item && /^\d{4}-\d{2}-\d{2}$/.test(String(item.day || '').slice(0,10)); }) : null;
-    var day = configuredDay ? String(configuredDay.day).slice(0,10) : localDay(now, zone);
-    var allDays = Array.from(new Set((matches || []).filter(Boolean).map(function (game) { return operationalDay(game, zone); }).filter(Boolean)));
-    if (!configuredDay && allDays.length && !allDays.includes(day)) {
-      // Fora das datas efetivas do evento, ancora a TV no dia de jogos mais próximo.
-      var nowDay = Date.parse(day + 'T12:00:00Z');
-      allDays.sort(function (a,b) { return Math.abs(Date.parse(a+'T12:00:00Z')-nowDay)-Math.abs(Date.parse(b+'T12:00:00Z')-nowDay); });
-      day = allDays[0];
-    }
-    var dayMatches = (matches || []).filter(function (game) { return game && operationalDay(game, zone) === day; });
-    var firstCallOfDay = dayMatches.some(function (game) {
-      return !!(game.courtCalledAt || game.startedAt || game.resultAt || game.completedAt || isFinished(game));
-    });
-    function resultAt(game) { return timestamp(game.resultAt || game.completedAt); }
-    function terminal(m) {
-      return !m.isBye && !m.isSitOut && !m.isTieBreak;
-    }
-    function orderMetric(game) {
-      var slot = operationalSlot(game), order = Number(slot.callOrder);
-      if (Number.isFinite(order)) return { kind:'block', value:order };
-      var number = Number(game && (game.officialGameNumber || game.scheduledGameNumber || game._gameNum || game.matchNumber));
-      return Number.isFinite(number) && number > 0 ? { kind:'game', value:number } : null;
-    }
-    var callMetrics = dayMatches.filter(function (game) {
-      return game && (game.courtCalledAt || game.startedAt || game.resultAt || game.completedAt || isFinished(game));
-    }).map(orderMetric).filter(Boolean);
-    var currentFrontier = callMetrics.length ? Math.max.apply(null, callMetrics.map(function (item) { return item.value; })) : null;
-    var courts = Math.max(1, Array.isArray(t.courtNames) && t.courtNames.length
-      ? t.courtNames.length : Number(t.courtCount) || 1);
-    var gameMinutes = Math.max(1, (Number(t.gameDuration) || 30) + (Number(t.callTime) || 0) + (Number(t.warmupTime) || 0));
-    var gamesPerCourtInHour = Math.max(1, Math.ceil(60 / gameMinutes));
-    var selected = (sections || []).map(function (section) {
-      var category = String(section.title || '');
-      if (!category || category === 'Geral' || category === 'Times' || category === 'Duplas')
-        return { section:section, firstAt:0, order:null };
-      var games = byCategory.get(category) || [];
-      if (!games.length) return null;
-      games = games.filter(function (game) { return operationalDay(game, zone) === day; });
-      if (!games.length) return null;
-      var classification = games.filter(function (game) {
-        var phase = Number(game.phaseIndex || 0), cfg = t.phases?.[phase];
-        return game.isMonarch || cfg?.kind === 'classification' ||
-          (phase === 0 && cfg?.kind !== 'elimination');
-      });
-      if (!classification.length) return null;
-      var scheduled = classification.map(function (game) { return timestamp(operationalSlot(game).scheduledAt); }).filter(Boolean);
-      var firstAt = scheduled.length ? Math.min.apply(null, scheduled) : 0;
-      var categoryOrders = classification.map(orderMetric).filter(Boolean);
-      var categoryOrder = categoryOrders.length ? categoryOrders.sort(function (a,b) {
-        return (a.kind === b.kind ? a.value - b.value : (a.kind === 'block' ? -1 : 1));
-      })[0] : null;
-      var categoryStarted = games.some(function (game) {
-        return !!(game.courtCalledAt || game.startedAt || game.resultAt || game.completedAt || isFinished(game));
-      });
-      // Antes da primeira chamada do dia, a grade inteira informa a programação.
-      // Depois, uma categoria futura só entra na hora anterior ao seu primeiro jogo;
-      // quando horários empatam no início do evento, usa a fila operacional como
-      // desempate e limita a prévia ao que cabe na próxima janela de chamada.
-      if (firstCallOfDay && !categoryStarted) {
-        var inTimeWindow = firstAt > now && firstAt <= now + 60 * 60000;
-        var orderWindow = false;
-        if (currentFrontier != null && categoryOrder) {
-          var frontierKind = callMetrics.find(function (item) { return item.kind === categoryOrder.kind; });
-          var frontierValue = frontierKind ? Math.max.apply(null, callMetrics.filter(function (item) {
-            return item.kind === categoryOrder.kind;
-          }).map(function (item) { return item.value; })) : null;
-          var distance = categoryOrder.kind === 'block' ? courts : courts * gamesPerCourtInHour;
-          orderWindow = frontierValue != null && categoryOrder.value >= frontierValue &&
-            categoryOrder.value <= frontierValue + distance;
-        }
-        if (!inTimeWindow && !(firstAt && firstAt > now + 60 * 60000) && orderWindow) inTimeWindow = true;
-        if (!inTimeWindow) return null;
-      }
-      if (!firstCallOfDay && firstAt && now < firstAt) return { section:section, firstAt:firstAt, order:categoryOrder };
-      var classificationDone = classification.every(isFinished);
-      if (!classificationDone && (!firstCallOfDay || categoryStarted || firstAt && now >= firstAt - 60 * 60000 ||
-          currentFrontier != null && categoryOrder && categoryOrder.value <= currentFrontier + (categoryOrder.kind === 'block' ? courts : courts * gamesPerCourtInHour)))
-        return { section:section, firstAt:firstAt, order:categoryOrder };
-      if (!classificationDone) return null;
-      var allCategoryGames = games.filter(terminal);
-      var elimination = allCategoryGames.filter(function (game) {
-        return Number(game.phaseIndex || 0) > 0 || t.phases?.[Number(game.phaseIndex || 0)]?.kind === 'elimination';
-      });
-      var endsInRanking = typeof phaseEngine?.categoryEndsInRanking === 'function'
-        ? phaseEngine.categoryEndsInRanking(t, category) : elimination.length === 0 && (t.phases || []).length < 2;
-      if (endsInRanking) {
-        var lastClassificationResult = Math.max(0, ...classification.map(resultAt));
-        // Sem timestamp confiável, não escondemos uma classificação concluída.
-        if (!lastClassificationResult || now <= lastClassificationResult + 10 * 60000)
-          return { section:section, firstAt:firstAt, order:categoryOrder };
-        return null;
-      }
-      if (!elimination.length) return { section:section, firstAt:firstAt, order:categoryOrder }; // A eliminatória ainda pode estar sendo materializada.
-      var eliminationDone = elimination.every(isFinished);
-      if (!eliminationDone) return { section:section, firstAt:firstAt, order:categoryOrder };
-      var lastFinalResult = Math.max(0, ...elimination.map(resultAt));
-      return !lastFinalResult || now <= lastFinalResult + 10 * 60000
-        ? { section:section, firstAt:firstAt, order:categoryOrder } : null;
-    }).filter(Boolean);
-    selected.sort(function (a,b) {
-      return (a.firstAt || Infinity) - (b.firstAt || Infinity) ||
-        (a.order && b.order && a.order.kind === b.order.kind ? a.order.value - b.order.value : 0) ||
-        String(a.section.title || '').localeCompare(String(b.section.title || ''));
-    });
-    return selected.map(function (item) {
-      return Object.assign({}, item.section, { displayTitle:onAirCategoryTitle(item.section.title) });
+    return (sections || []).map(function (section) {
+      return Object.assign({}, section, { displayTitle:onAirCategoryTitle(section.title) });
     });
   }
   function bracketSections(t, matches) {
@@ -611,9 +486,12 @@
       var category = String(m.category || m.tierLabel || '');
       var groupLabel = monarchGroupName(t, groupSource);
       if (category && groupLabel.indexOf(category + ' · ') === 0) groupLabel = groupLabel.slice(category.length + 3);
+      var matchSeries = monarchSeries(t, m, matches, occupancy, teams, latestUpdateId);
+      var activeSeriesGame = Array.isArray(matchSeries) ? matchSeries.find(function (game) { return game.status === 'active'; }) : null;
       return { name: name, number: m._gameNum || m.scheduledGameNumber || m.matchNumber || '', officialNumber:m.officialGameNumber, category: category, phase: phase + (phase === 'Classificatória' && groupLabel ? ' · ' + groupLabel : ''), phaseName: phase, groupName: groupLabel,
+        seriesPosition:activeSeriesGame && activeSeriesGame.seriesPosition, seriesLength:activeSeriesGame && activeSeriesGame.seriesLength,
         latest: !!latestUpdateId && String(m.id || '') === latestUpdateId,
-        series: monarchSeries(t, m, matches, occupancy, teams, latestUpdateId),
+        series: matchSeries,
         a:a, b:b, aUids:sideUids(t, m, 'p1'), bUids:sideUids(t, m, 'p2'), ta: teamFor(m, 1, teams), tb: teamFor(m, 2, teams),
         scoreA: gameScore(m, 1) === '–' ? '0' : gameScore(m, 1),
         scoreB: gameScore(m, 2) === '–' ? '0' : gameScore(m, 2),
@@ -1577,7 +1455,7 @@
   }
   function fast8StandingsHtml(groups, compactCategory) {
     return groups.map(function(group) {
-      return '<section class="tv-fast8-standing"><header class="tv-fast8-standing-heading"><h3>Grupo '+esc(String(group.label).replace(/^Grupo\s+/i,''))+'</h3><small>'+(compactCategory ? '' : '· '+esc(group.category)+' ')+
+      return '<section class="tv-fast8-standing"><header class="tv-fast8-standing-heading"><h3>Grupo '+esc(String(group.label).replace(/^Grupo\s+/i,''))+'</h3><small>'+(compactCategory ? '' : '· '+esc(onAirCategoryTitle(group.category))+' ')+
         '('+esc(group.completedRound)+'/'+esc(group.rounds)+')</small></header>'+
         '<table><thead><tr><th>#</th><th>Atleta</th><th title="Variação de posições desde a rodada anterior"><span class="tv-standing-arrows"><span>▲</span><span>▼</span></span></th><th>V</th><th>D</th><th title="Saldo de games">Saldo<br>games</th><th>%</th></tr></thead><tbody>'+
         group.standings.map(function(row,index) {
@@ -1602,7 +1480,7 @@
         '<header><h2>'+(options.court?esc(card.name):'')+(card.fast8Group?(options.court?' · ':'')+'Grupo '+esc(card.fast8Group):'')+'</h2>'+
         '</header><div class="tv-fast8-game-card">'+
         (active?(options.number?'<b class="tv-fast8-number">JOGO '+esc(shownNumber(card))+
-          (card.rounds?' <span>('+card.round+'/'+card.rounds+')</span>':'')+'</b>':'')+(options.category?'<small>'+esc(card.category)+'</small>':'')+'<div class="tv-fast8-match">'+
+          (card.rounds?' <span>('+card.round+'/'+card.rounds+')</span>':'')+'</b>':'')+(options.category?'<small>'+esc(onAirCategoryTitle(card.category))+'</small>':'')+'<div class="tv-fast8-match">'+
           side(card.a,card.aUids,card.scoreA,false)+'<span class="tv-fast8-versus">VS</span>'+side(card.b,card.bUids,card.scoreB,false)+'</div>'+
           (options.timer?'<footer><strong data-tv-start="'+card.timerStart+'">00:00:00</strong></footer>':''):
           '<p>Livre</p>')+'</div></article>';
@@ -1673,7 +1551,7 @@
       }
       return '<div class="tv-super8-group" data-super8-group="'+esc(group.key)+'">'+
         '<article class="tv-court tv-court-series"><div class="tv-court-top"><h2>'+(options.court?esc(group.courts.map(c=>c.name).join(' e '))+' · ':'')+esc('Grupo '+group.label)+'</h2>'+
-        (options.category?'<span>'+esc(group.category)+'</span>':'')+'<b class="tv-court-phase">'+(group.games.length ? group.rounds+' rodadas · '+group.games.length+' jogos' : esc(waitingLabel))+'</b></div>'+
+        (options.category?'<span>'+esc(onAirCategoryTitle(group.category))+'</span>':'')+'<b class="tv-court-phase">'+(group.games.length ? group.rounds+' rodadas · '+group.games.length+' jogos' : esc(waitingLabel))+'</b></div>'+
         '<div class="tv-super8-content"><div class="tv-super8-play">'+anchors+'<div class="tv-super8-headings">'+group.courts.map(function(court,lane) {
           return '<section class="tv-super8-lane"><div class="tv-super8-lane-header"><h3>'+esc(court.name)+'</h3>'+(
             options.timer && active[lane] && active[lane].timerStart ? '<strong data-tv-start="'+active[lane].timerStart+'">00:00:00</strong>' : '')+'</div></section>';
@@ -1694,11 +1572,15 @@
   }
   function cardHtml(card, options, moveerIdleLogo, moveerBrandSlot) {
     options = options || { court: true, number: true, category: true, teams: true, players: true, score: true, timer: true };
+    var seriesPosition = card.seriesPosition || card.round;
+    var seriesLength = card.seriesLength || card.rounds;
+    var seriesSuffix = seriesPosition && seriesLength ? ' (' + esc(seriesPosition) + '/' + esc(seriesLength) + ')' : '';
+    var gameHeading = options.number ? ' · JOGO ' + esc(shownNumber(card)) + seriesSuffix : '';
     var identity = ' data-tv-court="' + esc(card.name) + '" data-court-occurrence="' + (card.nameOccurrence || 0) + '"';
     if (!card.number && !card.a && !card.b) return '<article class="tv-court empty' + (moveerIdleLogo ? ' tv-moveer-idle-court' : '') + '"' + identity + '>' +
       (options.court ? '<div class="tv-court-top"><h2>' + esc(card.name) + '</h2></div>' : '') +
       (moveerIdleLogo ? moveerBrandHtml(moveerIdleLogo,moveerBrandSlot) : '') + '</article>';
-    if (card.series && !options.singleActiveGame) return '<article class="tv-court tv-court-series"' + identity + '><div class="tv-court-top"><h2>' + (options.court ? esc(card.name) : '') + '</h2><b class="tv-court-phase">' + esc(card.phase || '') + '</b>' + (options.category ? '<span>' + esc(card.category) + '</span>' : '') + '</div><div class="tv-series-games">' +
+    if (card.series && !options.singleActiveGame) return '<article class="tv-court tv-court-series"' + identity + '><div class="tv-court-top"><h2>' + (options.court ? esc(card.name) + gameHeading : '') + '</h2><b class="tv-court-phase">' + esc(card.phase || '') + '</b>' + (options.category ? '<span>' + esc(onAirCategoryTitle(card.category)) + '</span>' : '') + '</div><div class="tv-series-games">' +
       card.series.map(function (game) {
         function side(label, uids, score, direction, outcome) {
           return '<div class="tv-series-side tv-series-' + direction + (outcome ? ' tv-series-' + outcome : '') + '"><div class="tv-series-players">' + playerRows(label, uids, true) + '</div>' +
@@ -1709,17 +1591,17 @@
           var a = Number(game.scoreA), b = Number(game.scoreB);
           if (game.scoreA !== '' && game.scoreB !== '' && Number.isFinite(a) && Number.isFinite(b) && a !== b) winnerSide = a > b ? 1 : 2;
         }
-        return '<div class="tv-series-game tv-series-' + game.status + (game.latestUpdate ? ' tv-series-latest-update' : '') + '"><b>JOGO ' + esc(shownNumber(game)) + '</b>' +
+        return '<div class="tv-series-game tv-series-' + game.status + (game.latestUpdate ? ' tv-series-latest-update' : '') + '"><b>JOGO ' + esc(shownNumber(game)) + '<small>(' + esc(game.seriesPosition) + '/' + esc(game.seriesLength) + ')</small></b>' +
           side(game.a, game.aUids, game.scoreA, 'left', game.status === 'done' && winnerSide ? (winnerSide === 1 ? 'win' : 'loss') : '') + '<span class="tv-series-versus">×</span>' + side(game.b, game.bUids, game.scoreB, 'right', game.status === 'done' && winnerSide ? (winnerSide === 2 ? 'win' : 'loss') : '') + '</div>';
       }).join('') + '</div>' +
       (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '">00:00:00</strong></div>' : '') + '</article>';
     if (moveerBrandSlot && !options.singleActiveGame) return '<article class="tv-court tv-court-active tv-moveer-active-court' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '>' +
-      '<div class="tv-moveer-court-heading"><h2>' + (options.court ? esc(card.name) : '') + '</h2><b>' + esc(card.phaseName || String(card.phase || '').split(' · ')[0]) + '</b></div>' +
-      '<div class="tv-moveer-game-box"><div class="tv-moveer-game-meta"><strong>' + (options.number ? 'JOGO ' + esc(shownNumber(card)) : '') + '</strong><span>' + esc(card.groupName || '') + '</span>' +
-      (options.category ? '<em>' + esc(card.category) + '</em>' : '') + '</div>' +
+      '<div class="tv-moveer-court-heading"><h2>' + (options.court ? esc(card.name) + gameHeading : '') + '</h2><b>' + esc(card.phaseName || String(card.phase || '').split(' · ')[0]) + '</b></div>' +
+      '<div class="tv-moveer-game-box"><div class="tv-moveer-game-meta"><strong>' + (options.number ? 'JOGO ' + esc(shownNumber(card)) + seriesSuffix : '') + '</strong><span>' + esc(card.groupName || '') + '</span>' +
+      (options.category ? '<em>' + esc(onAirCategoryTitle(card.category)) + '</em>' : '') + '</div>' +
       sideHtml(card.a, card.ta, card.scoreA, options, card.aUids, false) + '<div class="tv-versus">VS</div>' + sideHtml(card.b, card.tb, card.scoreB, options, card.bUids, true) +
       (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '">00:00:00</strong></div>' : '') + '</div></article>';
-    return '<article class="tv-court tv-court-active' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '><div class="tv-court-top"><h2>' + (options.court ? esc(card.name) : '') + (options.number ? ' · JOGO ' + esc(shownNumber(card)) : '') + '</h2><b class="tv-court-phase">' + esc(card.phase || '') + '</b>' + (options.category ? '<span>' + esc(card.category) + '</span>' : '') + '</div>' +
+    return '<article class="tv-court tv-court-active' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '><div class="tv-court-top"><h2>' + (options.court ? esc(card.name) + gameHeading : '') + '</h2><b class="tv-court-phase">' + esc(card.phase || '') + '</b>' + (options.category ? '<span>' + esc(onAirCategoryTitle(card.category)) + '</span>' : '') + '</div>' +
       sideHtml(card.a, card.ta, card.scoreA, options, card.aUids, false) + '<div class="tv-versus">VS</div>' + sideHtml(card.b, card.tb, card.scoreB, options, card.bUids, true) +
       (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '">00:00:00</strong></div>' : '') + '</article>';
   }
@@ -1739,7 +1621,7 @@
     var a = Number(result.scoreA), b = Number(result.scoreB);
     var scoreAClass = Number.isFinite(a) && Number.isFinite(b) && a !== b ? (a > b ? ' tv-result-win' : ' tv-result-loss') : '';
     var scoreBClass = Number.isFinite(a) && Number.isFinite(b) && a !== b ? (b > a ? ' tv-result-win' : ' tv-result-loss') : '';
-    return '<div class="tv-result' + (index === 0 && result.hasScore ? ' tv-result-latest' : '') + '" data-result-id="' + esc(result.id || '') + '" data-result-at="' + esc(result.resultAt || 0) + '"><small>' + esc(result.time) + ' · JOGO ' + esc(shownNumber(result)) + (result.seriesPosition ? ' (' + esc(result.seriesPosition) + ')' : '') + ' · ' + esc(result.category) + (result.stage ? ' · ' + esc(result.stage) : '') + (result.groupName ? ' · ' + esc(result.groupName) : '') + (result.duration ? ' (' + esc(result.duration) + ')' : '') + '</small>' +
+    return '<div class="tv-result' + (index === 0 && result.hasScore ? ' tv-result-latest' : '') + '" data-result-id="' + esc(result.id || '') + '" data-result-at="' + esc(result.resultAt || 0) + '"><small>' + esc(result.time) + ' · JOGO ' + esc(shownNumber(result)) + (result.seriesPosition ? ' (' + esc(result.seriesPosition) + ')' : '') + ' · ' + esc(onAirCategoryTitle(result.category)) + (result.stage ? ' · ' + esc(result.stage) : '') + (result.groupName ? ' · ' + esc(result.groupName) : '') + (result.duration ? ' (' + esc(result.duration) + ')' : '') + '</small>' +
       '<div class="tv-result-match"><div class="tv-result-side tv-result-left" style="--team:' + esc(result.ta.color) + '">' + (result.ta.name ? '<span class="tv-result-team">' + esc(result.ta.name) + '</span>' : '') + '<div class="tv-result-players">' + players(result.a) + '</div><strong class="tv-result-side-score' + scoreAClass + '">' + esc(result.scoreA) + '</strong></div>' +
       '<div class="tv-result-versus">VS</div>' +
       '<div class="tv-result-side tv-result-right" style="--team:' + esc(result.tb.color) + '"><strong class="tv-result-side-score' + scoreBClass + '">' + esc(result.scoreB) + '</strong><div class="tv-result-players">' + players(result.b) + '</div>' + (result.tb.name ? '<span class="tv-result-team">' + esc(result.tb.name) + '</span>' : '') + '</div></div></div>';
@@ -1754,10 +1636,10 @@
     function gameHtml(game, index) {
       var firstClass = (index === 0 ? ' tv-upcoming-first' : '');
       if (Array.isArray(game.series) && game.series.length) return '<article class="tv-upcoming-item tv-upcoming-group' + firstClass + '"><small>' +
-        esc(game.groupName) + ' · <span class="tv-upcoming-category">' + esc(game.category) + '</span>' + (game.stage ? ' · <span class="tv-upcoming-stage">' + esc(game.stage) + '</span>' : '') + '</small><div class="tv-upcoming-series">' +
+        esc(game.groupName) + ' · <span class="tv-upcoming-category">' + esc(onAirCategoryTitle(game.category)) + '</span>' + (game.stage ? ' · <span class="tv-upcoming-stage">' + esc(game.stage) + '</span>' : '') + '</small><div class="tv-upcoming-series">' +
         game.series.map(function (item) { return '<div class="tv-upcoming-series-game"><b>JOGO ' + esc(shownNumber(item)) + '</b><span class="tv-upcoming-series-left">' + players(item.a) +
           '</span><i>×</i><span class="tv-upcoming-series-right">' + players(item.b) + '</span></div>'; }).join('') + '</div></article>';
-      return '<article class="tv-upcoming-item' + firstClass + '"><small>JOGO ' + esc(shownNumber(game)) + (game.rounds?' ('+game.round+'/'+game.rounds+')':'') + (game.groupName ? ' · '+esc(game.groupName) : '') + ' · <span class="tv-upcoming-category">' + esc(game.category) + '</span>' + (game.stage ? ' · <span class="tv-upcoming-stage">' + esc(game.stage) + '</span>' : '') + (game.blocked ? ' · <span class="tv-upcoming-pending">Aguardando definição</span>' : '') + '</small>' +
+      return '<article class="tv-upcoming-item' + firstClass + '"><small>JOGO ' + esc(shownNumber(game)) + (game.rounds?' ('+game.round+'/'+game.rounds+')':'') + (game.groupName ? ' · '+esc(game.groupName) : '') + ' · <span class="tv-upcoming-category">' + esc(onAirCategoryTitle(game.category)) + '</span>' + (game.stage ? ' · <span class="tv-upcoming-stage">' + esc(game.stage) + '</span>' : '') + (game.blocked ? ' · <span class="tv-upcoming-pending">Aguardando definição</span>' : '') + '</small>' +
       '<div class="tv-result-match"><div class="tv-result-side tv-result-left" style="--team:' + esc(game.ta.color) + '">' + (game.ta.name ? '<span class="tv-result-team">' + esc(game.ta.name) + '</span>' : '') + '<div class="tv-result-players">' + players(game.a) + '</div></div>' +
       '<div class="tv-result-versus">VS</div>' +
       '<div class="tv-result-side tv-result-right" style="--team:' + esc(game.tb.color) + '"><div class="tv-result-players">' + players(game.b) + '</div>' + (game.tb.name ? '<span class="tv-result-team">' + esc(game.tb.name) + '</span>' : '') + '</div></div></article>'; }
@@ -1774,7 +1656,7 @@
         distance === 3 ? 'Oitavas de final' : 'Fase preliminar';
     }
     var rows = (part.matches || []).filter(function (m) { return m.round === part.activeRound; });
-    return '<section class="tv-brackets"><h2>ELIMINATÓRIAS · ' + esc(part.category) + '</h2>' +
+    return '<section class="tv-brackets"><h2>ELIMINATÓRIAS · ' + esc(onAirCategoryTitle(part.category)) + '</h2>' +
       '<div class="tv-bracket-rounds">' + rounds.map(function (round) {
         return '<span class="' + (round === part.activeRound ? 'tv-bracket-round-active' : '') + '">' + esc(roundName(round)) + '</span>';
       }).join('<b>›</b>') + '</div><small>' + (part.provisional ? 'Prévia · duplas em formação' : 'Chave publicada') + '</small>' +
@@ -1934,7 +1816,7 @@
       var count = Math.ceil(section.rows.length / 2);
       var single = section.rows.length === 1;
       return '<section class="tv-standing-category'+(single?' tv-standing-category-single':'')+'" style="--tv-category-rows:'+count+'">'+
-        '<h3 class="tv-standing-category-title">'+esc(section.category)+(single?' · '+esc(section.rows[0].label):'')+
+        '<h3 class="tv-standing-category-title">'+esc(onAirCategoryTitle(section.category))+(single?' · '+esc(section.rows[0].label):'')+
         ' · avançam '+esc(section.rows[0].cutoff)+'</h3>'+
         '<div class="tv-standing-category-grid">'+fast8StandingsHtml(section.rows,true)+'</div></section>';
     }).join('');
@@ -2502,7 +2384,7 @@
     '.tv-brackets{display:flex;flex-direction:column;background:#0d1b2e;border:1px solid #1b3f61;border-radius:.7vw;padding:.55vw;overflow:hidden}.tv-brackets h2{flex:none;color:#fbbf24;font-size:clamp(.9rem,1.15vw,1.5rem);margin:0 0 .4vw}.tv-bracket-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12vw),1fr));gap:.5vw;min-height:0;overflow:auto}.tv-bracket-category{min-width:0;border:1px solid #315376;border-radius:.5vw;padding:.4vw;background:#10223a}.tv-bracket-category h3{margin:0;color:#7dd3fc;font-size:clamp(.9rem,1vw,1.3rem)}.tv-bracket-category small{display:block;color:#cbd5e1;margin:.15vw 0 .35vw;font-size:clamp(.65rem,.7vw,.9rem)}.tv-bracket-match{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.2vw;padding:.2vw;border-top:1px solid #315376;align-items:center;font-size:clamp(.65rem,.75vw,1rem)}.tv-bracket-match>span{grid-column:1/-1;color:#7dd3fc;font-size:.8em}.tv-bracket-match strong{overflow-wrap:anywhere;min-width:0}.tv-bracket-match strong:last-child{text-align:right}.tv-bracket-match b{color:#fbbf24}.tv-series-game.tv-series-latest-result{outline:2px solid #fbbf24;box-shadow:0 0 12px #fbbf2466}' +
     '.tv-custom-courts>.tv-courts{grid-template-rows:none;grid-auto-rows:minmax(115px,auto);align-content:start;overflow-y:auto;scrollbar-width:none;width:calc(100% - .3vw)}.tv-custom-results>.tv-results,.tv-custom-upcoming>.tv-upcoming{width:calc(100% - .3vw);margin-left:.3vw}.tv-custom-results h2{margin-top:0}.tv-custom-courts>.tv-courts::-webkit-scrollbar,.tv-bracket-list::-webkit-scrollbar{display:none}.tv-custom-upcoming>.tv-upcoming,.tv-custom-rankings>.tv-rankings{overflow-y:auto;scrollbar-width:none}.tv-custom-rankings .tv-ranking-group{max-height:none;overflow:visible}.tv-brackets>.tv-bracket-rounds{display:flex;align-items:center;gap:.25vw;overflow:hidden;white-space:nowrap;color:#94a3b8;font-size:clamp(.6rem,.7vw,.95rem)}.tv-bracket-rounds span{overflow:hidden;text-overflow:ellipsis}.tv-bracket-rounds .tv-bracket-round-active{color:#fbbf24;font-weight:900}.tv-brackets>small{color:#cbd5e1;font-size:clamp(.65rem,.7vw,.9rem);margin:.2vw 0}.tv-bracket-list{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}.tv-bracket-match{border:1px solid #315376;border-radius:.3vw;margin-bottom:.25vw;background:#10223a}.tv-bracket-match-in-court{border:2px solid #4ade80;box-shadow:0 0 12px #4ade8066}.tv-series-game.tv-series-latest-result{outline:2px solid #fbbf24;box-shadow:0 0 12px #fbbf2466}' +
     '.tv-courts,.tv-custom-box>.tv-courts{grid-template-rows:repeat(var(--tv-court-rows,3),minmax(0,1fr))}.tv-custom-courts>.tv-courts{grid-template-rows:none;grid-auto-rows:minmax(115px,auto)}' +
-    '.tv-court-series{padding:.35vw .55vw}.tv-court-series .tv-court-top{flex:none;min-height:0;padding-bottom:.12vw}.tv-court-series .tv-court-top h2{font-size:clamp(.9rem,1vw,1.35rem)}.tv-series-games{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));flex:1;min-height:0;gap:.15vw}.tv-series-game{display:grid;grid-template-columns:4.2vw minmax(0,1fr) 1.2vw minmax(0,1fr);align-items:center;gap:.25vw;min-width:0;min-height:0;border-radius:.25vw;background:color-mix(in srgb,var(--tv-secondary) 15%,#16253a);padding:.1vw .3vw}.tv-series-game.tv-series-active{outline:1px solid #38bdf8;background:color-mix(in srgb,var(--tv-primary) 22%,#26394d)}.tv-series-game.tv-series-done{opacity:.88}.tv-series-game>b{color:#7dd3fc;font-size:clamp(.7rem,.75vw,1rem);white-space:nowrap}.tv-series-side{display:flex;align-items:center;justify-content:space-between;gap:.2vw;min-width:0;min-height:0;border-radius:.2vw;padding:.1vw .2vw}.tv-series-side.tv-series-win{background:#123b2b}.tv-series-side.tv-series-loss{background:#4b2027}.tv-series-players{display:flex;flex:1 1 0;width:0;flex-direction:column;justify-content:center;min-width:0;min-height:0;line-height:1.05}.tv-series-players span{display:block;white-space:normal;overflow-wrap:anywhere;font-size:clamp(.68rem,.78vw,1.04rem);font-weight:750}.tv-series-right{flex-direction:row-reverse}.tv-series-right .tv-series-players{text-align:right}.tv-series-side strong{flex:none;color:#fff;font-size:clamp(.85rem,1vw,1.4rem);font-variant-numeric:tabular-nums}.tv-series-win strong{color:#4ade80}.tv-series-loss strong{color:#f87171}.tv-series-versus{text-align:center;color:#94a3b8;font-weight:900}.tv-court-series .tv-court-footer{flex:none;margin-top:.1vw}.tv-court-series .tv-court-footer strong{font-size:clamp(.8rem,.95vw,1.25rem)}' +
+    '.tv-court-series{padding:.35vw .55vw}.tv-court-series .tv-court-top{flex:none;min-height:0;padding-bottom:.12vw}.tv-court-series .tv-court-top h2{font-size:clamp(.9rem,1vw,1.35rem)}.tv-series-games{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));flex:1;min-height:0;gap:.15vw}.tv-series-game{display:grid;grid-template-columns:4.2vw minmax(0,1fr) 1.2vw minmax(0,1fr);align-items:center;gap:.25vw;min-width:0;min-height:0;border-radius:.25vw;background:color-mix(in srgb,var(--tv-secondary) 15%,#16253a);padding:.1vw .3vw}.tv-series-game.tv-series-active{outline:1px solid #38bdf8;background:color-mix(in srgb,var(--tv-primary) 22%,#26394d)}.tv-series-game.tv-series-done{opacity:.88}.tv-series-game>b{color:#7dd3fc;font-size:clamp(.7rem,.75vw,1rem);white-space:nowrap}.tv-series-game>b>small{font-size:.82em;font-weight:750}.tv-series-side{display:flex;align-items:center;justify-content:space-between;gap:.2vw;min-width:0;min-height:0;border-radius:.2vw;padding:.1vw .2vw}.tv-series-side.tv-series-win{background:#123b2b}.tv-series-side.tv-series-loss{background:#4b2027}.tv-series-players{display:flex;flex:1 1 0;width:0;flex-direction:column;justify-content:center;min-width:0;min-height:0;line-height:1.05}.tv-series-players span{display:block;white-space:normal;overflow-wrap:anywhere;font-size:clamp(.68rem,.78vw,1.04rem);font-weight:750}.tv-series-right{flex-direction:row-reverse}.tv-series-right .tv-series-players{text-align:right}.tv-series-side strong{flex:none;color:#fff;font-size:clamp(.85rem,1vw,1.4rem);font-variant-numeric:tabular-nums}.tv-series-win strong{color:#4ade80}.tv-series-loss strong{color:#f87171}.tv-series-versus{text-align:center;color:#94a3b8;font-weight:900}.tv-court-series .tv-court-footer{flex:none;margin-top:.1vw}.tv-court-series .tv-court-footer strong{font-size:clamp(.8rem,.95vw,1.25rem)}' +
     '.tv-custom-courts>.tv-courts{grid-auto-rows:minmax(115px,1fr);align-content:stretch}.tv-custom-courts .tv-series-game>b{font-size:clamp(.8rem,.9vw,1.2rem)}.tv-custom-courts .tv-series-players span{font-size:clamp(.8rem,1.05vw,1.4rem)}.tv-custom-courts .tv-series-side strong{font-size:clamp(1rem,1.25vw,1.7rem)}.tv-custom-courts .tv-court-top h2{font-size:clamp(1rem,1.2vw,1.6rem)}' +
 
     '</style>');

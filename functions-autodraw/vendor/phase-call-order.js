@@ -53,6 +53,111 @@
       (Number(match.phaseIndex || 0) === 0 ? 'groups' : 'elimination') === stage.kind &&
       !match.isTieBreak;
   }
+  function categoryTitle(value) {
+    var title = String(value || '').trim().replace(/\s+/g, ' ');
+    var gender = title.match(/^(Fem(?:inino)?|Masc(?:ulino)?)\s+/i);
+    if (!gender) return title;
+    var rest = title.slice(gender[0].length);
+    var grades = Array.from(rest.matchAll(/(?:^|[^A-Z])([A-D](?:[+-])?|Inic(?:iante(?:s)?|\.)?)(?=$|[^A-Z])/gi), function (match) { return match[1]; });
+    if (grades.length !== 2) return title;
+    var order = { 'A+':0, 'A':1, 'A-':2, 'B+':3, 'B':4, 'B-':5,
+      'C+':6, 'C':7, 'C-':8, 'D+':9, 'D':10, 'D-':11,
+      'INIC':12, 'INIC.':12, 'INICIANTE':12, 'INICIANTES':12 };
+    var token = function (grade) { return /^inic/i.test(grade) ? 'INIC.' : String(grade).toUpperCase(); };
+    var first = token(grades[0]), second = token(grades[1]);
+    if (order[first] == null || order[second] == null) return title;
+    // A primeira faixa é sempre a mais baixa (menos habilidosa).
+    var ordered = order[first] >= order[second] ? [first, second] : [second, first];
+    return (gender[1].toLowerCase().indexOf('fem') === 0 ? 'Fem' : 'Masc') + ' ' + ordered.join('/');
+  }
+  function matchDay(match) {
+    var candidates = match ? [match.requiredDay, match.scheduledAt, match.day] : [];
+    for (var i = 0; i < candidates.length; i++) {
+      var value = candidates[i];
+      if (!value) continue;
+      if (typeof value === 'string') {
+        var iso = value.match(/^(\d{4}-\d{2}-\d{2})/);
+        if (iso) return iso[1];
+        var local = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (local) return local[3] + '-' + String(local[2]).padStart(2, '0') + '-' + String(local[1]).padStart(2, '0');
+      }
+      var date = value instanceof Date ? value :
+        value && typeof value.toDate === 'function' ? value.toDate() : null;
+      var time = date instanceof Date ? date.getTime() : Number(value && value.seconds != null ? value.seconds * 1000 : value);
+      if (Number.isFinite(time) && time > 0) return new Date(time).toISOString().slice(0, 10);
+    }
+    return '';
+  }
+  function compareSuggested(t, matches, a, b, resolveSlot, finished) {
+    if (!a || !b) return !a && !b ? 0 : !a ? 1 : -1;
+    var aDay = matchDay(a), bDay = matchDay(b);
+    if (aDay && bDay && aDay !== bDay) return aDay.localeCompare(bDay);
+    var orders = t && t.scheduleWindow && t.scheduleWindow.categoryTimingOrders || [];
+    var day = aDay || bDay;
+    var unresolved = function (order) {
+      return (matches || []).some(function (match) {
+        return match && !match.isBye && !match.isSitOut && !match.isTieBreak &&
+          Number(match.phaseIndex || 0) === 0 && String(match.category || '') === String(order.before || '') &&
+          (!day || matchDay(match) === day) && !(typeof finished === 'function' && finished(match));
+      });
+    };
+    function dependencyRank(match) {
+      var rank = 0;
+      (Array.isArray(orders) ? orders : []).forEach(function (order) {
+        if (!order || order.boundary !== 'after_end' || (order.day && day && String(order.day) !== day) || !unresolved(order)) return;
+        if (String(match.category || '') === String(order.after || '')) rank = Math.max(rank, 1);
+      });
+      return rank;
+    }
+    var dep = dependencyRank(a) - dependencyRank(b);
+    if (dep) return dep;
+    function effectiveSlot(match) {
+      var slot = typeof resolveSlot === 'function' ? resolveSlot(t, match) || {} : {};
+      if (slot.scheduledAt || match.scheduledAt) return slot;
+      var group = Number(match.groupNumber || match.groupIdx != null && Number(match.groupIdx) + 1 ||
+        match.monarchGroup != null && Number(match.monarchGroup) + 1 || 0);
+      var plan = t && t.scheduleWindow && t.scheduleWindow.interleavedPlan || {};
+      var assignment = (plan.groupAssignments || []).find(function (row) {
+        return row && Number(row.phaseIndex || 0) === Number(match.phaseIndex || 0) &&
+          String(row.category || '') === String(match.category || '') && Number(row.groupNumber) === group &&
+          row.day && row.startTime;
+      });
+      if (assignment) return { scheduledAt:assignment.day + 'T' + assignment.startTime + ':00',
+        court:(assignment.courts || [])[0] || null };
+      var blocks = plan.blocks || [];
+      var block = blocks.find(function (row) {
+        return row && Number(row.phaseIndex || 0) === Number(match.phaseIndex || 0) &&
+          String(row.category || '') === String(match.category || '') && row.startTime &&
+          (row.groupStart == null || group >= Number(row.groupStart)) &&
+          (row.groupEnd == null || group <= Number(row.groupEnd));
+      });
+      return block ? { scheduledAt:(block.day || plan.day || '') + 'T' + block.startTime + ':00',
+        court:(block.courts || [])[0] || null } : slot;
+    }
+    var left = effectiveSlot(a), right = effectiveSlot(b);
+    var callOrderA = Number(left.callOrder), callOrderB = Number(right.callOrder);
+    if (Number.isFinite(callOrderA) && Number.isFinite(callOrderB) && callOrderA !== callOrderB)
+      return callOrderA - callOrderB;
+    var atA = Date.parse(left.scheduledAt || a.scheduledAt || ''), atB = Date.parse(right.scheduledAt || b.scheduledAt || '');
+    if (Number.isFinite(atA) && Number.isFinite(atB) && atA !== atB) return atA - atB;
+    var priorityRows = t && t.scheduleWindow && t.scheduleWindow.categoryPriority || [];
+    var priority = (Array.isArray(priorityRows) ? priorityRows : []).find(function (row) { return row && (!day || String(row.day || '') === day); });
+    var categories = priority && Array.isArray(priority.categories) ? priority.categories : [];
+    var orderA = categories.indexOf(String(a.category || '')), orderB = categories.indexOf(String(b.category || ''));
+    if (orderA !== orderB) return (orderA < 0 ? Infinity : orderA) - (orderB < 0 ? Infinity : orderB);
+    function courtNumber(value) {
+      var direct = Number(value);
+      if (Number.isFinite(direct)) return direct;
+      var match = String(value || '').match(/\d+/);
+      return match ? Number(match[0]) : Infinity;
+    }
+    var courtA = courtNumber(left.court || a.scheduledCourt || a.court);
+    var courtB = courtNumber(right.court || b.scheduledCourt || b.court);
+    if (courtA !== courtB) return courtA - courtB;
+    var gameA = Number(left.scheduledGameNumber || a.officialCallOrder || a.scheduledGameNumber || a._gameNum || a.matchNumber);
+    var gameB = Number(right.scheduledGameNumber || b.officialCallOrder || b.scheduledGameNumber || b._gameNum || b.matchNumber);
+    return (Number.isFinite(gameA) ? gameA : Infinity) - (Number.isFinite(gameB) ? gameB : Infinity);
+  }
   function knownSide(side) {
     var value = String(side || '').trim();
     return !!value && !/^(?:TBD|BYE|a definir|aguardando\b|classificad[oa]\b|(?:vencedor|vencedora|perdedor|perdedora) d[oea] (?:jogo|grupo)\b|(?:winner|loser) of (?:match|group)\b)/i.test(value);
@@ -200,7 +305,8 @@
     for (var i = 0; i <= target; i++) if (!state.stages[i].parallel || i === 0) wave++;
     return wave === state.wave;
   }
-  var api = { stages:stages, current:current, allowed:allowed, covers:covers, expected:expected, key:key, valid:valid };
+  var api = { stages:stages, current:current, allowed:allowed, covers:covers, expected:expected, key:key, valid:valid,
+    categoryTitle:categoryTitle, compareSuggested:compareSuggested };
   root.ScoreplacePhaseCallOrder = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

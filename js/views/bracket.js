@@ -1021,8 +1021,12 @@ function _bracketTabGender(category) {
 }
 function _bracketTabLabel(category, gender) {
   var s = String(category || '').trim();
-  if (gender === 'fem') s = s.replace(/^feminino\s*/i, '').replace(/^fem\s*/i, '');
-  if (gender === 'masc') s = s.replace(/^masculino\s*/i, '').replace(/^masc\s*/i, '');
+  if (window.ScoreplacePhaseCallOrder?.categoryTitle) {
+    s = window.ScoreplacePhaseCallOrder.categoryTitle(category);
+  } else {
+    if (gender === 'fem') s = s.replace(/^feminino\s*/i, '').replace(/^fem\s*/i, '');
+    if (gender === 'masc') s = s.replace(/^masculino\s*/i, '').replace(/^masc\s*/i, '');
+  }
   return s || 'Sem categoria';
 }
 function _bracketCategoryOrder(category, definitions) {
@@ -1692,8 +1696,13 @@ window._bracketOperationsSelect = function (t) {
     : t.externalOfficialDraw && window.ScoreplaceGroupAlternation?.compareOfficialQueue
       ? function (a, b) { return window.ScoreplaceGroupAlternation.compareOfficialQueue(t, a, b); }
       : t.externalOfficialDraw && window.ScoreplaceGroupAlternation?.compareQueue;
-  upcoming.sort(officialQueueCompare ? function (a, b) {
-    return officialQueueCompare(a.item.m, b.item.m);
+  var suggestedQueueCompare = window.ScoreplacePhaseCallOrder?.compareSuggested
+    ? function (a, b) { return window.ScoreplacePhaseCallOrder.compareSuggested(t, matches, a, b,
+        window.ScoreplaceEffectiveScheduleSlot?.resolveOperationalSlot, occupancy.isFinished) ||
+        (officialQueueCompare ? officialQueueCompare(a, b) : 0); }
+    : officialQueueCompare;
+  upcoming.sort(suggestedQueueCompare ? function (a, b) {
+    return suggestedQueueCompare(a.item.m, b.item.m);
   } : window._dashboardNextMatchCompare || function (a, b) {
     return _bracketAgendaCompare({ at: _matchCardTimestamp(a.item.m.scheduledAt), num: a.item.m._gameNum },
       { at: _matchCardTimestamp(b.item.m.scheduledAt), num: b.item.m._gameNum });
@@ -1705,7 +1714,6 @@ window._bracketOperationsSelect = function (t) {
   // Os três jogos do quarteto são uma série: só o primeiro ainda sem resultado
   // pode entrar na fila. Pular o primeiro nunca libera o segundo ou o terceiro.
   var seriesCandidates = upcoming.map(function (entry) { return entry.item.m; }).filter(function (m) {
-    if (t.externalOfficialDraw && Number(m.scheduledGameNumber) > 0) return true;
     var group = _bracketOperationsGroup(t, m, matches);
     return !group || String((group.matches.find(function (item) { return !released[String(item.id)] && !occupancy.isFinished(item); }) || {}).id) === String(m.id);
   });
@@ -1783,10 +1791,9 @@ window._bracketOperationsSelect = function (t) {
       !m.courtCalledAt && !m.startedAt && !occupancy.occupiesCourt(m) &&
       (Number(m.scheduledGameNumber || m._gameNum || m.matchNumber) > 0 || known(m.p1) && known(m.p2));
   }).filter(function (m) {
-    if (t.externalOfficialDraw && Number(m.scheduledGameNumber) > 0) return true;
     var group = _bracketOperationsGroup(t, m, matches);
     return !group || String((group.matches.find(function (item) { return !released[String(item.id)] && !occupancy.isFinished(item); }) || {}).id) === String(m.id);
-  }).sort(officialQueueCompare || function (a, b) {
+  }).sort(suggestedQueueCompare || function (a, b) {
     return _matchCardTimestamp(a.scheduledAt) - _matchCardTimestamp(b.scheduledAt) ||
       Number(a._gameNum || a.scheduledGameNumber || 0) - Number(b._gameNum || b.scheduledGameNumber || 0);
   });
@@ -2517,6 +2524,7 @@ window._bracketOperationalCategoryHtml = function (html, groupLabel, categoryTex
   var category = String(categoryText || '').trim();
   if (category && group.toLocaleLowerCase('pt-BR').startsWith(category.toLocaleLowerCase('pt-BR') + ' · '))
     group = group.slice(category.length + 3).trim();
+  if (window.ScoreplacePhaseCallOrder?.categoryTitle) category = window.ScoreplacePhaseCallOrder.categoryTitle(category);
   var label = category ? category + ' · ' + group : group;
   return '<strong class="sp-operations-group-label">' + window._safeHtml(label) + '</strong>' +
     (category ? '' : html);
@@ -5533,6 +5541,7 @@ window._bracketCategoryTabsMount = function () {
     }).join(''));
   var scheduledCategoryRank = {};
   var fullCategoryLabel = function (category) {
+    if (window.ScoreplacePhaseCallOrder?.categoryTitle) return window.ScoreplacePhaseCallOrder.categoryTitle(category);
     return String(category || '').trim()
       .replace(/^fem(?:inina|inino)?\s+/i, 'Feminina ')
       .replace(/^masc(?:ulina|ulino)?\s+/i, 'Masculina ') || 'Sem categoria';

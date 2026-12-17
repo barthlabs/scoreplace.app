@@ -5408,7 +5408,7 @@ exports.assignMatchCourt = onCall({ invoker: 'public' }, async (request) => {
              !drawWindow.ScoreplaceNextMatch.knownSide(m.p2))) {
           throw _drawFail('failed-precondition', 'Esta eliminatória depende da definição das duplas classificadas.', { tId, matchId });
         }
-        if (m.isMonarch === true && !m.isTieBreak && !t.externalOfficialDraw) {
+        if (m.isMonarch === true && !m.isTieBreak) {
           const series = _monarchSeriesGroup.groupFor(t, m, all);
           if (series) {
             // Encerrar um jogo sem placar mantém a série na quadra e chama o
