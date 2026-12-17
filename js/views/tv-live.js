@@ -1437,6 +1437,7 @@
     }).join('');
   }
   function sideHtml(label, team, score, options, uids, mirror) {
+    team = team || { color: '#94a3b8', name: '' };
     return '<div class="tv-side' + (mirror ? ' tv-side-right' : '') + '" style="--team:' + esc(team.color) + '">' + (options.teams && team.name ? '<span class="tv-team-tag">' + esc(team.name) + '</span>' : '') +
       (options.players ? '<div class="tv-players">' + playerRows(label, uids, false, {wrapText:!!options.wrapText}) + '</div>' : '') +
       (options.score && score !== '' ? '<strong class="tv-score">' + esc(score) + '</strong>' : '') + '</div>';
