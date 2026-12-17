@@ -2274,8 +2274,11 @@ function _bracketStandingTileHtml(t, group, options) {
     if (identity?.ambiguous) return safe(label);
     return '<button type="button" class="sp-formed-athlete-edit" data-formed-athlete-edit="1" data-tournament="'+safe(t.id)+'" data-category="'+safe(group.category)+'" data-group="'+Number(options.groupIndex||0)+'" data-slot="'+slot+'" data-name="'+safe(name)+'" data-uid="'+safe(identity?.uid||'')+'" data-manual-id="'+safe(identity?.manualId||'')+'" title="Substituir '+safe(label)+'">'+safe(label)+'</button>';
   };
-  return '<article class="sp-operations-standing-tile'+(initial?' sp-formed-group-tile':'')+'"'+(initial?' data-group-order="'+Number(options.groupIndex||0)+'" data-group-name="'+safe(label)+'"':'')+' aria-label="'+safe(group.category+' · '+label)+'">'+
-    '<div class="sp-operations-standing-tile-head"><strong>'+safe(initial?label:group.category+' · '+label)+'</strong>'+
+  var categoryLabel = typeof window._displayTournamentCategory === 'function'
+    ? window._displayTournamentCategory(t, group.category) : group.category;
+  var groupTitle = String(categoryLabel || '').trim() + ' · ' + label;
+  return '<article class="sp-operations-standing-tile'+(initial?' sp-formed-group-tile':'')+'"'+(initial?' data-group-order="'+Number(options.groupIndex||0)+'" data-group-name="'+safe(label)+'"':'')+' aria-label="'+safe(groupTitle)+'">'+
+    '<div class="sp-operations-standing-tile-head"><strong>'+safe(groupTitle)+'</strong>'+
     (initial?'':'<small>'+completed+'/'+rounds.size+' rodadas</small>')+'</div>'+
     '<div class="sp-formed-group-table-scroll"><table><thead><tr><th title="'+(initial?'Lugar atribuído no grupo':'Posição na classificação')+'">#</th><th>Atleta</th>'+
     '<th title="Vitórias">V</th><th title="Derrotas">D</th>'+
@@ -16713,6 +16716,11 @@ window._bracketApplyFilter = function (origin) {
   if (q && _hitsDiag.length && (origin === 'input' || origin === 'after-tab') && typeof window.getComputedStyle === 'function') {
     try {
       var _alvoBusca = window._bracketSearchTarget(_hitsDiag, true, root);
+      // A busca deve levar à classificação do grupo, onde o nome aparece completo,
+      // em vez de alinhar um card de partida que pode truncar os nomes.
+      if (_alvoBusca && _alvoBusca.closest) {
+        _alvoBusca = _alvoBusca.closest('[data-group-box="1"]') || _alvoBusca;
+      }
       if (_groupCodeQuery && _alvoBusca && _alvoBusca.closest) {
         _alvoBusca = _alvoBusca.closest('[data-group-code]') || _alvoBusca;
       }
