@@ -1591,10 +1591,7 @@
           (options.timer && game.timerStart ? '<div class="tv-court-footer"><strong data-tv-start="' + game.timerStart + '">00:00:00</strong></div>' : '') + '</div>';
       }).join('');
       var selectedSeriesGame = card.series[currentIndex] || card.series[0];
-      var seriesNav = '<span class="tv-series-nav" data-tv-series-index="' + currentIndex + '">' +
-        '<button type="button" data-tv-series-step="-1" aria-label="Jogo anterior">‹</button>' +
-        '<strong>JOGO ' + esc(shownNumber(selectedSeriesGame)) + ' (' + esc(selectedSeriesGame.seriesPosition) + '/' + esc(selectedSeriesGame.seriesLength) + ')</strong>' +
-        '<button type="button" data-tv-series-step="1" aria-label="Próximo jogo">›</button></span>';
+      var seriesNav = '<strong class="tv-series-nav">JOGO ' + esc(shownNumber(selectedSeriesGame)) + ' (' + esc(selectedSeriesGame.seriesPosition) + '/' + esc(selectedSeriesGame.seriesLength) + ')</strong>';
       return '<article class="tv-court tv-court-active tv-court-series-focus' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '>' +
         '<div class="tv-court-top"><h2>' + (options.court ? esc(card.name) + ' · ' + seriesNav : '') + '</h2>' +
         '<b class="tv-court-phase">' + esc(card.phase || '') + '</b>' +
@@ -2307,11 +2304,6 @@
       'if(!same)ensureCycle();var list=root.querySelector(".tv-results-list");' +
       'if(!same){resultPosition=list&&list.getAttribute("data-result-day")===day&&resultCycle?top%resultCycle:0;' +
       'if(list)list.scrollTop=resultPosition;}syncResultPin();resultAt=Date.now();};' +
-      'document.addEventListener("click",function(event){var button=event.target&&event.target.closest&&event.target.closest("[data-tv-series-step]");if(!button)return;' +
-      'var nav=button.closest("[data-tv-series-index]"),card=button.closest(".tv-court-series-focus"),panels=card&&card.querySelectorAll("[data-tv-series-panel]");if(!nav||!panels||!panels.length)return;' +
-      'var index=(Number(nav.getAttribute("data-tv-series-index"))||0),step=Number(button.getAttribute("data-tv-series-step"))||0;index=(index+step+panels.length)%panels.length;' +
-      'nav.setAttribute("data-tv-series-index",String(index));panels.forEach(function(panel,i){panel.hidden=i!==index;});' +
-      'var selected=panels[index],heading=nav.querySelector("strong"),number=selected&&selected.getAttribute("data-tv-game-number");if(heading&&number)heading.textContent="JOGO "+number+" ("+(index+1)+"/"+panels.length+")";});' +
       'function advance(){if(window.__tvGeneration!==gen)return;var now=Date.now();if(now-lastFrameAt<32){window.requestAnimationFrame(advance);return;}lastFrameAt=now;var elapsed=Math.min(64,Math.max(0,now-resultAt));resultAt=now;' +
       'var list=document.querySelector(".tv-results-list");if(list&&resultCycle&&document.visibilityState==="visible"&&' +
       '!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)){' +
@@ -2415,7 +2407,7 @@
 
     '</style>');
   styles = styles.replace('</style>',
-    '.tv-court-series-focus .tv-series-nav{display:inline-flex;align-items:center;gap:.3em;margin-left:.25em;color:#fff;white-space:nowrap}.tv-court-series-focus .tv-series-nav button{border:0;border-radius:.2em;background:#164e73;color:#fff;font:inherit;font-weight:900;line-height:1;padding:.05em .25em;cursor:pointer}.tv-series-focus-games{display:flex;flex:1;min-height:0;flex-direction:column}.tv-series-focus-panel{display:flex;flex:1;min-height:0;flex-direction:column}.tv-series-focus-panel[hidden]{display:none}.tv-court-series-focus .tv-court-top{flex:none;flex-wrap:wrap}.tv-court-series-focus .tv-court-top h2{white-space:nowrap}.tv-court-series-focus .tv-court-phase{flex:1;min-width:0;text-align:right;font-size:clamp(.65rem,.9vw,1.1rem)}' +
+    '.tv-court-series-focus .tv-series-nav{display:inline-block;margin-left:.25em;color:#fff;white-space:nowrap}.tv-series-focus-games{display:flex;flex:1;min-height:0;flex-direction:column}.tv-series-focus-panel{display:flex;flex:1;min-height:0;flex-direction:column}.tv-series-focus-panel[hidden]{display:none}.tv-court-series-focus .tv-court-top{flex:none;flex-wrap:wrap}.tv-court-series-focus .tv-court-top h2{white-space:nowrap}.tv-court-series-focus .tv-court-phase{flex:1;min-width:0;text-align:right;font-size:clamp(.65rem,.9vw,1.1rem)}' +
     '.tv-custom-qr{z-index:20}.tv-focus-card,.tv-focus-standing{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;padding:.7vw;background:color-mix(in srgb,var(--tv-primary) 18%,#0d1b2e);border:1px solid color-mix(in srgb,var(--tv-secondary) 30%,#1b3f61);border-radius:.7vw}' +
     '.tv-focus-card h2,.tv-focus-standing h2{flex:none;margin:0 0 .4vw;color:#7dd3fc;font-size:clamp(.85rem,1.1vw,1.5rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tv-focus-category{flex:none;margin:-.2vw 0 .4vw;color:#cbd5e1;font-size:clamp(.65rem,.8vw,1rem);font-weight:700}' +
     '.tv-focus-side{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.4vw;min-height:0;flex:1;padding:.2vw .5vw;background:#222;border-radius:.4vw}.tv-focus-winner{background:#123b2b}' +

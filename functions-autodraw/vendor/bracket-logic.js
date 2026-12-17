@@ -69,18 +69,26 @@ window._monarchStandingMovement = function (group, tournament, category, current
     return !!(game && (game.resultAt || game.winner != null || game.wo));
   };
   if (typeof window._computeMonarchStandings !== 'function') return {};
+  var resultTime = function (game) {
+    var value = game && (game.resultAt || game.completedAt || game.updatedAt);
+    if (typeof value === 'number') return value;
+    if (value && typeof value.toMillis === 'function') return value.toMillis();
+    if (value && Number.isFinite(Number(value.seconds))) return Number(value.seconds) * 1000;
+    var parsed = value == null ? NaN : Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : NaN;
+  };
   var results = games.map(function (game, index) {
     if (!finished(game)) return null;
-    var at = typeof game.resultAt === 'number' ? game.resultAt : Date.parse(game.resultAt);
-    return { index: index, at: at };
+    return { index: index, at: resultTime(game) };
   }).filter(Boolean);
   // Uma única partida concluída já pode mudar a ordem. Quando há horários,
   // usamos o placar mais recente; se estiverem ausentes/empatados, a ordem
   // persistida das partidas é a sequência operacional da série.
   if (!results.length) return {};
-  var timed = results.every(function (result) { return Number.isFinite(result.at); });
   results.sort(function (a, b) {
-    if (timed && a.at !== b.at) return b.at - a.at;
+    var aTimed = Number.isFinite(a.at), bTimed = Number.isFinite(b.at);
+    if (aTimed && bTimed && a.at !== b.at) return b.at - a.at;
+    if (aTimed !== bTimed) return bTimed ? 1 : -1;
     return b.index - a.index;
   });
   var lastIndex = results[0].index;
@@ -89,12 +97,43 @@ window._monarchStandingMovement = function (group, tournament, category, current
     rounds: null, classifCongelada: null
   }), tournament, category) || [];
   var previousPosition = Object.create(null);
+  var currentList = Array.isArray(currentRows) ? currentRows : [];
+  var previousNames = Object.create(null), currentNames = Object.create(null);
+  var nameKey = function (row) {
+    return row && row.name ? 'name:' + String(row.name).trim().toLocaleLowerCase('pt-BR') : '';
+  };
+  var rowAliases = function (row) {
+    var aliases = [];
+    if (row && row.key) aliases.push('key:' + String(row.key));
+    if (row && row.uid) aliases.push('uid:' + String(row.uid));
+    if (row && row.manualParticipantId) aliases.push('manual:' + String(row.manualParticipantId));
+    return aliases;
+  };
   previous.forEach(function (row, index) {
-    if (row && row.key) previousPosition[row.key] = index + 1;
+    rowAliases(row).forEach(function (alias) {
+      if (!previousPosition[alias]) previousPosition[alias] = index + 1;
+    });
+    var name = nameKey(row);
+    if (name) previousNames[name] = (previousNames[name] || 0) + 1;
+  });
+  currentList.forEach(function (row) {
+    var name = nameKey(row);
+    if (name) currentNames[name] = (currentNames[name] || 0) + 1;
+  });
+  Object.keys(previousNames).forEach(function (name) {
+    if (previousNames[name] === 1 && currentNames[name] === 1) {
+      var priorRow = previous.find(function (row) { return nameKey(row) === name; });
+      var priorIndex = previous.indexOf(priorRow);
+      if (priorIndex >= 0) previousPosition[name] = priorIndex + 1;
+    }
   });
   var movement = Object.create(null);
-  (currentRows || []).forEach(function (row, index) {
-    if (row && row.key && previousPosition[row.key]) movement[row.key] = previousPosition[row.key] - (index + 1);
+  currentList.forEach(function (row, index) {
+    if (!row || !row.key) return;
+    var aliases = rowAliases(row), name = nameKey(row);
+    if (name && previousNames[name] === 1 && currentNames[name] === 1) aliases.push(name);
+    var prior = aliases.map(function (alias) { return previousPosition[alias]; }).find(Boolean);
+    if (prior) movement[row.key] = prior - (index + 1);
   });
   return movement;
 };

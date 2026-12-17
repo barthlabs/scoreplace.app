@@ -1,3 +1,4 @@
+// 2.7.227 — A TV No Ar mostra o jogo ativo sem setas de navegação; a linha operacional mantém o controle da série. A classificação indica com seta e número quantas posições cada atleta subiu ou desceu desde o último placar.
 // Próximo corte web — Encerrar o jogo 1 ou 2 da série Rei/Rainha sem placar já coloca o próximo na mesma quadra; o terceiro libera a quadra. A TV permite percorrer os três jogos com setas, mostra categoria e grupo no cabeçalho e recupera o foco do controle ao abrir a tela escolhida.
 // 2.7.226 — A classificação mostra a variação após cada placar; a agenda Geral exibe categoria/grupo e setas junto ao número do jogo; a chamada atualiza a ocupação das quadras imediatamente, sem depender do parse do relógio; o cabeçalho de saldo usa duas linhas.
 // 2.7.225 — Atualização consolidada de produção com as correções validadas desde a última publicação.
