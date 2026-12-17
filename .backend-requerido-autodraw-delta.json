@@ -1,11 +1,8 @@
 {
   "schema": 1,
-  "backendCommit": "f88d28f57b3d225a52512b30fd33e4a7c1449558",
-  "scopeNote": "Captura e restauração pós-sorteio: quatro Functions que usam o checkpoint atualizado.",
+  "backendCommit": "0bee134d75af6f3f40c8bcf5287c302468a64efc",
+  "scopeNote": "Chamada em quadra ocupada é recusada; a inversão de jogos permanece explícita e confirmada.",
   "functions": [
-    "drawRound",
-    "resetTournamentToEnrollment",
-    "updateTournamentConfiguration",
-    "resolvePendingDraw"
+    "assignMatchCourt"
   ]
 }
