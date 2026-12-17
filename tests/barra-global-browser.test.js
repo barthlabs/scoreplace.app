@@ -22,7 +22,17 @@ const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
         '<div id="inline-bracket-container">' +
         '<div id="game-1" data-players="Ana" data-player-uids="u1" data-bracket-tab-category="Fem Light" data-bracket-tab-gender="fem"></div>' +
         '<div id="game-2" data-players="Bruno" data-player-uids="u2" data-bracket-tab-category="Masc Power" data-bracket-tab-gender="masc"></div></div>';
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('índice de competidores não renderizou')), 5000);
+        const waitForIndex = () => {
+          if (document.querySelectorAll('#bracket-competitor-index [data-bracket-index-list] button').length === 2) {
+            clearTimeout(timeout);
+            resolve();
+          }
+          else setTimeout(waitForIndex, 5);
+        };
+        waitForIndex();
+      });
       const index = document.querySelector('#bracket-competitor-index [data-bracket-index-list]');
       const initial = [...index.querySelectorAll('button')].map(b => b.textContent);
       window._fbAction('chaves', 'sort', 'name-desc');
