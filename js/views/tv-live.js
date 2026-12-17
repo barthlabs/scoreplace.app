@@ -233,7 +233,7 @@
     };
     var firstGrade = grade(first), secondGrade = grade(second);
     if (firstGrade == null || secondGrade == null) return title;
-    return parts[1] + ' ' + (firstGrade <= secondGrade ? first + '/' + second : second + '/' + first);
+    return parts[1] + ' ' + (firstGrade >= secondGrade ? first + '/' + second : second + '/' + first);
   }
   // A classificação central da TV acompanha a janela real de cada categoria:
   // não ocupa espaço antes dos jogos, permanece durante as finais e sai pouco
