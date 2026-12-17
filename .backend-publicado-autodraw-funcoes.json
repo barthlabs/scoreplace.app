@@ -164,8 +164,8 @@
       "mode": "only"
     },
     "endMatchOnCourt": {
-      "backendCommit": "84f854aadea8603a16af54acf84bd2b21e1a5f53",
-      "deployedAt": "2026-12-16T11:27:14.901Z",
+      "backendCommit": "094dfdf49abea99c4d32ed758c033a92ccc2afda",
+      "deployedAt": "2026-12-17T15:20:56.051Z",
       "result": "success",
       "mode": "only"
     },
