@@ -1,3 +1,4 @@
+// 2.7.232 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // Próximo corte web — Os cartões de quadra da TV também acompanham o placar ponto a ponto publicado em liveScores, sem esperar o encerramento da partida.
 // 2.7.231 — A TV mantém a busca do logo do local usando o torneio recebido na abertura quando ele ainda não aparece no AppStore.
 // 2.7.229 — A chamada de um jogo agora só aceita quadra livre. Se a quadra prevista estiver ocupada, o controle sugere uma vaga livre; trocar jogos em andamento exige confirmação explícita.
