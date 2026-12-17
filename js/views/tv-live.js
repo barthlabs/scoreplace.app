@@ -1452,8 +1452,8 @@
     team = team || { color: '#94a3b8', name: '' };
     return '<div class="tv-side' + (mirror ? ' tv-side-right' : '') + '" style="--team:' + esc(team.color) + '">' + (options.teams && team.name ? '<span class="tv-team-tag">' + esc(team.name) + '</span>' : '') +
       (options.players ? '<div class="tv-players">' + playerRows(label, uids, false, {wrapText:!!options.wrapText}) + '</div>' : '') +
-      (options.score && score !== '' ? '<div class="tv-score-stack"><strong class="tv-score">' + esc(score) + '</strong>' +
-        (Array.isArray(livePoints) && livePoints.length > 0 ? '<span class="tv-live-points"><small>PONTOS</small><b>' + esc(livePoints[mirror ? 1 : 0]) + '</b></span>' : '') + '</div>' : '') + '</div>';
+      (options.score && score !== '' ? '<strong class="tv-score">' + esc(score) + '</strong>' +
+        (Array.isArray(livePoints) && livePoints.length > 0 ? '<span class="tv-live-points"><small>PONTOS</small><b>' + esc(livePoints[mirror ? 1 : 0]) + '</b></span>' : '') : '') + '</div>';
   }
   function gamesPercent(row) {
     var rate=window.ScoreplaceSuperEight?.gamesRate;
@@ -1486,8 +1486,8 @@
     function side(name,uids,score,right,livePoints) {
       return '<div class="tv-series-side'+(right?' tv-series-right':'')+'">'+
         (options.players?'<div class="tv-fast8-players">'+playerRows(name,uids,true).replace(/tv-series-player-name/g,'tv-fast8-player-name')+'</div>':'')+
-        (options.score?'<div class="tv-score-stack"><strong class="tv-score">'+esc(score)+'</strong>'+
-          (Array.isArray(livePoints)&&livePoints.length?'<span class="tv-live-points"><small>PONTOS</small><b>'+esc(livePoints[right?1:0])+'</b></span>':'')+'</div>':'')+'</div>';
+        (options.score?'<strong class="tv-score">'+esc(score)+'</strong>'+
+          (Array.isArray(livePoints)&&livePoints.length?'<span class="tv-live-points"><small>PONTOS</small><b>'+esc(livePoints[right?1:0])+'</b></span>':''):'')+'</div>';
     }
     function game(card) {
       var identity=' data-tv-court="'+esc(card.name)+'" data-court-occurrence="'+(card.nameOccurrence || 0)+'"';
@@ -1616,8 +1616,8 @@
       card.series.map(function (game) {
         function side(label, uids, score, direction, outcome) {
           return '<div class="tv-series-side tv-series-' + direction + (outcome ? ' tv-series-' + outcome : '') + '"><div class="tv-series-players">' + playerRows(label, uids, true) + '</div>' +
-            (options.score ? '<div class="tv-score-stack"><strong class="tv-score">' + esc(score === '' ? '–' : score) + '</strong>' +
-              (Array.isArray(game.livePoints) && game.livePoints.length ? '<span class="tv-live-points"><small>PONTOS</small><b>' + esc(game.livePoints[direction === 'right' ? 1 : 0]) + '</b></span>' : '') + '</div>' : '') + '</div>';
+            (options.score ? '<strong class="tv-score">' + esc(score === '' ? '–' : score) + '</strong>' +
+              (Array.isArray(game.livePoints) && game.livePoints.length ? '<span class="tv-live-points"><small>PONTOS</small><b>' + esc(game.livePoints[direction === 'right' ? 1 : 0]) + '</b></span>' : '') : '') + '</div>';
         }
         var winnerSide = Number(game.winnerSide) || 0;
         if (game.status === 'done' && !winnerSide && !game.wo) {
@@ -2423,7 +2423,7 @@
     '</style>');
   styles = styles.replace('</style>',
     '.tv-court-series-focus .tv-series-nav{display:inline-block;margin-left:.25em;color:#fff;white-space:nowrap}.tv-series-focus-games{display:flex;flex:1;min-height:0;flex-direction:column}.tv-series-focus-panel{display:flex;flex:1;min-height:0;flex-direction:column}.tv-series-focus-panel[hidden]{display:none}.tv-court-series-focus .tv-court-top{flex:none;flex-wrap:wrap}.tv-court-series-focus .tv-court-top h2{white-space:nowrap}.tv-court-series-focus .tv-court-phase{flex:1;min-width:0;text-align:right;font-size:clamp(.65rem,.9vw,1.1rem)}' +
-    '.tv-side .tv-score-stack,.tv-series-side .tv-score-stack{display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:.08em;min-width:2.2em;min-height:0}.tv-side .tv-score-stack{grid-column:3;grid-row:1}.tv-side .tv-score{grid-column:auto;grid-row:auto;min-width:0;padding:0;border:0;background:transparent}.tv-live-points{display:flex;align-items:center;gap:.22em;padding:.03em .22em;border:1px solid #d4a017;border-radius:.25em;background:#664b0b;color:#fff;line-height:1}.tv-live-points small{color:#fde68a;font-size:.42em;font-weight:800;letter-spacing:.03em}.tv-live-points b{font-size:.65em;font-variant-numeric:tabular-nums}' +
+    '.tv-side>.tv-score{grid-column:3;grid-row:1}.tv-side>.tv-live-points{grid-column:3;grid-row:2;justify-self:center;align-self:start}.tv-live-points{display:flex;align-items:center;gap:.22em;padding:.03em .22em;border:1px solid #d4a017;border-radius:.25em;background:#664b0b;color:#fff;line-height:1}.tv-live-points small{color:#fde68a;font-size:.42em;font-weight:800;letter-spacing:.03em}.tv-live-points b{font-size:.65em;font-variant-numeric:tabular-nums}.tv-series-side{position:relative}.tv-series-side>.tv-live-points{position:absolute;right:.1vw;bottom:.05vw;z-index:1;font-size:clamp(.52rem,.55vw,.8rem)}.tv-series-side.tv-series-right>.tv-live-points{right:auto;left:.1vw}' +
     '.tv-custom-qr{z-index:20}.tv-focus-card,.tv-focus-standing{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;padding:.7vw;background:color-mix(in srgb,var(--tv-primary) 18%,#0d1b2e);border:1px solid color-mix(in srgb,var(--tv-secondary) 30%,#1b3f61);border-radius:.7vw}' +
     '.tv-focus-card h2,.tv-focus-standing h2{flex:none;margin:0 0 .4vw;color:#7dd3fc;font-size:clamp(.85rem,1.1vw,1.5rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tv-focus-category{flex:none;margin:-.2vw 0 .4vw;color:#cbd5e1;font-size:clamp(.65rem,.8vw,1rem);font-weight:700}' +
     '.tv-focus-side{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.4vw;min-height:0;flex:1;padding:.2vw .5vw;background:#222;border-radius:.4vw}.tv-focus-winner{background:#123b2b}' +
