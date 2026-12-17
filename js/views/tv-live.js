@@ -813,6 +813,7 @@
       });
     }
     var moveerCompletedCategories = new Set();
+    var moveerCategoryCompletedAt = new Map();
     var startedCategories = new Set();
     var moveerRows = [], moveerAt = now;
     if (groupVariant) {
@@ -842,6 +843,11 @@
           ? categoryGames.every(function (game) { return occupancy.isFinished(game); })
           : finals.length > 0 && finals.every(function (game) { return occupancy.isFinished(game); }))) {
           moveerCompletedCategories.add(category);
+          var resultGames = endsInRanking ? categoryGames : finals;
+          var completedAt = Math.max(0, ...resultGames.map(function (game) {
+            return timestamp(game.resultAt || game.completedAt);
+          }));
+          if (completedAt) moveerCategoryCompletedAt.set(category, completedAt);
         }
       });
     }
@@ -924,6 +930,57 @@
         if (!dayVisibility.days.length && !games.some(function (game) { return activeGroupIds.has(String(game.id)); })) return null;
         return { group:group, dayVisibility:dayVisibility };
       }).filter(Boolean);
+      // Antes da primeira chamada, a TV é a programação informativa do dia.
+      // Depois dela, a classificação central fica restrita às categorias ativas,
+      // às que começam na próxima hora e à próxima faixa da ordem oficial. Os
+      // horários da grade costumam empatar, então o primeiro número oficial
+      // desempata os blocos futuros já passados no relógio.
+      var dayWasCalled = matches.some(function (game) {
+        return game && matchDay(game, zoneForGroups) === operationalDay &&
+          (game.courtCalledAt || game.startedAt || occupancy.isFinished(game));
+      });
+      var calledGameNumbers = matches.filter(function (game) {
+        return game && matchDay(game, zoneForGroups) === operationalDay &&
+          (game.courtCalledAt || game.startedAt || occupancy.isFinished(game));
+      }).map(function (game) {
+        return Number(game.officialGameNumber || game.scheduledGameNumber || game._gameNum || game.matchNumber);
+      }).filter(function (number) { return Number.isFinite(number) && number > 0; });
+      var calledGameFrontier = calledGameNumbers.length ? Math.max.apply(null, calledGameNumbers) : null;
+      var visibilityCourts = Math.max(1, courtNames.length || Number(t.courtCount) || 1);
+      var visibilityHorizon = visibilityCourts * Math.max(1, Math.ceil(60 / Math.max(1, Number(t.gameDuration) || 30)));
+      var categoryProgress = new Map();
+      quartetSessions.forEach(function (group) {
+        var dayGames = group.matches.filter(function (game) { return matchDay(game, zoneForGroups) === operationalDay; });
+        if (!dayGames.length) return;
+        var key = String(dayGames[0].category || '');
+        var state = categoryProgress.get(key) || { started:false, firstAt:Infinity, firstGame:Infinity };
+        state.started = state.started || dayGames.some(function (game) {
+          return !!(game.courtCalledAt || game.startedAt || occupancy.isFinished(game));
+        });
+        dayGames.forEach(function (game) {
+          var effectiveSlot = window.ScoreplaceEffectiveScheduleSlot;
+          var slot = effectiveSlot && typeof effectiveSlot.resolveOperationalSlot === 'function'
+            ? effectiveSlot.resolveOperationalSlot(t, game) : game;
+          var at = timestamp(slot.scheduledAt);
+          if (at) state.firstAt = Math.min(state.firstAt, at);
+          var number = Number(game.officialGameNumber || game.scheduledGameNumber || game._gameNum || game.matchNumber);
+          if (Number.isFinite(number) && number > 0) state.firstGame = Math.min(state.firstGame, number);
+        });
+        categoryProgress.set(key, state);
+      });
+      eligibleGroups = eligibleGroups.filter(function (entry) {
+        var category = String(entry.group.matches[0]?.category || '');
+        var progress = categoryProgress.get(category);
+        if (!progress) return false;
+        if (moveerCompletedCategories.has(category)) {
+          var completedAt = moveerCategoryCompletedAt.get(category) || 0;
+          return !completedAt || now <= completedAt + 10 * 60000;
+        }
+        if (!dayWasCalled || progress.started) return true;
+        if (progress.firstAt > now && progress.firstAt <= now + 60 * 60000) return true;
+        if (progress.firstAt > now + 60 * 60000) return false;
+        return calledGameFrontier != null && progress.firstGame <= calledGameFrontier + visibilityHorizon;
+      });
       var categoryKey = function (value) { return String(value || '').trim().toLocaleLowerCase('pt-BR'); };
       var configuredCategories = typeof window._getTournamentCategories === 'function'
         ? window._getTournamentCategories(t) || [] : t.combinedCategories || [];
@@ -1577,7 +1634,7 @@
   }
   function fast8StandingsHtml(groups, compactCategory) {
     return groups.map(function(group) {
-      return '<section class="tv-fast8-standing"><header class="tv-fast8-standing-heading"><h3>Grupo '+esc(String(group.label).replace(/^Grupo\s+/i,''))+'</h3><small>'+(compactCategory ? '' : '· '+esc(group.category)+' ')+
+      return '<section class="tv-fast8-standing"><header class="tv-fast8-standing-heading"><h3>Grupo '+esc(String(group.label).replace(/^Grupo\s+/i,''))+'</h3><small>'+(compactCategory ? '' : '· '+esc(onAirCategoryTitle(group.category))+' ')+
         '('+esc(group.completedRound)+'/'+esc(group.rounds)+')</small></header>'+
         '<table><thead><tr><th>#</th><th>Atleta</th><th title="Variação de posições desde a rodada anterior"><span class="tv-standing-arrows"><span>▲</span><span>▼</span></span></th><th>V</th><th>D</th><th title="Saldo de games">Saldo<br>games</th><th>%</th></tr></thead><tbody>'+
         group.standings.map(function(row,index) {
@@ -1934,7 +1991,7 @@
       var count = Math.ceil(section.rows.length / 2);
       var single = section.rows.length === 1;
       return '<section class="tv-standing-category'+(single?' tv-standing-category-single':'')+'" style="--tv-category-rows:'+count+'">'+
-        '<h3 class="tv-standing-category-title">'+esc(section.category)+(single?' · '+esc(section.rows[0].label):'')+
+        '<h3 class="tv-standing-category-title">'+esc(onAirCategoryTitle(section.category))+(single?' · '+esc(section.rows[0].label):'')+
         ' · avançam '+esc(section.rows[0].cutoff)+'</h3>'+
         '<div class="tv-standing-category-grid">'+fast8StandingsHtml(section.rows,true)+'</div></section>';
     }).join('');
