@@ -1,4 +1,4 @@
-// 2.7.220 — Atualização consolidada de produção com as correções validadas desde a última publicação.
+// 2.7.220 — Classificações de grupo permitem corrigir inscrições manuais identificadas, e nomes longos ficam legíveis sem corte. Contas continuam renomeadas pelo próprio perfil.
 // 2.7.219 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.218 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.217 — Atualização consolidada de produção com as correções validadas desde a última publicação.
