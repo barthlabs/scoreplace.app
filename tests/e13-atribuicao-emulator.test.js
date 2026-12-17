@@ -238,4 +238,11 @@ const rejectCode=(promise,code)=>assert.rejects(promise,(error)=>error&&error.co
   assert.equal((await remapRef.collection('inscritos').get()).size,0);
   assert.equal((await remapRef.collection('registrations').get()).size,66);
   console.log('✓ E13 emulador: lote misto atômico, dupla, 137 vagas, autorização, CAS, retry e concorrência');
-})().catch((error)=>{console.error(error);process.exitCode=1;});
+})().catch((error)=>{console.error(error);process.exitCode=1;}).finally(async()=>{
+  // O Firebase CLI aguarda a saída do processo do teste antes de desligar o
+  // emulador. Fechar o app Admin libera o canal gRPC do Firestore ao terminar.
+  try { await admin.app().delete(); } catch (error) {
+    console.error('E13 não conseguiu fechar o app Admin:',error);
+    process.exitCode=1;
+  }
+});
