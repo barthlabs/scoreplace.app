@@ -3130,9 +3130,16 @@
           typeof window._venueLogoByPlaceId !== 'function') return;
       var currentVenue = typeof window._findTournamentById === 'function'
         ? window._findTournamentById(id) : tournament;
-      if (!currentVenue || String(currentVenue.venuePlaceId || '') !== String(tournament.venuePlaceId)) return;
+      // A TV pode abrir com o torneio completo recebido pelo chamador antes de
+      // o AppStore disponibilizar o mesmo torneio para _findTournamentById.
+      // Nesse caso, não descarte a busca do brasão: use o snapshot de abertura.
+      if (!currentVenue) currentVenue = tournament;
+      var currentPlaceId = String(currentVenue.venuePlaceId || '');
+      var requestedPlaceId = String(tournament.venuePlaceId || '');
+      // Só interrompe se um torneio já encontrado mudou explicitamente de local.
+      if (currentPlaceId && currentPlaceId !== requestedPlaceId) return;
       if (typeof window._tourLogoSrc === 'function' && window._tourLogoSrc(currentVenue)) return;
-      Promise.resolve(window._venueLogoByPlaceId(tournament.venuePlaceId)).then(function (info) {
+      Promise.resolve(window._venueLogoByPlaceId(requestedPlaceId)).then(function (info) {
         if (popupTournamentId !== id) return;
         if (info && info.logoData) { venueLogo = info.logoData; refresh(); return; }
         // A TV pode abrir antes de VenueDB inicializar; o primeiro null não é cacheado.
