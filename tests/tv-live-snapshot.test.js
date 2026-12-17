@@ -2319,7 +2319,7 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
   window._super8StandingsGroups=priorGroups;window._computeMonarchStandings=priorStanding;
   window._phaseClassifiedCount=priorCutoff;window._categoryFinalPlacements=priorPlacements;
 }
-// A classificação geral da TV só ocupa o painel durante a janela útil da categoria.
+// A classificação da TV mantém todas as categorias do dia visíveis, antes e depois da chamada.
 {
   const priorCompute=window._computeStandings;
   window._computeStandings=(_t,category)=>[{name:'Atleta '+category,wins:0,losses:0,played:0}];
@@ -2341,14 +2341,13 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
   const calledTournament={...tournament,matches:tournament.matches.map(game=>game.id===1
     ? {...game,courtCalledAt:'2026-12-17T12:00:00Z'}:game)};
   const sectionsCalledAt=time=>window._tvLiveBuildSnapshot(calledTournament,Date.parse(time)).rankings.map(row=>row.title);
-  assert(!sectionsCalledAt('2026-12-17T13:59:59Z').includes('Masc C'),'categoria distante só entra uma hora antes');
-  assert(!sectionsCalledAt('2026-12-17T15:59:59Z').includes('Fem Tarde'),'categoria da tarde ainda não ocupa o centro');
-  assert(sectionsCalledAt('2026-12-17T16:00:00Z').includes('Fem Tarde'),'categoria entra uma hora antes do primeiro jogo previsto');
-  assert(sectionsCalledAt('2026-12-17T14:00:00Z').includes('Masc C'),'categoria próxima entra na janela de uma hora');
+  assert.deepEqual(sectionsCalledAt('2026-12-17T13:59:59Z').sort(),['Fem A','Masc C','Fem Tarde'].sort(),
+    'a primeira chamada não oculta categorias posteriores do dia');
+  assert.deepEqual(sectionsCalledAt('2026-12-17T15:59:59Z').sort(),['Fem A','Masc C','Fem Tarde'].sort(),
+    'categorias futuras seguem visíveis depois que a programação começou');
   assert(sectionsAt('2026-12-17T15:00:00Z').includes('Fem A'),'classificação concluída permanece enquanto a final está pendente');
-  assert(sectionsAt('2026-12-17T16:09:59Z').includes('Fem A'),'classificação final permanece durante os dez minutos de exibição');
-  assert(!sectionsAt('2026-12-17T16:10:01Z').includes('Fem A'),'categoria concluída sai após dez minutos');
-  assert(sectionsAt('2026-12-17T16:10:01Z').includes('Masc C'),'o espaço passa para categoria ainda por decidir');
+  assert.deepEqual(sectionsAt('2026-12-17T16:10:01Z').sort(),['Fem A','Masc C','Fem Tarde'].sort(),
+    'o resultado da categoria concluída não remove seu grupo da classificação do dia');
   window._computeStandings=priorCompute;
 }
 console.log('✓ TV: 6 quadras chamadas, relógio, placar ao vivo, 3 resultados e saldo geral por time; MOVEER com grupos e patrocinadores');
