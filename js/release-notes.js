@@ -1,3 +1,4 @@
+// 2.7.225 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.224 — Próximos jogos preserva os nomes completos; a fila de chamada segue horários, quadras e prioridade das categorias da grade, sem impedir antecipações do organizador. Categorias aparecem do nível inferior ao superior. No ar, cada quadra identifica o jogo e sua posição na série Rei/Rainha ou rodada do Super 8; o jogo seguinte da série permanece na mesma quadra.
 // 2.7.222 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.220 — Classificações de grupo permitem corrigir inscrições manuais identificadas, e nomes longos ficam legíveis sem corte. Contas continuam renomeadas pelo próprio perfil.
