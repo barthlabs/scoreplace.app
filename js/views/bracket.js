@@ -1493,11 +1493,41 @@ function _bracketGeneralShowGame(bundle, index) {
   });
   bundle.setAttribute('data-geral-jogo-atual', String(index));
   var label = bundle.querySelector('[data-geral-jogo-label]');
-  if (label) label.textContent = 'Jogo ' + (index + 1) + ' de ' + cards.length;
+  var gameNumber = cards[index].getAttribute('data-match-num') ||
+    cards[index].getAttribute('data-scheduled-game-number') || String(index + 1);
+  var gameLabel = 'JOGO ' + gameNumber + ' (' + (index + 1) + '/' + cards.length + ')';
+  if (label) label.textContent = gameLabel;
   var previous = bundle.querySelector('[data-geral-jogo-anterior]');
   var next = bundle.querySelector('[data-geral-jogo-proximo]');
   if (previous) previous.disabled = index === 0;
   if (next) next.disabled = index === cards.length - 1;
+
+  // A seta original fica no quarteto; uma cópia visual no cabeçalho do card
+  // ativo evita mover nós da chave canônica durante atualizações de placar.
+  var oldInline = bundle._bracketGeneralNavInline;
+  if (oldInline && oldInline.parentElement) oldInline.remove();
+  var oldTitle = bundle._bracketGeneralInlineTitle;
+  if (oldTitle && oldTitle.isConnected) oldTitle.hidden = false;
+  bundle._bracketGeneralInlineTitle = null;
+  bundle._bracketGeneralNavInline = null;
+  var heading = cards[index].querySelector('.sp-mc-head');
+  if (heading && label && label.parentElement) {
+    var numberNode = Array.prototype.find.call(heading.querySelectorAll('span'), function (node) {
+      return /^JOGO\s*\d+/i.test(node.textContent.trim()) &&
+        !Array.prototype.some.call(node.querySelectorAll('span'), function (child) { return /^JOGO\s*\d+/i.test(child.textContent.trim()); });
+    });
+    var inline = label.parentElement.cloneNode(true);
+    inline.classList.add('bracket-geral-jogos-nav-inline');
+    var inlineLabel = inline.querySelector('[data-geral-jogo-label]');
+    if (inlineLabel) inlineLabel.textContent = gameLabel;
+    var inlinePrevious = inline.querySelector('[data-geral-jogo-anterior]');
+    var inlineNext = inline.querySelector('[data-geral-jogo-proximo]');
+    if (inlinePrevious) inlinePrevious.disabled = index === 0;
+    if (inlineNext) inlineNext.disabled = index === cards.length - 1;
+    if (numberNode) { numberNode.hidden = true; bundle._bracketGeneralInlineTitle = numberNode; }
+    heading.insertAdjacentElement('afterbegin', inline);
+    bundle._bracketGeneralNavInline = inline;
+  }
   var root = bundle._bracketRoot;
   if (root && bundle._bracketSelectionKey) {
     (root._bracketGeneralSelectedGames ||= {})[bundle._bracketSelectionKey] = cards[index].id;
@@ -4241,6 +4271,13 @@ function _scrollBracketEntryMatchToTop(card, behavior) {
 
 function _bracketRestoreGeneralEntries(root) {
   var entries = root._bracketGeneralEntries || [];
+  var general = root._bracketGeneralView;
+  if (general) Array.prototype.forEach.call(general.querySelectorAll('.bracket-geral-jogos-nav-inline'), function (nav) {
+    nav.remove();
+  });
+  if (general) Array.prototype.forEach.call(general.querySelectorAll('.sp-match-card .sp-mc-head span[hidden]'), function (title) {
+    if (/^JOGO\s*\d+/i.test(title.textContent.trim())) title.hidden = false;
+  });
   for (var r = 0; r < entries.length; r++) {
     var old = entries[r];
     if (old.card && old.card.style) old.card.style.minHeight = '';
@@ -4571,7 +4608,11 @@ function _bracketGeneralView(root, show, gender, onlyReady, focusNextGame, categ
       var title = document.createElement('h5');
       title.className = 'bracket-geral-quarteto-title';
       var sourceTitle = entry.monarchSource.querySelector('h3');
-      title.textContent = sourceTitle ? sourceTitle.textContent.trim() : 'Grupo';
+      var categoryTitle = entry.card.getAttribute('data-bracket-tab-category') || '';
+      var groupTitle = sourceTitle ? sourceTitle.textContent.trim() : 'Grupo';
+      var titleText = document.createElement('span');
+      titleText.textContent = [categoryTitle, groupTitle].filter(Boolean).join(' · ');
+      title.appendChild(titleText);
       bundle.appendChild(title);
       var standings = document.createElement('div');
       standings.className = 'bracket-geral-quarteto-standings';
@@ -4592,7 +4633,7 @@ function _bracketGeneralView(root, show, gender, onlyReady, focusNextGame, categ
         controls.innerHTML = '<button type="button" data-geral-jogo-anterior aria-label="Jogo anterior do grupo" onclick="window._bracketGeneralStepGame(this,-1)">‹</button>' +
           '<span data-geral-jogo-label aria-live="polite"></span>' +
           '<button type="button" data-geral-jogo-proximo aria-label="Próximo jogo do grupo" onclick="window._bracketGeneralStepGame(this,1)">›</button>';
-        bundle.insertBefore(controls, memberEntries[0].wrapper);
+        bundle.appendChild(controls);
         var savedId = (root._bracketGeneralSelectedGames || {})[selectionKey];
         var savedIndex = memberEntries.findIndex(function (member) { return member.card.id === savedId; });
         _bracketGeneralShowGame(bundle, savedIndex < 0 ? 0 : savedIndex);
@@ -7865,16 +7906,20 @@ window._confirmMatchCourtCall = function(button, tId, matchId, dayConfirmed) {
       if (typeof showNotification === 'function') showNotification('Jogo chamado', court, 'success');
       button.textContent = '✓ OK';
       var time = row && row.querySelector('.sp-match-estimated-time');
-      var start = Date.parse(d.courtCalledAt || '');
       var current = typeof window._findTournamentById === 'function' ? window._findTournamentById(tId) : null;
-      // O OK foi confirmado no servidor. A TV recebe o estado local abaixo; a
-      // chave também precisa acender agora, sem esperar outro render da rodada.
+      var serverMatch = d.tournament && typeof window._collectAllMatches === 'function'
+        ? window._collectAllMatches(d.tournament).find(function (match) { return String(match.id) === String(matchId); }) : null;
+      var calledAt = d.courtCalledAt || serverMatch && serverMatch.courtCalledAt || '';
+      var start = typeof window._matchCardTimestamp === 'function' ? window._matchCardTimestamp(calledAt) : Date.parse(calledAt);
+      // A confirmação do servidor é a fonte da verdade. Marque a ocupação mesmo
+      // se o relógio vier num formato não parseável; a faixa não pode deixar a
+      // quadra vazia enquanto aguarda o snapshot seguinte.
       var calledMatch = null;
-      if (Number.isFinite(start) && current && typeof window._collectAllMatches === 'function') {
+      if (current && typeof window._collectAllMatches === 'function') {
         window._collectAllMatches(current).forEach(function (match) {
           if (String(match.id) === String(matchId)) {
             match.court = court;
-            match.courtCalledAt = d.courtCalledAt;
+            if (calledAt) match.courtCalledAt = calledAt;
             if (!calledMatch) calledMatch = match;
           }
         });
@@ -7895,7 +7940,11 @@ window._confirmMatchCourtCall = function(button, tId, matchId, dayConfirmed) {
             card.style.border = '3px solid #22c55e';
           }
         });
-        if (typeof window._bracketOperationsRefresh === 'function') window._bracketOperationsRefresh(current);
+        if (typeof window._bracketOperationsRefresh === 'function') {
+          var operationsStrip = button.closest('[data-bracket-operations-strip]');
+          var operationsRoot = operationsStrip && operationsStrip._bracketOperationsOwner;
+          window._bracketOperationsRefresh(current, operationsRoot && operationsRoot.isConnected ? operationsRoot : undefined);
+        }
       }
       edit.persisted = court;
       if (row && Number.isFinite(start)) {
@@ -7905,7 +7954,7 @@ window._confirmMatchCourtCall = function(button, tId, matchId, dayConfirmed) {
       }
       // A função já confirmou a gravação. Mostre o jogo na TV deste navegador
       // agora, sem aguardar o eco do listener remoto.
-      if (Number.isFinite(start) && current && typeof window._tvLiveRefresh === 'function') window._tvLiveRefresh();
+      if (calledMatch && current && typeof window._tvLiveRefresh === 'function') window._tvLiveRefresh();
     }).catch(function(err) {
       blocked = /failed-precondition/i.test(String(err && (err.code || err.message) || ''));
       if (typeof window._warn === 'function') window._warn('[assignMatchCourt] chamada falhou', err);
@@ -13375,12 +13424,12 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
       '<th style="padding:6px 5px;text-align:center;font-size:0.7rem;" title="Variação desde a rodada anterior">' + window._standingMovementHeaderHtml() + '</th>' +
       (_configuredColumns ? _configuredColumns.map(function(column) { return '<th style="padding:6px 10px;text-align:center;color:var(--text-muted);font-size:0.7rem;" title="'+window._safeHtml(column.title)+'">'+column.label+'</th>'; }).join('') : (
       (_isSuperEightMon && _gamesPrimaryMonarch ? '<th tabindex="0" data-explain-title="Saldo de games" data-explain="Games vencidos menos games perdidos. É o critério principal desta classificação." style="width:62px;max-width:72px;padding:4px 5px;text-align:center;vertical-align:bottom;color:var(--sp-c-fbbf24,#fbbf24);font-size:0.66rem;line-height:1.08;white-space:normal;" title="Critério principal: saldo de games (games vencidos − perdidos)">Saldo<br>games</th>' : '') +
-      '<th tabindex="0" data-explain-title="V — Vitórias" data-explain="Número de partidas vencidas." style="padding:6px 10px;text-align:center;color:var(--text-muted);font-size:0.7rem;" title="Número de vitórias">V</th>' +
+      '<th tabindex="0" data-explain-title="V — Vitórias" data-explain="Número de partidas vencidas." style="padding:4px 5px;text-align:center;vertical-align:bottom;color:var(--text-muted);font-size:0.66rem;line-height:1.08;white-space:normal;" title="Número de vitórias">V</th>' +
       ((_compacta && !_isSuperEightMon) ? '' : '<th tabindex="0" data-explain-title="D — Derrotas" data-explain="Número de partidas perdidas." style="padding:6px 10px;text-align:center;color:var(--text-muted);font-size:0.7rem;" title="Número de derrotas">D</th>') +
       (_compacta || _gamesPrimaryMonarch ? '' : ((t.advancedScoring && t.advancedScoring.enabled)
         ? '<th tabindex="0" data-explain-title="💯 PA — Pontos Avançados" data-explain="Soma dos pontos atribuídos conforme a configuração de pontuação avançada do organizador." style="padding:6px 10px;text-align:center;color:var(--sp-c-fbbf24,#fbbf24);font-size:0.7rem;" title="Pontos Avançados — critério principal da classificação">💯 PA</th>'
         : '<th style="padding:6px 10px;text-align:center;color:var(--text-muted);font-size:0.7rem;" title="Pontos pró (cada ponto conta)">Pts</th>')) +
-      ((_isSuperEightMon && _gamesPrimaryMonarch) ? '' : '<th style="padding:6px 10px;text-align:center;color:var(--text-muted);font-size:0.7rem;" title="' + ((_isSuperEightMon || _gamesPrimaryMonarch) ? 'Saldo de games' : 'Saldo de pontos (pró − contra)') + '">' + (_isSuperEightMon ? 'Saldo de games' : _gamesPrimaryMonarch ? 'Saldo games' : 'Saldo') + '</th>') +
+      ((_isSuperEightMon && _gamesPrimaryMonarch) ? '' : '<th style="padding:4px 5px;text-align:center;vertical-align:bottom;color:var(--text-muted);font-size:0.66rem;line-height:1.08;white-space:normal;" title="' + ((_isSuperEightMon || _gamesPrimaryMonarch) ? 'Saldo de games' : 'Saldo de pontos (pró − contra)') + '">' + (_gamesPrimaryMonarch ? 'Saldo<br>games' : _isSuperEightMon ? 'Saldo<br>games' : 'Saldo') + '</th>') +
       extraHeaders +
       ((_compacta && !_isSuperEightMon) ? '' : '<th tabindex="0" data-explain-title="% — Aproveitamento" data-explain="' + _percentageExplanation + '" style="padding:6px 10px;text-align:center;color:var(--text-muted);font-size:0.7rem;" title="' + _percentageTitle + '">%</th>'))) +
       '</tr></thead><tbody>' + standingsRows + '</tbody></table>';

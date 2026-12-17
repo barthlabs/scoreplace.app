@@ -459,8 +459,8 @@ function trecho(inicio, fim) {
     'Geral reúne os três cards reais e seus placares num único quarteto');
   ok(monarchBundle.headings.length === 1 && monarchBundle.labels.length === 0,
     'os cards mostram o número canônico sem um segundo Jogo N acima de cada partida');
-  ok(monarchBundle.navigation.initial.join(',') === 'card-r1' && monarchBundle.navigation.label === 'Jogo 1 de 3' &&
-    monarchBundle.navigation.second.join(',') === 'card-r2' && monarchBundle.navigation.secondLabel === 'Jogo 2 de 3' &&
+  ok(monarchBundle.navigation.initial.join(',') === 'card-r1' && monarchBundle.navigation.label === 'JOGO 1 (1/3)' &&
+    monarchBundle.navigation.second.join(',') === 'card-r2' && monarchBundle.navigation.secondLabel === 'JOGO 2 (2/3)' &&
     monarchBundle.navigation.third.join(',') === 'card-r3' && monarchBundle.navigation.back.join(',') === 'card-r2' &&
     monarchBundle.navigation.reopened.join(',') === 'card-r2' && monarchBundle.restoredVisible,
     'setas navegam entre os três jogos reais e a saída restaura todos os cards visíveis');

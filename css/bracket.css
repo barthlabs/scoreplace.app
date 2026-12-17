@@ -671,29 +671,38 @@ summary::-webkit-details-marker { display: none; }
   overflow-wrap:anywhere;
 }
 .bracket-geral-quarteto .sp-match-card.sp-geral-jogo-inativo { display:none!important; }
-.bracket-geral-jogos-nav {
+.bracket-geral-quarteto-title {
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:8px;
-  margin:0 0 8px;
-  padding:4px;
-  border:1px solid var(--border-color);
-  border-radius:10px;
-  background:var(--bg-card);
+  min-width:0;
+  flex-wrap:wrap;
+}
+.bracket-geral-jogos-nav {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  flex:0 0 auto;
+  margin:0;
+  padding:0;
   color:var(--text-bright);
-  font-size:.78rem;
+  font-size:.72rem;
   font-weight:800;
+  white-space:nowrap;
 }
 .bracket-geral-jogos-nav button {
-  min-width:38px;
-  min-height:38px;
+  min-width:26px;
+  min-height:26px;
+  padding:0 5px;
   border:1px solid var(--border-color);
-  border-radius:8px;
+  border-radius:7px;
   background:var(--primary-color);
   color:#fff;
   font:inherit;
-  font-size:1.35rem;
+  font-size:1rem;
+  line-height:1;
   cursor:pointer;
 }
 .bracket-geral-jogos-nav button:disabled { opacity:.45;cursor:default; }

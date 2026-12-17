@@ -74,10 +74,15 @@ window._monarchStandingMovement = function (group, tournament, category, current
     var at = typeof game.resultAt === 'number' ? game.resultAt : Date.parse(game.resultAt);
     return { index: index, at: at };
   }).filter(Boolean);
-  // Sem cronologia confiável, não mostramos uma seta que pode apontar ao contrário.
-  if (results.length < 2 || results.some(function (result) { return !Number.isFinite(result.at); })) return {};
-  results.sort(function (a, b) { return b.at - a.at; });
-  if (results[0].at === results[1].at) return {};
+  // Uma única partida concluída já pode mudar a ordem. Quando há horários,
+  // usamos o placar mais recente; se estiverem ausentes/empatados, a ordem
+  // persistida das partidas é a sequência operacional da série.
+  if (!results.length) return {};
+  var timed = results.every(function (result) { return Number.isFinite(result.at); });
+  results.sort(function (a, b) {
+    if (timed && a.at !== b.at) return b.at - a.at;
+    return b.index - a.index;
+  });
   var lastIndex = results[0].index;
   var previous = window._computeMonarchStandings(Object.assign({}, group, {
     matches: games.filter(function (game, index) { return index !== lastIndex; }),
