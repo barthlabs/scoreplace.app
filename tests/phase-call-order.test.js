@@ -36,6 +36,46 @@ const nextMenClassification = { id:'mcb', category:'Masc CB', phaseIndex:0, sche
 const plannedOrder = [plannedSemiFem,plannedSemiMasc,plannedThirdFem,plannedThirdMasc,nextMenClassification];
 plannedOrder.sort((a,b)=>order.compareSuggested(orderTournament,plannedOrder,a,b));
 assert.deepEqual(plannedOrder.map(m=>m.id), ['fsemi','msemi','fthird','mthird','mcb']);
+const priorityRegression = { scheduleWindow:{ categoryPriority:[{day:'2026-12-19',categories:['Fem BA','Masc DC','Masc CB']}] } };
+const wrongNumberOrder = [
+  {id:'cb-21',category:'Masc CB',phaseIndex:0,scheduledGameNumber:21},
+  {id:'cb-24',category:'Masc CB',phaseIndex:0,scheduledGameNumber:24},
+  {id:'dc-27',category:'Masc DC',phaseIndex:0,scheduledGameNumber:27}
+];
+wrongNumberOrder.sort((a,b)=>order.compareSuggested(priorityRegression,wrongNumberOrder,a,b));
+assert.deepEqual(wrongNumberOrder.map(m=>m.id),['dc-27','cb-21','cb-24'],
+  'prioridade Masc D+/C− antes de Masc C+/B− prevalece sobre os números 21, 24 e 27');
+const sequencePlan = {schema:2,day:'2026-12-19',blocks:[
+  {category:'Fem BA',kind:'groups',day:'2026-12-19',startTime:'08:00'},
+  {category:'Masc DC',kind:'groups',day:'2026-12-19',startTime:'10:00'},
+  {category:'Fem BA',kind:'elimination',day:'2026-12-19',startTime:'12:00'},
+  {category:'Masc DC',kind:'elimination',day:'2026-12-19',startTime:'14:00'},
+  {category:'Masc CB',kind:'groups',day:'2026-12-19',startTime:'16:00'}
+]};
+const explicitTournament={scheduleWindow:{categoryPriority:[{day:'2026-12-19',categories:['Fem BA','Masc DC','Masc CB']}],
+  interleavedPlan:sequencePlan,phaseCallOrder:[
+    {category:'Fem BA',kind:'groups'}, {category:'Masc DC',kind:'groups'},
+    {category:'Fem BA',kind:'elimination'}, {category:'Masc DC',kind:'elimination'},
+    {category:'Masc CB',kind:'groups'}
+  ]}};
+const stagedQueue=[
+  {id:'cb-g21',category:'Masc CB',phaseIndex:0,scheduledGameNumber:21},
+  {id:'f-semi-50',category:'Fem BA',phaseIndex:1,scheduledGameNumber:50},
+  {id:'dc-semi-51',category:'Masc DC',phaseIndex:1,scheduledGameNumber:51},
+  {id:'dc-group-27',category:'Masc DC',phaseIndex:0,scheduledGameNumber:27},
+  {id:'f-group-1',category:'Fem BA',phaseIndex:0,scheduledGameNumber:1}
+];
+stagedQueue.sort((a,b)=>order.compareSuggested(explicitTournament,stagedQueue,a,b));
+assert.deepEqual(stagedQueue.map(m=>m.id),['f-group-1','dc-group-27','f-semi-50','dc-semi-51','cb-g21'],
+  'ordem explícita coloca classificatórias Fem BA/Masc DC, eliminatórias das duas e só então Masc CB');
+const inferredTournament={scheduleWindow:{categoryPriority:[{day:'2026-12-19',categories:['Fem BA','Masc DC','Masc CB']}],
+  interleavedPlan:sequencePlan}};
+const inferredQueue=stagedQueue.slice().filter(m=>m.id!=='f-group-1').concat([
+  {id:'f-group-1',category:'Fem BA',phaseIndex:0,scheduledGameNumber:1}
+]);
+inferredQueue.sort((a,b)=>order.compareSuggested(inferredTournament,inferredQueue,a,b));
+assert.deepEqual(inferredQueue.map(m=>m.id),['f-group-1','dc-group-27','f-semi-50','dc-semi-51','cb-g21'],
+  'plano schema 2 fornece a sequência por etapas mesmo sem phaseCallOrder salvo');
 const manualEarlier = { id:'manual-early', scheduledGameNumber:19, scheduledAt:'2026-12-19T15:00:00Z' };
 const manualLater = { id:'manual-late', scheduledGameNumber:20, scheduledAt:'2026-12-19T14:00:00Z' };
 assert(order.compareSuggested(orderTournament,[],manualEarlier,manualLater,(t,m)=>({callOrder:m.id==='manual-early'?2:1})) > 0,

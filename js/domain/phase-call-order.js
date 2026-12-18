@@ -18,7 +18,6 @@
   function stages(t) {
     var windowConfig = t && t.scheduleWindow || {};
     var blocks = windowConfig.interleavedPlan && windowConfig.interleavedPlan.blocks;
-    if (windowConfig.interleavedPlan?.schema===2) return [];
     var available = [];
     if (Array.isArray(blocks)) blocks.forEach(function (b) {
       if (!b || (b.kind !== 'groups' && b.kind !== 'elimination') || !b.category) return;
@@ -91,6 +90,34 @@
   }
   function compareSuggested(t, matches, a, b, resolveSlot, finished) {
     if (!a || !b) return !a && !b ? 0 : !a ? 1 : -1;
+    var configuredStages = t && t.scheduleWindow && t.scheduleWindow.phaseCallOrder;
+    var explicitStageOrder = Array.isArray(configuredStages) && configuredStages.length > 0 && valid(configuredStages);
+    var orderedStages = stages(t);
+    if (explicitStageOrder) {
+      var stageA = orderedStages.findIndex(function (stage) { return belongs(a, stage); });
+      var stageB = orderedStages.findIndex(function (stage) { return belongs(b, stage); });
+      if (stageA >= 0 && stageB >= 0 && stageA !== stageB) return stageA < stageB ? -1 : 1;
+    }
+    if (Number(a.phaseIndex || 0) === 0 && Number(b.phaseIndex || 0) === 0) {
+      var priorityRows = t && t.scheduleWindow && t.scheduleWindow.categoryPriority || [];
+      var dayA = matchDay(a), dayB = matchDay(b);
+      var priorityA = (Array.isArray(priorityRows) ? priorityRows : []).find(function (row) {
+        return row && (!dayA || String(row.day || '') === dayA);
+      });
+      var priorityB = (Array.isArray(priorityRows) ? priorityRows : []).find(function (row) {
+        return row && (!dayB || String(row.day || '') === dayB);
+      });
+      var categoriesA = priorityA && Array.isArray(priorityA.categories) ? priorityA.categories : [];
+      var categoriesB = priorityB && Array.isArray(priorityB.categories) ? priorityB.categories : [];
+      var categoryA = categoriesA.indexOf(String(a.category || ''));
+      var categoryB = categoriesB.indexOf(String(b.category || ''));
+      if (categoryA >= 0 && categoryB >= 0 && categoryA !== categoryB) return categoryA < categoryB ? -1 : 1;
+    }
+    if (!explicitStageOrder && (Number(a.phaseIndex || 0) !== 0 || Number(b.phaseIndex || 0) !== 0)) {
+      var inferredA = orderedStages.findIndex(function (stage) { return belongs(a, stage); });
+      var inferredB = orderedStages.findIndex(function (stage) { return belongs(b, stage); });
+      if (inferredA >= 0 && inferredB >= 0 && inferredA !== inferredB) return inferredA < inferredB ? -1 : 1;
+    }
     function effectiveSlot(match) {
       var slot = typeof resolveSlot === 'function' ? resolveSlot(t, match) || {} : {};
       if (slot.scheduledAt || match.scheduledAt) return slot;
@@ -142,20 +169,14 @@
       var planned = Number(slot.scheduledGameNumber || match.scheduledGameNumber || match._gameNum || 0);
       var hasPlanned = !external && planned > 0;
       var at = Date.parse(slot.scheduledAt || match.scheduledAt || '');
-      var priorityRows = t && t.scheduleWindow && t.scheduleWindow.categoryPriority || [];
-      var priority = (Array.isArray(priorityRows) ? priorityRows : []).find(function (row) {
-        return row && (!day || String(row.day || '') === day);
-      });
-      var categories = priority && Array.isArray(priority.categories) ? priority.categories : [];
-      var categoryOrder = categories.indexOf(String(match.category || ''));
       var fallback = Number(slot.scheduledGameNumber || match.officialCallOrder ||
         match.scheduledGameNumber || match._gameNum || match.matchNumber);
-      // `scheduledGameNumber` é a sequência canônica da fila; horário é a
-      // reserva temporal e não troca a ordem prevista. Uma ordem manual explícita
-      // (`callOrder`) pode reposicionar jogos sem renumerar a grade.
+      // Ordem de etapa e prioridade das categorias são decisões operacionais.
+      // O número técnico do jogo só desempata dentro dessa ordem; ele não pode
+      // colocar uma categoria posterior à frente da anterior.
       return [day || '\uffff',dependency,hasCallOrder?0:1,hasCallOrder?callOrder:0,
         hasPlanned?0:1,hasPlanned?planned:0,Number.isFinite(at)?at:Infinity,
-        categoryOrder<0?Infinity:categoryOrder,courtNumber(slot.court || match.scheduledCourt || match.court),
+        courtNumber(slot.court || match.scheduledCourt || match.court),
         Number.isFinite(fallback)?fallback:Infinity,String(match.category || ''),String(match.id || '')];
     }
     var left = keyFor(a), right = keyFor(b);
