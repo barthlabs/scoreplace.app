@@ -1,3 +1,4 @@
+// 2.7.240 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.239 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // Próximo corte web — O organizador pode chamar jogos previstos para outro dia após confirmar. A TV mantém todos os grupos do dia visíveis durante toda a operação, sem renumerá-los.
 // 2.7.238 — Atualização consolidada de produção com as correções validadas desde a última publicação.
