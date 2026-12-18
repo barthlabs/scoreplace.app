@@ -105,7 +105,7 @@
     },
     "advanceTournamentPhase": {
       "backendCommit": "5d2d9706b28149e56042e0046551a1896257fff0",
-      "deployedAt": "2026-12-18T17:13:49.491Z",
+      "deployedAt": "2026-12-18T19:52:49.857Z",
       "result": "success",
       "mode": "only"
     },
@@ -140,8 +140,8 @@
       "mode": "only"
     },
     "applyMatchResult": {
-      "backendCommit": "4e589f0a74ec1ec9e455d025c8ad3d82527316a7",
-      "deployedAt": "2026-12-18T10:28:57.940Z",
+      "backendCommit": "5d2d9706b28149e56042e0046551a1896257fff0",
+      "deployedAt": "2026-12-18T19:52:49.857Z",
       "result": "success",
       "mode": "only"
     },
@@ -399,7 +399,7 @@
     },
     "finishTournament": {
       "backendCommit": "5d2d9706b28149e56042e0046551a1896257fff0",
-      "deployedAt": "2026-12-18T17:13:49.491Z",
+      "deployedAt": "2026-12-18T19:52:49.857Z",
       "result": "success",
       "mode": "only"
     },
@@ -734,8 +734,8 @@
       "mode": "only"
     },
     "refreshPhaseTies": {
-      "backendCommit": "4e589f0a74ec1ec9e455d025c8ad3d82527316a7",
-      "deployedAt": "2026-12-18T10:28:57.940Z",
+      "backendCommit": "5d2d9706b28149e56042e0046551a1896257fff0",
+      "deployedAt": "2026-12-18T19:52:49.857Z",
       "result": "success",
       "mode": "only"
     }
