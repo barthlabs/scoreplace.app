@@ -3871,7 +3871,7 @@ window._bracketOperationsRefresh = function (t, root) {
           return '<b>' + safe(name) + '</b> avança em ' + (index + 1) + 'º lugar';
         }).join('<br>') + '</span>'
       : '<span class="sp-operations-pending-tie-qualified">A direção precisa definir quem avança.</span>';
-    return '<article class="sp-operations-pending-tie" aria-label="Empate pendente · ' + safe(category + group) + '">' +
+    return '<article class="sp-operations-pending-tie" aria-label="Empate pendente · ' + safe(category + group) + '"><div class="sp-operations-pending-tie-card">' +
       '<strong>' + safe(category + group) + '</strong>' +
       '<b>Empate em ' + safe(String(tie.cutRank)) + 'º lugar</b>' +
       qualified +
@@ -3879,7 +3879,7 @@ window._bracketOperationsRefresh = function (t, root) {
         return '<button type="button" class="btn btn-primary btn-sm" data-operations-open-tie="' + safe(tie.decisionId) +
           '" data-tie-first-key="' + safe(player.key) + '">' + safe(player.name) + ' avança</button>';
       }).join('') + '</div>' : '') +
-      '</article>';
+      '</div></article>';
   }).join('');
   var hasPendingItems = state.pending.some(categoryMatches) || pendingTieCards;
   existing.innerHTML = '<div class="sp-operations-track"><div class="sp-operations-next' + (fast8Queue ? ' sp-operations-next--fast8' : '') + '">' + nextContentHtml + '</div>' + (hasPendingItems ? '<div class="sp-operations-pending" aria-label="Placares e decisões pendentes"><span class="sp-operations-section-title">PLACARES PENDENTES</span><div class="sp-operations-pending-track">' +

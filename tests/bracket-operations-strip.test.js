@@ -17,6 +17,11 @@ assert.match(source, /pending = matches\.filter\(function \(m\) \{ return m && r
   'jogo liberado não é removido dos pendentes por haver sucessor em quadra');
 assert.doesNotMatch(source, /existing\._spSeriesModeBusy/,
   'não existe bloqueio global para mudanças entre séries');
+const tieCardStart = source.indexOf('<div class="sp-operations-pending-tie-card">');
+const tieChoicesStart = source.indexOf('<div class="sp-operations-pending-tie-choices">', tieCardStart);
+const tieCardEnd = source.indexOf("'</div></article>'", tieChoicesStart);
+assert(tieCardStart > 0 && tieChoicesStart > tieCardStart && tieCardEnd > tieChoicesStart,
+  'as opções de quem avança ficam dentro da caixa amarela do desempate');
 const sourceStart = source.indexOf('window._directBracketSlotSource = function');
 const sourceEnd = source.indexOf('// Competições por times', sourceStart);
 assert(sourceStart > 0 && sourceEnd > sourceStart);
