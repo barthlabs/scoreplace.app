@@ -3844,7 +3844,12 @@
     var confirmChoice = overlay.querySelector('#phase-tie-choice-confirm');
     if (confirmChoice) confirmChoice.onclick = function () {
       var chosenKey = String(context && context.firstDrawKey || '');
-      if (chosenKey) _phaseTieRequest(tId, context, { type:'choice', decisionId:tie.decisionId, chosenKey:chosenKey });
+      if (!chosenKey || confirmChoice.disabled) return;
+      if (typeof window._spinButton === 'function') window._spinButton(confirmChoice, 'Confirmando…');
+      Promise.resolve(_phaseTieRequest(tId, context, { type:'choice', decisionId:tie.decisionId, chosenKey:chosenKey }))
+        .finally(function () {
+          if (typeof window._spinButtonDone === 'function') window._spinButtonDone(confirmChoice);
+        });
     };
     var draw = overlay.querySelector('#phase-tie-draw');
     if (draw) draw.onclick = function () {

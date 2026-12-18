@@ -15,6 +15,10 @@ assert(start > 0 && end > start, 'ramo canônico do avanço encontrado');
 const branch = source.slice(start, end);
 const helpers = source.slice(source.indexOf('  function _phaseTiePanel('), source.indexOf('  // Wrapper de UI: avança a fase do torneio'));
 assert(helpers.includes('function _phaseTieRequest'), 'helper canônico do avanço encontrado');
+assert.match(helpers, /_spinButton\(confirmChoice, 'Confirmando…'\)/,
+  'confirmar a escolha presencial mostra o spinner cinza padrão');
+assert.match(helpers, /_spinButtonDone\(confirmChoice\)/,
+  'o botão libera o spinner quando a gravação termina ou falha');
 
 function promotionFixture(promoteHelps) {
   const events = [];

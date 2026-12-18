@@ -262,15 +262,28 @@
     var tier = /diamante/i.test(category) ? 1 : /ouro/i.test(category) ? 2 : /prata/i.test(category) ? 3 : 0;
     return tier ? label.replace(/\bGrupo\s+([A-Z]+)\b/i, 'Grupo $1' + tier) : label;
   }
-  function pendingRefereeDraw(t, phaseIndex, category, groupIndex, groupName, cutoff) {
+  function pendingRefereeDraw(t, phaseIndex, category, groupIndex, groupName, cutoff, standings) {
     var book = t && t.phaseTieDecisions && t.phaseTieDecisions[String(phaseIndex)] || {};
     var poolId = Number.isInteger(Number(groupIndex)) ? 'group-' + Number(groupIndex) : '';
+    function normalizedGroup(value) {
+      var label = String(value || '').trim();
+      var categoryLabel = String(category || '').trim();
+      if (categoryLabel && label.toLocaleLowerCase('pt-BR').indexOf(categoryLabel.toLocaleLowerCase('pt-BR') + ' · ') === 0)
+        label = label.slice(categoryLabel.length + 3).trim();
+      return label.replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+    }
+    var expectedGroup = normalizedGroup(groupName);
+    var standingKeys = new Set((Array.isArray(standings) ? standings : []).map(function (row) {
+      return String(row && row.key || '');
+    }).filter(Boolean));
     var matches = Object.keys(book).map(function (id) { return book[id]; }).filter(function (decision) {
-      return decision && decision.tieMode === 'referee_draw' &&
+      if (!(decision && decision.tieMode === 'referee_draw' &&
         (decision.reason === 'awaiting-referee-draw' || decision.reason === 'referee-in-person-choice') &&
-        String(decision.category || '') === String(category || '') &&
-        ((poolId && String(decision.poolId || '') === poolId) ||
-          (!poolId && groupName && String(decision.groupName || '') === String(groupName)));
+        String(decision.category || '') === String(category || ''))) return false;
+      var contenders = Array.isArray(decision.contenders) ? decision.contenders.map(String) : [];
+      if (standingKeys.size && contenders.length > 1 && contenders.every(function (key) { return standingKeys.has(key); })) return true;
+      return (poolId && String(decision.poolId || '') === poolId) ||
+        (expectedGroup && normalizedGroup(decision.groupName) === expectedGroup);
     });
     if (Number.isFinite(Number(cutoff))) {
       var complete = matches.find(function (decision) {
@@ -855,7 +868,7 @@
       var groupMovement = standingsGroup && typeof window._monarchStandingMovement === 'function'
         ? window._monarchStandingMovement(standingsGroup,t,row.category,groupStandings,groupRound,occupancy.isFinished) : {};
       var cutoff = typeof window._phaseClassifiedCount === 'function' ? window._phaseClassifiedCount(t,groupStandings.length,row.category,row.phaseIndex) : 0;
-      var refereeChoice=pendingRefereeDraw(t,row.phaseIndex,row.category,Number(row.groupNumber)-1,row.label,cutoff);
+      var refereeChoice=pendingRefereeDraw(t,row.phaseIndex,row.category,Number(row.groupNumber)-1,row.label,cutoff,groupStandings);
       var displayStandings=onAirChoiceOnly(groupStandings,refereeChoice,cutoff);
       cards[0].super8Group={key:key,label:row.label,category:row.category,loading:!entry.complete && entry.games.length>0,courts:cards.map(card=>({name:card.name,occurrence:card.nameOccurrence || 0,active:allActive.some(game=>String(game.court)===card.name && belongs(game))})),
         standings:displayStandings.map(r=>({key:r.key,name:r.name,wins:r.wins,losses:r.losses,played:r.played,gamesWon:r.gamesWon,gamesLost:r.gamesLost,
@@ -898,7 +911,7 @@
         var movement=standingsGroup && typeof window._monarchStandingMovement==='function'
           ? window._monarchStandingMovement(standingsGroup,t,group.category,standings,completedRound,occupancy.isFinished) : {};
         var cutoff=typeof window._phaseClassifiedCount==='function' ? window._phaseClassifiedCount(t,standings.length,group.category,group.phaseIndex) : 0;
-        var refereeChoice=pendingRefereeDraw(t,group.phaseIndex,group.category,Number(group.groupNumber)-1,group.label,cutoff);
+        var refereeChoice=pendingRefereeDraw(t,group.phaseIndex,group.category,Number(group.groupNumber)-1,group.label,cutoff,standings);
         var displayStandings=onAirChoiceOnly(standings,refereeChoice,cutoff);
         return {label:group.label,category:group.category,completedRound:completedRound,rounds:totalRounds,cutoff:cutoff,
           standings:displayStandings.map(r=>({key:r.key,name:r.name,wins:r.wins,losses:r.losses,played:r.played,gamesWon:r.gamesWon,gamesLost:r.gamesLost,
@@ -981,7 +994,7 @@
             completedGroupRounds(games, rounds, occupancy), occupancy.isFinished) : {};
         var cutoff=typeof window._phaseClassifiedCount === 'function'
           ? window._phaseClassifiedCount(t, standings.length, row.category, row.phaseIndex) : 0;
-        var tie=pendingRefereeDraw(t,row.phaseIndex,row.category,Number(row.groupNumber)-1,row.label,cutoff);
+        var tie=pendingRefereeDraw(t,row.phaseIndex,row.category,Number(row.groupNumber)-1,row.label,cutoff,standings);
         var tieInfo=onAirTies(standings,t,tie,cutoff);
         return { label:row.label, category:row.category, completedRound:completedGroupRounds(games, rounds, occupancy), rounds:rounds,
           active:entry.dayVisibility.active, started:entry.dayVisibility.started,
@@ -1037,7 +1050,7 @@
         var groupIndex=Number(group.matches[0].monarchGroup);
         var cutoff=typeof window._phaseClassifiedCount === 'function'
           ? window._phaseClassifiedCount(t, standings.length, category, phaseIndex) : 0;
-        var tie=pendingRefereeDraw(t,phaseIndex,category,groupIndex,group.name,cutoff);
+        var tie=pendingRefereeDraw(t,phaseIndex,category,groupIndex,group.name,cutoff,standings);
         var tieInfo=onAirTies(standings,t,tie,cutoff);
         return { label:group.name, category:category, active:entry.dayVisibility.active,
           started:entry.dayVisibility.started, finished:entry.dayVisibility.finished,

@@ -64,6 +64,8 @@ function openNoAr(screen) {
   }
 }
 const tvSource=fs.readFileSync(path.join(root,'js/views/tv-live.js'),'utf8');
+const pendingRefereeDraw=new Function(tvSource.slice(tvSource.indexOf('  function pendingRefereeDraw('),
+  tvSource.indexOf('  function refereeChoiceBlock('))+'\nreturn pendingRefereeDraw;')();
 const onAirTies=new Function(tvSource.slice(tvSource.indexOf('  function refereeChoiceBlock('),
   tvSource.indexOf('  function rankingSections(',tvSource.indexOf('  function onAirTies(')))+
   '\nreturn onAirTies;')();
@@ -93,6 +95,20 @@ const settledTie=onAirTies(settledRows,{tiebreakers:['vitorias','saldo_games']},
 assert.deepEqual(Array.from(settledTie.standings,row=>[row.name,row.position,row.tieRank]),[
   ['Luiz',1,null],['Rodrigo',2,null],['Charles',3,null],['Ronaldo',3,null]],
   'após confirmar, só o escolhido fica em segundo e os outros dividem o terceiro sem amarelo');
+const multiCategoryDecision={status:'complete',reason:'referee-in-person-choice',tieMode:'referee_draw',
+  category:'Fem B+/A−',groupName:'Nome interno diferente',poolId:'group-4',contenders:['zilda-1','zilda-2','zilda-3'],
+  selectedKey:'zilda-3',cutRank:2,qualifierSlots:1};
+const tournamentWithEarlierCategories={phaseTieDecisions:{0:{'group-4:1:3':multiCategoryDecision}}};
+const zildaRows=[['Duda','zilda-0',3,20,2],['Carol','zilda-1',1,10,12],
+  ['Rebeca','zilda-2',1,10,12],['Zilda','zilda-3',1,10,12]].map(([name,key,wins,gamesWon,gamesLost])=>
+    ({name,key,wins,gamesWon,gamesLost,losses:2,played:3}));
+assert.equal(pendingRefereeDraw(tournamentWithEarlierCategories,0,'Fem B+/A−',0,'Grupo 1',2,zildaRows),multiCategoryDecision,
+  'a TV encontra o desempate pelo trio de identidades mesmo com poolId global e rótulo divergente');
+const settledZilda=onAirTies(zildaRows,{tiebreakers:['vitorias','saldo_games']},
+  pendingRefereeDraw(tournamentWithEarlierCategories,0,'Fem B+/A−',0,'Grupo 1',2,zildaRows),2);
+assert.deepEqual(Array.from(settledZilda.standings,row=>[row.name,row.position,row.inAdvance,row.selectedByDraw]),[
+  ['Duda',1,undefined,undefined],['Zilda',2,true,true],['Carol',3,false,false],['Rebeca',3,false,false]],
+  'a decisão do grupo de uma categoria posterior move a escolhida para o corte e deixa as outras empatadas abaixo');
 const monarchGroupName=new Function(tvSource.slice(tvSource.indexOf('  function monarchGroupName('),
   tvSource.indexOf('  function rankingSections(',tvSource.indexOf('  function monarchGroupName(')))+
   '\nreturn monarchGroupName;')();
