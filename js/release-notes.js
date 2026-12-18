@@ -1,3 +1,4 @@
+// 2.7.238 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.237 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.236 — Empates que cruzam as vagas pedem sorteio presencial; categorias combinadas usam nível inferior + gênero + superior; a primeira quadra livre é sugerida.
 // 2.7.235 — Atualização consolidada de produção com as correções validadas desde a última publicação.
