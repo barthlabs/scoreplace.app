@@ -52,4 +52,28 @@ assert.equal(tournamentTriangular.phaseTieDecisions['0'][triangularId].matches.l
 const afterPlay = entrants('Outro nome sem regra especial', flow);
 assert.deepEqual(pairs(afterPlay, 'line_a'), ['A+D']);
 assert.deepEqual(pairs(afterPlay, 'line_b'), ['C+B']);
+
+// A ordem técnica pode guardar todo o empate, mas o corte de duas vagas deve
+// levar apenas o primeiro já classificado e o atleta escolhido presencialmente.
+const refereeTournament = { fmt2:{tieResolution:'referee_draw'} };
+const refereeRows = [
+  {uid:'luiz',name:'Luiz Neves',wins:3},
+  {uid:'charles',name:'Charles Dokter',wins:1},
+  {uid:'rodrigo',name:'Rodrigo Barth',wins:1},
+  {uid:'ronaldo',name:'Ronaldo Silva',wins:1}
+];
+const refereeNext = {fixedPairs:true,pairingStrategy:'top',source:{scope:'per_group',
+  qualifyTopN:2,mapping:[{dest:'main',rankFrom:1,rankTo:2}]}};
+let refereeFlow = tie.resolvePhaseTies(refereeTournament,0,[{id:'group-0',group:{name:'Grupo 3',category:'Masc D+/C-'},rows:refereeRows}],
+  refereeNext,()=>((a,b)=>b.wins-a.wins),null,1,false,null,'2026-12-18T10:00:00Z',{persistRefereeDraw:true});
+assert.equal(refereeFlow.status,'pending');
+refereeFlow = tie.resolvePhaseTies(refereeTournament,0,[{id:'group-0',group:{name:'Grupo 3',category:'Masc D+/C-'},rows:refereeRows}],
+  refereeNext,()=>((a,b)=>b.wins-a.wins),
+  {type:'choice',decisionId:refereeFlow.tie.decisionId,chosenKey:'uid:rodrigo'},1,false,null,'2026-12-18T10:01:00Z');
+const selectedEntrants = engine.buildEntrantsByDest([{name:'Grupo 3',standings:refereeFlow.orderedPools[0].rows}],
+  refereeNext.source.mapping,true,group=>group.standings,'top',{scope:'per_group'});
+assert.deepEqual(pairs(selectedEntrants,'main'),['Luiz Neves+Rodrigo Barth'],
+  'a próxima chave inclui somente o primeiro garantido e quem a direção escolheu');
+assert.deepEqual(refereeTournament.phaseTieDecisions['0']['group-0:1:3'].order,['uid:rodrigo','uid:charles','uid:ronaldo'],
+  'os outros empatados ficam na ordem técnica, mas fora do corte de avanço');
 console.log('phase-tie-to-bracket: ok');

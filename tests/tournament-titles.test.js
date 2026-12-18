@@ -10,6 +10,21 @@ const moveerRows = ['Ana','Bia','Cris','Dani'].map((name,index)=>({uid:'u'+index
 const moveerTie = {'ranking-0:1:2':{status:'complete',contenders:['uid:u1','uid:u2'],order:['uid:u2','uid:u1']}};
 assert.deepEqual(titles.orderedRowsAfterTies(moveerRows,'ranking-0',moveerTie).rows.map(row=>row.name),
   ['Ana','Cris','Bia','Dani'],'desempate confirmado pelo segundo lugar altera a ordem final');
+const refereeRows = [
+  {uid:'luiz',name:'Luiz Neves'}, {uid:'charles',name:'Charles Dokter'},
+  {uid:'rodrigo',name:'Rodrigo Barth'}, {uid:'ronaldo',name:'Ronaldo Silva'},
+  {uid:'next',name:'Depois'}
+];
+const refereeChoice = {'ranking-0:1:3':{status:'complete',reason:'referee-in-person-choice',
+  tieMode:'referee_draw',qualifierSlots:1,contenders:['uid:charles','uid:rodrigo','uid:ronaldo'],
+  selectedKey:'uid:rodrigo',order:['uid:rodrigo','uid:charles','uid:ronaldo']}};
+const refereeRanking = titles.orderedRowsAfterTies(refereeRows,'ranking-0',refereeChoice);
+assert.deepEqual(refereeRanking.rows.map(row=>row.name),
+  ['Luiz Neves','Rodrigo Barth','Charles Dokter','Ronaldo Silva','Depois']);
+assert.deepEqual(refereeRanking.rows.map(row=>refereeRanking.rankById['uid:'+row.uid]),[1,2,3,3,5],
+  'o escolhido fica em segundo, os demais empatam em terceiro e a colocação seguinte é quinta');
+assert.deepEqual(titles.orderedRowsAfterTies([{name:'',displayName:'Somente rótulo'}],'ranking-1',{}).rankById,
+  {'name:':1},'a chave pública usa name vazio, sem substituir por displayName');
 const moveerFinal = {id:'tour_1795032904592_b767e74d477070775d1086045c6bfe12',
   phases:[{kind:'classification',classification:{rotationCategoryRules:[{category:'Masculina A'}]}}],
   currentPhaseIndex:0,phaseTieDecisions:{0:moveerTie},fmt2:{tieResolution:'singles_draw_two',

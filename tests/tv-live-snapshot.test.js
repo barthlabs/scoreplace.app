@@ -82,9 +82,17 @@ assert.deepEqual(Array.from(boundaryTie.standings,row=>row.tieRank),[null,2,2],
   'só empate que cruza o limite de classificação fica amarelo');
 const refereeRows=tiedRows(['A','B','C','D']).map((row,index)=>Object.assign(row,{key:'key-'+index}));
 const refereeTie=onAirTies(refereeRows,{tiebreakers:['vitorias','saldo_games']},{
-  contenders:['key-1','key-2','key-3'],cutRank:2,tieMode:'referee_draw'},2);
+  contenders:['key-1','key-2','key-3'],cutRank:2,tieMode:'referee_draw',status:'pending',reason:'awaiting-referee-draw'},2);
 assert.deepEqual(Array.from(refereeTie.standings,row=>row.tieRank),[null,2,2,2],
   'decisão persistida pinta os três empatados que disputam a segunda vaga');
+const settledRows=tiedRows(['Luiz','Charles','Rodrigo','Ronaldo']).map((row,index)=>Object.assign(row,{key:'settled-'+index,
+  wins:index===0?3:1,gamesWon:index===0?20:10,gamesLost:index===0?2:12}));
+const settledTie=onAirTies(settledRows,{tiebreakers:['vitorias','saldo_games']},{
+  contenders:['settled-1','settled-2','settled-3'],qualifiedPlayers:[{name:'Luiz'}],
+  selectedKey:'settled-2',cutRank:2,qualifierSlots:1,status:'complete',reason:'referee-in-person-choice',tieMode:'referee_draw'},2);
+assert.deepEqual(Array.from(settledTie.standings,row=>[row.name,row.position,row.tieRank]),[
+  ['Luiz',1,null],['Rodrigo',2,null],['Charles',3,null],['Ronaldo',3,null]],
+  'após confirmar, só o escolhido fica em segundo e os outros dividem o terceiro sem amarelo');
 const monarchGroupName=new Function(tvSource.slice(tvSource.indexOf('  function monarchGroupName('),
   tvSource.indexOf('  function rankingSections(',tvSource.indexOf('  function monarchGroupName(')))+
   '\nreturn monarchGroupName;')();
@@ -207,7 +215,7 @@ function categoryWave(times, options={}) {
 }
 const simultaneous=categoryWave(Array(4).fill('2026-10-22T15:00:00Z'));
 assert.deepEqual(Array.from(simultaneous.snapshot.moveerRows,row=>row.category),
-  ['Fem Alfa','Fem Beta','Masc Alfa','Masc Beta'], 'categorias simultâneas ficam próximas por gênero');
+  waveNames, 'categorias simultâneas preservam a ordem em que foram configuradas');
 const sequence=categoryWave(['2026-10-22T12:00:00Z','2026-10-22T13:00:00Z',
   '2026-10-22T14:00:00Z','2026-10-22T15:00:00Z']);
 assert.deepEqual(Array.from(sequence.snapshot.moveerRows,row=>row.category),waveNames,
@@ -219,29 +227,30 @@ assert.deepEqual(Array.from(boundary.snapshot.moveerRows,row=>row.category),wave
 const chain=categoryWave(['2026-10-22T14:00:00Z','2026-10-22T14:20:00Z',
   '2026-10-22T14:40:00Z','2026-10-22T15:00:00Z']);
 assert.deepEqual(Array.from(chain.snapshot.moveerRows,row=>row.category),
-  ['Fem Alfa','Fem Beta','Masc Alfa','Masc Beta'], 'sobreposição em cadeia forma uma leva visual');
+  waveNames, 'categorias pendentes seguem a ordem dos horários previstos');
 const separated=categoryWave(['2026-10-22T14:00:00Z','2026-10-22T16:00:00Z',
   '2026-10-22T14:00:00Z','2026-10-22T17:00:00Z']);
-assert.deepEqual(Array.from(separated.snapshot.moveerRows,row=>row.category),waveNames,
-  'sobreposição não atravessa uma categoria isolada entre duas outras');
+assert.deepEqual(Array.from(separated.snapshot.moveerRows,row=>row.category),
+  ['Fem Alfa','Fem Beta','Masc Alfa','Masc Beta'],
+  'categorias previstas para o mesmo horário preservam sua ordem configurada');
 const mixed=categoryWave(Array(4).fill('2026-10-22T15:00:00Z'),
   {names:['Fem Alfa','Misto','Masc Alfa','Fem Beta']});
 assert.deepEqual(Array.from(mixed.snapshot.moveerRows,row=>row.category),
-  ['Fem Alfa','Misto','Fem Beta','Masc Alfa'], 'Misto conserva seu índice e separa levas');
+  ['Fem Alfa','Misto','Masc Alfa','Fem Beta'], 'categorias de gêneros diferentes não são reagrupadas');
 const noTime=categoryWave(['2026-10-22T15:00:00Z',null,'2026-10-22T15:00:00Z','2026-10-22T15:00:00Z']);
 noTime.groups[1].matches.forEach(game=>{game.requiredDay='2026-10-22';});
 assert.deepEqual(Array.from(window._tvLiveBuildSnapshot(noTime.tournament,Date.parse('2026-10-22T16:00:00Z')).moveerRows,row=>row.category),
-  waveNames, 'categoria com dia mas sem horário conserva o índice configurado');
+  ['Fem Alfa','Fem Beta','Masc Beta','Masc Alfa'], 'categoria sem horário fica depois das categorias agendadas');
 const phaseDuration=categoryWave(['2026-10-22T14:00:00Z','2026-10-22T14:45:00Z',
   '2026-10-22T14:50:00Z','2026-10-22T14:55:00Z'],{gameDuration:20,phaseDuration:60});
 assert.deepEqual(Array.from(phaseDuration.snapshot.moveerRows,row=>row.category),
-  ['Fem Alfa','Fem Beta','Masc Alfa','Masc Beta'], 'duração da fase prevalece sobre duração global');
+  waveNames, 'duração da fase prevalece sobre duração global');
 const priorExpectedSets=window._setsEsperadosDe;
 window._setsEsperadosDe=n=>n===2?2.5:1;
 const multiSet=categoryWave(['2026-10-22T14:00:00Z','2026-10-22T14:45:00Z',
   '2026-10-22T14:50:00Z','2026-10-22T14:55:00Z'],{scoring:{setsToWin:2}});
 assert.deepEqual(Array.from(multiSet.snapshot.moveerRows,row=>row.category),
-  ['Fem Alfa','Fem Beta','Masc Alfa','Masc Beta'], 'duração considera os sets previstos pela fase');
+  waveNames, 'duração considera os sets previstos pela fase');
 if(priorExpectedSets===undefined)delete window._setsEsperadosDe;else window._setsEsperadosDe=priorExpectedSets;
 const moreGroups=categoryWave(Array(4).fill('2026-10-22T15:00:00Z'));
 for(const index of [10,2]) {
@@ -253,11 +262,12 @@ for(const index of [10,2]) {
 const moreOrder=window._tvLiveBuildSnapshot(moreGroups.tournament,Date.parse('2026-10-22T16:00:00Z'));
 assert.deepEqual(Array.from(moreOrder.moveerRows.filter(row=>row.category==='Fem Alfa'),row=>row.label),
   ['Grupo 1','Grupo 3','Grupo 11'], 'grupos da categoria ficam juntos em ordem numérica oficial');
-const originalGenderPrefix=window._getCategoryGenderPrefix;
-window._getCategoryGenderPrefix=cat=>cat.startsWith('Fem')?'Fem':cat.startsWith('Masc')?'Masc':cat;
-assert.deepEqual(Array.from(categoryWave(Array(4).fill('2026-10-22T15:00:00Z')).snapshot.moveerRows,row=>row.category),
-  ['Fem Alfa','Fem Beta','Masc Alfa','Masc Beta'], 'helper canônico e fallback local produzem a mesma ordem');
-if(originalGenderPrefix===undefined)delete window._getCategoryGenderPrefix;else window._getCategoryGenderPrefix=originalGenderPrefix;
+const entered=categoryWave(Array(4).fill('2026-10-22T15:00:00Z'));
+entered.groups[2].matches.forEach(game=>{game.courtCalledAt='2026-10-22T14:00:00Z';});
+entered.groups[0].matches.forEach(game=>{game.courtCalledAt='2026-10-22T14:10:00Z';});
+entered.groups[3].matches.forEach(game=>{game.courtCalledAt='2026-10-22T14:20:00Z';});
+assert.deepEqual(Array.from(window._tvLiveBuildSnapshot(entered.tournament,Date.parse('2026-10-22T16:00:00Z')).moveerRows,row=>row.category),
+  ['Fem Beta','Fem Alfa','Masc Beta','Masc Alfa'], 'categorias já chamadas seguem a ordem real de entrada; as demais ficam depois');
 window._bracketOperationsGroup=waveOriginalGroup;
 const sixHtml=window._tvLiveBodyHtml(sixBoard);
 assert.equal((sixHtml.match(/class="tv-fast8-standing"/g)||[]).length,6,'o HTML contém seis tabelas');

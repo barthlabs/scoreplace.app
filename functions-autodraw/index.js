@@ -8297,7 +8297,8 @@ function _materializeInterleavedReadyCategories(t, tId, nowIso) {
       ? { status:'ready', orderedPools:pools.map(pool => ({ id:pool.id, rows:standings(pool.group) })) }
       : _phaseTieCore.resolvePhaseTies(t, 0, pools, tieRuntime.nextCfg,
         tieRuntime.compareForPool, null, 1, !!rotation && tieRule === 'draw_order', tieRule === 'referee_draw' ? null : tieRuntime.numberForPool, nowIso,
-        { autoPlay:!rotation || tieRule === 'singles_then_draw', retainOtherDecisions:true });
+        { autoPlay:!rotation || tieRule === 'singles_then_draw', retainOtherDecisions:true,
+          persistRefereeDraw:tieRule === 'referee_draw' });
     if (flow.status !== 'ready') continue;
     const byPool = new Map(flow.orderedPools.map(pool => [pool.id, pool.rows]));
     // materializeNextPhase lê os grupos de novo. A identidade do objeto muda,
@@ -8372,10 +8373,26 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
   // de compatibilidade nasce uma vez por chamada, fora da transação, para
   // continuar idêntica se o Firestore repetir o callback.
   const compatOperationId = requestedOperationId == null ? randomUUID() : requestedOperationId;
+  const requestedTieAction = request.data && request.data.tieAction;
+  let choiceReceipt = null, choiceReceiptRef = null;
+  if (requestedTieAction && requestedTieAction.type === 'choice') {
+    try {
+      choiceReceipt = _operationReceipt.prepare({ operationId:compatOperationId, actorUid:uid,
+        parentPath:ref.path, kind:'phase-tie-choice', target:String(requestedTieAction.decisionId || ''),
+        action:'choice', payload:{ chosenKey:String(requestedTieAction.chosenKey || '') } });
+    } catch (_) { throw new HttpsError('invalid-argument', 'A confirmação do desempate precisa de um identificador de operação válido.'); }
+    choiceReceiptRef = ref.collection('operationReceipts').doc(choiceReceipt.id);
+  }
   const out = await db.runTransaction(async (tx) => {
     const t = await _leTorneio(tx, ref, tId);
     if (!t) throw new HttpsError('not-found', 'Torneio não encontrado.');
     if (!_isTournamentAdmin(t, uid)) throw _drawFail('permission-denied', 'Só a organização avança a fase.', { tId, uid });
+    const choiceReceiptSnap = choiceReceiptRef ? await tx.get(choiceReceiptRef) : null;
+    if (choiceReceiptSnap && choiceReceiptSnap.exists) {
+      if (!_operationReceipt.matches(choiceReceiptSnap.data(), choiceReceipt))
+        throw new HttpsError('failed-precondition', 'operationId já pertence a outra ação.');
+      return _operationReceipt.replay(choiceReceiptSnap.data());
+    }
     const courtStateSnap = await tx.get(ref.collection('courtState').doc('main'));
     const courtState = courtStateSnap.exists ? courtStateSnap.data() || {} : {};
     const released = courtState.released && typeof courtState.released === 'object' ? courtState.released : {};
@@ -8393,6 +8410,9 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
     const ignoredPending = pendingDecision.ignoredPendingIds;
     const seedAccepted = pendingDecision.seedChoiceAccepted;
     const current = t.currentPhaseIndex || 0;
+    if (request.data && request.data.tieAction && request.data.tieAction.type === 'choice' &&
+        (!Array.isArray(t.phases) || current + 1 >= t.phases.length))
+      return { ok:false, reason:'last-phase' };
     if (!Array.isArray(t.phases) || current + 1 >= t.phases.length) return { ok: false, reason: 'no-next-phase' };
     if (current === 0 && t.phaseBracketPlanVersion === 1 && !(request.data && request.data.tieAction)) {
       return { ok:false, reason:'prepared-phase-advances-on-calls' };
@@ -8446,11 +8466,13 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
     if (request.data && request.data.tieAction && (!tieRuleEnabled || tieRule === 'draw_order')) {
       throw new HttpsError('failed-precondition', 'Este torneio não prevê partidas extras de desempate.');
     }
-    if (tieRule === 'referee_draw' && request.data && request.data.tieAction &&
-        (request.data.tieAction.type !== 'draw' ||
-         !String(request.data.tieAction.decisionId || '') ||
-         !Array.isArray(request.data.tieAction.orderedKeys)))
-      throw new HttpsError('failed-precondition', 'Informe a ordem completa sorteada pelo árbitro.');
+    if (tieRule === 'referee_draw' && request.data && request.data.tieAction) {
+      const action = request.data.tieAction;
+      const validDraw = action.type === 'draw' && Array.isArray(action.orderedKeys);
+      const validChoice = action.type === 'choice' && typeof action.chosenKey === 'string' && !!action.chosenKey;
+      if (!String(action.decisionId || '') || (!validDraw && !validChoice))
+        throw new HttpsError('failed-precondition', 'Registre a escolha confirmada ou a ordem completa do sorteio presencial.');
+    }
     if (tieRuleEnabled) {
       const { nextCfg, overall, pools, numberForPool, compareForPool } = _buildPhaseTieRuntime(
         t, current, sourceGroups, currentCfg, phaseEngine, calculateStandings, tbOpts, tieRule);
@@ -8512,6 +8534,7 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
             ? null : requestedTieAction, setsToWin,
           tieRule === 'draw_order', ['singles_then_draw', 'singles_draw_two'].includes(tieRule) ? numberForPool : null, agoraIso,
           { autoPlay: tieRule === 'singles_then_draw', retainOtherDecisions: !!requestedTieAction,
+            persistRefereeDraw:tieRule === 'referee_draw',
             randomInt: max => randomInt(0, max) });
       } catch (err) {
         throw new HttpsError('failed-precondition', 'Desempate não aplicado: ' + String(err.message || err));
@@ -8537,15 +8560,32 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
       }
       if (tieFlow.status !== 'ready') {
         const saved = tieFlow.changed ? _gravaTorneio(tx, ref, t, antes, { agoraIso }) : null;
-        return { ok: false, reason: tieFlow.status === 'choice' ? 'tie-choice-required' :
+        // Uma escolha manual pode resolver este empate e revelar outro no mesmo
+        // grupo/fase. Confirme a escolha de forma idempotente; o novo empate
+        // permanece como outra decisão pendente no snapshot atualizado.
+        if (requestedTieAction && requestedTieAction.type === 'choice' && tieFlow.changed) {
+          const reply = { ok:true, reason:'tie-updated', tournament:saved && saved.clean,
+            nextDecision:tieFlow.tie || null };
+          if (choiceReceipt) tx.create(choiceReceiptRef,
+            _operationReceipt.document(choiceReceipt, { ok:true, reason:'tie-updated' }, Date.parse(agoraIso)));
+          return reply;
+        }
+        const reply = { ok: false, reason: tieFlow.status === 'choice' ? 'tie-choice-required' :
           tieFlow.status === 'review' ? 'tie-match-review' : 'tie-match-pending',
           tie: tieFlow.tie, decision: tieFlow.decision || null, tournament: saved && saved.clean };
+        if (choiceReceipt && tieFlow.changed) tx.create(choiceReceiptRef,
+          _operationReceipt.document(choiceReceipt, { ok:reply.ok, reason:reply.reason,
+            tie:reply.tie || null, decision:reply.decision || null }, Date.parse(agoraIso)));
+        return reply;
       }
       if (requestedTieAction && !String(requestedTieAction.decisionId || '').startsWith('wildcards:')) {
         const newCategories = t.scheduleWindow && t.scheduleWindow.interleavedPlan
           ? _materializeInterleavedReadyCategories(t, tId, agoraIso) : [];
         const saved = tieFlow.changed || newCategories.length ? _gravaTorneio(tx, ref, t, antes, { agoraIso }) : null;
-        return { ok: true, reason: 'tie-updated', tournament: saved && saved.clean };
+        const reply = { ok: true, reason: 'tie-updated', tournament: saved && saved.clean };
+        if (choiceReceipt && tieFlow.changed) tx.create(choiceReceiptRef,
+          _operationReceipt.document(choiceReceipt, { ok:true, reason:'tie-updated' }, Date.parse(agoraIso)));
+        return reply;
       }
       if (overall) {
         phaseTieOrder = {};
@@ -8590,7 +8630,7 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
             requestedTieAction && String(requestedTieAction.decisionId || '').startsWith('wildcards:')
               ? requestedTieAction : null, Number(((currentCfg && currentCfg.scoring) || t.scoring || {}).setsToWin) || 1,
             tieRule === 'draw_order', ['singles_then_draw', 'singles_draw_two'].includes(tieRule) ? numberForPool : null, agoraIso,
-            { randomInt: max => randomInt(0, max) });
+            { randomInt: max => randomInt(0, max), persistRefereeDraw:tieRule === 'referee_draw' });
         } catch (err) {
           throw new HttpsError('failed-precondition', 'Desempate das vagas extras não aplicado: ' + String(err.message || err));
         }
@@ -9543,7 +9583,7 @@ function _resolveFinalClassificationTie(t, action, nowIso, releasedMatches) {
     return _phaseTieCore.resolvePhaseTies(t, current, pools, next, compareForPool,
       action || null, Number((phase.scoring || t.scoring || {}).setsToWin) || 1,
       useDrawOrder, !useDrawOrder && rule !== 'referee_draw' ? numberForPool : null, nowIso,
-      { randomInt: max => randomInt(0, max) });
+      { randomInt: max => randomInt(0, max), persistRefereeDraw:rule === 'referee_draw' });
   } catch (error) {
     throw new HttpsError('failed-precondition', 'Desempate do título não aplicado: ' + String(error.message || error));
   }
@@ -9551,7 +9591,8 @@ function _resolveFinalClassificationTie(t, action, nowIso, releasedMatches) {
 
 exports.finishTournament = onCall(async request => {
   const uid = request.auth && request.auth.uid;
-  const tId = String((request.data && request.data.tournamentId) || '').trim();
+  const data = request.data || {};
+  const tId = String(data.tournamentId || '').trim();
   const nowIso = new Date().toISOString();
   if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
   if (!tId) throw new HttpsError('invalid-argument', 'Torneio obrigatório.');
@@ -9560,10 +9601,26 @@ exports.finishTournament = onCall(async request => {
   if (!pre.exists) throw new HttpsError('not-found', 'Torneio não encontrado.');
   if (!_isTournamentAdmin(pre.data(), uid)) throw _drawFail('permission-denied', 'Só a organização encerra o torneio.', { tId, uid });
   await _preloadDrawNames(pre.data());
+  const tieAction = data.tieAction || null;
+  let choiceReceipt = null, choiceReceiptRef = null;
+  if (tieAction && tieAction.type === 'choice') {
+    try {
+      choiceReceipt = _operationReceipt.prepare({ operationId:data.operationId, actorUid:uid,
+        parentPath:ref.path, kind:'phase-tie-choice', target:String(tieAction.decisionId || ''),
+        action:'choice', payload:{ chosenKey:String(tieAction.chosenKey || '') } });
+    } catch (_) { throw new HttpsError('invalid-argument', 'A confirmação do desempate precisa de um identificador de operação válido.'); }
+    choiceReceiptRef = ref.collection('operationReceipts').doc(choiceReceipt.id);
+  }
   return db.runTransaction(async tx => {
     const t = await _leTorneio(tx, ref, tId);
     if (!t) throw new HttpsError('not-found', 'Torneio não encontrado.');
     if (!_isTournamentAdmin(t, uid)) throw _drawFail('permission-denied', 'Só a organização encerra o torneio.', { tId, uid });
+    const choiceReceiptSnap = choiceReceiptRef ? await tx.get(choiceReceiptRef) : null;
+    if (choiceReceiptSnap && choiceReceiptSnap.exists) {
+      if (!_operationReceipt.matches(choiceReceiptSnap.data(), choiceReceipt))
+        throw new HttpsError('failed-precondition', 'operationId já pertence a outra ação.');
+      return _operationReceipt.replay(choiceReceiptSnap.data());
+    }
     if (t.status === 'finished') return { ok: true, changed: false, tournament: t };
     const before = _antesDoMotor(t);
     if (t.rulesContractVersion >= 2) {
@@ -9573,9 +9630,20 @@ exports.finishTournament = onCall(async request => {
       const tieFlow = _resolveFinalClassificationTie(t, request.data && request.data.tieAction, nowIso, courtState.released);
       if (tieFlow.status !== 'ready') {
         const saved = tieFlow.changed ? _gravaTorneio(tx, ref, t, before, { agoraIso: nowIso }) : null;
-        return { ok: false, reason: tieFlow.status === 'choice' ? 'tie-choice-required' :
+        if (tieAction && tieAction.type === 'choice' && tieFlow.changed) {
+          const reply = { ok:true, reason:'tie-updated', tournament:saved && saved.clean,
+            nextDecision:tieFlow.tie || null };
+          if (choiceReceipt) tx.create(choiceReceiptRef,
+            _operationReceipt.document(choiceReceipt, { ok:true, reason:'tie-updated' }, Date.parse(nowIso)));
+          return reply;
+        }
+        const reply = { ok: false, reason: tieFlow.status === 'choice' ? 'tie-choice-required' :
           tieFlow.status === 'review' ? 'tie-match-review' : 'tie-match-pending',
           tie: tieFlow.tie, decision: tieFlow.decision || null, tournament: saved && saved.clean };
+        if (choiceReceipt && tieFlow.changed) tx.create(choiceReceiptRef,
+          _operationReceipt.document(choiceReceipt, { ok:reply.ok, reason:reply.reason,
+            tie:reply.tie || null, decision:reply.decision || null }, Date.parse(nowIso)));
+        return reply;
       }
       const resolver = drawWindow && drawWindow.ScoreplaceTournamentTitles;
       if (!resolver || typeof resolver.resolve !== 'function') {
@@ -9615,7 +9683,10 @@ exports.finishTournament = onCall(async request => {
         createdAt: nowIso, createdAtMs: Date.parse(nowIso), dispatchStatus: 'pending'
       }, { merge: true });
     }
-    return { ok: true, changed: true, tournament: b.clean };
+    const reply = { ok: true, changed: true, tournament: b.clean };
+    if (choiceReceipt) tx.create(choiceReceiptRef,
+      _operationReceipt.document(choiceReceipt, { ok:true, changed:true }, Date.parse(nowIso)));
+    return reply;
   });
 });
 

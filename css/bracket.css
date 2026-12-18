@@ -100,14 +100,15 @@
 }
 .sp-operations-pending { display:grid;grid-template-rows:var(--sp-operations-line-height) calc(var(--sp-operations-line-height) + var(--sp-operations-card-height));grid-template-columns:minmax(0,1fr);border-color:var(--sp-c-38bdf8,#38bdf8);overflow:hidden; }
 .sp-operations-pending-track { display:flex;flex-direction:column;gap:8px;overflow-y:auto;overflow-x:hidden;min-height:0;scrollbar-width:thin; }
-.sp-operations-pending-tie { display:flex;flex:0 0 auto;flex-direction:column;gap:4px;padding:8px;border:2px solid var(--sp-c-fbbf24,#fbbf24);border-radius:10px;background:rgba(120,83,12,.22);color:var(--text-bright);font-size:.78rem; }
+.sp-operations-pending-tie { display:flex;flex:0 0 auto;flex-direction:column;gap:4px;width:var(--sp-operations-card-width);max-width:100%;box-sizing:border-box;padding:8px;border:2px solid var(--sp-c-fbbf24,#fbbf24);border-radius:10px;background:rgba(120,83,12,.22);color:var(--text-bright);font-size:.78rem; }
 .sp-operations-pending-tie > strong { color:var(--sp-c-fbbf24,#fbbf24);font-size:.72rem; }
 .sp-operations-pending-tie > span { font-weight:800;overflow-wrap:anywhere; }
+.sp-operations-pending-tie-qualified { color:var(--sp-c-4ade80,#4ade80);font-weight:700; }
 .sp-operations-pending-tie > small { color:var(--text-muted);font-size:.68rem; }
 .sp-operations-pending-tie > button { align-self:flex-start;white-space:normal; }
-.sp-operations-pending-tie-choices { display:flex;flex-wrap:wrap;align-items:center;gap:5px; }
+.sp-operations-pending-tie-choices { display:flex;flex-direction:column;align-items:stretch;gap:5px; }
 .sp-operations-pending-tie-choices > b { flex:0 0 100%;font-size:.7rem; }
-.sp-operations-pending-tie-choices > button { white-space:normal; }
+.sp-operations-pending-tie-choices > button { white-space:normal;width:100%; }
 .sp-operations-availability { display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;color:var(--sp-c-4ade80,#4ade80);font-size:.69rem;font-weight:800;line-height:14px; }
 .sp-operations-availability--busy { color:var(--sp-c-f87171,#f87171); }
 .sp-operations-pending .sp-operations-label { display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;color:var(--sp-c-38bdf8,#38bdf8); }

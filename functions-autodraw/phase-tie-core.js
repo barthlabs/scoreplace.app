@@ -426,11 +426,35 @@ function resolvePhaseTies(t, phaseIndex, pools, nextPhase, compareForPool, actio
         usedAction = true;
         changed = true;
       }
+      if (decision && refereeDraw && action && action.decisionId === decisionId && action.type === 'choice' &&
+          decision.status === 'pending') {
+        if (decision.reason !== 'awaiting-referee-draw' ||
+            Number(decision.qualifierSlots) !== 1 || !Array.isArray(decision.contenders) ||
+            decision.contenders.length !== keys.length ||
+            decision.contenders.some((key, index) => key !== keys[index]) ||
+            new Set(decision.contenders).size !== decision.contenders.length ||
+            typeof action.chosenKey !== 'string' || !decision.contenders.includes(action.chosenKey)) {
+          throw new Error('escolha presencial desatualizada ou inválida');
+        }
+        // A ordem completa serve somente para que o corte já configurado na
+        // próxima fase deixe passar o atleta escolhido pela direção.
+        decision.order = [action.chosenKey].concat(decision.contenders.filter(key => key !== action.chosenKey));
+        decision.choice = 'choice';
+        decision.status = 'complete';
+        decision.origin = 'referee_choice';
+        decision.selectedKey = action.chosenKey;
+        decision.reason = 'referee-in-person-choice';
+        decision.confirmedAt = String(action.at || nowIso || new Date().toISOString());
+        usedAction = true;
+        changed = true;
+      }
       // Um retry da mesma intenção não cria outro jogo nem confirma duas vezes.
       if (action && action.decisionId === decisionId && !usedAction &&
           ((action.type === 'play' && decision.choice === 'play') ||
            (refereeDraw && action.type === 'draw' && decision.choice === 'draw' &&
              JSON.stringify(action.orderedKeys) === JSON.stringify(decision.order)) ||
+           (refereeDraw && action.type === 'choice' && decision.choice === 'choice' &&
+             decision.selectedKey === action.chosenKey) ||
            (action.type === 'confirm' && decision.status === 'complete'))) {
         usedAction = true;
       }

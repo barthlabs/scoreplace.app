@@ -1,6 +1,6 @@
 # Progressão e cortes entre rodadas classificatórias
 
-Leitura do checkout em 07/12/2026, após `da7051252`. O futuro ranking citado pelo proprietário é **exemplo** de uma capacidade geral: admitir um elenco amplo, com categorias ou sem elas, disputar rodadas sucessivas e classificar participantes para etapas seguintes. O número de pessoas, a quantidade de rodadas, os cortes e a forma dos confrontos pertencem à configuração do organizador. Esta spec não define a ordem visual da ficha, rejeitada anteriormente.
+Leitura do checkout em 07/12/2026, após `da7051252`. O futuro ranking citado pelo proprietário é **exemplo** de uma capacidade geral: admitir um elenco amplo, com categorias ou sem elas, disputar rodadas sucessivas e classificar participantes para etapas seguintes. O número de pessoas, a quantidade de rodadas, os cortes e a forma dos confrontos pertencem à configuração do organizador. A ordem visual aprovada para a classificação do No Ar está registrada no adendo operacional ao fim desta spec.
 
 ## Decisões que o modelo precisa expressar
 
@@ -62,3 +62,9 @@ A [auditoria do reenvio no avanço](auditoria-avanco-reenvio-configuracao.md) mo
 - O organizador altera uma decisão ainda não materializada na ficha única; a edição é validada no servidor e os jogos já publicados ficam preservados. Template e reabertura reproduzem as mesmas escolhas, sem campos escondidos conflitantes.
 - Correção de placar que pode mudar o corte exige política explícita de revisão das etapas dependentes. A agenda mede a capacidade com o elenco efetivo e não apresenta proposta inviável como publicada.
 - Testes percorrem criação → sorteio → resultados → classificação → corte → próxima rodada/fase → encerramento e repetem após retry e reconexão. Uma verificação isolada de `compileToPhases` não certifica esse fluxo.
+
+## Adendo operacional: Ranking Social Paineiras FINALS
+
+Para torneios configurados com `fmt2.tieResolution === 'referee_draw'`, a regra de avanço de um empate que cruza o corte é uma escolha presencial da direção. Assim que a classificatória do grupo terminar, crie a pendência operacional; não espere a fase inteira nem a tentativa de encerrar o torneio. O card mostra a categoria uma vez, o grupo, quem já avançou em verde e botões verticais para os empatados. A direção escolhe uma pessoa, vê uma confirmação simples e confirma ou cancela. Após confirmar, essa pessoa ocupa a única vaga disputada e as demais empatadas compartilham a colocação seguinte. Exemplo: empate triplo pelo 2º lugar resulta no escolhido em 2º e nos outros dois empatados em 3º. O classificatório no No Ar marca em amarelo apenas o empate que atravessa a linha de avanço; posições empatadas abaixo da linha ficam brancas. Antes do primeiro jogo, a tabela é provisória e todos estão empatados segundo o mesmo critério visual.
+
+Na classificação central do No Ar, categorias aparecem na ordem em que seus primeiros jogos foram chamados para quadra. As ainda não chamadas seguem o horário previsto e depois a ordem configurada. Não reordenar por gênero; manter cada categoria contígua e seus grupos em ordem numérica oficial. O comportamento é condicionado às regras e aos dados do torneio, não ao seu ID ou nome.

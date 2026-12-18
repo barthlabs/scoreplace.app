@@ -571,8 +571,29 @@ assert.deepStrictEqual(tripleFlow.decision.players.map(player=>player.name),
 assert.deepStrictEqual(tripleFlow.decision.qualifiedPlayers.map(player=>player.name),['Duda Pozzi']);
 tripleFlow = tie.resolvePhaseTies(tripleReferee,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
   tripleNext,()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,
-  {type:'draw',decisionId:'group-0:1:3',orderedKeys:['uid:Z','uid:C','uid:R']},
+  {type:'choice',decisionId:'group-0:1:3',chosenKey:'uid:R'},
   1,false,null,'2026-12-11T11:01:00Z');
-assert.equal(tripleFlow.status,'ready','ordem do sorteio presencial libera a classificação');
-assert.deepStrictEqual(tripleFlow.orderedPools[0].rows.slice(0,2).map(row=>row.name),['Duda Pozzi','Zilda Quintas']);
+assert.equal(tripleFlow.status,'ready','escolha presencial confirmada libera a classificação');
+assert.deepStrictEqual(tripleFlow.orderedPools[0].rows.map(row=>row.name),
+  ['Duda Pozzi','Rebeca','Carol Varalli','Zilda Quintas']);
+assert.deepStrictEqual(tripleReferee.phaseTieDecisions['0']['group-0:1:3'].order,
+  ['uid:R','uid:C','uid:Z'],'ordem técnica começa pelo escolhido e mantém os demais apenas para o corte');
+assert.equal(tripleReferee.phaseTieDecisions['0']['group-0:1:3'].selectedKey,'uid:R');
+assert.equal(tripleReferee.phaseTieDecisions['0']['group-0:1:3'].reason,'referee-in-person-choice');
+const replayChoice = tie.resolvePhaseTies(tripleReferee,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
+  tripleNext,()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,
+  {type:'choice',decisionId:'group-0:1:3',chosenKey:'uid:R'},1,false,null,'2026-12-11T11:01:30Z');
+assert.equal(replayChoice.changed,false,'replay da mesma escolha concluída não muda a decisão');
+assert.throws(() => tie.resolvePhaseTies(tripleReferee,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
+  tripleNext,()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,
+  {type:'choice',decisionId:'group-0:1:3',chosenKey:'uid:C'},1,false,null,'2026-12-11T11:02:00Z'),
+  /desatualizada/,'uma escolha diferente não substitui a decisão confirmada');
+const wrongSlots = structuredClone(tripleReferee);
+wrongSlots.phaseTieDecisions['0']['group-0:1:3'].status='pending';
+wrongSlots.phaseTieDecisions['0']['group-0:1:3'].reason='awaiting-referee-draw';
+wrongSlots.phaseTieDecisions['0']['group-0:1:3'].qualifierSlots=2;
+assert.throws(() => tie.resolvePhaseTies(wrongSlots,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
+  tripleNext,()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,
+  {type:'choice',decisionId:'group-0:1:3',chosenKey:'uid:R'},1,false,null,'2026-12-11T11:03:00Z'),
+  /escolha presencial/,'escolha individual não decide duas vagas simultaneamente');
 console.log('phase-tie-core: ok');

@@ -2537,11 +2537,13 @@ function _bracketTieGroupCards(t, sg, phaseIndex) {
         if (status) status.insertAdjacentHTML('afterend', '<span class="sp-operations-tie-designation">' +
           (decision.choice === 'draw' && !match.winnerKey ? 'DESEMPATE NÃO DISPUTADO' : 'SIMPLES DESEMPATE') + '</span>');
         var labels = Object.fromEntries((decision.players || []).map(function (p) { return [p.key, p.name]; }));
-        var reason = decision.choice === 'draw'
+        var reason = decision.reason === 'referee-in-person-choice'
+          ? 'Escolha presencial confirmada: ' + (labels[decision.selectedKey] || String(decision.selectedKey || '').replace(/^name:/, '')) + ' avança.'
+          : decision.choice === 'draw'
           ? (decision.reason === 'organizer-used-original-draw-order'
             ? 'Jogos extras dispensados pela organização; aplicada a ordem do sorteio original.'
             : 'Aplicada a ordem do sorteio original.') : '';
-        var order = decision.status === 'complete' && Array.isArray(decision.order)
+        var order = decision.status === 'complete' && decision.reason !== 'referee-in-person-choice' && Array.isArray(decision.order)
           ? 'Ordem definida: ' + decision.order.map(function (key) {
             return labels[key] || String(key).replace(/^name:/, '');
           }).join(' → ') : '';
@@ -3865,16 +3867,17 @@ window._bracketOperationsRefresh = function (t, root) {
     var group = tie.groupName ? ' · ' + tie.groupName : '';
     var category = tie.category || 'Classificatória';
     var qualified = tie.qualifiedPlayers.length
-      ? 'Avança junto com ' + tie.qualifiedPlayers.join(', ') + '.'
-      : 'A direção precisa definir quem avança.';
+      ? '<span class="sp-operations-pending-tie-qualified">' + tie.qualifiedPlayers.map(function (name, index) {
+          return '<b>' + safe(name) + '</b> avança em ' + (index + 1) + 'º lugar';
+        }).join('<br>') + '</span>'
+      : '<span class="sp-operations-pending-tie-qualified">A direção precisa definir quem avança.</span>';
     return '<article class="sp-operations-pending-tie" aria-label="Empate pendente · ' + safe(category + group) + '">' +
       '<strong>' + safe(category + group) + '</strong>' +
       '<b>Empate em ' + safe(String(tie.cutRank)) + 'º lugar</b>' +
-      '<span>Empatadas: ' + safe(tie.contenders.map(function (player) { return player.name; }).join(' · ')) + '</span>' +
-      '<small>' + safe(qualified) + '</small>' +
+      qualified +
       (canCall ? '<div class="sp-operations-pending-tie-choices"><b>Quem avança?</b>' + tie.contenders.map(function (player) {
         return '<button type="button" class="btn btn-primary btn-sm" data-operations-open-tie="' + safe(tie.decisionId) +
-          '" data-tie-first-key="' + safe(player.key) + '">' + safe(player.name) + '</button>';
+          '" data-tie-first-key="' + safe(player.key) + '">' + safe(player.name) + ' avança</button>';
       }).join('') + '</div>' : '') +
       '</article>';
   }).join('');
@@ -6981,12 +6984,14 @@ function renderBracket(container, tournamentId, isInline) {
             window._safeHtml(m.p2 && m.p2.name || '') +
             (score ? ' · ' + window._safeHtml(score) : ' · aguardando resultado') + '</li>';
         }).join('');
-        const choice = decision.choice === 'play'
+        const choice = decision.reason === 'referee-in-person-choice'
+          ? 'Escolha presencial confirmada: ' + window._safeHtml(labels[decision.selectedKey] || String(decision.selectedKey || '').replace(/^name:/, '')) + ' avança'
+          : decision.choice === 'play'
           ? (decision.status === 'complete' ? 'Desempate disputado' : 'Desempate necessário para definir quem avança')
           : (decision.reason === 'organizer-used-original-draw-order'
             ? 'Jogos extras dispensados pela organização; aplicada a ordem do sorteio original'
             : 'Aplicada a ordem do sorteio original');
-        const result = decision.status === 'complete' && Array.isArray(decision.order)
+        const result = decision.status === 'complete' && decision.reason !== 'referee-in-person-choice' && Array.isArray(decision.order)
           ? '<div>Ordem definida: ' + decision.order.map(k => window._safeHtml(labels[k] || String(k).replace(/^name:/, ''))).join(' → ') + '</div>' : '';
         const phaseName = window._openingPhaseDisplayName(t, Number(phaseIndex), 'Fase ' + (Number(phaseIndex) + 1));
         const manage = isOrg && Number(phaseIndex) === Number(t.currentPhaseIndex || 0) &&

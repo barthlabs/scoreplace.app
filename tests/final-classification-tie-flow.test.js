@@ -222,14 +222,18 @@ refereeFinal.fmt2.tieResolution = 'referee_draw';
 refereeFinal.rankingPrimary = 'wins';
 refereeFinal.tiebreakers = ['saldo_games','sorteio'];
 let refereeFinalFlow = resolveTie(refereeFinal,null,now);
-assert.equal(refereeFinalFlow.status,'choice',
-  'empate final com sorteio presencial pede decisão, não encerra automaticamente');
-assert.equal(refereeFinalFlow.tie.firstExtraGameNumber,null,
+assert.equal(refereeFinalFlow.status,'pending',
+  'empate final com sorteio presencial persiste a decisão pendente');
+assert.equal(refereeFinalFlow.tie.firstExtraGameNumber,undefined,
   'sorteio presencial não cria partida extra');
+assert.equal(refereeFinalFlow.decision.matches.length,0,
+  'a decisão pendente de sorteio não gera jogo extra');
+const refereeDecisionId = refereeFinalFlow.tie.decisionId;
 assert.throws(() => resolveTie(refereeFinal,{type:'draw',decisionId:refereeFinalFlow.tie.decisionId,
   orderedKeys:['uid:A']},now),{code:'failed-precondition'});
-refereeFinalFlow = resolveTie(refereeFinal,{type:'draw',decisionId:refereeFinalFlow.tie.decisionId,
-  orderedKeys:['uid:B','uid:A']},now);
+refereeFinalFlow = resolveTie(refereeFinal,{type:'choice',decisionId:refereeFinalFlow.tie.decisionId,
+  chosenKey:'uid:B'},now);
 assert.equal(refereeFinalFlow.status,'ready');
 assert.deepEqual(refereeFinalFlow.orderedPools[0].rows.map(row=>row.name),['B','A']);
+assert.equal(refereeFinal.phaseTieDecisions['0'][refereeDecisionId].selectedKey,'uid:B');
 console.log('✓ encerramento: empate, simples, placar e título sem confirmação extra');

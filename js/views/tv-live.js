@@ -205,8 +205,9 @@
     var book = t && t.phaseTieDecisions && t.phaseTieDecisions[String(phaseIndex)] || {};
     var poolId = Number.isInteger(Number(groupIndex)) ? 'group-' + Number(groupIndex) : '';
     return Object.keys(book).map(function (id) { return book[id]; }).find(function (decision) {
-      return decision && decision.status === 'pending' && decision.tieMode === 'referee_draw' &&
-        decision.reason === 'awaiting-referee-draw' && String(decision.category || '') === String(category || '') &&
+      return decision && decision.tieMode === 'referee_draw' &&
+        (decision.reason === 'awaiting-referee-draw' || decision.reason === 'referee-in-person-choice') &&
+        String(decision.category || '') === String(category || '') &&
         ((poolId && String(decision.poolId || '') === poolId) ||
           (!poolId && groupName && String(decision.groupName || '') === String(groupName)));
     }) || null;
@@ -235,9 +236,31 @@
     var pendingRows=pendingKeys.length?rows.filter(function(row){return pendingKeys.indexOf(String(row.key||''))>=0;}):[];
     var advanceCount=Math.max(0,Number(cutoff)||0);
     var pendingRank=Number(pendingDecision&&pendingDecision.cutRank)||0;
+    var settledChoice = !!(pendingDecision && pendingDecision.status === 'complete' &&
+      pendingDecision.reason === 'referee-in-person-choice' && pendingDecision.selectedKey &&
+      pendingKeys.includes(String(pendingDecision.selectedKey)) && pendingKeys.length > 1 &&
+      Number(pendingDecision.qualifierSlots) === 1);
+    var settledKeys = new Set();
+    if (settledChoice && pendingRows.length === pendingKeys.length && pendingRank > 0 && pendingRank <= advanceCount) {
+      var tieStart = pendingRank - 1;
+      var orderedBlock = rows.slice(tieStart, tieStart + pendingKeys.length);
+      if (orderedBlock.length === pendingKeys.length && orderedBlock.every(function(row){return pendingKeys.includes(String(row.key||''));})) {
+        var chosen = orderedBlock.find(function(row){return String(row.key||'')===String(pendingDecision.selectedKey);});
+        var remaining = orderedBlock.filter(function(row){return String(row.key||'')!==String(pendingDecision.selectedKey);});
+        rows.splice.apply(rows,[tieStart,orderedBlock.length].concat([chosen].concat(remaining)));
+        rows[tieStart].position = pendingRank;
+        rows[tieStart].tieRank = null;
+        rows.slice(tieStart+1,tieStart+pendingKeys.length).forEach(function(row){
+          row.position=pendingRank+1; row.tieRank=null; settledKeys.add(String(row.key||''));
+        });
+        settledKeys.add(String(pendingDecision.selectedKey));
+      } else settledChoice = false;
+    } else settledChoice = false;
     var pendingCrossesAdvance=!!(advanceCount&&pendingRank>0&&pendingRank<=advanceCount&&
       pendingRank+pendingKeys.length-1>advanceCount);
-    var pendingMatched=pendingRows.length===pendingKeys.length&&pendingKeys.length>1&&pendingCrossesAdvance;
+    var pendingMatched=!!(pendingDecision && pendingDecision.status==='pending' &&
+      pendingDecision.reason==='awaiting-referee-draw' && pendingRows.length===pendingKeys.length &&
+      pendingKeys.length>1 && pendingCrossesAdvance);
     if(pendingMatched){
       pendingRows.forEach(function(row){row.tieRank=pendingRank;row.position=pendingRank;});
       ties.push({rank:pendingRank,names:pendingRows.map(function(row){return row.name;}),
@@ -251,7 +274,7 @@
       while(end<rows.length&&equal(rows[start],rows[end])) end++;
       if(end-start>1){
         var contenders=rows.slice(start,end), keys=contenders.map(function(row){return String(row.key||'');});
-        var overlapsPending=pendingMatched&&contenders.some(function(row){return pendingKeys.indexOf(String(row.key||''))>=0;});
+        var overlapsPending=(pendingMatched||settledChoice)&&contenders.some(function(row){return pendingKeys.indexOf(String(row.key||''))>=0;});
         var crossesAdvance=advanceCount>0&&start<advanceCount&&end>advanceCount;
         if(!overlapsPending&&crossesAdvance){
           var rank=start+1;
@@ -261,7 +284,7 @@
         }
         position=end+1;
       } else {
-        if(!pendingMatched||pendingKeys.indexOf(String(rows[start].key||''))<0) rows[start].position=position;
+        if((!pendingMatched||pendingKeys.indexOf(String(rows[start].key||''))<0) && !settledKeys.has(String(rows[start].key||''))) rows[start].position=position;
         position++;
       }
       start=end;
@@ -925,36 +948,27 @@
           else { span.start = Math.min(span.start, at); span.end = Math.max(span.end, at + matchMinutes * 60000); }
         });
       });
-      function categoryGender(key) {
-        var label = String(configuredCategories.find(function (category) { return categoryKey(category) === key; }) ||
-          quartetSessions.find(function (group) { return categoryKey(group.matches[0]?.category) === key; })?.matches[0]?.category || '');
-        var prefix = typeof window._getCategoryGenderPrefix === 'function' ? window._getCategoryGenderPrefix(label) : '';
-        if (prefix === 'Fem' || prefix === 'Masc') return prefix;
-        if (/^Fem(?:\b|\s|[+\-])/i.test(label)) return 'Fem';
-        if (/^Masc(?:\b|\s|[+\-])/i.test(label)) return 'Masc';
-        return '';
-      }
       var visibleCategoryKeys = categoryOrder.filter(function (key) {
         return eligibleGroups.some(function (entry) { return categoryKey(entry.group.matches[0].category) === key; });
       });
       var visualCategoryOrder = visibleCategoryKeys.slice();
-      for (var start = 0; start < visibleCategoryKeys.length;) {
-        var end = start + 1;
-        while (end < visibleCategoryKeys.length) {
-          var previous = visibleCategoryKeys[end - 1], next = visibleCategoryKeys[end];
-          var a = intervals.get(previous), b = intervals.get(next);
-          if (!categoryGender(previous) || !categoryGender(next) || !a || !b ||
-              !(a.start < b.end && b.start < a.end)) break;
-          end++;
-        }
-        if (end - start > 1) {
-          var wave = visibleCategoryKeys.slice(start, end);
-          visualCategoryOrder.splice.apply(visualCategoryOrder, [start, wave.length].concat(
-            wave.filter(function (key) { return categoryGender(key) === 'Fem'; }),
-            wave.filter(function (key) { return categoryGender(key) === 'Masc'; })));
-        }
-        start = end;
-      }
+      var configuredOrder = new Map(visibleCategoryKeys.map(function (key, index) { return [key, index]; }));
+      var firstEnteredAt = new Map();
+      matches.forEach(function (game) {
+        if (!game) return;
+        var key = categoryKey(game.category), at = timestamp(game.courtCalledAt || game.startedAt);
+        if (!configuredOrder.has(key) || !at) return;
+        var previous = firstEnteredAt.get(key);
+        if (!previous || at < previous) firstEnteredAt.set(key, at);
+      });
+      visualCategoryOrder.sort(function (a, b) {
+        var atA = firstEnteredAt.get(a) || 0, atB = firstEnteredAt.get(b) || 0;
+        if (!!atA !== !!atB) return atA ? -1 : 1;
+        if (atA && atB && atA !== atB) return atA - atB;
+        var scheduledA = intervals.get(a)?.start || 0, scheduledB = intervals.get(b)?.start || 0;
+        if (!!scheduledA !== !!scheduledB) return scheduledA ? -1 : 1;
+        return scheduledA - scheduledB || configuredOrder.get(a) - configuredOrder.get(b);
+      });
       eligibleGroups.sort(function (a,b) {
         return visualCategoryOrder.indexOf(categoryKey(a.group.matches[0].category)) -
           visualCategoryOrder.indexOf(categoryKey(b.group.matches[0].category)) ||

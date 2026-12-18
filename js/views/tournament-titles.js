@@ -47,6 +47,13 @@
     if (!keys.length) return { row: rows[0] };
     if (keys.length !== 1) return { error: 'tie-order-invalid' };
     var decision = phaseTies[keys[0]];
+    function keyOf(row) { return row.uid ? 'uid:' + String(row.uid) : 'name:' + String(row.name || ''); }
+    if (decision && decision.status === 'complete' && decision.reason === 'referee-in-person-choice') {
+      if (!Array.isArray(decision.contenders) || !decision.selectedKey ||
+          decision.contenders.indexOf(decision.selectedKey) < 0) return { error:'tie-order-invalid' };
+      var selected = rows.filter(function (row) { return keyOf(row) === decision.selectedKey; });
+      return selected.length === 1 ? { row:selected[0] } : { error:'tie-order-invalid' };
+    }
     if (!decision || decision.status !== 'complete' || !Array.isArray(decision.order) ||
         !Array.isArray(decision.contenders) || !decision.order.length ||
         decision.order.length !== decision.contenders.length ||
@@ -54,44 +61,54 @@
         decision.order.some(function (key) { return decision.contenders.indexOf(key) < 0; })) {
       return { error: 'tie-order-invalid' };
     }
-    var rowKeys = rows.map(function (row) {
-      return row.uid ? 'uid:' + String(row.uid) : 'name:' + String(row.name || '');
-    });
+    var rowKeys = rows.map(keyOf);
     if (decision.contenders.some(function (key) { return rowKeys.indexOf(key) < 0; })) {
       return { error: 'tie-order-invalid' };
     }
-    var first = rows.filter(function (row) {
-      var key = row.uid ? 'uid:' + String(row.uid) : 'name:' + String(row.name || '');
-      return key === decision.order[0];
-    });
+    var first = rows.filter(function (row) { return keyOf(row) === decision.order[0]; });
     return first.length === 1 ? { row: first[0] } : { error: 'tie-order-invalid' };
   }
   function orderedRowsAfterTies(rows, poolId, phaseTies) {
     if (!Array.isArray(rows) || !rows.length) return { rows: [] };
-    var ordered = rows.slice();
+    var ordered = rows.slice(), rankById = {};
     var prefix = poolId + ':';
     var decisions = Object.keys(phaseTies || {}).filter(function (id) {
       return id.indexOf(prefix) === 0 && /^\d+:\d+$/.test(id.slice(prefix.length));
     }).sort(function (left, right) {
       return Number(left.slice(prefix.length).split(':')[0]) - Number(right.slice(prefix.length).split(':')[0]);
     });
-    function keyOf(row) { return row.uid ? 'uid:' + String(row.uid) : 'name:' + String(row.name || row.displayName || ''); }
+    function keyOf(row) { return row.uid ? 'uid:' + String(row.uid) : 'name:' + String(row.name || ''); }
     for (var id of decisions) {
       var bounds = id.slice(prefix.length).split(':').map(Number);
       var from = bounds[0], to = bounds[1], decision = phaseTies[id];
       if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to >= ordered.length || from > to ||
-          !decision || decision.status !== 'complete' || !Array.isArray(decision.order) ||
-          !Array.isArray(decision.contenders) || decision.order.length !== to - from + 1 ||
-          decision.contenders.length !== decision.order.length || new Set(decision.order).size !== decision.order.length)
+          !decision || decision.status !== 'complete' || !Array.isArray(decision.contenders))
         return { error: 'tie-order-invalid' };
       var block = ordered.slice(from, to + 1);
       var byKey = new Map(block.map(function (row) { return [keyOf(row), row]; }));
-      if (byKey.size !== block.length || decision.order.some(function (key) { return !byKey.has(key); }) ||
+      if (byKey.size !== block.length || decision.contenders.length !== block.length ||
+          new Set(decision.contenders).size !== decision.contenders.length ||
           decision.contenders.some(function (key) { return !byKey.has(key); }))
         return { error: 'tie-order-invalid' };
-      ordered.splice.apply(ordered, [from, block.length].concat(decision.order.map(function (key) { return byKey.get(key); })));
+      if (decision.reason === 'referee-in-person-choice') {
+        if (!decision.selectedKey || decision.contenders.indexOf(decision.selectedKey) < 0)
+          return { error:'tie-order-invalid' };
+        var selected = byKey.get(decision.selectedKey);
+        if (!selected || Number(decision.qualifierSlots) !== 1) return { error:'tie-order-invalid' };
+        var remaining = decision.contenders.filter(function (key) { return key !== decision.selectedKey; });
+        ordered.splice.apply(ordered, [from, block.length].concat([selected].concat(remaining.map(function (key) { return byKey.get(key); }))));
+        rankById[decision.selectedKey] = from + 1;
+        remaining.forEach(function (key) { rankById[key] = from + 2; });
+      } else {
+        if (!Array.isArray(decision.order) || decision.order.length !== block.length ||
+            new Set(decision.order).size !== decision.order.length ||
+            decision.order.some(function (key) { return !byKey.has(key); })) return { error:'tie-order-invalid' };
+        ordered.splice.apply(ordered, [from, block.length].concat(decision.order.map(function (key) { return byKey.get(key); })));
+      }
     }
-    return { rows: ordered };
+    ordered.forEach(function (row, index) { var key = keyOf(row); if (rankById[key] == null) rankById[key] = index + 1; });
+    ordered.sort(function (a, b) { return rankById[keyOf(a)] - rankById[keyOf(b)]; });
+    return { rows: ordered, rankById:rankById };
   }
   function phaseMatches(t, index) {
     var out = [], seen = {};
@@ -156,7 +173,15 @@
           return { ok:false, reason:orderedRanking.error || 'standings-unavailable', titles:[] };
         var awards = rankingAwards(t);
         for (var spec of awards) {
-          var earned = awardFromRow(orderedRanking.rows[spec.rank - 1], pool.group.category ? 'category' : 'overall', pool.group.category);
+          var awardRow = orderedRanking.rows[spec.rank - 1];
+          if (orderedRanking.rankById) {
+            var rowsAtRank = orderedRanking.rows.filter(function (row) {
+              var rowKey = row.uid ? 'uid:' + String(row.uid) : 'name:' + String(row.name || '');
+              return orderedRanking.rankById[rowKey] === Number(spec.rank);
+            });
+            awardRow = rowsAtRank.length === 1 ? rowsAtRank[0] : null;
+          }
+          var earned = awardFromRow(awardRow, pool.group.category ? 'category' : 'overall', pool.group.category);
           if (!earned) continue;
           if (spec.rank > 1 || Array.isArray(t.fmt2 && t.fmt2.titleRankingAwards)) earned.rank = spec.rank;
           if (spec.titleName) earned.titleName = spec.titleName;

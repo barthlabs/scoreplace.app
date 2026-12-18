@@ -16409,6 +16409,7 @@ window._categoryFinalPlacements = function (t) {
         categories.indexOf(category) < 0) categories.push(category);
   });
   function idOf(row) { return row && row.uid ? 'uid:' + String(row.uid) : row && row.manualParticipantId ? 'manual:' + String(row.manualParticipantId) : 'name:' + String(row && (row.name || row.displayName) || ''); }
+  function keyOf(row) { return row && row.uid ? 'uid:' + String(row.uid) : 'name:' + String(row && row.name || ''); }
   function positionalUids(m, side) {
     var uids = typeof window._slotUidsPositional === 'function' ? window._slotUidsPositional(m, side, t) : [];
     return uids.length ? uids : (typeof window._slotUids === 'function' ? window._slotUids(m, side) : []);
@@ -16503,8 +16504,16 @@ window._categoryFinalPlacements = function (t) {
       var decidedRanking = window.ScoreplaceTournamentTitles.orderedRowsAfterTies(standings, rankingPoolId, rankingDecisions);
       if (!decidedRanking.error) {
         standings = decidedRanking.rows;
-        rankingPositions = {};
-        standings.forEach(function (row, index) { rankingPositions[idOf(row)] = index; });
+        var completeRanking = standings.every(function (row) { return decidedRanking.rankById &&
+          Number.isInteger(Number(decidedRanking.rankById[keyOf(row)])); });
+        if (completeRanking) {
+          rankingPositions = {};
+          standings.forEach(function (row) {
+            rankingPositions[idOf(row)] = Number(decidedRanking.rankById[keyOf(row)]);
+          });
+        } else {
+          console.error('[rankingPosition] chave de posição do desempate inconsistente', { category:category });
+        }
       }
     }
     var compare = function (a, b) {

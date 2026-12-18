@@ -11,6 +11,7 @@ Base: commit `6824f2cdb`, 07/12/2026. Esta passagem trata da segurança de repet
 | Identidade do comando | `operation-receipt-core::prepare` vincula UUID, ator, caminho do torneio, tipo, alvo, ação e payload JSON canônico em hash SHA-256. Mesmo UUID com intenção diferente é recusado. | O recibo tem retenção declarada de 90 dias via `expireAt`/TTL; depois da exclusão ele deixa de provar replay. Isso delimita a garantia temporal. |
 | Commit e replay | As portas examinadas de placar, presença, quadra e W.O. consultam `operationReceipts/{operationId}` e criam recibo junto com efeito. Replay devolve `replayed:true, requiresRefresh:true`. `operationControl/_protocol` pode exigir UUID v4 de clientes novos. | `firestore.rules` impede o cliente de ler ou escrever recibo/controle diretamente; a callable autentica e, na consulta regional, confere o `actorUid`. Há comandos com recibos próprios, como reclassificação, fora deste protocolo comum. |
 | Resposta e tela | Em replay, roteador relê o torneio canônico antes de apresentar sucesso. Se a leitura falha, mantém erro de infraestrutura e a intenção pendente. | Um recibo prova que o efeito daquele comando foi gravado, não que a tela já recebeu todas as partes ou que a classificação derivada está convergida. |
+| Escolha de avanço em empate presencial | `advanceTournamentPhase` e `finishTournament` aceitam a escolha de um atleta em `referee_draw`, relêem a decisão/classificação e gravam a escolha junto com recibo `phase-tie-choice` na transação. A mesma intenção é repetível; o mesmo UUID com outro atleta/decisão é recusado. | A escolha não usa `operation-router`; o cliente mantém o UUID durante a confirmação. Não há prova de integração concorrente no emulador para esta nova callable nesta alteração. |
 
 ## Contrato alvo verificável
 
@@ -19,6 +20,12 @@ Base: commit `6824f2cdb`, 07/12/2026. Esta passagem trata da segurança de repet
 3. Um replay nunca executa motor, notificação ou auditoria de novo. A resposta de replay exige atualização da fonte canônica antes de anunciar o novo estado visual.
 4. Clientes sem UUID só continuam onde a política de compatibilidade permite; `protocolVersion:2` bloqueia o cliente legado nas portas cobertas. A ativação do protocolo e a atualização de cliente precisam ser verificadas por operação, não presumidas para o produto inteiro.
 5. Para qualquer comando fora do roteador, registrar se há idempotência própria, se o estado impede duplicação ou se a operação não é segura para retry. Testar resposta perdida depois do commit e concorrência de duas chamadas com mesmo UUID em emulador.
+
+### Escolha presencial de atleta que avança
+
+Quando `fmt2.tieResolution === 'referee_draw'`, uma classificação concluída que tenha empate cruzando o corte cria uma decisão pendente. A organização escolhe exatamente um atleta empatado e confirma; o servidor relê os dados da fase, valida que a decisão ainda representa uma única vaga e persiste `selectedKey`, a ordem técnica usada para materializar a próxima fase e o recibo da operação atomicamente. Em empate triplo pelo 2º lugar, o escolhido ocupa o 2º e os outros dois compartilham o 3º. Os demais empatados não avançam e mantêm a mesma posição entre si. O replay do mesmo UUID devolve recibo; outra escolha com aquele UUID falha.
+
+O cartão pendente e o diálogo da confirmação mostram a categoria uma vez, o grupo, classificados já definidos e botões empilhados. Uma confirmação aceita remove a pendência e atualiza a classificação/tela no ar. A lista técnica restante é apenas critério de posicionamento depois do atleta selecionado e não representa um segundo sorteio presencial.
 
 ## Distância e prova
 

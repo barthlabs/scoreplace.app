@@ -67,7 +67,7 @@ function fixture(callCF, unavailable) {
     'sem promoção necessária, a Function é chamada após o gate');
   const fresh = { id: 'tour', currentPhaseIndex: 1, matches: [{ id: 'final' }] };
   const success = fixture(() => Promise.resolve({ data: { ok: true, tournament: fresh, phaseIndex: 1 } }));
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   assert.deepStrictEqual(success.events.map(e => e[0]), ['call', 'apply', 'render', 'notice']);
   assert.strictEqual(success.events[0][1], 'advanceTournamentPhase');
   assert.strictEqual(success.events[0][2].tournamentId, 'tour');
@@ -75,8 +75,7 @@ function fixture(callCF, unavailable) {
   assert.strictEqual(success.old.currentPhaseIndex, 0, 'não materializa uma fase local otimista');
 
   const failed = fixture(() => Promise.reject(new Error('transação recusada')));
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   assert.deepStrictEqual(failed.events.map(e => e[0]), ['call', 'notice'],
     'falha da Function não aplica nem repinta fase fantasma');
   assert.strictEqual(failed.events[1][3], 'error');
@@ -88,8 +87,7 @@ function fixture(callCF, unavailable) {
   assert.strictEqual(unavailable.old.currentPhaseIndex, 0);
 
   const incomplete = fixture(() => Promise.resolve({ data: { ok: true, phaseIndex: 1 } }));
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   assert.deepStrictEqual(incomplete.events.map(e => e[0]), ['call', 'notice'],
     'resposta sem documento canônico também não altera a tela');
   console.log('✓ avanço do cliente aplica apenas snapshot canônico; falhas não criam fase fantasma');

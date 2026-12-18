@@ -3756,15 +3756,34 @@
       (finalTitle ? 'o título' : 'quem avança') + ': <b>' + names + '</b>.</p>';
     if (out.reason === 'tie-choice-required') {
       if (refereeDraw) {
-        body += '<p style="font-size:.82rem;line-height:1.5;">O árbitro realiza o sorteio na presença dos atletas. Registre a ordem completa sorteada, começando pelo primeiro colocado entre os empatados.</p>' +
-          (tie.players || []).map(function (_, rank) {
-            return '<label style="display:block;margin:9px 0;font-size:.82rem;">' + (rank + 1) + 'º no sorteio' +
-              '<select class="form-control" data-tie-order-index="' + rank + '" style="margin-top:4px;">' +
-              '<option value="">Escolha o atleta</option>' +
-              (tie.players || []).map(function (player) { return '<option value="' + safe(player.key) + '">' + safe(player.name) + '</option>'; }).join('') +
-              '</select></label>';
-          }).join('') +
-          '<button type="button" id="phase-tie-draw" class="btn btn-primary" style="margin-top:12px;">Registrar sorteio do árbitro</button>';
+        var chosenKey = String(context && context.firstDrawKey || '');
+        var qualified = decision && Array.isArray(decision.qualifiedPlayers) ? decision.qualifiedPlayers : [];
+        var selectedPlayer = (tie.players || []).find(function (player) { return String(player.key) === chosenKey; });
+        body = '<div style="display:flex;flex-direction:column;gap:10px;">' +
+          qualified.map(function (player, index) { return '<strong style="color:var(--success,#22c55e);">' +
+            safe(player.name) + ' avança em ' + (index + 1) + 'º lugar</strong>'; }).join('') +
+          '<b>Empate em ' + safe(String(decision && decision.cutRank || tie.cutRank || '?')) + 'º lugar</b>';
+        if (selectedPlayer) {
+          var qualifiedSummary = qualified.map(function (player, index) {
+            return safe(player.name) + ' avança em ' + (index + 1) + 'º';
+          }).join(', ');
+          var selectedSummary = safe(selectedPlayer.name) + ' avança em ' +
+            safe(String(decision && decision.cutRank || tie.cutRank || 1)) + 'º lugar';
+          body += '<p style="margin:0;line-height:1.5;">' +
+            (qualified.length === 1 && Number(decision && decision.cutRank) === 2
+              ? safe(qualified[0].name) + ' avança em 1º e ' + safe(selectedPlayer.name) + ' avança junto com ele. Confirma?'
+              : (qualifiedSummary ? qualifiedSummary + ' e ' : '') + selectedSummary + '. Confirma?') +
+            '</p><div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" id="phase-tie-choice-confirm" class="btn btn-primary">Confirmar</button>' +
+            '<button type="button" id="phase-tie-choice-cancel" class="btn btn-secondary">Cancelar</button></div>';
+        } else {
+          body += '<b>Quem avança?</b><div style="display:flex;flex-direction:column;gap:8px;">' +
+            (tie.players || []).map(function (player) {
+              return '<button type="button" class="btn btn-primary" data-referee-choice="' + safe(player.key) + '">' +
+                safe(player.name) + ' avança</button>';
+            }).join('') + '</div>';
+        }
+        body += '</div>';
       } else body += '<p style="font-size:.82rem;line-height:1.5;">O regulamento prevê ' +
         (tie.players && tie.players.length === 3 ? 'duas simples, com uma terceira se a segunda vaga ainda depender de confronto' :
          tie.players && tie.players.length === 2 ? 'uma partida extra de simples' : 'a ordem do sorteio original') +
@@ -3811,23 +3830,26 @@
     overlay.querySelector('#phase-tie-close').onclick = function () { overlay.remove(); };
     var play = overlay.querySelector('#phase-tie-play');
     if (play) play.onclick = function () { _phaseTieRequest(tId, context, { type: 'play', decisionId: tie.decisionId }); };
-    var firstDrawKey = String(context && context.firstDrawKey || '');
-    if (firstDrawKey) {
-      var firstDrawField = overlay.querySelector('[data-tie-order-index="0"]');
-      if (firstDrawField && Array.prototype.some.call(firstDrawField.options || [], function (option) {
-        return String(option.value) === firstDrawKey;
-      })) firstDrawField.value = firstDrawKey;
-    }
+    Array.prototype.forEach.call(overlay.querySelectorAll('[data-referee-choice]'), function (button) {
+      button.onclick = function () {
+        context = Object.assign({}, context || {}, { firstDrawKey:String(button.getAttribute('data-referee-choice') || '') });
+        _phaseTiePanel(tId, out, context);
+      };
+    });
+    var cancelChoice = overlay.querySelector('#phase-tie-choice-cancel');
+    if (cancelChoice) cancelChoice.onclick = function () {
+      context = Object.assign({}, context || {}, { firstDrawKey:'' });
+      _phaseTiePanel(tId, out, context);
+    };
+    var confirmChoice = overlay.querySelector('#phase-tie-choice-confirm');
+    if (confirmChoice) confirmChoice.onclick = function () {
+      var chosenKey = String(context && context.firstDrawKey || '');
+      if (chosenKey) _phaseTieRequest(tId, context, { type:'choice', decisionId:tie.decisionId, chosenKey:chosenKey });
+    };
     var draw = overlay.querySelector('#phase-tie-draw');
     if (draw) draw.onclick = function () {
       if (!refereeDraw) return _phaseTieRequest(tId, context, { type: 'draw', decisionId: tie.decisionId });
-      var selected = Array.prototype.map.call(overlay.querySelectorAll('[data-tie-order-index]'), function (field) { return field.value; });
-      if (selected.length !== (tie.players || []).length || selected.some(function (key) { return !key; }) ||
-          new Set(selected).size !== selected.length) {
-        if (window._showToast) window._showToast('Escolha cada atleta uma vez, na ordem sorteada.', 'error');
-        return;
-      }
-      _phaseTieRequest(tId, context, { type:'draw', decisionId:tie.decisionId, orderedKeys:selected });
+      if (window._showToast) window._showToast('Escolha quem avança e confirme a decisão.', 'warning');
     };
     var confirm = overlay.querySelector('#phase-tie-confirm');
     if (confirm) confirm.onclick = function () { _phaseTieRequest(tId, context, { type: 'confirm', decisionId: tie.decisionId }); };
@@ -3911,8 +3933,14 @@
   };
 
   function _phaseTieRequest(tId, context, tieAction) {
+    if (tieAction && tieAction.type === 'choice') {
+      context = context || {};
+      if (!context.operationId && window.crypto && typeof window.crypto.randomUUID === 'function')
+        context.operationId = window.crypto.randomUUID();
+      tieAction.operationId = context.operationId;
+    }
     if (context && context.finish) {
-      return window._finishTournamentCF(tId, tieAction).then(function (out) {
+      return window._finishTournamentCF(tId, tieAction, context && context.operationId).then(function (out) {
         if (out.reason === 'tie-choice-required' || out.reason === 'tie-match-pending' || out.reason === 'tie-match-review') {
           _phaseTiePanel(tId, out, context);
           return;
@@ -3921,7 +3949,9 @@
         var panel = document.getElementById('phase-tie-panel'); if (panel) panel.remove();
         var container = document.getElementById('view-container');
         if (container && typeof window.renderTournaments === 'function') window.renderTournaments(container, tId);
-        if (window.showNotification) window.showNotification('Torneio encerrado', 'Título definido pelo desempate confirmado.', 'success');
+        if (window.showNotification) window.showNotification(out.reason === 'tie-updated' ? 'Desempate confirmado' : 'Torneio encerrado',
+          out.reason === 'tie-updated' ? 'A escolha foi registrada. Outras decisões de classificação continuam pendentes.' :
+            'Título definido pelo desempate confirmado.', 'success');
       }).catch(function (error) {
         if (window.showNotification) window.showNotification('Desempate não aplicado', String(error.message || error), 'error');
       });
@@ -3932,6 +3962,19 @@
     if (tieAction) data.tieAction = tieAction;
     return window._callCF('advanceTournamentPhase', data, 'Entre na sua conta para avançar a fase.').then(function (response) {
       var out = (response && response.data) || {};
+      if (out.replayed && out.requiresRefresh && !out.tournament && tieAction && tieAction.type === 'choice' &&
+          window.FirestoreDB && typeof window.FirestoreDB.loadTournamentById === 'function') {
+        return window.FirestoreDB.loadTournamentById(String(tId)).then(function (fresh) {
+          if (!fresh) throw new Error('A escolha foi salva, mas não consegui reler a classificação. Atualize o torneio.');
+          out.tournament = fresh;
+          return { response:response, out:out };
+        });
+      }
+      if (out.replayed && out.requiresRefresh && !out.tournament && tieAction && tieAction.type === 'choice')
+        throw new Error('A escolha foi salva, mas não consegui reler a classificação. Atualize o torneio.');
+      return { response:response, out:out };
+    }).then(function (loaded) {
+      var response = loaded.response, out = loaded.out;
       if (out.tournament && typeof window._applyCFTournament === 'function') window._applyCFTournament(String(tId), out.tournament);
       if (out.reason === 'seed-choice-required' || out.reason === 'seed-choice-stale') {
         var currentSeedTournament = window._findTournamentById && window._findTournamentById(tId);
@@ -3946,7 +3989,7 @@
         return;
       }
       if (!out.ok) throw new Error(out.reason || 'advance-failed');
-      if (out.reason === 'tie-updated') {
+      if (out.reason === 'tie-updated' || (out.replayed && out.requiresRefresh && tieAction && tieAction.type === 'choice')) {
         var updatedPanel = document.getElementById('phase-tie-panel'); if (updatedPanel) updatedPanel.remove();
         if (window._rerenderBracket) window._rerenderBracket(tId);
         if (window.showNotification) window.showNotification('Desempate confirmado',
