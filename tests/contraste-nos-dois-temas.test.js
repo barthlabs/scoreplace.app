@@ -426,5 +426,22 @@ console.log('\n== Contraste nos DOIS temas ==');
  }
 })();
 
+// Exceção de escopo decidida pelo dono em 18/dez/2026: a classificação da TV
+// tem um padrão escuro fixo. Verificamos o contraste nessa superfície real;
+// não criamos um remapeamento para um tema claro que essa tela não possui.
+(() => {
+ const tv=fs.readFileSync(path.join(ROOT,'js','views','tv-live.js'),'utf8');
+ const styles=tv.match(/var tvDrawChosenStyles='([^']+)'/);
+ ok(!!styles,'classificação TV declara estilo próprio para o atleta escolhido no sorteio');
+ if(!styles)return;
+ const css=styles[1];
+ const color=css.match(/--tv-draw-chosen-color:\s*(#[0-9a-f]{6})/i);
+ const background=css.match(/\.tv-fast8-standing tr\.tv-fast8-draw-chosen[^{}]*\{[^}]*background:\s*(#[0-9a-f]{6})/i);
+ ok(!!color && !!background,'marcador tem cor e fundo fixos na tabela escura');
+ if(color && background) ok(contraste(hex(color[1]),hex(background[1]))>=4.5,
+   'nome sorteado passa WCAG AA sobre o fundo escuro da classificação TV');
+ ok(/content:\\?" ✓\\?"/.test(css),'atleta sorteado recebe a marca visual de confirmação');
+})();
+
 console.log('\n' + pass + ' ok, ' + fail + ' falhas');
 process.exit(fail ? 1 : 0);

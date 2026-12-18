@@ -7951,8 +7951,8 @@ window._confirmMatchCourtCall = function(button, tId, matchId, dayConfirmed) {
   if (callDay.future && !dayConfirmed) {
     var nextDay = Date.parse(callDay.currentDay + 'T00:00:00Z') + 86400000 === Date.parse(callDay.matchDay + 'T00:00:00Z');
     var when = nextDay ? 'amanhã' : 'em ' + callDay.matchDay.slice(8, 10) + '/' + callDay.matchDay.slice(5, 7);
-    return _confirmCourtOperation(tId, matchId, 'future-day-call', 'Jogo de outro dia',
-      'Esse jogo é de ' + when + ', não está programado para hoje. Quer chamar mesmo assim?' +
+    return _confirmCourtOperation(tId, matchId, 'future-day-call', 'Jogo previsto para ' + when,
+      'Este jogo está previsto para ' + when + '. Tem certeza que quer pôr em quadra agora?' +
       (callDay.simulated ? ' A chamada e o relógio usarão o horário real de agora.' : ''),
       function () { return window._confirmMatchCourtCall(button, tId, matchId, true); });
   }

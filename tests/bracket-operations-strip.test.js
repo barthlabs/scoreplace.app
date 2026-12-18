@@ -184,15 +184,31 @@ const callWindow = {_findTournamentById:()=>({...testDayTournament,matches:[{id:
   _collectAllMatches:t=>t.matches,_bracketMatchCallDayStatus:dayWindow._bracketMatchCallDayStatus,
   _callCF:()=>{throw Error('cancelamento não pode chamar o servidor');}};
 let confirmText='';
+let confirmFutureCall=null;
+let serverFutureCall=null;
 new Function('window','_matchCourtKey','_matchCourtEdits','_confirmCourtOperation','_beginCourtOperation',
   source.slice(callStart,callEnd))(callWindow,(_t,id)=>id,new Map(),
-  (_t,_id,_action,_title,message)=>{confirmText=message;return Promise.resolve(null);},
-  ()=>{throw Error('cancelamento não inicia operação');});
+  (_t,_id,_action,title,message,confirm)=>{confirmText=message;confirmText=''+title+' — '+confirmText;confirmFutureCall=confirm;return Promise.resolve(null);},
+  ()=>({accept:()=>true,finish:()=>{}}));
 callWindow._confirmMatchCourtCall({closest:()=>({querySelector:()=>({value:'Quadra 1'})})},'sb_test','later');
-assert.match(confirmText,/amanhã.*Quer chamar mesmo assim.*horário real de agora/,
-  'chamada futura pede confirmação antes de qualquer escrita');
+assert.match(confirmText,/Jogo previsto para amanhã.*amanhã.*Tem certeza que quer pôr em quadra agora.*horário real de agora/,
+  'jogo previsto para amanhã pede apenas confirmação, sem bloquear a chamada');
 
 (async () => {
+  callWindow._findTournamentById=()=>({...testDayTournament,matches:[{id:'later',...laterGame}]});
+  callWindow._callCF=(_name,payload)=>{serverFutureCall=payload;return Promise.resolve({data:{ok:true,courtCalledAt:'2026-12-19T10:00:00.000Z'}});};
+  callWindow._bracketCourtReleased=()=>({});
+  const callButton={disabled:false,textContent:'OK',closest:()=>({querySelector:()=>({value:'Quadra 1'})})};
+  const originalButton=callWindow._confirmMatchCourtCall;
+  const callFunction=source.slice(callStart,callEnd);
+  new Function('window','_matchCourtKey','_matchCourtEdits','_confirmCourtOperation','_beginCourtOperation','_syncMatchCourtCopies','_matchConflictOutsideCourt',callFunction)(
+    callWindow,(_t,id)=>id,new Map(),
+    (_t,_id,_action,_title,_message,confirm)=>{confirmFutureCall=confirm;return Promise.resolve(null);},
+    ()=>({accept:()=>true,finish:()=>{}}),()=>{},()=>false);
+  await confirmFutureCall();
+  assert.equal(serverFutureCall.confirmCall,true,'confirmar aviso permite chamar o jogo previsto para amanhã');
+  assert.equal(serverFutureCall.court,'Quadra 1');
+  callWindow._confirmMatchCourtCall=originalButton;
   const browser = await chromium.launch({ ignoreDefaultArgs:['--hide-scrollbars'] });
   try {
     const page = await browser.newPage();

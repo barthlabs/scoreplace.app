@@ -403,6 +403,12 @@ Ao escrever UI nova:
 
 Detalhe e histórico: memória `feedback_contraste_sempre_nos_dois_temas`.
 
+**Exceção de escopo registrada em 18/dez/2026:** a classificação/tabelas do placar ao vivo na
+TV usam um único padrão escuro fixo, conforme decisão do dono. Esses seletores de TV mantêm
+fundo e cores de destaque fixos e são medidos contra essa superfície escura; não se deve
+adicionar um tema claro à transmissão. Esta exceção vale apenas para a tela de transmissão e
+não altera a regra dos dois temas para as outras telas.
+
 ### CSS / Responsividade
 - Mobile-first com breakpoints: `max-width: 767px`, `768px-1199px`, `min-width: 1200px`
 - Touch targets: labels com minimo 44px, checkboxes 22px
