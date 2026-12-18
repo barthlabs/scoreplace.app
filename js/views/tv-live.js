@@ -2331,11 +2331,12 @@
       'function signal(type){try{var owner=window.opener||window.parent;if(owner&&owner!==window&&!owner.closed)owner.postMessage({type:type,id:id,gen:gen,visible:document.visibilityState==="visible"},origin==="null"?"*":origin);}catch(e){}}' +
       'function tick(){if(window.__tvGeneration!==gen){clearInterval(timer);return;}var now=Date.now();' +
       'if(now-(window.__tvParentBeat||0)>1800){try{var owner=window.opener||window.parent;' +
-      'var t=owner&&owner._findTournamentById&&owner._findTournamentById(id);' +
+      'if(owner&&owner._tvLiveRefresh){owner._tvLiveRefresh();}' +
+      'else{var t=owner&&owner._findTournamentById&&owner._findTournamentById(id);' +
       'if(owner&&owner._tvLiveEnsureFresh&&(!t||!owner._tvLiveIsComplete(t)))owner._tvLiveEnsureFresh(id);' +
       'if(t&&owner._tvLiveIsComplete&&owner._tvLiveIsComplete(t)&&owner._tvLiveBuildSnapshot&&owner._tvLiveBodyHtml){var snap=owner._tvLiveBuildSnapshot(t,now,{moveerOnAir:true,contentDensity:owner._tvLiveContentDensity});' +
       'var html=owner._tvLiveBodyHtml(snap);if(html!==window.__tvLastMarkup){window.__tvReplaceMarkup(html);window.__tvLastMarkup=html;}' +
-      'window.__tvTiming=snap.timing;window.__tvLastSync=now;}}catch(e){}}' +
+      'window.__tvTiming=snap.timing;window.__tvLastSync=now;}}}catch(e){}}' +
       'var clock=window.ScoreplaceMatchTiming,timing=window.__tvTiming;' +
       'if(clock&&timing)document.querySelectorAll("[data-tv-start]").forEach(function(node){' +
       'var state=clock.phaseAt(Number(node.getAttribute("data-tv-start")),timing,now);' +

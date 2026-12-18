@@ -49,17 +49,19 @@
         if (!picker || choosing) return;
         if (typeof message === 'string') statusMessage = message;
         var list = configured ? screens.map(function (screen, index) {
-          var occupied = controlFullscreen && sameScreen(screen, control);
+          // A TV em tela cheia cobre qualquer janela do controle no mesmo
+          // monitor, esteja o controle em tela cheia ou não.
+          var occupied = sameScreen(screen, control);
           var label = String(screen.label || '').trim() || 'Tela ' + (index + 1);
           return '<button type="button" data-tv-monitor="' + index + '"' + (occupied ? ' disabled' : '') + '>' +
             (screen.isPrimary ? 'Tela principal' : 'Tela secundária') + '<small>' + escapeHtml(label) + ' · ' +
-            Number(screen.width) + ' × ' + Number(screen.height) + (occupied ? ' · controle em tela cheia' : '') +
+            Number(screen.width) + ' × ' + Number(screen.height) + (occupied ? ' · tela reservada ao controle' : '') +
             '</small></button>';
         }).join('') : '';
         picker.innerHTML = '<div class="tv-monitor-dialog"><h2 id="tv-monitor-title">Onde mostrar a tela No ar?</h2>' +
           '<p role="status">' + escapeHtml(statusMessage || (configured && screens.length < 2 ?
             'A segunda tela não foi detectada. Confira a conexão e tente novamente.' :
-            'Escolha a tela da TV. O controle continua na tela atual.')) + '</p>' +
+            'Escolha uma tela diferente da que contém o controle. O controle permanece acessível.')) + '</p>' +
           '<div class="tv-monitor-list">' + list + '<button type="button" data-tv-monitor="retry">Detectar telas</button></div>' +
           '<button type="button" class="tv-monitor-cancel" data-tv-monitor="cancel">Cancelar</button></div>';
       }
@@ -99,7 +101,7 @@
         if (value === 'cancel') { window.reportTvSelection('cancel'); window.close(); return; }
         if (!configured) return;
         var screen = screens[Number(value)];
-        if (!screen || controlFullscreen && sameScreen(screen, control)) return;
+        if (!screen || sameScreen(screen, control)) return;
         choosing = true;
         picker.querySelectorAll('button').forEach(function (item) { item.disabled = true; });
         var request = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
@@ -114,7 +116,12 @@
         try {
           // O clique ainda está ativo nesta janela quando pedimos tela cheia.
           Promise.resolve(request.call(document.documentElement, { navigationUI:'hide', screen:screen }))
-            .then(function () { window.reportTvSelection('fullscreen', '', screen); })
+            .then(function () {
+              window.reportTvSelection('fullscreen', '', screen);
+              // A janela da TV recebe foco ao entrar em tela cheia. Devolver o
+              // foco ao controle neste gesto mantém a estação do árbitro ativa.
+              try { if (owner && !owner.closed) owner.focus(); } catch (ignored) {}
+            })
             .catch(windowed);
         } catch (error) { windowed(error); }
       });
