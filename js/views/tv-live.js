@@ -36,13 +36,16 @@
   var eventZone = dayCore.eventZone;
   var matchDay = dayCore.matchDay;
   var dayTimeMs = dayCore.dayTimeMs;
-  function groupGameDay(game, zone) {
+  function groupGameDay(game, zone, testMode) {
+    // No modo TESTE, a TV simula o dia operacional configurado. Chamadas e
+    // resultados feitos agora não podem deslocar um grupo para a data real.
+    if (testMode) return matchDay(game, zone);
     var actualAt = timestamp(game && (game.courtCalledAt || game.startedAt || game.resultAt || game.completedAt));
     var actualDay = actualAt ? localDay(actualAt, zone) : '';
     return actualDay || matchDay(game, zone);
   }
-  function groupDayVisibility(games, day, clockMs, now, zone, isFinished, activeIds, keepPendingOfDay) {
-    var dayGames = games.filter(function (game) { return groupGameDay(game, zone) === day; });
+  function groupDayVisibility(games, day, clockMs, now, zone, isFinished, activeIds, keepPendingOfDay, testMode) {
+    var dayGames = games.filter(function (game) { return groupGameDay(game, zone, testMode) === day; });
     var started = dayGames.some(function (game) { return isFinished(game) || !!(game.courtCalledAt || game.startedAt); });
     var finished = dayGames.length > 0 && dayGames.every(isFinished);
     var active = dayGames.some(function (game) { return activeIds.has(String(game.id)); });
@@ -80,8 +83,9 @@
     });
     (extraCategories || []).forEach(add);
     var firstEnteredAt = new Map(), firstScheduledAt = new Map();
+    var testMode = t.testModeEnabled === true;
     (matches || []).forEach(function (game) {
-      if (!game || (day && groupGameDay(game, zone) !== day)) return;
+      if (!game || (day && groupGameDay(game, zone, t.testModeEnabled === true) !== day)) return;
       var category = key(game.category);
       if (!category) return;
       add(game.category);
@@ -91,7 +95,10 @@
       if (scheduled && (!firstScheduledAt.has(category) || scheduled < firstScheduledAt.get(category))) firstScheduledAt.set(category, scheduled);
     });
     categories.sort(function (a, b) {
-      var enteredA = firstEnteredAt.get(a) || 0, enteredB = firstEnteredAt.get(b) || 0;
+      // No modo TESTE, timestamps reais não podem reordenar as categorias
+      // dentro do dia simulado; use a grade planejada e a ordem configurada.
+      var enteredA = testMode ? 0 : (firstEnteredAt.get(a) || 0);
+      var enteredB = testMode ? 0 : (firstEnteredAt.get(b) || 0);
       if (!!enteredA !== !!enteredB) return enteredA ? -1 : 1;
       if (enteredA && enteredB && enteredA !== enteredB) return enteredA - enteredB;
       var scheduledA = firstScheduledAt.get(a) || 0, scheduledB = firstScheduledAt.get(b) || 0;
@@ -954,7 +961,7 @@
       });
       standingEntries.forEach(function (entry) {
         entry.dayVisibility = groupDayVisibility(entry.games, operationalDay, operationalClockMs,
-          now, zoneForGroups, occupancy.isFinished, activeGroupIds);
+          now, zoneForGroups, occupancy.isFinished, activeGroupIds, false, t.testModeEnabled === true);
       });
       var visibleStandingEntries = standingEntries.filter(function (entry) {
         return entry.dayVisibility.days.length > 0;
@@ -1003,7 +1010,7 @@
         }) || group;
         var games = canonicalGroup.matches;
         var dayVisibility = groupDayVisibility(games, operationalDay, operationalClockMs,
-          now, zoneForGroups, occupancy.isFinished, activeGroupIds, true);
+          now, zoneForGroups, occupancy.isFinished, activeGroupIds, true, t.testModeEnabled === true);
         if (!dayVisibility.days.length) return null;
         return { group:Object.assign({}, group, { matches:games, groupIdx:groupIdx }),
           canonicalGroup:canonicalGroup, dayVisibility:dayVisibility };

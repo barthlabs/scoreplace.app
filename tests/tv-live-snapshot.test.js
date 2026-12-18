@@ -213,6 +213,18 @@ assert.deepEqual(Array.from(fourFemBoard.moveerRows,row=>row.label),['Grupo 1','
   'grupo 1 concluído há mais de uma hora não some nem desloca os grupos 2–4 ainda não iniciados');
 assert.equal(fourFemBoard.moveerRows[0].visible,true,'o grupo concluído continua visível durante o dia');
 assert.equal(fourFemBoard.moveerAllFinished,false,'a categoria continua em andamento enquanto há grupos pendentes');
+const testModeMatches=fourFemGroups.flatMap(group=>group.matches).filter(game=>game.monarchGroup!==0 || /-(?:0|1)$/.test(game.id))
+  .map(game=>({...game,scheduledAt:'2026-10-23T14:00:00Z',
+    ...(game.monarchGroup===0?{courtCalledAt:'2026-10-22T15:00:00Z'}:{})}));
+const testModeTournament={...sixTournament,id:'four-fem-test-mode',testModeEnabled:true,
+  scheduleWindow:{days:[{day:'2026-10-23'}]},combinedCategories:['Fem B+/A−'],matches:testModeMatches};
+const simulatedBoard=window._tvLiveBuildSnapshot(testModeTournament,Date.parse('2026-10-22T15:30:00Z'),{moveerOnAir:true});
+assert.deepEqual(Array.from(simulatedBoard.moveerRows,row=>row.label),['Grupo 1','Grupo 2','Grupo 3','Grupo 4'],
+  'chamadas feitas hoje no modo TESTE não removem nem renumeram o Grupo 1 do dia simulado de amanhã');
+const realBoard=window._tvLiveBuildSnapshot({...testModeTournament,testModeEnabled:false},
+  Date.parse('2026-10-22T15:30:00Z'),{moveerOnAir:true});
+assert.deepEqual(Array.from(realBoard.moveerRows,row=>row.label),['Grupo 1'],
+  'fora do modo TESTE, a classificação continua seguindo o dia real da chamada');
 window._bracketOperationsGroup=priorFourFemGroup;
 const waveOriginalGroup = window._bracketOperationsGroup;
 const waveNames = ['Fem Alfa','Masc Alfa','Fem Beta','Masc Beta'];
