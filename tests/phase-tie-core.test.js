@@ -561,30 +561,54 @@ const tripleRows = [
   {uid:'Z',name:'Zilda Quintas',wins:1,gameDiff:-3}
 ];
 const tripleNext = {source:{mapping:[{dest:'advance',rankFrom:1,rankTo:2}]}};
-let tripleFlow = tie.resolvePhaseTies(tripleReferee,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
+const triplePending = tie.resolvePhaseTies(tripleReferee,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
   tripleNext,()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,null,1,false,null,'2026-12-11T11:00:00Z',
   {persistRefereeDraw:true});
-assert.equal(tripleFlow.status,'pending','empate triplo vira resultado pendente');
-assert.equal(tripleFlow.decision.cutRank,2,'as três atletas compartilham o 2º lugar');
-assert.deepStrictEqual(tripleFlow.decision.players.map(player=>player.name),
+assert.equal(triplePending.status,'pending','empate triplo vira resultado pendente');
+assert.equal(triplePending.decision.cutRank,2,'as três atletas compartilham o 2º lugar');
+assert.deepStrictEqual(triplePending.decision.players.map(player=>player.name),
   ['Carol Varalli','Rebeca','Zilda Quintas']);
-assert.deepStrictEqual(tripleFlow.decision.qualifiedPlayers.map(player=>player.name),['Duda Pozzi']);
-tripleFlow = tie.resolvePhaseTies(tripleReferee,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
+assert.deepStrictEqual(triplePending.decision.qualifiedPlayers.map(player=>player.name),['Duda Pozzi']);
+const tripleChoices = [];
+for (const chosenKey of ['uid:C','uid:R','uid:Z']) {
+  const tournament = { fmt2:{tieResolution:'referee_draw'} };
+  const pending = tie.resolvePhaseTies(tournament,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
+    tripleNext,()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,null,1,false,null,'2026-12-11T11:00:00Z',
+    {persistRefereeDraw:true});
+  const flow = tie.resolvePhaseTies(tournament,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
+    tripleNext,()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,
+    {type:'choice',decisionId:pending.tie.decisionId,chosenKey},
+    1,false,null,'2026-12-11T11:01:00Z');
+  const decision = tournament.phaseTieDecisions['0']['group-0:1:3'];
+  const names = tripleRows.slice(1).map(player => player.name);
+  const selectedName = tripleRows.find(player => 'uid:' + player.uid === chosenKey).name;
+  assert.equal(flow.status,'ready','escolha presencial confirmada libera a classificação');
+  assert.deepStrictEqual(flow.orderedPools[0].rows.map(row=>row.name),
+    ['Duda Pozzi',selectedName,...names.filter(name=>name!==selectedName)],
+    'só o escolhido muda de posição e os demais conservam o empate');
+  assert.equal(decision.selectedKey,chosenKey);
+  assert.equal(Object.hasOwn(decision,'order'),false,'não persiste uma ordem sorteada entre quem não avançou');
+  tripleChoices.push({ tournament, flow, decision });
+}
+const tripleFlow = tripleChoices[1].flow;
+const tripleDecision = tripleChoices[1].decision;
+const tripleRefereeChoice = tripleChoices[1].tournament;
+const legacyChoice = structuredClone(tripleRefereeChoice);
+legacyChoice.phaseTieDecisions['0']['group-0:1:3'].order=['uid:R','uid:Z','uid:C'];
+const legacyFlow = tie.resolvePhaseTies(legacyChoice,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
   tripleNext,()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,
-  {type:'choice',decisionId:'group-0:1:3',chosenKey:'uid:R'},
-  1,false,null,'2026-12-11T11:01:00Z');
-assert.equal(tripleFlow.status,'ready','escolha presencial confirmada libera a classificação');
-assert.deepStrictEqual(tripleFlow.orderedPools[0].rows.map(row=>row.name),
+  null,1,false,null,'2026-12-11T11:01:30Z');
+assert.equal(legacyFlow.status,'ready','decisão legada é aplicada por selectedKey');
+assert.deepStrictEqual(legacyFlow.orderedPools[0].rows.map(row=>row.name),
   ['Duda Pozzi','Rebeca','Carol Varalli','Zilda Quintas']);
-assert.deepStrictEqual(tripleReferee.phaseTieDecisions['0']['group-0:1:3'].order,
-  ['uid:R','uid:C','uid:Z'],'ordem técnica começa pelo escolhido e mantém os demais apenas para o corte');
-assert.equal(tripleReferee.phaseTieDecisions['0']['group-0:1:3'].selectedKey,'uid:R');
-assert.equal(tripleReferee.phaseTieDecisions['0']['group-0:1:3'].reason,'referee-in-person-choice');
-const replayChoice = tie.resolvePhaseTies(tripleReferee,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
+assert.equal(Object.hasOwn(legacyChoice.phaseTieDecisions['0']['group-0:1:3'],'order'),false,
+  'ordem gravada antes da correção não altera o empate nem continua persistida');
+assert.equal(tripleDecision.reason,'referee-in-person-choice');
+const replayChoice = tie.resolvePhaseTies(tripleRefereeChoice,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
   tripleNext,()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,
-  {type:'choice',decisionId:'group-0:1:3',chosenKey:'uid:R'},1,false,null,'2026-12-11T11:01:30Z');
+  {type:'choice',decisionId:'group-0:1:3',chosenKey:'uid:R'},1,false,null,'2026-12-11T11:01:40Z');
 assert.equal(replayChoice.changed,false,'replay da mesma escolha concluída não muda a decisão');
-assert.throws(() => tie.resolvePhaseTies(tripleReferee,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
+assert.throws(() => tie.resolvePhaseTies(tripleRefereeChoice,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
   tripleNext,()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,
   {type:'choice',decisionId:'group-0:1:3',chosenKey:'uid:C'},1,false,null,'2026-12-11T11:02:00Z'),
   /desatualizada/,'uma escolha diferente não substitui a decisão confirmada');
@@ -596,4 +620,14 @@ assert.throws(() => tie.resolvePhaseTies(wrongSlots,0,[{id:'group-0',group:{name
   tripleNext,()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,
   {type:'choice',decisionId:'group-0:1:3',chosenKey:'uid:R'},1,false,null,'2026-12-11T11:03:00Z'),
   /escolha presencial/,'escolha individual não decide duas vagas simultaneamente');
+const changedTie = { fmt2:{tieResolution:'referee_draw'} };
+const changedPending = tie.resolvePhaseTies(changedTie,0,[{id:'group-0',rows:tripleRows}],tripleNext,
+  ()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,null,1,false,null,'2026-12-11T11:04:00Z',
+  {persistRefereeDraw:true});
+const changedTieRows = tripleRows.map(player => player.uid === 'R' ? {...player,uid:'R-after-WO'} : player);
+assert.throws(() => tie.resolvePhaseTies(changedTie,0,[{id:'group-0',rows:changedTieRows}],tripleNext,
+  ()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,
+  {type:'choice',decisionId:changedPending.tie.decisionId,chosenKey:'uid:R'},
+  1,false,null,'2026-12-11T11:04:30Z'),/inválida|desatualizada/,
+  'uma alteração de resultado que muda os empatados invalida a escolha anterior');
 console.log('phase-tie-core: ok');

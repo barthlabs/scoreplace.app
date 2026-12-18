@@ -17,12 +17,14 @@ const refereeRows = [
 ];
 const refereeChoice = {'ranking-0:1:3':{status:'complete',reason:'referee-in-person-choice',
   tieMode:'referee_draw',qualifierSlots:1,contenders:['uid:charles','uid:rodrigo','uid:ronaldo'],
-  selectedKey:'uid:rodrigo',order:['uid:rodrigo','uid:charles','uid:ronaldo']}};
+  selectedKey:'uid:rodrigo'}};
 const refereeRanking = titles.orderedRowsAfterTies(refereeRows,'ranking-0',refereeChoice);
 assert.deepEqual(refereeRanking.rows.map(row=>row.name),
   ['Luiz Neves','Rodrigo Barth','Charles Dokter','Ronaldo Silva','Depois']);
 assert.deepEqual(refereeRanking.rows.map(row=>refereeRanking.rankById['uid:'+row.uid]),[1,2,3,3,5],
   'o escolhido fica em segundo, os demais empatam em terceiro e a colocação seguinte é quinta');
+assert.equal(refereeRanking.error,undefined,
+  'a escolha única sem ordem completa continua válida para a classificação');
 assert.deepEqual(titles.orderedRowsAfterTies([{name:'',displayName:'Somente rótulo'}],'ranking-1',{}).rankById,
   {'name:':1},'a chave pública usa name vazio, sem substituir por displayName');
 const moveerFinal = {id:'tour_1795032904592_b767e74d477070775d1086045c6bfe12',

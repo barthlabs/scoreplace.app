@@ -258,13 +258,33 @@ function rankPlayers(tie, matches) {
   ).map(s => s.key);
 }
 
+function validatedTieSegment(rows, tie) {
+  if (!Array.isArray(rows) || !tie || !Number.isInteger(tie.from) || !Number.isInteger(tie.to) ||
+      tie.from < 0 || tie.to < tie.from || tie.to >= rows.length || !Array.isArray(tie.players))
+    throw new Error('empate do desempate inválido');
+  const segment = rows.slice(tie.from, tie.to + 1);
+  const byKey = new Map(segment.map(p => [key(p), p]));
+  if (byKey.size !== segment.length || segment.length !== tie.players.length ||
+      tie.players.some(player => !player || !byKey.has(player.key)))
+    throw new Error('atletas do desempate mudaram');
+  return { segment, byKey };
+}
+
 function applyOrder(rows, tie, orderKeys) {
   if (!tie || !Array.isArray(orderKeys) || orderKeys.length !== tie.players.length ||
       new Set(orderKeys).size !== orderKeys.length) throw new Error('ordem do desempate inválida');
-  const segment = rows.slice(tie.from, tie.to + 1);
-  const byKey = new Map(segment.map(p => [key(p), p]));
-  if (byKey.size !== segment.length || orderKeys.some(k => !byKey.has(k))) throw new Error('atletas do desempate mudaram');
+  const { segment, byKey } = validatedTieSegment(rows, tie);
+  if (orderKeys.some(k => !byKey.has(k))) throw new Error('atletas do desempate mudaram');
   return rows.slice(0, tie.from).concat(orderKeys.map(k => byKey.get(k)), rows.slice(tie.to + 1));
+}
+
+function applySelectedChoice(rows, tie, selectedKey) {
+  const { segment, byKey } = validatedTieSegment(rows, tie);
+  if (Number(tie.qualifierSlots) !== 1 || typeof selectedKey !== 'string' ||
+      !byKey.has(selectedKey) || !tie.players.some(player => player.key === selectedKey))
+    throw new Error('escolha presencial desatualizada ou inválida');
+  return rows.slice(0, tie.from).concat([byKey.get(selectedKey)],
+    segment.filter(player => key(player) !== selectedKey), rows.slice(tie.to + 1));
 }
 
 function archivePoolDecisions(t, phaseIndex, poolId, nowIso) {
@@ -436,9 +456,9 @@ function resolvePhaseTies(t, phaseIndex, pools, nextPhase, compareForPool, actio
             typeof action.chosenKey !== 'string' || !decision.contenders.includes(action.chosenKey)) {
           throw new Error('escolha presencial desatualizada ou inválida');
         }
-        // A ordem completa serve somente para que o corte já configurado na
-        // próxima fase deixe passar o atleta escolhido pela direção.
-        decision.order = [action.chosenKey].concat(decision.contenders.filter(key => key !== action.chosenKey));
+        // O resultado do sorteio presencial é somente o atleta escolhido;
+        // a posição de corte usa selectedKey sem ordenar quem ficou empatado.
+        delete decision.order;
         decision.choice = 'choice';
         decision.status = 'complete';
         decision.origin = 'referee_choice';
@@ -685,7 +705,19 @@ function resolvePhaseTies(t, phaseIndex, pools, nextPhase, compareForPool, actio
           return { status: decision.status, tie: Object.assign({ decisionId, poolId: pool.id, baseGameNumber: baseNumber }, tie), decision, changed, orderedPools };
         }
       }
-      rows = applyOrder(rows, tie, decision.order);
+      if (decision.reason === 'referee-in-person-choice') {
+        // `selectedKey` é o único resultado do sorteio. Uma decisão antiga pode
+        // conter uma ordem técnica gravada; ela não representa sorteio e não
+        // pode desempatar os atletas que ficaram fora da vaga.
+        if (Object.prototype.hasOwnProperty.call(decision, 'order')) {
+          delete decision.order;
+          changed = true;
+        }
+        rows = applySelectedChoice(rows, Object.assign({}, tie, { qualifierSlots:decision.qualifierSlots }),
+          decision.selectedKey);
+      } else {
+        rows = applyOrder(rows, tie, decision.order);
+      }
     }
     orderedPools.push({ id: pool.id, rows });
   }
@@ -708,4 +740,4 @@ function resolvePhaseTies(t, phaseIndex, pools, nextPhase, compareForPool, actio
 
 module.exports = { key, canonicalizeTieFallback, canonicalTieFallbackView, originalDrawMatches, baseGameNumber, letterIndex,
   drawPosition, rankInitialRows, findBoundaryTie, allBoundaryTies, boundariesFor, matchesFor, drawTwo,
-  scoreMatch, rankPlayers, applyOrder, archivePoolDecisions, resolvePhaseTies };
+  scoreMatch, rankPlayers, applyOrder, applySelectedChoice, archivePoolDecisions, resolvePhaseTies };

@@ -53,8 +53,8 @@ const afterPlay = entrants('Outro nome sem regra especial', flow);
 assert.deepEqual(pairs(afterPlay, 'line_a'), ['A+D']);
 assert.deepEqual(pairs(afterPlay, 'line_b'), ['C+B']);
 
-// A ordem técnica pode guardar todo o empate, mas o corte de duas vagas deve
-// levar apenas o primeiro já classificado e o atleta escolhido presencialmente.
+// A escolha presencial grava somente um atleta; o corte leva o primeiro já
+// classificado e quem foi escolhido entre os empatados.
 const refereeTournament = { fmt2:{tieResolution:'referee_draw'} };
 const refereeRows = [
   {uid:'luiz',name:'Luiz Neves',wins:3},
@@ -74,6 +74,23 @@ const selectedEntrants = engine.buildEntrantsByDest([{name:'Grupo 3',standings:r
   refereeNext.source.mapping,true,group=>group.standings,'top',{scope:'per_group'});
 assert.deepEqual(pairs(selectedEntrants,'main'),['Luiz Neves+Rodrigo Barth'],
   'a próxima chave inclui somente o primeiro garantido e quem a direção escolheu');
-assert.deepEqual(refereeTournament.phaseTieDecisions['0']['group-0:1:3'].order,['uid:rodrigo','uid:charles','uid:ronaldo'],
-  'os outros empatados ficam na ordem técnica, mas fora do corte de avanço');
+assert.equal(refereeTournament.phaseTieDecisions['0']['group-0:1:3'].selectedKey,'uid:rodrigo');
+assert.equal(Object.hasOwn(refereeTournament.phaseTieDecisions['0']['group-0:1:3'],'order'),false,
+  'o registro do sorteio não inventa uma ordem entre os que não avançaram');
+assert.deepEqual(refereeFlow.orderedPools[0].rows.map(row=>row.name),
+  ['Luiz Neves','Rodrigo Barth','Charles Dokter','Ronaldo Silva'],
+  'a ordem restante só serve para preservar o empate e não muda a vaga');
+for (const chosenKey of ['uid:charles','uid:rodrigo','uid:ronaldo']) {
+  const tournament = { fmt2:{tieResolution:'referee_draw'} };
+  const pending = tie.resolvePhaseTies(tournament,0,[{id:'group-0',group:{name:'Grupo 3'},rows:refereeRows}],
+    refereeNext,()=>((a,b)=>b.wins-a.wins),null,1,false,null,'2026-12-18T10:02:00Z',{persistRefereeDraw:true});
+  const choice = tie.resolvePhaseTies(tournament,0,[{id:'group-0',group:{name:'Grupo 3'},rows:refereeRows}],
+    refereeNext,()=>((a,b)=>b.wins-a.wins),
+    {type:'choice',decisionId:pending.tie.decisionId,chosenKey},1,false,null,'2026-12-18T10:03:00Z');
+  const next = engine.buildEntrantsByDest([{name:'Grupo 3',standings:choice.orderedPools[0].rows}],
+    refereeNext.source.mapping,true,group=>group.standings,'top',{scope:'per_group'});
+  const selected = refereeRows.find(row=>'uid:'+row.uid===chosenKey).name;
+  assert.deepEqual(pairs(next,'main'),['Luiz Neves+'+selected],
+    'qualquer um dos três pode ser escolhido e apenas ele ocupa a vaga do empate');
+}
 console.log('phase-tie-to-bracket: ok');
