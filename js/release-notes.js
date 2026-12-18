@@ -1,3 +1,4 @@
+// 2.7.234 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.233 — A TV recupera o logo e a renderização pela atualização da tela de controle; o seletor reserva o monitor do árbitro e devolve o foco ao controle após abrir a transmissão.
 // 2.7.232 — Os cartões de quadra da TV mostram os pontos ao vivo publicados durante a partida, sem esperar o encerramento; a série Rei/Rainha preserva o placar de cada jogo.
 // 2.7.231 — A TV mantém a busca do logo do local usando o torneio recebido na abertura quando ele ainda não aparece no AppStore.
