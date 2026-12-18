@@ -36,7 +36,7 @@
     }
     // A grade existente tem Diamante e Ouro simultâneos às 13h. Prata só
     // começa depois da etapa de eliminação das duas categorias.
-    available.sort(function (a, b) { return a.firstTime.localeCompare(b.firstTime); });
+    available.sort(function (a, b) { return a.firstTime < b.firstTime ? -1 : a.firstTime > b.firstTime ? 1 : 0; });
     return available.map(function (s, i) { return { kind:s.kind, category:s.category,
       parallel:i > 0 && s.firstTime === available[i - 1].firstTime }; });
   }
@@ -91,27 +91,6 @@
   }
   function compareSuggested(t, matches, a, b, resolveSlot, finished) {
     if (!a || !b) return !a && !b ? 0 : !a ? 1 : -1;
-    var aDay = matchDay(a), bDay = matchDay(b);
-    if (aDay && bDay && aDay !== bDay) return aDay.localeCompare(bDay);
-    var orders = t && t.scheduleWindow && t.scheduleWindow.categoryTimingOrders || [];
-    var day = aDay || bDay;
-    var unresolved = function (order) {
-      return (matches || []).some(function (match) {
-        return match && !match.isBye && !match.isSitOut && !match.isTieBreak &&
-          Number(match.phaseIndex || 0) === 0 && String(match.category || '') === String(order.before || '') &&
-          (!day || matchDay(match) === day) && !(typeof finished === 'function' && finished(match));
-      });
-    };
-    function dependencyRank(match) {
-      var rank = 0;
-      (Array.isArray(orders) ? orders : []).forEach(function (order) {
-        if (!order || order.boundary !== 'after_end' || (order.day && day && String(order.day) !== day) || !unresolved(order)) return;
-        if (String(match.category || '') === String(order.after || '')) rank = Math.max(rank, 1);
-      });
-      return rank;
-    }
-    var dep = dependencyRank(a) - dependencyRank(b);
-    if (dep) return dep;
     function effectiveSlot(match) {
       var slot = typeof resolveSlot === 'function' ? resolveSlot(t, match) || {} : {};
       if (slot.scheduledAt || match.scheduledAt) return slot;
@@ -135,29 +114,56 @@
       return block ? { scheduledAt:(block.day || plan.day || '') + 'T' + block.startTime + ':00',
         court:(block.courts || [])[0] || null } : slot;
     }
-    var left = effectiveSlot(a), right = effectiveSlot(b);
-    var callOrderA = Number(left.callOrder), callOrderB = Number(right.callOrder);
-    if (Number.isFinite(callOrderA) && Number.isFinite(callOrderB) && callOrderA !== callOrderB)
-      return callOrderA - callOrderB;
-    var atA = Date.parse(left.scheduledAt || a.scheduledAt || ''), atB = Date.parse(right.scheduledAt || b.scheduledAt || '');
-    if (Number.isFinite(atA) && Number.isFinite(atB) && atA !== atB) return atA - atB;
-    var priorityRows = t && t.scheduleWindow && t.scheduleWindow.categoryPriority || [];
-    var priority = (Array.isArray(priorityRows) ? priorityRows : []).find(function (row) { return row && (!day || String(row.day || '') === day); });
-    var categories = priority && Array.isArray(priority.categories) ? priority.categories : [];
-    var orderA = categories.indexOf(String(a.category || '')), orderB = categories.indexOf(String(b.category || ''));
-    if (orderA !== orderB) return (orderA < 0 ? Infinity : orderA) - (orderB < 0 ? Infinity : orderB);
     function courtNumber(value) {
       var direct = Number(value);
       if (Number.isFinite(direct)) return direct;
       var match = String(value || '').match(/\d+/);
       return match ? Number(match[0]) : Infinity;
     }
-    var courtA = courtNumber(left.court || a.scheduledCourt || a.court);
-    var courtB = courtNumber(right.court || b.scheduledCourt || b.court);
-    if (courtA !== courtB) return courtA - courtB;
-    var gameA = Number(left.scheduledGameNumber || a.officialCallOrder || a.scheduledGameNumber || a._gameNum || a.matchNumber);
-    var gameB = Number(right.scheduledGameNumber || b.officialCallOrder || b.scheduledGameNumber || b._gameNum || b.matchNumber);
-    return (Number.isFinite(gameA) ? gameA : Infinity) - (Number.isFinite(gameB) ? gameB : Infinity);
+    function unresolved(order, day) {
+      return (matches || []).some(function (match) {
+        return match && !match.isBye && !match.isSitOut && !match.isTieBreak &&
+          Number(match.phaseIndex || 0) === 0 && String(match.category || '') === String(order.before || '') &&
+          (!day || matchDay(match) === day) && !(typeof finished === 'function' && finished(match));
+      });
+    }
+    function keyFor(match) {
+      var slot = effectiveSlot(match);
+      var day = matchDay(match) || matchDay({ scheduledAt:slot.scheduledAt });
+      var dependency = 0;
+      var orders = t && t.scheduleWindow && t.scheduleWindow.categoryTimingOrders || [];
+      (Array.isArray(orders) ? orders : []).forEach(function (order) {
+        if (!order || order.boundary !== 'after_end' || (order.day && day && String(order.day) !== day) ||
+            !unresolved(order, day)) return;
+        if (String(match.category || '') === String(order.after || '')) dependency = Math.max(dependency, 1);
+      });
+      var callOrder = Number(slot.callOrder), hasCallOrder = Number.isFinite(callOrder);
+      var external = !!(t && t.externalOfficialDraw === true);
+      var planned = Number(slot.scheduledGameNumber || match.scheduledGameNumber || match._gameNum || 0);
+      var hasPlanned = !external && planned > 0;
+      var at = Date.parse(slot.scheduledAt || match.scheduledAt || '');
+      var priorityRows = t && t.scheduleWindow && t.scheduleWindow.categoryPriority || [];
+      var priority = (Array.isArray(priorityRows) ? priorityRows : []).find(function (row) {
+        return row && (!day || String(row.day || '') === day);
+      });
+      var categories = priority && Array.isArray(priority.categories) ? priority.categories : [];
+      var categoryOrder = categories.indexOf(String(match.category || ''));
+      var fallback = Number(slot.scheduledGameNumber || match.officialCallOrder ||
+        match.scheduledGameNumber || match._gameNum || match.matchNumber);
+      // `scheduledGameNumber` é a sequência canônica da fila; horário é a
+      // reserva temporal e não troca a ordem prevista. Uma ordem manual explícita
+      // (`callOrder`) pode reposicionar jogos sem renumerar a grade.
+      return [day || '\uffff',dependency,hasCallOrder?0:1,hasCallOrder?callOrder:0,
+        hasPlanned?0:1,hasPlanned?planned:0,Number.isFinite(at)?at:Infinity,
+        categoryOrder<0?Infinity:categoryOrder,courtNumber(slot.court || match.scheduledCourt || match.court),
+        Number.isFinite(fallback)?fallback:Infinity,String(match.category || ''),String(match.id || '')];
+    }
+    var left = keyFor(a), right = keyFor(b);
+    for (var i = 0; i < left.length; i++) {
+      if (left[i] === right[i]) continue;
+      return left[i] < right[i] ? -1 : 1;
+    }
+    return 0;
   }
   function knownSide(side) {
     var value = String(side || '').trim();

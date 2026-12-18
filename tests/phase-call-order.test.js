@@ -25,6 +25,63 @@ assert.deepEqual(order.stages(t).map(s => [s.category, s.kind, s.parallel]), [
   ['Fem Prata','groups',false], ['Fem Prata','elimination',false]
 ]);
 assert(order.valid(order.stages(t)));
+// A chamada segue a sequência numerada da grade, inclusive quando a reserva
+// de horário de uma eliminatória cai depois da próxima classificatória.
+const orderTournament = { scheduleWindow:{ categoryPriority:[{day:'2026-12-19',categories:['Fem BA','Masc DC','Masc CB']}]} };
+const plannedSemiFem = { id:'fsemi', category:'Fem BA', phaseIndex:1, scheduledGameNumber:19, scheduledAt:'2026-12-19T15:00:00Z' };
+const plannedSemiMasc = { id:'msemi', category:'Masc DC', phaseIndex:1, scheduledGameNumber:21, scheduledAt:'2026-12-19T15:00:00Z' };
+const plannedThirdFem = { id:'fthird', category:'Fem BA', phaseIndex:1, scheduledGameNumber:23, scheduledAt:'2026-12-19T16:00:00Z' };
+const plannedThirdMasc = { id:'mthird', category:'Masc DC', phaseIndex:1, scheduledGameNumber:24, scheduledAt:'2026-12-19T16:00:00Z' };
+const nextMenClassification = { id:'mcb', category:'Masc CB', phaseIndex:0, scheduledGameNumber:25, scheduledAt:'2026-12-19T12:00:00Z' };
+const plannedOrder = [plannedSemiFem,plannedSemiMasc,plannedThirdFem,plannedThirdMasc,nextMenClassification];
+plannedOrder.sort((a,b)=>order.compareSuggested(orderTournament,plannedOrder,a,b));
+assert.deepEqual(plannedOrder.map(m=>m.id), ['fsemi','msemi','fthird','mthird','mcb']);
+const manualEarlier = { id:'manual-early', scheduledGameNumber:19, scheduledAt:'2026-12-19T15:00:00Z' };
+const manualLater = { id:'manual-late', scheduledGameNumber:20, scheduledAt:'2026-12-19T14:00:00Z' };
+assert(order.compareSuggested(orderTournament,[],manualEarlier,manualLater,(t,m)=>({callOrder:m.id==='manual-early'?2:1})) > 0,
+  'callOrder manual explícito precede número e horário da grade');
+const organizerRescheduledEarlier = {id:'rescheduled-20',scheduledGameNumber:20,scheduledAt:'2026-12-19T09:00:00Z'};
+const organizerRescheduledLater = {id:'rescheduled-19',scheduledGameNumber:19,scheduledAt:'2026-12-19T15:00:00Z'};
+assert(order.compareSuggested(orderTournament,[],organizerRescheduledLater,organizerRescheduledEarlier) < 0,
+  'a numeração planejada conserva a sequência mesmo se horários de reserva divergem');
+const slotNumberOverride = {id:'slot-number',scheduledGameNumber:30,_gameNum:30,scheduledAt:'2026-12-19T15:00:00Z'};
+assert(order.compareSuggested(orderTournament,[],slotNumberOverride,manualEarlier,
+  (t,m)=>m.id==='slot-number'?{scheduledGameNumber:18}:{} ) < 0,
+  'número previsto resolvido pelo slot é usado antes do número local');
+const withoutPlannedNumber = { id:'unplanned', scheduledAt:'2026-12-19T08:00:00Z' };
+assert(order.compareSuggested(orderTournament,[],withoutPlannedNumber,plannedSemiFem) > 0,
+  'jogo sem posição planejada não ultrapassa jogos numerados');
+const mixedQueue = [
+  {id:'manual-a', scheduledAt:'2026-12-19T12:00:00Z', scheduledGameNumber:19},
+  {id:'manual-b', scheduledAt:'2026-12-19T09:00:00Z', scheduledGameNumber:20},
+  {id:'ordinary-c', scheduledAt:'2026-12-19T10:00:00Z'}
+];
+const resolveMixed = (t,m) => m.id==='manual-a' ? {callOrder:1} : m.id==='manual-b' ? {callOrder:2} : {};
+function permutations(values) {
+  if (values.length < 2) return [values];
+  return values.flatMap((value,index)=>permutations(values.filter((_,i)=>i!==index)).map(rest=>[value,...rest]));
+}
+const mixedOrders = permutations(mixedQueue).map(items=>items.slice()
+  .sort((a,b)=>order.compareSuggested(orderTournament,items,a,b,resolveMixed)).map(m=>m.id).join(','));
+assert.equal(new Set(mixedOrders).size,1,'ordem total dá o mesmo resultado em qualquer ordem de entrada');
+assert.equal(mixedOrders[0],'manual-a,manual-b,ordinary-c');
+const dateSlotQueue = [
+  {id:'slot-a'},
+  {id:'next-day-b', day:'2026-12-20'},
+  {id:'slot-c'},
+  {id:'undated-d'}
+];
+const resolveDateSlot = (t,m)=>m.id==='next-day-b'?{callOrder:1,scheduledAt:'2026-12-20T10:00:00Z'}:
+  (m.id==='slot-a'||m.id==='slot-c')
+    ? {scheduledAt:m.id==='slot-a'?'2026-12-19T10:00:00Z':'2026-12-19T08:00:00Z'} : {};
+const dateOrders = permutations(dateSlotQueue).map(items=>items.slice()
+  .sort((a,b)=>order.compareSuggested(orderTournament,items,a,b,resolveDateSlot)).map(m=>m.id).join(','));
+assert.equal(new Set(dateOrders).size,1,'datas do slot também entram como chave individual estável');
+assert.equal(dateOrders[0],'slot-c,slot-a,next-day-b,undated-d');
+const externalOrderTournament = { externalOfficialDraw:true };
+assert(order.compareSuggested(externalOrderTournament,[],{scheduledGameNumber:20,scheduledAt:'2026-12-19T10:00:00Z'},
+  {scheduledGameNumber:10,scheduledAt:'2026-12-19T09:00:00Z'}) > 0,
+  'sorteio externo continua respeitando a reserva de horário');
 const invalid = order.stages(t).map(s => ({...s}));
 invalid.splice(1, 0, invalid.splice(2, 1)[0]);
 invalid[1].parallel = true;

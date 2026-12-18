@@ -1353,23 +1353,23 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     input.setAttribute('aria-label',text('athleteEditor.name','Nome do atleta'));
     input.setAttribute('aria-controls','athlete-account-options'); input.setAttribute('aria-expanded','false'); input.maxLength=128;
     var extra=document.createElement('div');
-    extra.innerHTML='<div id="athlete-account-options" class="sp-athlete-account-options" role="group" aria-live="polite" aria-label="'+_esc(text('athleteEditor.accounts','Contas encontradas'))+'" hidden></div><label class="sp-athlete-uid-label" style="display:block;margin-top:12px">UID da conta (opcional)<input id="athlete-target-uid" class="form-control" type="text" autocomplete="off" maxlength="128" placeholder="Cole o UID da conta" style="display:block;margin-top:6px"></label><label id="athlete-points-label" hidden style="display:none;margin-top:12px">Pontuação da vaga<select id="athlete-points" class="form-control" style="display:block;margin-top:6px"><option value="">Escolha a pontuação</option><option value="inherit">Manter pontuação da vaga</option><option value="reset">Começar do zero</option></select></label><div id="athlete-edit-error" role="alert" style="margin-top:8px"></div>';
+    extra.innerHTML='<div id="athlete-account-options" class="sp-athlete-account-options" role="group" aria-live="polite" aria-label="'+_esc(text('athleteEditor.accounts','Contas encontradas'))+'" hidden></div><label id="athlete-points-label" hidden style="display:none;margin-top:12px">Pontuação da vaga<select id="athlete-points" class="form-control" style="display:block;margin-top:6px"><option value="">Escolha a pontuação</option><option value="inherit">Manter pontuação da vaga</option><option value="reset">Começar do zero</option></select></label><div id="athlete-edit-error" role="alert" style="margin-top:8px"></div>';
     input.after(extra);
-    var list=extra.querySelector('#athlete-account-options'), uidInput=extra.querySelector('#athlete-target-uid'), policy=extra.querySelector('#athlete-points'), policyLabel=extra.querySelector('#athlete-points-label');
+    var list=extra.querySelector('#athlete-account-options'), policy=extra.querySelector('#athlete-points'), policyLabel=extra.querySelector('#athlete-points-label');
     var message=extra.querySelector('[role="alert"]'), busy=false, searchId=0, timer, policyMode=null, selectedAccount=null;
     function target(value) { return selectedAccount && value===selectedAccount.name ? selectedAccount.uid : ''; }
     function hideOptions() { list.replaceChildren();list.hidden=true;input.setAttribute('aria-expanded','false'); }
     function changed(preserveSelection) {
       if(preserveSelection!==true) selectedAccount=null;
-      var value=input.value.trim(), uid=uidInput.value.trim() || target(value);
+      var value=input.value.trim(), uid=target(value);
       var manual=!row.uid && !uid;
       var mode=manual?'correction':uid?'account':'manual';
+      var changedName=value!==row.name || !!(uid && uid!==row.uid);
       if(policyMode!==mode) {
         policyMode=mode;
         policyLabel.firstChild.textContent=manual?'Ao confirmar':'Pontuação da vaga';
         policy.innerHTML=manual ? '<option value="">Escolha correção ou troca</option><option value="rename">Corrigir nome da mesma pessoa</option><option value="inherit">Trocar atleta e manter pontuação</option><option value="reset">Trocar atleta e começar do zero</option>' : '<option value="">Escolha a pontuação</option><option value="inherit">Manter pontuação da vaga</option><option value="reset">Começar do zero</option>';
       }
-      var changedName=value!==row.name || !!(uid && uid!==row.uid);
       policyLabel.hidden=!changedName; policyLabel.style.display=changedName?'block':'none';
       message.textContent='';
       clearTimeout(timer); var request=++searchId;hideOptions();
@@ -1388,6 +1388,8 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
               var photo='';try{var url=new URL(profile.photoURL||'');if(['http:','https:'].includes(url.protocol))photo=url.href;}catch(_){}
               accounts.push({uid:doc.id,name:profile.displayName,city:String(profile.city||'').trim(),photo:photo});
             });
+            var exact=accounts.filter(function(account){return account.name.trim().toLowerCase()===value.toLowerCase();});
+            if(exact.length===1){selectedAccount=exact[0];input.value=exact[0].name;changed(true);return;}
             var blocked=false;
             accounts.forEach(function(account) {
               var homonyms=accounts.filter(function(other){return other.name.toLocaleLowerCase()===account.name.toLocaleLowerCase();});
@@ -1408,28 +1410,53 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     async function confirm(event) {
       event.preventDefault(); event.stopImmediatePropagation();
       if(busy) return;
-      var value=input.value.trim(), enteredUid=uidInput.value.trim();
-      if(value===row.name && !target(value) && !enteredUid){dialog.remove();return;}
-      if(!enteredUid && (value.length<2 || value.length>128)){message.textContent=text('athleteEditor.invalid','Digite um nome válido.');return;}
-      if(enteredUid && (enteredUid.length>128 || /[\/\x00-\x1f\x7f]/.test(enteredUid))){message.textContent='UID inválido.';return;}
-      busy=true; ok.disabled=true; input.disabled=true;uidInput.disabled=true;
+      var value=input.value.trim();
+      if(value===row.name && !target(value)){dialog.remove();return;}
+      if(value.length<2 || value.length>128){message.textContent=text('athleteEditor.invalid','Digite um nome válido.');return;}
+      busy=true;
+      if(typeof window._spinButton==='function') window._spinButton(ok,'Salvando…');
+      else { ok.disabled=true; ok.setAttribute('aria-busy','true'); ok.textContent='⏳ Salvando…'; }
+      input.disabled=true;
       var saved=false;
       try {
-        var targetUid=enteredUid || target(value);hideOptions();clearTimeout(timer);++searchId;
+        var targetUid=target(value);hideOptions();clearTimeout(timer);++searchId;
         if(targetUid) {
           var db=window.FirestoreDB?.db;
-          if(!db) throw new Error(text('athleteEditor.checkFailed','Não foi possível verificar a conta selecionada. Tente novamente.'));
-          var snap=await db.collection(window._COLECAO_PERFIL_PUBLICO || 'usersPublic').doc(targetUid).get();
+          if(!db) throw new Error(text('athleteEditor.checkFailed','Não foi possível verificar a conta. Tente novamente.'));
+          var snap;
+          try { snap=await db.collection(window._COLECAO_PERFIL_PUBLICO || 'usersPublic').doc(targetUid).get(); }
+          catch (_) { throw new Error(text('athleteEditor.checkFailed','Não foi possível verificar a conta. Tente novamente.')); }
           var profile=snap.exists ? snap.data() || {} : null;
           if(!profile || profile.mergedInto || !profile.displayName) {changed();throw new Error(text('athleteEditor.unavailable','A conta selecionada não está disponível. Pesquise novamente pelo nome.'));}
           value=String(profile.displayName).trim();
+        } else if(value.length>=2) {
+          // Não dependa da espera das sugestões: ao confirmar, resolva um nome
+          // exato para UID no servidor de perfis. Nome sem conta exata segue como
+          // atleta digitado; homônimos exigem seleção na lista.
+          var profileDb=window.FirestoreDB?.db;
+          if(!profileDb) throw new Error(text('athleteEditor.checkFailed','Não foi possível verificar a conta. Tente novamente.'));
+          var lookup;
+          try {
+            lookup=await profileDb.collection(window._COLECAO_PERFIL_PUBLICO || 'usersPublic')
+              .where('displayName_lower','>=',value.toLowerCase())
+              .where('displayName_lower','<',value.toLowerCase()+'\uf8ff').limit(20).get();
+          } catch (_) {
+            throw new Error(text('athleteEditor.checkFailed','Não foi possível verificar a conta. Tente novamente.'));
+          }
+          var exactProfiles=[];
+          lookup?.forEach(function(doc){var profile=doc.data()||{};if(!profile.mergedInto && String(profile.displayName||'').trim().toLowerCase()===value.toLowerCase()) exactProfiles.push({uid:doc.id,profile:profile});});
+          if(exactProfiles.length>1){changed();throw new Error(text('athleteEditor.ambiguousExact','Há mais de uma conta com esse nome. Escolha a pessoa na lista de sugestões.'));}
+          if(exactProfiles.length===1){targetUid=exactProfiles[0].uid;value=String(exactProfiles[0].profile.displayName).trim();input.value=value;
+            selectedAccount={uid:targetUid,name:value};changed(true);}
         }
         if(!row.uid && !targetUid && !['rename','inherit','reset'].includes(policy.value)) {policy.focus({preventScroll:true});throw new Error('Escolha corrigir o nome ou trocar a pessoa.');}
         var replacement=!!row.uid || !!targetUid || ['inherit','reset'].includes(policy.value);
         if(targetUid && targetUid===row.uid){dialog.remove();return;}
         if(replacement && !['inherit','reset'].includes(policy.value)) {
           policyLabel.hidden=false; policyLabel.style.display='block';
-          throw new Error('Escolha se a nova pessoa mantém a pontuação ou começa do zero.');
+          throw new Error(targetUid
+            ? text('athleteEditor.renameToAccount','Esse nome corresponde a uma conta. Escolha se mantém a pontuação da vaga ou começa do zero.')
+            : 'Escolha se a nova pessoa mantém a pontuação ou começa do zero.');
         }
         if(!replacement && value.length>120) throw new Error('O nome deve ter até 120 caracteres.');
         var rosterResult=await window.FirestoreDB.loadCanonicalTournamentRoster(String(t.id));
@@ -1471,12 +1498,16 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
           [row.uid,selectedAccount && selectedAccount.uid].filter(Boolean).forEach(function(id){safeMessage=safeMessage.split(id).join('conta selecionada');});
           message.textContent=safeMessage;
         }
-      } finally {busy=false;ok.disabled=false;input.disabled=false;uidInput.disabled=false;}
+      } finally {
+        busy=false;
+        if(typeof window._spinButtonDone==='function') window._spinButtonDone(ok);
+        else { ok.disabled=false;ok.removeAttribute('aria-busy');ok.textContent='Confirmar'; }
+        input.disabled=false;
+      }
     }
     ok.addEventListener('click',confirm,true);
     input.addEventListener('keypress',function(event){if(event.key==='Enter') confirm(event);},true);
     input.addEventListener('input',changed);
-    uidInput.addEventListener('input',function(){selectedAccount=null;changed();});
     dialog.addEventListener('keydown',function(event){if(event.key==='Escape' && !busy){selectedAccount=null;clearTimeout(timer);++searchId;dialog.remove();}});
     dialog.querySelector('#input-cancel-btn')?.addEventListener('click',function(){selectedAccount=null;clearTimeout(timer);++searchId;});
   }
