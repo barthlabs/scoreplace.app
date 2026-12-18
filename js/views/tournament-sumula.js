@@ -370,16 +370,31 @@
     return Buffer.from(value, 'base64').toString('latin1');
   }
   function uniqueAthletes(matches) {
-    var found = new Map();
+    var found = new Map(), records = [], uidsByName = new Map();
     matches.forEach(function (m) {
       [['p1','uids1'],['p2','uids2']].forEach(function (side) {
-        var names = members(m[side[0]]), uids = m[side[1]] || [];
-        names.forEach(function (name, i) {
-          var key = text(uids[i]) ? 'uid:' + text(uids[i])
-            : 'name:' + name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
-          if (!found.has(key)) found.set(key, name);
+        // Preserve the original index so filtering placeholders never shifts UIDs.
+        var names = text(m[side[0]]).split(/\s+\/\s+/), uids = m[side[1]] || [];
+        names.forEach(function (rawName, i) {
+          var name = text(rawName);
+          if (!name || /^(?:A definir|TBD|BYE)$/i.test(name)) return;
+          var normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+          var uid = text(uids[i]);
+          records.push({name:name, normalized:normalized, uid:uid});
+          if (uid) {
+            if (!uidsByName.has(normalized)) uidsByName.set(normalized, new Set());
+            uidsByName.get(normalized).add(uid);
+          }
         });
       });
+    });
+    records.forEach(function (record) {
+      var knownUids = uidsByName.get(record.normalized), uid = record.uid;
+      // A missing UID may reuse a sole known UID for this name in the page.
+      // If multiple UIDs share that name, keep the anonymous row separate.
+      if (!uid && knownUids && knownUids.size === 1) uid = Array.from(knownUids)[0];
+      var key = uid ? 'uid:' + uid : 'name:' + record.normalized;
+      if (!found.has(key)) found.set(key, record.name);
     });
     return Array.from(found.values()).sort(function (a,b) { return a.localeCompare(b, 'pt-BR', { sensitivity:'base' }); });
   }
@@ -506,11 +521,32 @@
     if (capacity<1) throw new Error('A identificação do grupo e da categoria excede a área de uma folha.');
     return {rowHeight:rowHeight,capacity:capacity,offset:offset};
   }
+  var SCORE_FOOTER_CLEARANCE = 36;
+  function scoreLedgerHeight(matches) {
+    // Dois blocos lado a lado mantêm a lista compacta e deixam espaço para
+    // preencher à mão vitórias, saldo e assinatura.
+    return 29 + Math.ceil(uniqueAthletes(matches).length / 2) * 14;
+  }
+  function scoreChunks(model,matches,orientation,dense,fixedLayout) {
+    if (!matches.length) return [];
+    var chunks=[], current=[];
+    matches.forEach(function(match) {
+      var candidate=current.concat(match);
+      var layout=scoreLayout(model,candidate,orientation,dense);
+      var used=105+candidate.length*(fixedLayout?fixedLayout.rowHeight:layout.rowHeight)+scoreLedgerHeight(candidate)+24;
+      var pageHeight=orientation==='portrait'?842:595;
+      if (current.length && used>pageHeight-SCORE_FOOTER_CLEARANCE) {
+        chunks.push(current); current=[match];
+      } else current=candidate;
+    });
+    if(current.length)chunks.push(current);
+    return chunks;
+  }
   function scorePage(model, day, courtLabel, matches, part, total, orientation, dense, layout) {
     var portrait = orientation === 'portrait';
     var p = portrait ? pdfPage(595, 842) : pdfPage(842, 595);
     var left = portrait ? 18 : 20, right = p.width - left;
-    var divider = portrait ? 397 : 559, top = 86, bodyTop = 105;
+    var contentRight = right - 3, top = 86, bodyTop = 105;
     layout=layout || scoreLayout(model,matches,orientation,dense);
     var rowHeight = layout.rowHeight;
     var bodyRows = layout.capacity;
@@ -535,13 +571,10 @@
     if (categories.length) p.write(categoriesLabel(categories, headerWidth, portrait ? 6.7 : 7.2),
       left, 65, portrait ? 6.7 : 7.2, false, null, '1 1 1');
     p.logo(right - 60, 4, 60);
-    p.line(divider, 79, divider, bodyTop + bodyRows*rowHeight, 0.55);
-    p.rect(left, top, divider-left-8, 19, 0.92);
-    p.rect(divider+8, top, right-divider-8, 19, 0.92);
+    p.rect(left, top, contentRight-left, 19, 0.92);
     var hourX = left + (portrait ? 22 : 24);
     var courtX = left + (portrait ? 59 : 64);
     var namesX = left + (portrait ? 99 : 111);
-    var contentRight = divider - 8;
     var scoreWidth = slots === 1 ? (portrait ? 61 : 69) : Math.min(154, slots*29 + 6);
     var sideWidth = (contentRight - namesX - scoreWidth) / 2;
     var scoreX = namesX + sideWidth, secondX = scoreX + scoreWidth;
@@ -549,7 +582,6 @@
     p.write('Hora', hourX+3, top+13, 7, true);
     p.write('Quadra', courtX+3, top+13, 7, true);
     p.write('Placar', scoreX + (scoreWidth - labelWidth('Placar', 7, true))/2, top+13, 7, true);
-    p.write('ASSINATURAS DOS ATLETAS', divider+12, top+13, 7, true);
     matches.forEach(function (m, i) {
       var y = bodyTop + i*rowHeight;
       if (!(i%2)) p.rect(left, y, contentRight-left, rowHeight, 0.97);
@@ -579,16 +611,33 @@
       }
     });
     var people = uniqueAthletes(matches);
-    var step = Math.min(24, (bodyRows*rowHeight-14) / Math.max(1, people.length));
-    people.forEach(function (name, i) {
-      var y = bodyTop + 11 + i*step;
-      var limit = portrait ? 22 : 29;
-      var labels = step < 16 ? [name] : splitLabel(name, limit);
-      p.write(labels[0], divider+12, y, portrait ? 6.3 : (step < 12 ? 6.3 : 7), false, limit);
-      if (labels[1]) p.write(labels[1], divider+12, y+7, portrait ? 6 : 6.4, false, limit);
-      p.line(divider + (portrait ? 106 : 141), y+3, right-3, y+3, 0.45);
+    var ledgerTop=bodyTop+matches.length*rowHeight+14;
+    var halfWidth=(contentRight-left-12)/2;
+    var ledgerHead=ledgerTop+13;
+    p.write('ASSINATURAS DOS ATLETAS  |  VITÓRIAS E SALDO',left,ledgerHead,7,true);
+    for(var block=0;block<2;block++) {
+      var bx=left+block*(halfWidth+12), nameWidth=Math.min(105,halfWidth*0.42);
+      var winsX=bx+nameWidth+4, balanceX=winsX+34, signatureX=balanceX+48;
+      p.write('ATLETA',bx,ledgerHead+13,5.5,true);
+      p.write('VITÓRIAS',winsX,ledgerHead+13,5.5,true);
+      p.write('SALDO GAMES',balanceX,ledgerHead+13,5.5,true);
+      p.write('ASSINATURA',signatureX,ledgerHead+13,5.5,true);
+    }
+    people.forEach(function(name,i) {
+      var block=Math.floor(i/Math.ceil(people.length/2));
+      var row=i%Math.ceil(people.length/2), bx=left+block*(halfWidth+12);
+      var nameWidth=Math.min(105,halfWidth*0.42), winsX=bx+nameWidth+4;
+      var balanceX=winsX+34, signatureX=balanceX+48;
+      var y=ledgerHead+26+row*14;
+      p.write(fitLabel(name,nameWidth,6.1,false),bx,y,6.1,false);
+      for(var mark=0;mark<3;mark++)p.box(winsX+mark*8,y-6,6,8);
+      p.line(balanceX,y-2,balanceX+40,y-2,0.45);
+      p.line(signatureX,y-2,block===0?left+halfWidth:contentRight,y-2,0.45);
     });
-    p.write(model.fast8 ? 'Fast 8 | Fila prevista por quadra; a organização pode remanejar. Após o placar, cada atleta assina uma vez.' : 'scoreplace.app  |  Quadra prevista; anote mudança na coluna. Após o placar, cada atleta assina uma vez.',
+    var ledgerUsed=105+matches.length*rowHeight+scoreLedgerHeight(matches)+24;
+    if (ledgerUsed>p.height-SCORE_FOOTER_CLEARANCE)
+      throw new Error('O controle manual excede a área livre antes do rodapé.');
+    p.write(model.fast8 ? 'Fast 8 | Fila prevista por quadra; a organização pode remanejar.' : 'scoreplace.app  |  Quadra prevista; anote mudança na coluna.',
       left, p.height-24, portrait ? 6 : 7);
     return p;
   }
@@ -1121,7 +1170,7 @@
           var sectionDense=model.fast8 && matches.length>12;
           var sectionOrientation=sectionDense?'portrait':orientation;
           var layout=model.fast8?scoreLayout(model,matches,sectionOrientation,sectionDense):null;
-          var chunks = matches.length ? balancedChunks(matches, layout?layout.capacity:14) : [];
+          var chunks = scoreChunks(model,matches,sectionOrientation,sectionDense,layout);
           var total = chunks.length;
           for (var i=0;i<total;i++) {
             var chunk = chunks[i], dense = model.fast8?sectionDense:chunk.length > 12;
@@ -1133,7 +1182,7 @@
       if (undated.length) {
         var undatedSectionDense=model.fast8 && undated.length>12;
         var undatedLayout=model.fast8?scoreLayout(model,undated,undatedSectionDense?'portrait':orientation,undatedSectionDense):null;
-        var undatedChunks = balancedChunks(undated, undatedLayout?undatedLayout.capacity:14), totalUndated = undatedChunks.length;
+        var undatedChunks = scoreChunks(model,undated,undatedSectionDense?'portrait':orientation,undatedSectionDense,undatedLayout), totalUndated = undatedChunks.length;
         for (var u=0;u<totalUndated;u++) {
           var undatedChunk = undatedChunks[u], undatedDense = model.fast8?undatedSectionDense:undatedChunk.length > 12;
           pages.push(scorePage(model, 'Data a definir', 'Quadra prevista no jogo; anote mudanças',

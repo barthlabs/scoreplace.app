@@ -36,6 +36,11 @@ delete globalThis._souOrganizador;
 delete globalThis.showNotification;
 delete globalThis.AppStore;
 const core = globalThis.ScoreplaceSumula;
+const ledgerNames = page => {
+  const commands=page.commands, start=commands.findIndex(c=>c.includes('ASSINATURAS DOS ATLETAS'));
+  return commands.slice(start+1).filter(c=>c.includes('/F1 6.1 Tf')&&c.includes(' Tm ('))
+    .map(c=>c.match(/Tm \((.*)\) Tj ET$/)?.[1]).filter(Boolean);
+};
 const quartetSumula={phases:[{classification:{structure:'groups',partnerRotation:'groups'}}]};
 const quartetGames=[{id:'quartet-1',isMonarch:true,phaseIndex:0,category:'Categoria A',monarchGroup:2,
   scheduledGroupLabel:'C2',groupName:'Grupo C',scheduledAt:'2026-12-19T09:00:00-03:00',
@@ -79,8 +84,16 @@ const rightNameX = label => {
 };
 const upperEdge = rightNameX('(Neyller Montoni)') + 69.7593;
 const lowerEdge = rightNameX('(Ang\\351lica Alves da Silva)') + 103.8996;
-assert(Math.abs(upperEdge - lowerEdge) < 0.1 && upperEdge <= 548.1,
+assert(Math.abs(upperEdge - lowerEdge) < 0.1 && upperEdge <= 818,
   'os dois nomes da equipe da direita terminam alinhados dentro da borda');
+const rightSidePortrait=core.makePages(core.collect({name:'Súmula',sport:'Beach Tennis',
+  scoring:{type:'sets',setsToWin:1,gamesPerSet:7}}, [{id:'right-side',scheduledGameNumber:1,
+  scheduledAt:at('2026-11-27','09:00'),court:'Quadra 1',
+  p1:'Ana / Bia',p2:'Neyller Montoni / Angélica Alves da Silva'}]),{orientation:'portrait'})[0];
+const endpoints=page=>page.commands.filter(command=>/ l S$/.test(command))
+  .map(command=>Number(command.match(/ m ([\d.]+) [\d.]+ l S$/)?.[1])).filter(Number.isFinite);
+assert(endpoints(rightSidePage).includes(819)&&endpoints(rightSidePortrait).includes(574),
+  'jogos e controle manual usam a mesma borda direita em paisagem e retrato');
 const superEight = { name:'Super 8', superEight:true, sport:'Beach Tennis', scoring:{type:'sets',setsToWin:1,gamesPerSet:6} };
 const superEightGames = Array.from({length:14}, (_, i) => ({
   id:'super8-' + (i + 1), scheduledGameNumber:i + 1,
@@ -99,6 +112,29 @@ assert(!superEightPages.slice(0, 2).some(page => page.commands.join('\n').includ
   'súmula sem categoria não inventa esse rótulo');
 assert(!superEightPages.some(page => page.commands.join('\n').includes('LISTA DE CHAMADA  |  Sem categoria')),
   'lista de chamada do Super 8 também omite a categoria inexistente');
+const denseFast8=core.collect({...superEight,fmt2:{rotationCategoryRules:[
+  {category:'Categoria de nome extenso 0',groupAlternation:true}
+]}},Array.from({length:14},(_,i)=>({
+  id:'dense-fast8-'+i,scheduledGameNumber:i+1,scheduledAt:at('2026-11-21','08:00'),court:'Quadra 1',
+  scheduledGroupLabel:'Grupo '+(i+1),category:'Categoria de nome extenso '+i,
+  p1:'Atleta '+i+'A / Parceira '+i+'A',p2:'Atleta '+i+'B / Parceira '+i+'B'
+})));
+const denseScorePages=core.makePages(denseFast8).filter(page=>page.commands.some(command=>
+  command.includes('ASSINATURAS DOS ATLETAS')));
+assert(denseScorePages.length>=2&&denseScorePages.every(page=>page.width===595),
+  'Fast 8 denso em retrato divide os jogos quando necessário');
+assert.strictEqual(denseScorePages.flatMap(ledgerNames).length,56,
+  'a paginação densa preserva uma linha para cada atleta');
+denseScorePages.forEach(page=>{
+  const ledgerStart=page.commands.findIndex(command=>command.includes('ASSINATURAS DOS ATLETAS'));
+  const ledgerY=page.commands.slice(ledgerStart+1).filter(command=>command.includes('/F1 6.1 Tf')&&command.includes(' Tm ('))
+    .map(command=>Number(command.match(/ Tm ([\d.]+) Tm /)?.[1] || command.match(/ 1 0 0 1 [\d.]+ ([\d.]+) Tm /)?.[1]))
+    .filter(Number.isFinite);
+  const footer=page.commands.find(command=>command.includes('Fast 8 | Fila prevista'));
+  const footerY=Number(footer.match(/ 1 0 0 1 [\d.]+ ([\d.]+) Tm /)[1]);
+  assert(ledgerY.length>0&&Math.min(...ledgerY)>=footerY+25,
+    'última linha do controle fica separada do rodapé nas folhas Fast 8');
+});
 const singleCategory = { name:'Categoria única', combinedCategories:['Fem Light'],
   sport:'Beach Tennis', scoring:{ type:'sets', setsToWin:1, gamesPerSet:6 } };
 const singleCategoryPages = core.makePages(core.collect(singleCategory, [{ id:'single', scheduledGameNumber:1,
@@ -211,13 +247,14 @@ for (const count of [13, 14]) {
     p1:'Atleta '+i+' / Parceira '+i, p2:'Rival '+i+' / Outra '+i
   })));
   const sheets = core.makePages(court);
-  assert.strictEqual(sheets[0].width, 595, count+' jogos usam uma única folha vertical da quadra');
-  assert.strictEqual(sheets.filter(p => p.commands.join('\n').includes('(ASSINATURAS DOS ATLETAS)')).length, 1,
-    'nenhum jogo da quadra fica sozinho em outra folha');
-  const text = sheets[0].commands.join('\n');
+  const scoreSheets=sheets.filter(p=>p.commands.join('\n').includes('(ASSINATURAS DOS ATLETAS'));
+  assert(scoreSheets.length>1, count+' jogos com lista manual cabem sem ultrapassar o rodapé');
+  const text = scoreSheets.map(p=>p.commands.join('\n')).join('\n');
   assert(text.includes('(Atleta '+(count-1)+')'), 'o último jogo permanece na folha');
   assert.strictEqual((text.match(/\(Rival \d+\)/g) || []).length, count*2,
-    'todos os '+count+' jogos têm adversários e assinatura na mesma folha');
+    'todos os '+count+' jogos têm adversários na súmula');
+  assert(text.includes('(VIT\\323RIAS)')&&text.includes('(SALDO GAMES)')&&text.includes('(ASSINATURA)'),
+    'a lista manual oferece vitórias, saldo e assinatura');
 }
 for (const [count, expected] of [[15,[8,7]], [29,[10,10,9]]]) {
   const court = core.collect(t, Array.from({ length:count }, (_, i) => ({
@@ -226,8 +263,9 @@ for (const [count, expected] of [[15,[8,7]], [29,[10,10,9]]]) {
     p2:'Rival '+i+' / Outra '+i
   })));
   const sheets = core.makePages(court).filter(p => p.commands.join('\n').includes('ASSINATURAS DOS ATLETAS'));
-  const sizes = sheets.map(page => new Set(Array.from(page.commands.join('\n').matchAll(/\(Atleta (\d+)\)/g), m => m[1])).size);
-  assert.deepStrictEqual(sizes, expected, count+' jogos da mesma quadra são distribuídos sem folha com um jogo isolado');
+  assert(sheets.length>=expected.length, count+' jogos da mesma quadra respeitam a área do placar manual');
+  assert(sheets.every(page=>page.commands.join('\n').includes('(VIT\\323RIAS)')&&page.commands.join('\n').includes('(SALDO GAMES)')),
+    'cada página de jogos traz o controle de vitórias e saldo');
 }
 const rotating = core.collect(t, [
   { id:'r1', scheduledGameNumber:1, scheduledAt:at('2026-11-13','08:00'), court:'Quadra 1', category:'Diamante',
@@ -237,6 +275,13 @@ const rotating = core.collect(t, [
   { id:'r3', scheduledGameNumber:17, scheduledAt:at('2026-11-13','08:40'), court:'Quadra 1', category:'Diamante',
     p1:'Ana Lima / Dora Luz', p2:'Bia Costa / Cris Melo', team1Uids:['ana','dora'], team2Uids:['bia','cris'] },
 ]);
+const rotatingScore=core.makePages(rotating)[0].commands.join('\n');
+assert.strictEqual((rotatingScore.match(/\(Ana Lima\)/g)||[]).length,4,
+  'atleta que aparece em três jogos tem uma única linha adicional no controle manual');
+const controlStart=rotatingScore.indexOf('(ASSINATURAS DOS ATLETAS');
+const controlNames=['Ana Lima','Bia Costa','Cris Melo','Dora Luz'].map(name=>rotatingScore.indexOf('('+name+')',controlStart));
+assert(controlNames.every((position,index)=>position>=0&&(!index||position>controlNames[index-1])),
+  'controle manual exibe cada atleta uma vez e em ordem alfabética');
 const call = core.callList(rotating);
 assert.strictEqual(call.length, 1);
 assert.deepStrictEqual(call[0].athletes.map(a => a.name), ['Ana Lima','Bia Costa','Cris Melo','Dora Luz']);
@@ -276,8 +321,38 @@ const homonyms = core.collect(t, [{ id:'homonimos', scheduledGameNumber:1,
   p1:'Ana Lima / Ana Lima', p2:'Bia Costa / Cris Melo', team1Uids:['uid-1','uid-2'] }]);
 assert.strictEqual(core.callList(homonyms)[0].athletes.filter(a => a.name === 'Ana Lima').length, 2,
   'pessoas distintas com o mesmo nome e UIDs diferentes não são fundidas');
-assert.strictEqual(core.makePages(crowded).length, 6, '24 jogos ocupam duas folhas de quadra e quatro listas de chamada');
-assert.strictEqual(core.makePages(crowded, { orientation:'portrait' }).length, 6, 'vertical mantém as duas folhas de quadra');
+assert.deepStrictEqual(ledgerNames(core.makePages(homonyms)[0]),
+  ['Ana Lima','Ana Lima','Bia Costa','Cris Melo'], 'nomes iguais com UIDs diferentes mantêm duas linhas distintas');
+const anonymousHomonyms=core.collect(t,[{id:'anon-homonyms',scheduledAt:at('2026-11-13','09:00'),
+  p1:'Ana Lima / Ana Lima',p2:'Bia Costa / Cris Melo'}]);
+assert.deepStrictEqual(ledgerNames(core.makePages(anonymousHomonyms)[0]),
+  ['Ana Lima','Bia Costa','Cris Melo'], 'nomes sem UID coincidentes usam uma única linha');
+const partialIdentity=core.collect(t,[
+  {id:'uid-known',scheduledGameNumber:1,scheduledAt:at('2026-11-13','09:00'),court:'Quadra 1',
+    p1:'Ana Lima / Bia Costa',p2:'Cris Melo / Dora Luz',team1Uids:['ana-uid','bia-uid']},
+  {id:'uid-missing',scheduledGameNumber:2,scheduledAt:at('2026-11-13','09:20'),court:'Quadra 1',
+    p1:'Ana Lima / Bia Costa',p2:'Cris Melo / Dora Luz'}
+]);
+assert.deepStrictEqual(ledgerNames(core.makePages(partialIdentity)[0]),
+  ['Ana Lima','Bia Costa','Cris Melo','Dora Luz'], 'nome sem UID herda identidade quando há um único UID conhecido');
+const shiftedUids=core.collect(t,[
+  {id:'placeholder-uid',scheduledGameNumber:1,scheduledAt:at('2026-11-13','09:00'),court:'Quadra 1',
+    p1:'A definir / Ana Lima',p2:'Bia Costa / Cris Melo',team1Uids:['placeholder-uid','ana-uid']},
+  {id:'ana-uid-known',scheduledGameNumber:2,scheduledAt:at('2026-11-13','09:20'),court:'Quadra 1',
+    p1:'Ana Lima / Bia Costa',p2:'Cris Melo / Dora Luz',team1Uids:['ana-uid','bia-uid']}
+]);
+assert.deepStrictEqual(ledgerNames(core.makePages(shiftedUids)[0]),
+  ['Ana Lima','Bia Costa','Cris Melo','Dora Luz'], 'placeholders não deslocam a associação entre atleta e UID');
+const mixedHomonyms=core.collect(t,[
+  {id:'two-uid-known',scheduledGameNumber:1,scheduledAt:at('2026-11-13','09:00'),court:'Quadra 1',
+    p1:'Ana Lima / Ana Lima',p2:'Bia Costa / Cris Melo',team1Uids:['ana-1','ana-2']},
+  {id:'ambiguous-uid-missing',scheduledGameNumber:2,scheduledAt:at('2026-11-13','09:20'),court:'Quadra 1',
+    p1:'Ana Lima / Bia Costa',p2:'Cris Melo / Dora Luz'}
+]);
+assert.strictEqual(ledgerNames(core.makePages(mixedHomonyms)[0]).filter(name=>name==='Ana Lima').length,3,
+  'nome sem UID não é associado a uma de duas identidades homônimas por adivinhação');
+assert.strictEqual(core.makePages(crowded).length, 8, '24 jogos são divididos para reservar espaço ao controle manual e às listas de chamada');
+assert(core.makePages(crowded, { orientation:'portrait' }).length >= 7, 'vertical mantém espaço ao controle manual');
 if (process.env.SP_SUMULA_CROWDED_SAMPLE) fs.writeFileSync(process.env.SP_SUMULA_CROWDED_SAMPLE,
   Buffer.from(core.encodePdf(core.makePages(crowded, { orientation:'portrait' }))));
 const thirtySix = core.collect(t, Array.from({ length:36 }, (_, i) => ({
@@ -311,15 +386,14 @@ const longNames = core.collect(t, Array.from({ length:12 }, (_, i) => ({
   p2:'Rival Muito Comprido Atleta '+i+' / Parceira Muito Comprida '+i
 })));
 const wrapped = core.makePages(longNames, { orientation:'portrait' })[0].commands.join('\n');
-assert(wrapped.includes('(Nome Muito Comprido)'), 'nome longo ocupa a primeira linha');
-assert(wrapped.includes('(Atleta 0)'), 'sobrenome continua na segunda linha sem corte');
+assert(wrapped.includes('(Nome Muito Comprido Atleta 0)'), 'nome longo cabe na linha com a largura ampliada dos jogos');
 assert(!wrapped.includes('(Nome Muito Compr...)'), 'nome longo não termina prematuramente em reticências');
 const landscapeWrap = core.makePages(core.collect(t, [{ id:'wrap', category:'Fem Light',
   scheduledAt:at('2026-10-22','18:00'),
   p1:'Maria Eduarda Corazza Pozzi dos Santos de Almeida / Gabriela De Aguiar Scigliano Pereira',
   p2:'Ana Silva / Bia Costa' }]))[0].commands.join('\n');
-assert(landscapeWrap.includes('(Maria Eduarda Corazza Pozzi dos Santos de)') &&
-  landscapeWrap.includes('(Almeida)'), 'paisagem mantém o nome longo em duas linhas');
+assert(landscapeWrap.includes('(Maria Eduarda Corazza Pozzi dos Santos de Almeida)'),
+  'paisagem aproveita a largura ampliada para exibir o nome completo em uma linha');
 assert(core.makePages(model)[0].commands.some(s => s.includes('/OfficialLogo Do')),
   'a súmula usa o logo oficial, sem redesenho manual');
 assert(pdf.toString('latin1').includes('/Subtype /Form /FormType 1 /BBox [0 0 36 36]'),
@@ -328,10 +402,10 @@ assert(!pdf.toString('latin1').includes('/Subtype /Image'),
   'o logo da súmula não é uma imagem rasterizada');
 assert(!sumulaSource.includes('function podiumLogo') && !sumulaSource.includes('fillPolygon'),
   'não mantém estrela ou barras reconstruídas por coordenadas');
-const signatureCommands = core.makePages(longNames)[0].commands.filter(s =>
-  / rg BT \/F1 /.test(s) && / 1 0 0 1 (57[1-9]|5[8-9][0-9]|6[0-9][0-9]|7[0-9][0-9]) [\d.]+ Tm /.test(s));
-assert.strictEqual(signatureCommands.length, 48,
-  '48 atletas em uma página recebem uma linha cada, sem segunda linha sobreposta');
+const tallyMarks = core.makePages(longNames).filter(p=>p.commands.some(s=>s.includes('ASSINATURAS DOS ATLETAS')))
+  .flatMap(p=>p.commands).filter(s => / 6 8 re S$/.test(s));
+assert.strictEqual(tallyMarks.length, 48*3,
+  '48 atletas recebem três espaços de marcação de vitória na lista manual');
 // O roteiro usa o mesmo motor da eliminatória, sem expor atletas cuja classificação
 // ainda depende dos placares. Cada categoria tem sua própria chave até a final.
 globalThis.window = globalThis;
