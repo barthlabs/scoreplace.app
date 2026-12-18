@@ -398,7 +398,7 @@ function trecho(inicio, fim) {
 
   const monarchBundle = await page.evaluate(() => {
     const start = Date.UTC(2026, 10, 13, 11);
-    const game = (num, offset) => '<article class="sp-match-card" id="card-r' + num + '" data-bracket-tab-category="Fem Diamante" data-bracket-tab-gender="fem" data-bracket-tab-day="2026-11-13" data-bracket-tab-round="1" data-bracket-scheduled-at="' + (start + offset * 60000) + '" data-bracket-court="Quadra 1" data-match-num="' + num + '"' + (num === 2 ? ' data-scheduled-game-number="2"' : '') + '>Jogo ' + num + '<input aria-label="placar ' + num + '"><div class="sp-match-operational"><select aria-label="Quadra do jogo ' + num + '"><option>Quadra 1</option></select><span>≈ ' + (offset === 0 ? '08:00' : offset === 20 ? '08:20' : '08:40') + '</span></div></article>';
+    const game = (num, offset) => '<article class="sp-match-card" id="card-r' + num + '" data-bracket-tab-category="Fem Diamante" data-bracket-tab-gender="fem" data-bracket-tab-day="2026-11-13" data-bracket-tab-round="1" data-bracket-scheduled-at="' + (start + offset * 60000) + '" data-bracket-court="Quadra 1" data-match-num="' + num + '"' + (num === 2 ? ' data-scheduled-game-number="2"' : '') + '><div class="sp-mc-head"><div><span>JOGO ' + num + '</span><span data-match-time-status>Fem Diamante · Grupo 1</span></div><div class="sp-mc-acts"></div></div><input aria-label="placar ' + num + '"><div class="sp-match-operational"><select aria-label="Quadra do jogo ' + num + '"><option>Quadra 1</option></select><span>≈ ' + (offset === 0 ? '08:00' : offset === 20 ? '08:20' : '08:40') + '</span></div></article>';
     document.body.innerHTML = '<main id="view-container"><nav id="monarch-root" data-bracket-tabs-root="1" data-tournament-id="monarch"></nav><section class="bracket-scroll-container" id="monarch-source"><div data-group-box="1" data-monarch-group="1" data-monarch-large="1" data-monarch-category="Fem Diamante" data-group-label="Grupo 1"><h3>Grupo 1</h3><div class="standings-scroll"><table id="standings-original"><thead><tr><th>Jogador</th><th>Pontos</th></tr></thead><tbody><tr><td>Ana</td><td>6</td></tr><tr><td>Bia</td><td>4</td></tr></tbody></table></div><div>' + game(1, 0) + game(2, 20) + game(3, 40) + '</div></div></section></main>';
     const root = document.getElementById('monarch-root');
     root._bracketTabsScope = document.getElementById('view-container');
@@ -426,7 +426,13 @@ function trecho(inicio, fim) {
     const bundle = view.querySelector('.bracket-geral-quarteto');
     const shownGame = () => [...bundle.querySelectorAll(':scope > .sp-match-card')]
       .filter(card => !card.classList.contains('sp-geral-jogo-inativo')).map(card => card.id);
-    first.navigation = {initial:shownGame(), label:bundle.querySelector('[data-geral-jogo-label]')?.textContent};
+    first.navigation = {
+      initial:shownGame(),
+      label:bundle.querySelector('[data-geral-jogo-label]')?.textContent,
+      navCount:bundle.querySelectorAll('.bracket-geral-jogos-nav').length,
+      navInsideActiveHeader:bundle.querySelector('.sp-match-card:not(.sp-geral-jogo-inativo) .sp-mc-head .bracket-geral-jogos-nav') !== null,
+      svgArrows:bundle.querySelectorAll('.bracket-geral-jogos-nav .sp-operations-nav-arrow > svg').length
+    };
     bundle.querySelector('[data-geral-jogo-proximo]').click();
     first.navigation.second = shownGame();
     first.navigation.secondLabel = bundle.querySelector('[data-geral-jogo-label]')?.textContent;
@@ -447,6 +453,8 @@ function trecho(inicio, fim) {
     first.restored = [...document.querySelectorAll('#monarch-source [data-monarch-large] .sp-match-card')].map(c => c.id).join(',') === 'card-r1,card-r2,card-r3';
     first.restoredVisible = [...document.querySelectorAll('#monarch-source [data-monarch-large] .sp-match-card')]
       .every(card => !card.classList.contains('sp-geral-jogo-inativo'));
+    first.restoredNavigationRemoved = document.querySelectorAll('#monarch-source .bracket-geral-jogos-nav').length === 0 &&
+      [...document.querySelectorAll('#monarch-source [data-monarch-large] .sp-mc-head span:first-child')].every(title => !title.hidden);
     _bracketGeneralView(root, true, 'fem', false, false);
     first.navigation.reopened = [...view.querySelectorAll('.bracket-geral-quarteto > .sp-match-card')]
       .filter(card => !card.classList.contains('sp-geral-jogo-inativo')).map(card => card.id);
@@ -460,9 +468,10 @@ function trecho(inicio, fim) {
   ok(monarchBundle.headings.length === 1 && monarchBundle.labels.length === 0,
     'os cards mostram o número canônico sem um segundo Jogo N acima de cada partida');
   ok(monarchBundle.navigation.initial.join(',') === 'card-r1' && monarchBundle.navigation.label === 'JOGO 1 (1/3)' &&
+    monarchBundle.navigation.navCount === 1 && monarchBundle.navigation.navInsideActiveHeader && monarchBundle.navigation.svgArrows === 2 &&
     monarchBundle.navigation.second.join(',') === 'card-r2' && monarchBundle.navigation.secondLabel === 'JOGO 2 (2/3)' &&
     monarchBundle.navigation.third.join(',') === 'card-r3' && monarchBundle.navigation.back.join(',') === 'card-r2' &&
-    monarchBundle.navigation.reopened.join(',') === 'card-r2' && monarchBundle.restoredVisible,
+    monarchBundle.navigation.reopened.join(',') === 'card-r2' && monarchBundle.restoredVisible && monarchBundle.restoredNavigationRemoved,
     'setas navegam entre os três jogos reais e a saída restaura todos os cards visíveis');
   ok(monarchBundle.controls.map(control => control.court).join(',') === 'Quadra 1,Quadra 1,Quadra 1' &&
     monarchBundle.controls.map(control => control.approximateTime).join(',') === '≈ 08:00,≈ 08:20,≈ 08:40',

@@ -1502,31 +1502,20 @@ function _bracketGeneralShowGame(bundle, index) {
   if (previous) previous.disabled = index === 0;
   if (next) next.disabled = index === cards.length - 1;
 
-  // A seta original fica no quarteto; uma cópia visual no cabeçalho do card
-  // ativo evita mover nós da chave canônica durante atualizações de placar.
-  var oldInline = bundle._bracketGeneralNavInline;
-  if (oldInline && oldInline.parentElement) oldInline.remove();
+  // Existe uma só navegação da série. Ela muda para o cabeçalho do card ativo;
+  // deixá-la também no rodapé duplicava o número do jogo e as setas.
   var oldTitle = bundle._bracketGeneralInlineTitle;
   if (oldTitle && oldTitle.isConnected) oldTitle.hidden = false;
   bundle._bracketGeneralInlineTitle = null;
-  bundle._bracketGeneralNavInline = null;
   var heading = cards[index].querySelector('.sp-mc-head');
-  if (heading && label && label.parentElement) {
+  var nav = label && label.closest('.bracket-geral-jogos-nav');
+  if (nav && heading) {
     var numberNode = Array.prototype.find.call(heading.querySelectorAll('span'), function (node) {
       return /^JOGO\s*\d+/i.test(node.textContent.trim()) &&
         !Array.prototype.some.call(node.querySelectorAll('span'), function (child) { return /^JOGO\s*\d+/i.test(child.textContent.trim()); });
     });
-    var inline = label.parentElement.cloneNode(true);
-    inline.classList.add('bracket-geral-jogos-nav-inline');
-    var inlineLabel = inline.querySelector('[data-geral-jogo-label]');
-    if (inlineLabel) inlineLabel.textContent = gameLabel;
-    var inlinePrevious = inline.querySelector('[data-geral-jogo-anterior]');
-    var inlineNext = inline.querySelector('[data-geral-jogo-proximo]');
-    if (inlinePrevious) inlinePrevious.disabled = index === 0;
-    if (inlineNext) inlineNext.disabled = index === cards.length - 1;
     if (numberNode) { numberNode.hidden = true; bundle._bracketGeneralInlineTitle = numberNode; }
-    heading.insertAdjacentElement('afterbegin', inline);
-    bundle._bracketGeneralNavInline = inline;
+    heading.insertAdjacentElement('afterbegin', nav);
   }
   var root = bundle._bracketRoot;
   if (root && bundle._bracketSelectionKey) {
@@ -4275,7 +4264,7 @@ function _scrollBracketEntryMatchToTop(card, behavior) {
 function _bracketRestoreGeneralEntries(root) {
   var entries = root._bracketGeneralEntries || [];
   var general = root._bracketGeneralView;
-  if (general) Array.prototype.forEach.call(general.querySelectorAll('.bracket-geral-jogos-nav-inline'), function (nav) {
+  if (general) Array.prototype.forEach.call(general.querySelectorAll('.bracket-geral-jogos-nav'), function (nav) {
     nav.remove();
   });
   if (general) Array.prototype.forEach.call(general.querySelectorAll('.sp-match-card .sp-mc-head span[hidden]'), function (title) {
@@ -4631,11 +4620,11 @@ function _bracketGeneralView(root, show, gender, onlyReady, focusNextGame, categ
         bundle._bracketRoot = root;
         bundle._bracketSelectionKey = selectionKey;
         var controls = document.createElement('nav');
-        controls.className = 'bracket-geral-jogos-nav';
+        controls.className = 'bracket-geral-jogos-nav sp-operations-game-nav';
         controls.setAttribute('aria-label', 'Jogos deste grupo');
-        controls.innerHTML = '<button type="button" data-geral-jogo-anterior aria-label="Jogo anterior do grupo" onclick="window._bracketGeneralStepGame(this,-1)">‹</button>' +
-          '<span data-geral-jogo-label aria-live="polite"></span>' +
-          '<button type="button" data-geral-jogo-proximo aria-label="Próximo jogo do grupo" onclick="window._bracketGeneralStepGame(this,1)">›</button>';
+        controls.innerHTML = '<button type="button" class="sp-operations-nav-arrow" data-operations-nav="prev" data-geral-jogo-anterior aria-label="Jogo anterior do grupo" onclick="window._bracketGeneralStepGame(this,-1)"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><polygon points="17,2 3,10 17,18"/></svg></button>' +
+          '<span class="sp-operations-nav-title" data-geral-jogo-label aria-live="polite"></span>' +
+          '<button type="button" class="sp-operations-nav-arrow" data-operations-nav="next" data-geral-jogo-proximo aria-label="Próximo jogo do grupo" onclick="window._bracketGeneralStepGame(this,1)"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><polygon points="3,2 17,10 3,18"/></svg></button>';
         bundle.appendChild(controls);
         var savedId = (root._bracketGeneralSelectedGames || {})[selectionKey];
         var savedIndex = memberEntries.findIndex(function (member) { return member.card.id === savedId; });
