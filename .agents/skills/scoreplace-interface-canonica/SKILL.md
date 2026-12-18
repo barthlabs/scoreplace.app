@@ -5,6 +5,8 @@ description: Aplicar e manter os padrões de interface aprovados do Scoreplace a
 
 # Interface canônica do Scoreplace
 
+Ao exibir uma categoria combinada com duas faixas de nível, escreva a faixa inferior primeiro, depois o gênero e por fim a faixa superior (por exemplo, `D+ Masc C-`). Use `ScoreplacePhaseCallOrder.categoryTitle` para manter o mesmo rótulo nos cards, classificações e telas operacionais; não altere a categoria persistida, que continua sendo a chave de identidade.
+
 Na chave de torneio concentrado dividido em dias, cada data tem uma única aba “Geral”, que mostra somente a agenda daquele dia. Não exiba uma segunda “Geral” global entre as subabas. Seleções antigas salvas como visão global devem abrir a agenda de uma data válida; a troca de data nunca reúne jogos de dias diferentes. Preserve a aba global nos torneios sem navegação por datas.
 
 Procure primeiro o componente, as classes CSS, os tokens e a tela aprovada que resolvem o mesmo problema. Use o padrão existente como ponto de partida e preserve suas relações de tamanho, alinhamento, hierarquia e estados. Uma nova variante precisa de uma diferença funcional ou visual pedida, não apenas de um novo nome de evento.

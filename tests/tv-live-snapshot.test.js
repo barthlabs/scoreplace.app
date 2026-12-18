@@ -64,6 +64,27 @@ function openNoAr(screen) {
   }
 }
 const tvSource=fs.readFileSync(path.join(root,'js/views/tv-live.js'),'utf8');
+const onAirTies=new Function(tvSource.slice(tvSource.indexOf('  function onAirTies('),
+  tvSource.indexOf('  function rankingSections(',tvSource.indexOf('  function onAirTies(')))+
+  '\nreturn onAirTies;')();
+const tiedRows=(names,played=3)=>names.map((name,index)=>({key:'p'+index,name,wins:1,played,
+  gamesWon:10,gamesLost:12}));
+assert(onAirTies(tiedRows(['A','B']),{tiebreakers:['vitorias','saldo_games']},null,2).standings.every(row=>row.tieRank==null),
+  'empate dentro das vagas de avanço não fica amarelo');
+const belowCutoffRows=tiedRows(['A','B','C','D']);
+belowCutoffRows[0].wins=3;belowCutoffRows[0].gamesWon=20;
+belowCutoffRows[1].wins=2;belowCutoffRows[1].gamesWon=18;
+assert(onAirTies(belowCutoffRows,{tiebreakers:['vitorias','saldo_games']},null,2).standings.slice(2).every(row=>row.tieRank==null),
+  'empate abaixo das vagas de avanço não fica amarelo');
+const boundaryRows=tiedRows(['A','B','C']);boundaryRows[0].wins=2;boundaryRows[0].gamesWon=15;
+const boundaryTie=onAirTies(boundaryRows,{tiebreakers:['vitorias','saldo_games']},null,2);
+assert.deepEqual(Array.from(boundaryTie.standings,row=>row.tieRank),[null,2,2],
+  'só empate que cruza o limite de classificação fica amarelo');
+const refereeRows=tiedRows(['A','B','C','D']).map((row,index)=>Object.assign(row,{key:'key-'+index}));
+const refereeTie=onAirTies(refereeRows,{tiebreakers:['vitorias','saldo_games']},{
+  contenders:['key-1','key-2','key-3'],cutRank:2,tieMode:'referee_draw'},2);
+assert.deepEqual(Array.from(refereeTie.standings,row=>row.tieRank),[null,2,2,2],
+  'decisão persistida pinta os três empatados que disputam a segunda vaga');
 const monarchGroupName=new Function(tvSource.slice(tvSource.indexOf('  function monarchGroupName('),
   tvSource.indexOf('  function rankingSections(',tvSource.indexOf('  function monarchGroupName(')))+
   '\nreturn monarchGroupName;')();

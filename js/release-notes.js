@@ -1,3 +1,4 @@
+// 2.7.236 — Empates que cruzam as vagas pedem sorteio presencial; categorias combinadas usam nível inferior + gênero + superior; a primeira quadra livre é sugerida.
 // 2.7.235 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.234 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.233 — A TV recupera o logo e a renderização pela atualização da tela de controle; o seletor reserva o monitor do árbitro e devolve o foco ao controle após abrir a transmissão.

@@ -589,23 +589,37 @@ modelo e esforço do revisor, e o revisor indica o modelo e esforço de quem exe
 bidirecional? se eu disparar do Claude, GPT revisa; se disparar do GPT, Claude revisa"_ ·
 _"quero poder desligar essa revisão automática e reativar quando voltarem os créditos"_.
 
-**Autorização do envio para revisão (22/out/2026):** quando o dono pede para
-corrigir, implementar ou publicar algo neste projeto, esse pedido já autoriza o
-envio ao revisor cruzado do plano técnico e do diff necessários para **essa
-mesma tarefa**, inclusive revisões do plano e do diff após correções pedidas
-pelo parecer. Não pedir autorização novamente a cada chamada, arquivo,
-iteração ou bump de versão pertencente à tarefa. Preparar o material com o
-menor escopo útil: código, testes, configurações e metadados públicos
-pertinentes. Não incluir credenciais, tokens, dados pessoais de inscritos,
-exportações do banco ou conteúdo privado desnecessário. Se a revisão exigir
-compartilhar algum desses dados, pedir autorização específica antes de enviá-los.
-O plano continua exigindo `APROVADO`; no diff, `RESSALVAS` sem defeito bloqueante
-ficam registradas e liberam o corte sem ressubmissão. Esta
-autorização de compartilhamento não equivale à aprovação técnica do revisor nem
-autoriza por si só uma alteração de dados de produção ou uma publicação que o
-dono não pediu. Uma recusa do controle automático de aprovação da ferramenta
-deve ser informada ao dono e tratada pelo fluxo da ferramenta; este arquivo não
-a substitui.
+**Autorização implícita para revisão e conclusão (22/out/2026, reforçada
+18/dez/2026):** quando o dono pede para corrigir, implementar ou publicar algo
+neste projeto, isso já autoriza enviar ao revisor cruzado o plano e o diff
+técnicos mínimos necessários para **essa mesma tarefa**, inclusive quando o
+revisor (Claude ou GPT) é um serviço externo. Um pedido para publicar inclui
+essa revisão, todas as rodadas de ajuste e reenvio até o parecer exigido, o
+preflight e a publicação após aprovação. **Não perguntar de novo se pode enviar
+o plano/diff, não parar para obter consentimento repetido e não tratar a palavra
+“publica” como autorização incompleta.** Essa autorização persiste entre turnos
+e worktrees enquanto o escopo e o destinatário configurado permanecerem os
+mesmos.
+
+Enviar somente o menor escopo técnico útil: código, testes, configurações e
+metadados públicos pertinentes. Nunca incluir credenciais, tokens, dados
+pessoais de inscritos, exportações do banco ou conteúdo privado desnecessário.
+Se um parecer pedir esse tipo de dado, pause somente esse envio e peça
+autorização específica para o dado; continue o trabalho independente. A
+autorização para revisão não substitui o `APROVADO` obrigatório, nem autoriza
+alteração de dados de produção ou publicação quando o dono não as pediu. Uma
+recusa automática da ferramenta de revisão deve ser comunicada e tratada pelo
+fluxo da ferramenta; **não deve gerar um novo pedido de consentimento ao dono
+quando esta autorização já se aplica**.
+
+**Persistência diante de falha operacional do revisor:** se a chamada falhar por
+login, sandbox, rede ou indisponibilidade, diagnostique pelo fluxo abaixo e
+tente a recuperação permitida. Não abandone a tarefa nem peça novamente
+autorização para revisar ou publicar. Se a recuperação exigir uma ação que só o
+dono pode realizar (por exemplo, concluir login interativo), peça apenas essa
+ação concreta, preserve as alterações locais e retome automaticamente o plano,
+as revisões, o preflight e a publicação quando o acesso voltar. Nunca contorne
+um parecer `APROVADO` ausente nem publique ignorando o gate.
 
 **A ferramenta é uma só, `scripts/revisar.sh`, e os atalhos dizem QUEM revisa:**
 - `scripts/revisar-com-gpt.sh` — o GPT (Codex CLI do app ChatGPT, `codex exec`, só leitura)

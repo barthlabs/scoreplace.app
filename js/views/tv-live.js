@@ -211,7 +211,7 @@
           (!poolId && groupName && String(decision.groupName || '') === String(groupName)));
     }) || null;
   }
-  function onAirTies(standings, t, pendingDecision) {
+  function onAirTies(standings, t, pendingDecision, cutoff) {
     var criteria=Array.isArray(t && t.tiebreakers)?t.tiebreakers.filter(function(key){return key!=='sorteio';}):[];
     if(!criteria.length) criteria=['vitorias','saldo_games'];
     function metric(row,key){
@@ -233,9 +233,12 @@
     var pendingKeys=pendingDecision&&Array.isArray(pendingDecision.contenders)
       ? pendingDecision.contenders.map(String) : [];
     var pendingRows=pendingKeys.length?rows.filter(function(row){return pendingKeys.indexOf(String(row.key||''))>=0;}):[];
-    var pendingMatched=pendingRows.length===pendingKeys.length&&pendingKeys.length>1;
+    var advanceCount=Math.max(0,Number(cutoff)||0);
+    var pendingRank=Number(pendingDecision&&pendingDecision.cutRank)||0;
+    var pendingCrossesAdvance=!!(advanceCount&&pendingRank>0&&pendingRank<=advanceCount&&
+      pendingRank+pendingKeys.length-1>advanceCount);
+    var pendingMatched=pendingRows.length===pendingKeys.length&&pendingKeys.length>1&&pendingCrossesAdvance;
     if(pendingMatched){
-      var pendingRank=Number(pendingDecision.cutRank)||1;
       pendingRows.forEach(function(row){row.tieRank=pendingRank;row.position=pendingRank;});
       ties.push({rank:pendingRank,names:pendingRows.map(function(row){return row.name;}),
         pending:true,kind:pendingDecision.tieMode==='referee_draw'?'referee_draw':
@@ -249,7 +252,8 @@
       if(end-start>1){
         var contenders=rows.slice(start,end), keys=contenders.map(function(row){return String(row.key||'');});
         var overlapsPending=pendingMatched&&contenders.some(function(row){return pendingKeys.indexOf(String(row.key||''))>=0;});
-        if(!overlapsPending){
+        var crossesAdvance=advanceCount>0&&start<advanceCount&&end>advanceCount;
+        if(!overlapsPending&&crossesAdvance){
           var rank=start+1;
           contenders.forEach(function(row){row.tieRank=rank;row.position=rank;});
           ties.push({rank:rank,names:contenders.map(function(row){return row.name;}),
@@ -865,12 +869,13 @@
           ? window._monarchStandingMovement(group, t, row.category, standings,
             completedGroupRounds(games, rounds, occupancy), occupancy.isFinished) : {};
         var tie=pendingRefereeDraw(t,row.phaseIndex,row.category,Number(row.groupNumber)-1,row.label);
-        var tieInfo=onAirTies(standings,t,tie);
+        var cutoff=typeof window._phaseClassifiedCount === 'function'
+          ? window._phaseClassifiedCount(t, standings.length, row.category, row.phaseIndex) : 0;
+        var tieInfo=onAirTies(standings,t,tie,cutoff);
         return { label:row.label, category:row.category, completedRound:completedGroupRounds(games, rounds, occupancy), rounds:rounds,
           active:entry.dayVisibility.active, started:entry.dayVisibility.started,
           finished:entry.dayVisibility.finished, visible:true,
-          cutoff:typeof window._phaseClassifiedCount === 'function'
-            ? window._phaseClassifiedCount(t, standings.length, row.category, row.phaseIndex) : 0,
+          cutoff:cutoff,
           ties:tieInfo.ties,
           standings:tieInfo.standings.map(function (person) { return {name:person.name,wins:person.wins,losses:person.losses,
             played:person.played,gamesWon:person.gamesWon,gamesLost:person.gamesLost,change:movement[person.key] || 0,
@@ -972,7 +977,9 @@
         var phaseIndex=Number(group.matches[0].phaseIndex || 0);
         var groupIndex=Number(group.matches[0].monarchGroup);
         var tie=pendingRefereeDraw(t,phaseIndex,category,groupIndex,group.name);
-        var tieInfo=onAirTies(standings,t,tie);
+        var cutoff=typeof window._phaseClassifiedCount === 'function'
+          ? window._phaseClassifiedCount(t, standings.length, category, phaseIndex) : 0;
+        var tieInfo=onAirTies(standings,t,tie,cutoff);
         return { label:group.name, category:category, active:entry.dayVisibility.active,
           started:entry.dayVisibility.started, finished:entry.dayVisibility.finished,
           visible:entry.dayVisibility.visible, days:entry.dayVisibility.days,
@@ -980,8 +987,7 @@
           lastResultAt:entry.dayVisibility.lastResultAt,
           hasUndatedFinish:entry.dayVisibility.hasUndatedFinish, completedRound:finished,
           rounds:Number(rule?.rounds) || group.matches.length,
-          cutoff:typeof window._phaseClassifiedCount === 'function'
-            ? window._phaseClassifiedCount(t, standings.length, category, phaseIndex) : 0,
+          cutoff:cutoff,
           ties:tieInfo.ties,
           standings:tieInfo.standings.map(function (person) { return { name:person.name, wins:person.wins || 0,
             losses:person.losses || 0, played:person.played || 0, gamesWon:person.gamesWon || 0,

@@ -1671,6 +1671,20 @@ window._bracketOperationsSelect = function (t) {
   var expected = Number(t._nJogos);
   if (t._resumo || t._doCache || t._faltamPesados || (expected > 0 && new Set(matches.map(function (m) { return String(m && m.id || ''); })).size < expected)) return null;
   var tieBook = t.phaseTieDecisions && t.phaseTieDecisions[String(t.currentPhaseIndex || 0)] || {};
+  var pendingTies = Object.keys(tieBook).sort().flatMap(function (decisionId) {
+    var decision = tieBook[decisionId];
+    if (!decision || decision.status !== 'pending' || decision.tieMode !== 'referee_draw' ||
+        decision.reason !== 'awaiting-referee-draw' || !Array.isArray(decision.contenders) ||
+        decision.contenders.length < 2) return [];
+    var players = Object.fromEntries((decision.players || []).map(function (player) {
+      return [String(player.key), String(player.name || '')];
+    }));
+    return [{ decisionId:String(decisionId), category:String(decision.category || ''),
+      groupName:String(decision.groupName || ''), cutRank:Number(decision.cutRank) || 1,
+      contenders:decision.contenders.map(function (key) { return { key:String(key), name:players[String(key)] || String(key).replace(/^name:/, '') }; }),
+      qualifiedPlayers:(decision.qualifiedPlayers || []).map(function (player) { return String(player.name || ''); }).filter(Boolean),
+      qualifierSlots:Number(decision.qualifierSlots) || 1 }];
+  });
   var tieMatches = Object.keys(tieBook).sort().flatMap(function (decisionId) {
     var decision = tieBook[decisionId];
     if (!decision || decision.choice !== 'play' || !['pending', 'review'].includes(decision.status)) return [];
@@ -1818,7 +1832,7 @@ window._bracketOperationsSelect = function (t) {
   });
   return { fast8:fast8, next: suggested, queue: queued, future: future, nextCallable: !!callableTie || (!!next && next === suggested), waitingForTie: waitingForTie,
     tieCanPostpone: !!(callableTie && otherReady),
-    active: active, pending: pending, courts: courts, freeCourts: freeCourts, matches: matches };
+    active: active, pending: pending, pendingTies:pendingTies, courts: courts, freeCourts: freeCourts, matches: matches };
 };
 
 // Cada clique registra somente a leva que já ocupa as quadras. A próxima
@@ -2762,6 +2776,20 @@ function _matchCourtsFull(t, active, match) {
     return String(game.id) !== String(match.id);
   })).length;
 }
+function _bracketFirstFreeCourt(courts) {
+  var ordered = (Array.isArray(courts) ? courts : []).map(function (name, index) {
+    var match = String(name || '').match(/^Quadra\s+(\d+)\b/i);
+    return { name:String(name || ''), number:match ? Number(match[1]) : null, index:index };
+  });
+  ordered.sort(function (a, b) {
+    if (a.number != null && b.number != null) return a.number - b.number || a.index - b.index;
+    if (a.number != null) return -1;
+    if (b.number != null) return 1;
+    return a.index - b.index;
+  });
+  return ordered.length ? ordered[0].name : '';
+}
+
 function _bracketOperationsReplica(m, t, role, label, availability, root, allMatches, slot) {
   var safe = window._safeHtml || function (s) { return String(s); };
   var stage = role.active || role.pending ? '<small class="sp-operations-stage">' + safe(_bracketOperationsStageLabel(m, t, allMatches)) + '</small>' : '';
@@ -3486,7 +3514,8 @@ window._bracketOperationsRefresh = function (t, root) {
       if (tieButton) {
         event.preventDefault();
         if (typeof window._phaseTiePanelForExisting === 'function')
-          window._phaseTiePanelForExisting(String(t.id), tieButton.getAttribute('data-operations-open-tie'));
+          window._phaseTiePanelForExisting(String(t.id), tieButton.getAttribute('data-operations-open-tie'),
+            tieButton.getAttribute('data-tie-first-key') || '');
         return;
       }
       var simulate = event.target && event.target.closest('[data-operations-simulate]');
@@ -3830,8 +3859,29 @@ window._bracketOperationsRefresh = function (t, root) {
           ? 'Encerrado' : 'Nenhum jogo aguardando chamada') + '</div>') + '</div>';
   if (existing._spNextScrollRestoreObserver) { existing._spNextScrollRestoreObserver.disconnect(); existing._spNextScrollRestoreObserver = null; }
   if (existing._spSeriesLabelObserver) { existing._spSeriesLabelObserver.disconnect(); existing._spSeriesLabelObserver = null; }
-  existing.innerHTML = '<div class="sp-operations-track"><div class="sp-operations-next' + (fast8Queue ? ' sp-operations-next--fast8' : '') + '">' + nextContentHtml + '</div>' + (state.pending.some(categoryMatches) ? '<div class="sp-operations-pending" aria-label="Placares pendentes"><span class="sp-operations-section-title">PLACARES PENDENTES</span><div class="sp-operations-pending-track">' +
+  var pendingTieCards = (state.pendingTies || []).filter(function (tie) {
+    return !categoryFilter || String(tie.category || '') === String(categoryFilter);
+  }).map(function (tie) {
+    var group = tie.groupName ? ' · ' + tie.groupName : '';
+    var category = tie.category || 'Classificatória';
+    var qualified = tie.qualifiedPlayers.length
+      ? 'Avança junto com ' + tie.qualifiedPlayers.join(', ') + '.'
+      : 'A direção precisa definir quem avança.';
+    return '<article class="sp-operations-pending-tie" aria-label="Empate pendente · ' + safe(category + group) + '">' +
+      '<strong>' + safe(category + group) + '</strong>' +
+      '<b>Empate em ' + safe(String(tie.cutRank)) + 'º lugar</b>' +
+      '<span>Empatadas: ' + safe(tie.contenders.map(function (player) { return player.name; }).join(' · ')) + '</span>' +
+      '<small>' + safe(qualified) + '</small>' +
+      (canCall ? '<div class="sp-operations-pending-tie-choices"><b>Quem avança?</b>' + tie.contenders.map(function (player) {
+        return '<button type="button" class="btn btn-primary btn-sm" data-operations-open-tie="' + safe(tie.decisionId) +
+          '" data-tie-first-key="' + safe(player.key) + '">' + safe(player.name) + '</button>';
+      }).join('') + '</div>' : '') +
+      '</article>';
+  }).join('');
+  var hasPendingItems = state.pending.some(categoryMatches) || pendingTieCards;
+  existing.innerHTML = '<div class="sp-operations-track"><div class="sp-operations-next' + (fast8Queue ? ' sp-operations-next--fast8' : '') + '">' + nextContentHtml + '</div>' + (hasPendingItems ? '<div class="sp-operations-pending" aria-label="Placares e decisões pendentes"><span class="sp-operations-section-title">PLACARES PENDENTES</span><div class="sp-operations-pending-track">' +
     state.pending.filter(categoryMatches).map(function (m) { return _bracketOperationsReplica(m, t, { canCall: canCall, active: false, pending: true, categoryFilter:categoryFilter }, String(m.court || 'Placar pendente'), '', root, state.matches, 'pending:' + String(m.id)); }).join('') +
+    pendingTieCards +
     '</div></div>' : '') + '<div class="sp-operations-courts" aria-label="Jogos em quadra"><div class="sp-operations-courts-heading"><span class="sp-operations-section-title">EM QUADRA</span>' +
     (t.testModeEnabled === true && typeof window._isUserOrgOrCoHost === 'function' && window._isUserOrgOrCoHost(t, user) ?
       '<button type="button" class="sp-operations-simulate" data-operations-simulate="1" title="Registra placares simulados apenas nos jogos que estão em quadra agora"' +
@@ -12326,9 +12376,9 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
       ? _cardCourts[(_gameOrder - 1) % _cardCourts.length] : '';
     var _displayCourt = m.courtCalledAt ? _persistedCourt :
       (_preferredCourt && _freeCourts.includes(_preferredCourt) ? _preferredCourt : '') ||
+      (opts && opts.preferFirstFreeCourt && !m.courtCalledAt ? _bracketFirstFreeCourt(_freeCourts) : '') ||
       (_suggestedCourt && _freeCourts.includes(_suggestedCourt) ? _suggestedCourt : '') ||
       (_persistedCourt && _freeCourts.includes(_persistedCourt) ? _persistedCourt : '') ||
-      (opts && opts.preferFirstFreeCourt && !m.courtCalledAt ? _freeCourts[0] : '') ||
       (_orderedCourt && _freeCourts.includes(_orderedCourt) ? _orderedCourt : '') || _freeCourts[0] || '';
     // _freeCourts já exclui as quadras ocupadas por outros jogos, inclusive
     // no renderer isolado usado pela tela de controle.

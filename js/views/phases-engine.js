@@ -3811,6 +3811,13 @@
     overlay.querySelector('#phase-tie-close').onclick = function () { overlay.remove(); };
     var play = overlay.querySelector('#phase-tie-play');
     if (play) play.onclick = function () { _phaseTieRequest(tId, context, { type: 'play', decisionId: tie.decisionId }); };
+    var firstDrawKey = String(context && context.firstDrawKey || '');
+    if (firstDrawKey) {
+      var firstDrawField = overlay.querySelector('[data-tie-order-index="0"]');
+      if (firstDrawField && Array.prototype.some.call(firstDrawField.options || [], function (option) {
+        return String(option.value) === firstDrawKey;
+      })) firstDrawField.value = firstDrawKey;
+    }
     var draw = overlay.querySelector('#phase-tie-draw');
     if (draw) draw.onclick = function () {
       if (!refereeDraw) return _phaseTieRequest(tId, context, { type: 'draw', decisionId: tie.decisionId });
@@ -3852,7 +3859,7 @@
   if (typeof window !== 'undefined') window._phaseTiePanelForFinish = function (tId, out) {
     _phaseTiePanel(tId, out, { finish: true });
   };
-  if (typeof window !== 'undefined') window._phaseTiePanelForExisting = function (tId, decisionId) {
+  if (typeof window !== 'undefined') window._phaseTiePanelForExisting = function (tId, decisionId, firstDrawKey) {
     var t = window._findTournamentById && window._findTournamentById(tId);
     var phaseIndex = Number(t && t.currentPhaseIndex || 0);
     var decision = t && t.phaseTieDecisions && t.phaseTieDecisions[String(phaseIndex)] &&
@@ -3863,7 +3870,7 @@
     _phaseTiePanel(tId, { reason: awaitingDraw ? 'tie-choice-required' : decision.status === 'review' ? 'tie-match-review' : 'tie-match-pending',
       tie: { decisionId: String(decisionId), players: players, cutRank:decision.cutRank,
         qualifierSlots:decision.qualifierSlots }, decision: decision },
-    { existing: true, phaseChoices: [] });
+    { existing: true, phaseChoices: [], firstDrawKey:String(firstDrawKey || '') });
   };
 
   // A faixa operacional usa o mesmo recibo do painel, sem reabrir uma janela

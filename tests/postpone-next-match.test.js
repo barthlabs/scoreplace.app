@@ -116,6 +116,16 @@ assert(priority.queue.some(m => m.id === firstGold.id),
 const withTie = { id:'tour_full_courts', courtCount:8, matches:[...activeDiamond, firstGold],
   phaseTieDecisions:{ '0':{ 'group-0:1:2':{ choice:'play', status:'pending', groupName:'Fem Diamante · Grupo A1',
     matches:[{ id:'tie-a', displayGameNumber:'3A', p1:{name:'Ana'}, p2:{name:'Bia'} }] } } } };
+const refereePending={id:'tour_referee_pending',currentPhaseIndex:0,courtCount:2,matches:[firstGold],
+  phaseTieDecisions:{'0':{'group-0:2:4':{status:'pending',tieMode:'referee_draw',reason:'awaiting-referee-draw',
+    category:'Fem B+/A-',groupName:'Grupo 1',cutRank:2,contenders:['uid:duda','uid:carol','uid:zilda'],
+    players:[{key:'uid:duda',name:'Duda'},{key:'uid:carol',name:'Carol'},{key:'uid:zilda',name:'Zilda'}],
+    qualifiedPlayers:[{key:'uid:ana',name:'Ana'}],qualifierSlots:1}}}};
+const refereeState=context.window._bracketOperationsSelect(refereePending);
+assert.equal(refereeState.pendingTies.length,1,'empate pendente de sorteio entra no estado operacional');
+assert.deepEqual(Array.from(refereeState.pendingTies[0].contenders,player=>[player.key,player.name]),
+  [['uid:duda','Duda'],['uid:carol','Carol'],['uid:zilda','Zilda']]);
+assert.deepEqual(Array.from(refereeState.pendingTies[0].qualifiedPlayers),['Ana']);
 const nextTie = context.window._bracketOperationsSelect(withTie);
 assert.equal(nextTie.next.id, 'tie-a', 'desempate pendente precede a próxima partida regular');
 assert.equal(nextTie.next.isTieBreak, true);
@@ -216,6 +226,10 @@ pending.then(() => {
 // A recomendação física de uma quadra não muda a ordem pública da grade.
 const fc={window:{},Map,Set,String,Array,Date};
 for(const file of ['next-match','court-occupancy','group-alternation'])vm.runInNewContext(fs.readFileSync('js/domain/'+file+'.js','utf8'),fc);
+const firstCourtStart=source.indexOf('function _bracketFirstFreeCourt(');
+const firstCourtEnd=source.indexOf('\nfunction _bracketOperationsReplica',firstCourtStart);
+assert(firstCourtStart>0&&firstCourtEnd>firstCourtStart);
+vm.runInNewContext(source.slice(firstCourtStart,firstCourtEnd),fc);
 vm.runInNewContext(source.slice(start,end),fc);
 fc.window._collectAllMatches=t=>t.matches;fc.window._bracketCourtPostponed=()=>[];fc.window._bracketCourtPostponedReady=()=>[];
 fc.window._dashboardNextMatchCompare=(a,b)=>fc.window.ScoreplaceGroupAlternation.compareQueue(a.item.m,b.item.m);
@@ -242,6 +256,14 @@ assert.equal(read().next.id,'B-1-0');
 release('A-1-0');call('B-1-0','Quadra 1');
 assert.equal(read().next.id,'B-1-1','todas ocupadas: próximo B permanece primeiro');
 release('D-1-0');const snapshot=JSON.stringify(ft),state=read();
+const queueBeforeCourtHint=Array.from(state.queue,m=>m.id);
+const freeInConfiguredOrder=fc.window.ScoreplaceCourtOccupancy.freeCourts(['Quadra 6','Quadra 1'],[]);
+assert.equal(fc._bracketFirstFreeCourt(freeInConfiguredOrder),'Quadra 1',
+ 'quadra livre de menor número vence a ordem configurada e a agenda sugerida');
+assert.equal(fc._bracketFirstFreeCourt(['Quadra 6','Pista azul','Quadra 1']),'Quadra 1',
+ 'quadras sem número ficam depois das numeradas na cópia da sugestão');
+assert.deepEqual(Array.from(state.queue,m=>m.id),queueBeforeCourtHint,
+ 'calcular a sugestão de quadra não reordena a fila');
 assert.equal(state.fast8.next.id,'F-1-0','recomendação física original continua disponível internamente');
 assert.equal(state.next.id,'B-1-1','F da quadra livre não ultrapassa o segundo B');
 assert.deepEqual(Array.from(state.queue.slice(0,5),m=>m.id),['B-1-1','E-1-0','E-1-1','F-1-0','F-1-1']);

@@ -68,7 +68,7 @@
     if (order[first] == null || order[second] == null) return title;
     // A primeira faixa é sempre a mais baixa (menos habilidosa).
     var ordered = order[first] >= order[second] ? [first, second] : [second, first];
-    return (gender[1].toLowerCase().indexOf('fem') === 0 ? 'Fem' : 'Masc') + ' ' + ordered.join('/');
+    return ordered[0] + ' ' + (gender[1].toLowerCase().indexOf('fem') === 0 ? 'Fem' : 'Masc') + ' ' + ordered[1];
   }
   function matchDay(match) {
     var candidates = match ? [match.requiredDay, match.scheduledAt, match.day] : [];
