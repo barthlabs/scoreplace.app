@@ -1,4 +1,4 @@
-// 2.7.243 — Atualização consolidada de produção com as correções validadas desde a última publicação.
+// 2.7.243 — O editor de atleta usa um único campo: o nome identifica uma conta automaticamente quando a correspondência é única; sem conta, fica como nome manual, e homônimos exigem escolha.
 // 2.7.242 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.241 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.240 — Atualização consolidada de produção com as correções validadas desde a última publicação.
