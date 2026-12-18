@@ -3751,8 +3751,9 @@
     var groupMatch = groupName.match(/(?:^|\s|·)(Grupo\s+[^·]+)$/i);
     var tieLabel = 'Simples desempate' + (groupName ? ' · ' + (groupMatch ? groupMatch[1].trim() : groupName) : '');
     var finalTitle = !!(context && context.finish);
-    var body = '<p style="font-size:.88rem;line-height:1.5;">Os critérios de desempate terminaram empatados na posição que define ' +
-      (finalTitle ? 'o título' : 'o destino') + ' de <b>' + names + '</b>.</p>';
+    var body = '<p style="font-size:.88rem;line-height:1.5;">Os critérios de desempate terminaram empatados em ' +
+      (decision && decision.cutRank ? '<b>' + safe(decision.cutRank) + 'º lugar</b>, na posição que define ' : 'na posição que define ') +
+      (finalTitle ? 'o título' : 'quem avança') + ': <b>' + names + '</b>.</p>';
     if (out.reason === 'tie-choice-required') {
       if (refereeDraw) {
         body += '<p style="font-size:.82rem;line-height:1.5;">O árbitro realiza o sorteio na presença dos atletas. Registre a ordem completa sorteada, começando pelo primeiro colocado entre os empatados.</p>' +
@@ -3858,8 +3859,10 @@
       t.phaseTieDecisions[String(phaseIndex)][String(decisionId)];
     if (!decision || !['pending', 'review'].includes(decision.status)) return;
     var players = decision.players || [];
-    _phaseTiePanel(tId, { reason: decision.status === 'review' ? 'tie-match-review' : 'tie-match-pending',
-      tie: { decisionId: String(decisionId), players: players }, decision: decision },
+    var awaitingDraw = decision.tieMode === 'referee_draw' && decision.reason === 'awaiting-referee-draw';
+    _phaseTiePanel(tId, { reason: awaitingDraw ? 'tie-choice-required' : decision.status === 'review' ? 'tie-match-review' : 'tie-match-pending',
+      tie: { decisionId: String(decisionId), players: players, cutRank:decision.cutRank,
+        qualifierSlots:decision.qualifierSlots }, decision: decision },
     { existing: true, phaseChoices: [] });
   };
 

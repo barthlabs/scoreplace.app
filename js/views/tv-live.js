@@ -201,6 +201,69 @@
     var tier = /diamante/i.test(category) ? 1 : /ouro/i.test(category) ? 2 : /prata/i.test(category) ? 3 : 0;
     return tier ? label.replace(/\bGrupo\s+([A-Z]+)\b/i, 'Grupo $1' + tier) : label;
   }
+  function pendingRefereeDraw(t, phaseIndex, category, groupIndex, groupName) {
+    var book = t && t.phaseTieDecisions && t.phaseTieDecisions[String(phaseIndex)] || {};
+    var poolId = Number.isInteger(Number(groupIndex)) ? 'group-' + Number(groupIndex) : '';
+    return Object.keys(book).map(function (id) { return book[id]; }).find(function (decision) {
+      return decision && decision.status === 'pending' && decision.tieMode === 'referee_draw' &&
+        decision.reason === 'awaiting-referee-draw' && String(decision.category || '') === String(category || '') &&
+        ((poolId && String(decision.poolId || '') === poolId) ||
+          (!poolId && groupName && String(decision.groupName || '') === String(groupName)));
+    }) || null;
+  }
+  function onAirTies(standings, t, pendingDecision) {
+    var criteria=Array.isArray(t && t.tiebreakers)?t.tiebreakers.filter(function(key){return key!=='sorteio';}):[];
+    if(!criteria.length) criteria=['vitorias','saldo_games'];
+    function metric(row,key){
+      if(['wins','vitorias','victories'].includes(key)) return Number(row.wins||0);
+      if(['games_diff','saldo_games','saldo'].includes(key)) return Number(row.gamesWon||0)-Number(row.gamesLost||0);
+      if(['points','pontos'].includes(key)) return Number(row.points||0);
+      if(['games_won','games_ganhos'].includes(key)) return Number(row.gamesWon||0);
+      if(['games_lost','games_perdidos'].includes(key)) return Number(row.gamesLost||0);
+      return null;
+    }
+    function equal(a,b){return criteria.every(function(key){var av=metric(a,key),bv=metric(b,key);return av!=null&&bv!=null&&av===bv;});}
+    var rows=(standings||[]).map(function(row){return Object.assign({},row,{tieRank:null,position:null});});
+    var ties=[];
+    // Uma decisão pendente gravada pelo servidor é a fonte de verdade para a
+    // fronteira. Não tente recalcular sua igualdade com um subconjunto de
+    // critérios na TV: confronto direto, sets e outros critérios configuráveis
+    // podem deixar as métricas simples diferentes mesmo quando o regulamento
+    // exige manter o sorteio em aberto.
+    var pendingKeys=pendingDecision&&Array.isArray(pendingDecision.contenders)
+      ? pendingDecision.contenders.map(String) : [];
+    var pendingRows=pendingKeys.length?rows.filter(function(row){return pendingKeys.indexOf(String(row.key||''))>=0;}):[];
+    var pendingMatched=pendingRows.length===pendingKeys.length&&pendingKeys.length>1;
+    if(pendingMatched){
+      var pendingRank=Number(pendingDecision.cutRank)||1;
+      pendingRows.forEach(function(row){row.tieRank=pendingRank;row.position=pendingRank;});
+      ties.push({rank:pendingRank,names:pendingRows.map(function(row){return row.name;}),
+        pending:true,kind:pendingDecision.tieMode==='referee_draw'?'referee_draw':
+          (pendingDecision.matches||[]).length?'extra_match':'direction',
+        qualified:(pendingDecision.qualifiedPlayers||[]).map(function(player){return player.name;})});
+    }
+    var position=1;
+    for(var start=0;start<rows.length;){
+      var end=start+1;
+      while(end<rows.length&&equal(rows[start],rows[end])) end++;
+      if(end-start>1){
+        var contenders=rows.slice(start,end), keys=contenders.map(function(row){return String(row.key||'');});
+        var overlapsPending=pendingMatched&&contenders.some(function(row){return pendingKeys.indexOf(String(row.key||''))>=0;});
+        if(!overlapsPending){
+          var rank=start+1;
+          contenders.forEach(function(row){row.tieRank=rank;row.position=rank;});
+          ties.push({rank:rank,names:contenders.map(function(row){return row.name;}),
+            pending:false,kind:'',qualified:[]});
+        }
+        position=end+1;
+      } else {
+        if(!pendingMatched||pendingKeys.indexOf(String(rows[start].key||''))<0) rows[start].position=position;
+        position++;
+      }
+      start=end;
+    }
+    return {standings:rows,ties:ties};
+  }
   function rankingSections(t, matches, teams) {
     var core = window.ScoreplaceTeamCompetition;
     var configured = core && typeof core.configurationForTournament === 'function'
@@ -801,13 +864,17 @@
         var movement = group && typeof window._monarchStandingMovement === 'function'
           ? window._monarchStandingMovement(group, t, row.category, standings,
             completedGroupRounds(games, rounds, occupancy), occupancy.isFinished) : {};
+        var tie=pendingRefereeDraw(t,row.phaseIndex,row.category,Number(row.groupNumber)-1,row.label);
+        var tieInfo=onAirTies(standings,t,tie);
         return { label:row.label, category:row.category, completedRound:completedGroupRounds(games, rounds, occupancy), rounds:rounds,
           active:entry.dayVisibility.active, started:entry.dayVisibility.started,
           finished:entry.dayVisibility.finished, visible:true,
           cutoff:typeof window._phaseClassifiedCount === 'function'
             ? window._phaseClassifiedCount(t, standings.length, row.category, row.phaseIndex) : 0,
-          standings:standings.map(function (person) { return {name:person.name,wins:person.wins,losses:person.losses,
-            played:person.played,gamesWon:person.gamesWon,gamesLost:person.gamesLost,change:movement[person.key] || 0}; }) };
+          ties:tieInfo.ties,
+          standings:tieInfo.standings.map(function (person) { return {name:person.name,wins:person.wins,losses:person.losses,
+            played:person.played,gamesWon:person.gamesWon,gamesLost:person.gamesLost,change:movement[person.key] || 0,
+            position:person.position,tieRank:person.tieRank}; }) };
       });
       courtCards[0].moveerGroups = moveerRows;
       courtCards[0].moveerAt = now;
@@ -902,6 +969,10 @@
         var rule = categoryRules.find(function (item) {
           return item.category === category;
         });
+        var phaseIndex=Number(group.matches[0].phaseIndex || 0);
+        var groupIndex=Number(group.matches[0].monarchGroup);
+        var tie=pendingRefereeDraw(t,phaseIndex,category,groupIndex,group.name);
+        var tieInfo=onAirTies(standings,t,tie);
         return { label:group.name, category:category, active:entry.dayVisibility.active,
           started:entry.dayVisibility.started, finished:entry.dayVisibility.finished,
           visible:entry.dayVisibility.visible, days:entry.dayVisibility.days,
@@ -910,10 +981,12 @@
           hasUndatedFinish:entry.dayVisibility.hasUndatedFinish, completedRound:finished,
           rounds:Number(rule?.rounds) || group.matches.length,
           cutoff:typeof window._phaseClassifiedCount === 'function'
-            ? window._phaseClassifiedCount(t, standings.length, category, Number(group.matches[0].phaseIndex || 0)) : 0,
-          standings:standings.map(function (person) { return { name:person.name, wins:person.wins || 0,
+            ? window._phaseClassifiedCount(t, standings.length, category, phaseIndex) : 0,
+          ties:tieInfo.ties,
+          standings:tieInfo.standings.map(function (person) { return { name:person.name, wins:person.wins || 0,
             losses:person.losses || 0, played:person.played || 0, gamesWon:person.gamesWon || 0,
-            gamesLost:person.gamesLost || 0, change:movement[person.key] || 0 }; }) };
+            gamesLost:person.gamesLost || 0, change:movement[person.key] || 0,
+            position:person.position,tieRank:person.tieRank }; }) };
       });
       if (courtCards.length) courtCards[0].moveerGroups = moveerRows;
     }
@@ -1475,7 +1548,9 @@
         '<table><thead><tr><th>#</th><th>Atleta</th><th title="Variação de posições desde a rodada anterior"><span class="tv-standing-arrows"><span>▲</span><span>▼</span></span></th><th>V</th><th>D</th><th title="Saldo de games">Saldo<br>games</th><th>%</th></tr></thead><tbody>'+
         group.standings.map(function(row,index) {
           var diff=Number(row.gamesWon || 0)-Number(row.gamesLost || 0),rate=gamesPercent(row);
-          return '<tr'+(index<group.cutoff?' class="tv-fast8-qualifying"':'')+'><td>'+(index+1)+'º</td><td><span class="tv-standing-name" title="'+esc(row.name)+'">'+esc(row.name)+'</span>'+
+          var tieRank=Number(row.tieRank), tied=Number.isInteger(tieRank)&&tieRank>0;
+          var rowClass=tied?'tv-fast8-tied':(index<group.cutoff?'tv-fast8-qualifying':'');
+          return '<tr'+(rowClass?' class="'+rowClass+'"':'')+'><td>'+(row.position||index+1)+'º</td><td><span class="tv-standing-name" title="'+esc(row.name)+'">'+esc(row.name)+'</span>'+
             '</td><td>'+movementHtml(row.change)+'</td><td>'+row.wins+'</td><td>'+row.losses+'</td><td>'+(diff>=0?'+':'')+diff+'</td><td>'+rate+'%</td></tr>';
         }).join('')+'</tbody></table><small>Faixa de avanço: '+group.cutoff+'</small></section>';
     }).join('');
@@ -2348,6 +2423,7 @@
       'window.addEventListener("pagehide",function(){signal("scoreplace-tv-gone");});timer=setInterval(tick,1000);tick();})();</script>';
   }
   var fast8Styles='.tv-courts:has(>.tv-fast8-board){display:block;height:100%;overflow:hidden}.tv-fast8-board{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:.4vw;height:100%;min-height:0}.tv-fast8-courts,.tv-fast8-rankings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:.4vw;min-height:0}.tv-fast8-game-card,.tv-fast8-standing{min-width:0;min-height:0;background:#292724;border:2px solid #555;border-radius:.5vw;padding:.4vw;box-sizing:border-box;color:white}.tv-fast8-active>.tv-fast8-game-card{border-color:#4ade80}.tv-fast8-court{display:flex;flex-direction:column;gap:.35vw;min-width:0;min-height:0;color:white;border:0;outline:0;box-shadow:none}.tv-fast8-game-card{display:flex;flex-direction:column;flex:1;min-height:0;gap:.35vw}.tv-fast8-court header{display:flex;align-items:center;justify-content:space-between;gap:.3vw;flex-wrap:wrap}.tv-fast8-court h2,.tv-fast8-standing h3{margin:0;font-size:clamp(.85rem,.9vw,2rem)}.tv-fast8-court header strong{font-size:clamp(.7rem,.75vw,1.7rem);white-space:nowrap}.tv-fast8-court small,.tv-fast8-standing small{font-size:clamp(.65rem,.65vw,1.4rem)}.tv-fast8-number{text-align:left;font-size:clamp(.85rem,.85vw,1.8rem)}.tv-fast8-number span{font-size:1.1em}.tv-fast8-court p{text-align:center}.tv-fast8-match{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:.2vw;flex:1;min-height:0}.tv-fast8-match .tv-side{display:flex;flex-direction:column;justify-content:center;gap:.2vw;min-width:0}.tv-fast8-match .tv-players{font-size:clamp(.7rem,.8vw,1.8rem);overflow-wrap:anywhere;white-space:normal}.tv-fast8-match .tv-score{font-size:clamp(1rem,1.4vw,3rem)}.tv-fast8-standing{display:flex;flex-direction:column;gap:.15vw}.tv-fast8-standing table{width:100%;border-collapse:collapse;table-layout:fixed;flex:1;font-size:clamp(.65rem,.7vw,1.6rem)}.tv-fast8-standing th,.tv-fast8-standing td{text-align:center;padding:.16vw .08vw;overflow-wrap:anywhere;border-bottom:1px solid #555}.tv-fast8-standing th:nth-child(2),.tv-fast8-standing td:nth-child(2){width:45%;text-align:left}.tv-fast8-qualifying{color:#4ade80;background:#214032}.tv-upcoming-fast8 .tv-upcoming-pinned{position:relative;z-index:2;background:#353535;flex:none}.tv-upcoming-fast8 .tv-upcoming-list{min-height:0;flex:1}';
+  fast8Styles+='.tv-fast8-standing .tv-fast8-tied{color:#fbbf24;background:#493814}';
   fast8Styles+='.tv-fast8-match .tv-series-side{display:flex;align-items:center;align-self:center;height:auto;min-width:0;gap:.15vw}.tv-fast8-match .tv-fast8-players{display:flex;flex-direction:column;justify-content:center;height:auto;gap:.6vw;flex:1;min-width:0;font-size:clamp(.75rem,.8vw,1.9rem)}.tv-fast8-match .tv-fast8-players>span{display:grid;grid-template-columns:.9em minmax(0,1fr);gap:.2em;align-items:center;font-size:inherit}.tv-fast8-match .tv-series-right .tv-fast8-players>span{grid-template-columns:minmax(0,1fr) .9em}.tv-fast8-match .tv-player-photo{width:.9em;height:.9em;flex:none}.tv-fast8-match .tv-fast8-player-name{font-size:inherit;white-space:normal;overflow-wrap:anywhere}.tv-fast8-standing th,.tv-fast8-standing td{white-space:nowrap}.tv-fast8-standing th:first-child{width:6%}.tv-fast8-standing th:nth-child(2),.tv-fast8-standing td:nth-child(2){width:40%;white-space:normal}.tv-fast8-standing th:nth-child(3),.tv-fast8-standing th:nth-child(4){width:6%}.tv-fast8-standing th:nth-child(5){width:17%}.tv-fast8-standing th:nth-child(6){width:17%}';
   fast8Styles+='.tv-fast8-court.tv-court-latest>.tv-fast8-game-card{outline:2px solid #fbbf24;outline-offset:-5px;box-shadow:inset 0 0 12px #fbbf2433}.tv-fast8-game-card footer>.tv-phase-call{color:#38bdf8}.tv-fast8-game-card footer>.tv-phase-warmup{color:#fbbf24}.tv-fast8-game-card footer>.tv-phase-game{color:#4ade80}.tv-fast8-game-card footer>.tv-phase-overdue{color:#f87171}';
   fast8Styles+='.tv-moveer-board{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.tv-moveer-board .tv-fast8-courts,.tv-moveer-board .tv-fast8-rankings{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}.tv-moveer-board .tv-fast8-standing{background:#110527;border:1px solid #6a2ca1}.tv-moveer-board .tv-fast8-standing-heading{color:#fff}.tv-moveer-board .tv-fast8-qualifying{color:#38bdf8;background:#123651}.tv-moveer-event-logo{display:block;width:min(24vw,430px);height:100%;max-height:100%;overflow:hidden;flex:none}.tv-moveer-event-logo img{display:block;width:100%;height:auto;max-width:none;transform:translateY(-1.8%)}';

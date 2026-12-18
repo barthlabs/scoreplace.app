@@ -8147,6 +8147,7 @@ function _refreshAutomaticPhaseTies(t, matchId, nowIso) {
     _phaseTieCore.resolvePhaseTies(t, current, pools, runtime.nextCfg,
       runtime.compareForPool, null, 1, false, tieRule === 'referee_draw' ? null : runtime.numberForPool, nowIso,
       { autoPlay: tieRule === 'singles_then_draw', retainOtherDecisions: !overall,
+        persistRefereeDraw: tieRule === 'referee_draw',
         randomInt: max => randomInt(0, max) });
     delete t.phaseTieAutoError;
   } catch (err) {
@@ -8717,6 +8718,49 @@ async function _notifyAdvancedPhase(t, tId, phaseIndex, nowIso) {
     await _queueDrawEmail(profile, _drawEmailOpts(t, tId, message), mailed);
   }
 }
+
+
+
+// Reconcilia desempates pendentes quando a organização abre uma chave antiga.
+// Assim placares concluídos antes da ativação do fluxo novo também ganham o
+// mesmo registro que seria criado ao salvar o último resultado.
+exports.refreshPhaseTies = onCall({ invoker: 'public' }, async request => {
+  const uid=request.auth&&request.auth.uid;
+  const tId=String(request.data&&request.data.tournamentId||'').trim();
+  if(!uid) throw new HttpsError('unauthenticated','Entre na sua conta.');
+  if(!tId) throw new HttpsError('invalid-argument','Torneio obrigatório.');
+  const ref=db.collection('tournaments').doc(tId);
+  const pre=await ref.get();
+  if(!pre.exists) throw new HttpsError('not-found','Torneio não encontrado.');
+  if(!_isTournamentAdmin(pre.data(),uid)) throw new HttpsError('permission-denied','Só a organização pode reconciliar a classificação.');
+  await _preloadDrawNames(pre.data());
+  return db.runTransaction(async tx=>{
+    const t=await _leTorneio(tx,ref,tId);
+    if(!t) throw new HttpsError('not-found','Torneio não encontrado.');
+    if(!_isTournamentAdmin(t,uid)) throw new HttpsError('permission-denied','Só a organização pode reconciliar a classificação.');
+    if(!t.fmt2||t.fmt2.tieResolution!=='referee_draw'||!Array.isArray(t.phases))
+      return {ok:true,changed:false};
+    _hidrataGrupos(t,'refreshPhaseTies',tId);
+    const engine=drawWindow&&drawWindow._phasesEngine;
+    if(!engine||typeof engine.phaseGames!=='function') return {ok:true,changed:false};
+    const current=Number(t.currentPhaseIndex||0);
+    if(!t.phases[current+1]) return {ok:true,changed:false};
+    const before=_antesDoMotor(t);
+    const fingerprint=JSON.stringify([t.phaseTieDecisions||{},t.phaseTieAutoError||null,t.history||[]]);
+    const seen=new Set();
+    engine.phaseGames(t,current).forEach(entry=>{
+      const match=entry&&entry.match;
+      if(!match||match.id==null||seen.has(String(match.id))) return;
+      seen.add(String(match.id));
+      if(match.winner||(match.isBye&&!match.sobraAguardaDecisao)||match.isSitOut)
+        _refreshAutomaticPhaseTies(t,String(match.id),new Date().toISOString());
+    });
+    const changed=fingerprint!==JSON.stringify([t.phaseTieDecisions||{},t.phaseTieAutoError||null,t.history||[]]);
+    if(!changed) return {ok:true,changed:false};
+    const saved=_gravaTorneio(tx,ref,t,before,{agoraIso:new Date().toISOString()});
+    return {ok:true,changed:true,tournament:saved.clean};
+  });
+});
 
 
 exports.reopenTournament = onCall(async request=>{const uid=request.auth&&request.auth.uid,d=request.data||{},tId=String(d.tournamentId||''),ini=String(d.startDate||''),fim=String(d.endDate||'');if(!uid)throw new HttpsError('unauthenticated','Entre na sua conta.');if(!tId||!ini||!fim||fim<ini)throw new HttpsError('invalid-argument','Datas inválidas.');const ref=db.collection('tournaments').doc(tId),agoraIso=new Date().toISOString();return db.runTransaction(async tx=>{const t=await _leTorneio(tx,ref,tId);if(!t)throw new HttpsError('not-found','Torneio não encontrado.');if(!_isTournamentAdmin(t,uid))throw _drawFail('permission-denied','Só a organização reabre o torneio.',{tId,uid});const antes=_antesDoMotor(t),has=!!((t.matches||[]).length||(t.rounds||[]).length||(t.groups||[]).length);t.startDate=ini;t.endDate=fim;t.status=has?'in_progress':'open';['autoClosed','autoClosedAt','autoCloseReason','autoCloseWarnedAt','autoCloseDueAt'].forEach(k=>delete t[k]);const b=_gravaTorneio(tx,ref,t,antes,{agoraIso});return {ok:true,tournament:b.clean};});});

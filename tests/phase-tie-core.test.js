@@ -534,12 +534,15 @@ const refereePools = [{id:'group-1',rows:refereeRows}];
 const refereeNext = {source:{mapping:[{dest:'title',rankFrom:1,rankTo:1}]}};
 const noExtraNumber = () => { throw Error('sorteio presencial não numera jogo extra'); };
 let refereeFlow = tie.resolvePhaseTies(referee, 0, refereePools, refereeNext,
-  () => refereeCompare, null, 1, true, noExtraNumber, '2026-12-11T10:00:00Z');
-assert.equal(refereeFlow.status,'choice');
+  () => refereeCompare, null, 1, true, noExtraNumber, '2026-12-11T10:00:00Z',
+  {persistRefereeDraw:true});
+assert.equal(refereeFlow.status,'pending');
+assert.equal(refereeFlow.decision.reason,'awaiting-referee-draw');
+assert.equal(refereeFlow.decision.cutRank,1);
 assert.deepStrictEqual(refereeFlow.tie.players.map(player=>player.name), ['A','B']);
 assert.throws(() => tie.resolvePhaseTies(referee, 0, refereePools, refereeNext,
   () => refereeCompare, {type:'draw',decisionId:refereeFlow.tie.decisionId,orderedKeys:['uid:B']},
-  1, true, noExtraNumber, '2026-12-11T10:01:00Z'), /ordem do desempate inválida/);
+  1, true, noExtraNumber, '2026-12-11T10:01:00Z'), /ordem completa do sorteio presencial/);
 refereeFlow = tie.resolvePhaseTies(referee, 0, refereePools, refereeNext,
   () => refereeCompare, {type:'draw',decisionId:refereeFlow.tie.decisionId,orderedKeys:['uid:B','uid:A']},
   1, true, noExtraNumber, '2026-12-11T10:02:00Z');
@@ -549,4 +552,27 @@ assert.equal(referee.phaseTieDecisions['0']['group-1:0:1'].reason,'referee-in-pe
 assert.equal(referee.phaseTieDecisions['0']['group-1:0:1'].matches.length,0);
 assert.equal(tie.archivePoolDecisions(referee,0,'group-1','2026-12-11T10:03:00Z'),true,
   'placar corrigido arquiva a decisão presencial completa');
+
+const tripleReferee = { fmt2:{tieResolution:'referee_draw'} };
+const tripleRows = [
+  {uid:'D',name:'Duda Pozzi',wins:3,gameDiff:9},
+  {uid:'C',name:'Carol Varalli',wins:1,gameDiff:-3},
+  {uid:'R',name:'Rebeca',wins:1,gameDiff:-3},
+  {uid:'Z',name:'Zilda Quintas',wins:1,gameDiff:-3}
+];
+const tripleNext = {source:{mapping:[{dest:'advance',rankFrom:1,rankTo:2}]}};
+let tripleFlow = tie.resolvePhaseTies(tripleReferee,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
+  tripleNext,()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,null,1,false,null,'2026-12-11T11:00:00Z',
+  {persistRefereeDraw:true});
+assert.equal(tripleFlow.status,'pending','empate triplo vira resultado pendente');
+assert.equal(tripleFlow.decision.cutRank,2,'as três atletas compartilham o 2º lugar');
+assert.deepStrictEqual(tripleFlow.decision.players.map(player=>player.name),
+  ['Carol Varalli','Rebeca','Zilda Quintas']);
+assert.deepStrictEqual(tripleFlow.decision.qualifiedPlayers.map(player=>player.name),['Duda Pozzi']);
+tripleFlow = tie.resolvePhaseTies(tripleReferee,0,[{id:'group-0',group:{name:'Grupo 1',category:'Fem B+/A'},rows:tripleRows}],
+  tripleNext,()=>(a,b)=>b.wins-a.wins||b.gameDiff-a.gameDiff,
+  {type:'draw',decisionId:'group-0:1:3',orderedKeys:['uid:Z','uid:C','uid:R']},
+  1,false,null,'2026-12-11T11:01:00Z');
+assert.equal(tripleFlow.status,'ready','ordem do sorteio presencial libera a classificação');
+assert.deepStrictEqual(tripleFlow.orderedPools[0].rows.slice(0,2).map(row=>row.name),['Duda Pozzi','Zilda Quintas']);
 console.log('phase-tie-core: ok');

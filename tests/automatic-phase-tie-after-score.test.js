@@ -8,7 +8,7 @@ const standingsAdapter = require('../functions-autodraw/vendor/standings-core.js
 
 const source = fs.readFileSync(path.join(__dirname, '../functions-autodraw/index.js'), 'utf8');
 const from = source.indexOf('function _buildPhaseTieRuntime(');
-const to = source.indexOf('exports.advanceTournamentPhase = onCall', from);
+const to = source.indexOf('// Categorias da agenda intercalada avançam', from);
 assert(from > 0 && to > from, 'o resolvedor de placar e avanço é compartilhado');
 const group = { name: 'Diamante · Grupo 1', rows: [
   { uid: 'A', name: 'A', wins: 3, points: 3 }, { uid: 'B', name: 'B', wins: 2, points: 2 },
@@ -97,6 +97,26 @@ assert.deepStrictEqual(legacyDrawTwo.tiebreakers, ['vitorias', 'saldo_games', 's
   'refresh automático calcula com fallback normalizado sem persistir a remoção em documento antigo');
 assert.equal(legacyDrawTwo.phaseTieAutoError, undefined,
   'documento legado segue resolvível pelo motor de desempate automático');
+
+const refereeGroup = { name:'Grupo 1', category:'Fem B+/A', rows:[
+  {uid:'D',name:'Duda Pozzi',wins:3,points:3},
+  {uid:'C',name:'Carol Varalli',wins:1,points:1},
+  {uid:'R',name:'Rebeca',wins:1,points:1},
+  {uid:'Z',name:'Zilda Quintas',wins:1,points:1}
+], matches:[
+  {id:'r1',winner:'D',groupIdx:0,isMonarch:true},
+  {id:'r2',winner:'D',groupIdx:0,isMonarch:true},
+  {id:'r3',winner:'D',groupIdx:0,isMonarch:true}
+] };
+const refereeTournament={fmt2:{tieResolution:'referee_draw'},phases:tournament.phases,
+  currentPhaseIndex:0,groups:[refereeGroup],rounds:[]};
+refresh(refereeTournament,'r3','2026-11-07T15:03:45Z');
+const refereeDecision=refereeTournament.phaseTieDecisions&&refereeTournament.phaseTieDecisions['0']['group-0:1:3'];
+assert(refereeDecision,'empate triplo de jogo já concluído é reconciliado automaticamente');
+assert.equal(refereeDecision.status,'pending');
+assert.equal(refereeDecision.cutRank,2);
+assert.deepStrictEqual(refereeDecision.players.map(player=>player.name),['Carol Varalli','Rebeca','Zilda Quintas']);
+assert.deepStrictEqual(refereeDecision.qualifiedPlayers.map(player=>player.name),['Duda Pozzi']);
 
 // Um quarteto fechado deve poder pedir desempate enquanto outro ainda joga.
 const other = { name: 'Ouro · Grupo 2', rows: [

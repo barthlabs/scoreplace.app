@@ -348,47 +348,82 @@ function resolvePhaseTies(t, phaseIndex, pools, nextPhase, compareForPool, actio
           : !action && automaticSingles ? 'play' : !action && automaticDraw ? 'draw' : null;
         if (!type) {
           if (action && !usedAction) throw new Error('decisão de desempate desatualizada');
-          if (changed) { book[String(phaseIndex)] = phaseBook; t.phaseTieDecisions = book; }
-          return { status: 'choice', tie: Object.assign({ decisionId, poolId: pool.id,
-            baseGameNumber: baseNumber, firstExtraGameNumber }, tie), changed, orderedPools };
+          // Sorteio presencial é uma decisão que precisa sobreviver ao recálculo
+          // da classificatória e aparecer para a organização e para a TV. Antes,
+          // o placar apenas devolvia `choice` e descartava o empate no commit.
+          if (refereeDraw && opts.persistRefereeDraw === true) {
+            decision = { contenders: keys, players: tie.players.map(p => ({ key:p.key, name:p.name })),
+              groupName:pool.group && pool.group.name || null,
+              category:pool.group && pool.group.category || null, poolId:pool.id,
+              cutRank:tie.from + 1, createdAt:String(nowIso || new Date().toISOString()),
+              qualifiedPlayers:rows.slice(0,tie.from).map(player => ({ key:key(player), name:String(player.name || '') })),
+              qualifierSlots:tie.cut - tie.from, tieMode:'referee_draw', baseGameNumber:null,
+              originalOrder:keys.slice(), choice:'draw', status:'pending', order:null,
+              matches:[], setsToWin:1, pointsToWin:null, pointMargin:1,
+              reason:'awaiting-referee-draw' };
+            phaseBook[decisionId] = decision;
+            book[String(phaseIndex)] = phaseBook;
+            t.phaseTieDecisions = book;
+            changed = true;
+          } else {
+            if (changed) { book[String(phaseIndex)] = phaseBook; t.phaseTieDecisions = book; }
+            return { status: 'choice', tie: Object.assign({ decisionId, poolId: pool.id,
+              baseGameNumber: baseNumber, firstExtraGameNumber }, tie), changed, orderedPools };
+          }
         }
-        if (action) usedAction = true;
-        if (type !== 'play' && type !== 'draw') throw new Error('escolha de desempate inválida');
-        if (refereeDraw && (type !== 'draw' || !action || !Array.isArray(action.orderedKeys)))
+        if (!decision && action) usedAction = true;
+        if (!decision) {
+          if (type !== 'play' && type !== 'draw') throw new Error('escolha de desempate inválida');
+          if (refereeDraw && (type !== 'draw' || !action || !Array.isArray(action.orderedKeys)))
+            throw new Error('informe a ordem completa do sorteio presencial');
+          if (refereeDraw) applyOrder(rows, tie, action.orderedKeys);
+          if (type === 'play' && !(automaticDrawTwo ? keys.length >= 2 : [2, 3].includes(keys.length))) throw new Error('simples disponível só para dois ou três atletas');
+          const selectedPair = type === 'play' && automaticDrawTwo ? drawTwo(tie.players, opts.randomInt) : null;
+          const tieIdPrefix = 'tie-' + phaseIndex + '-' + decisionId.replace(/[^a-zA-Z0-9_-]/g, '-');
+          const initialMatches = type !== 'play' ? [] : automaticDrawTwo
+            ? [matchesFor({ players: selectedPair }, tieIdPrefix, baseNumber, suffixOffset)[0]]
+            : matchesFor(tie, tieIdPrefix, baseNumber, suffixOffset).slice(0, keys.length === 3 ? 1 : undefined);
+          decision = { contenders: keys, players: tie.players.map(p => ({ key: p.key, name: p.name })),
+            groupName: pool.group && pool.group.name || null,
+            category:pool.group && pool.group.category || null, poolId:pool.id, cutRank: tie.from + 1,
+            qualifiedPlayers:rows.slice(0,tie.from).map(player => ({ key:key(player), name:String(player.name || '') })),
+            createdAt: String(nowIso || new Date().toISOString()),
+            qualifierSlots: tie.cut - tie.from,
+            tieMode: refereeDraw ? 'referee_draw' : type === 'play' && automaticDrawTwo ? 'draw_two_then_repeat'
+              : type === 'play' && keys.length === 3 ? 'three_player_playoff' : null,
+            baseGameNumber: baseNumber,
+            originalOrder: keys.slice(), choice: type,
+            status: type === 'draw' ? 'complete' : 'pending',
+            order: type === 'draw' ? (refereeDraw ? action.orderedKeys.slice() : keys.slice()) : null,
+            confirmedAt: refereeDraw ? String(nowIso || new Date().toISOString()) : null,
+            matches: initialMatches,
+            drawnPair: selectedPair ? selectedPair.map(player => player.key) : null,
+            setsToWin: 1,
+            pointsToWin: Number.isInteger(Number(t.fmt2 && t.fmt2.tieSinglesPoints)) &&
+              Number(t.fmt2 && t.fmt2.tieSinglesPoints) >= 1 && Number(t.fmt2 && t.fmt2.tieSinglesPoints) <= 99
+              ? Number(t.fmt2.tieSinglesPoints) : 5,
+            pointMargin: t.fmt2 && t.fmt2.tieSinglesMargin === 2 ? 2 : 1,
+            reason: type === 'draw' ? (refereeDraw ? 'referee-in-person-draw' : automaticDraw ? 'rule-original-draw-order' : 'organizer-used-original-draw-order')
+              : automaticSingles && !action ? 'rule-automatic-singles' : 'organizer-chose-singles' };
+          phaseBook[decisionId] = decision;
+          if (decision.matches.length && Number.isInteger(baseNumber) && baseNumber > 0) {
+            t.phaseTieNextSuffix = t.phaseTieNextSuffix || {};
+            t.phaseTieNextSuffix[suffixKey] = suffixOffset + decision.matches.length;
+          }
+          changed = true;
+        }
+      }
+      if (decision && refereeDraw && action && action.decisionId === decisionId && action.type === 'draw' &&
+          decision.status === 'pending' && decision.reason === 'awaiting-referee-draw') {
+        const orderedKeys = action.orderedKeys;
+        if (!Array.isArray(orderedKeys) || orderedKeys.length !== keys.length ||
+            new Set(orderedKeys).size !== keys.length || orderedKeys.some(key => !keys.includes(key)))
           throw new Error('informe a ordem completa do sorteio presencial');
-        if (refereeDraw) applyOrder(rows, tie, action.orderedKeys);
-        if (type === 'play' && !(automaticDrawTwo ? keys.length >= 2 : [2, 3].includes(keys.length))) throw new Error('simples disponível só para dois ou três atletas');
-        const selectedPair = type === 'play' && automaticDrawTwo ? drawTwo(tie.players, opts.randomInt) : null;
-        const tieIdPrefix = 'tie-' + phaseIndex + '-' + decisionId.replace(/[^a-zA-Z0-9_-]/g, '-');
-        const initialMatches = type !== 'play' ? [] : automaticDrawTwo
-          ? [matchesFor({ players: selectedPair }, tieIdPrefix, baseNumber, suffixOffset)[0]]
-          : matchesFor(tie, tieIdPrefix, baseNumber, suffixOffset).slice(0, keys.length === 3 ? 1 : undefined);
-        decision = { contenders: keys, players: tie.players.map(p => ({ key: p.key, name: p.name })),
-          groupName: pool.group && pool.group.name || null,
-          category:pool.group && pool.group.category || null, cutRank: tie.cut,
-          createdAt: String(nowIso || new Date().toISOString()),
-          qualifierSlots: tie.cut - tie.from,
-          tieMode: refereeDraw ? 'referee_draw' : type === 'play' && automaticDrawTwo ? 'draw_two_then_repeat'
-            : type === 'play' && keys.length === 3 ? 'three_player_playoff' : null,
-          baseGameNumber: baseNumber,
-          originalOrder: keys.slice(), choice: type,
-          status: type === 'draw' ? 'complete' : 'pending',
-          order: type === 'draw' ? (refereeDraw ? action.orderedKeys.slice() : keys.slice()) : null,
-          confirmedAt: refereeDraw ? String(nowIso || new Date().toISOString()) : null,
-          matches: initialMatches,
-          drawnPair: selectedPair ? selectedPair.map(player => player.key) : null,
-          setsToWin: 1,
-          pointsToWin: Number.isInteger(Number(t.fmt2 && t.fmt2.tieSinglesPoints)) &&
-            Number(t.fmt2 && t.fmt2.tieSinglesPoints) >= 1 && Number(t.fmt2 && t.fmt2.tieSinglesPoints) <= 99
-            ? Number(t.fmt2.tieSinglesPoints) : 5,
-          pointMargin: t.fmt2 && t.fmt2.tieSinglesMargin === 2 ? 2 : 1,
-          reason: type === 'draw' ? (refereeDraw ? 'referee-in-person-draw' : automaticDraw ? 'rule-original-draw-order' : 'organizer-used-original-draw-order')
-            : automaticSingles && !action ? 'rule-automatic-singles' : 'organizer-chose-singles' };
-        phaseBook[decisionId] = decision;
-        if (decision.matches.length && Number.isInteger(baseNumber) && baseNumber > 0) {
-          t.phaseTieNextSuffix = t.phaseTieNextSuffix || {};
-          t.phaseTieNextSuffix[suffixKey] = suffixOffset + decision.matches.length;
-        }
+        decision.order = orderedKeys.slice();
+        decision.status = 'complete';
+        decision.reason = 'referee-in-person-draw';
+        decision.confirmedAt = String(action.at || nowIso || new Date().toISOString());
+        usedAction = true;
         changed = true;
       }
       // Um retry da mesma intenção não cria outro jogo nem confirma duas vezes.

@@ -6728,6 +6728,28 @@ function renderBracket(container, tournamentId, isInline) {
 
   const isOrg = window._souOrganizador(t);
 
+  // Placar anterior à regra nova: pede à CF uma reconciliação única ao abrir a
+  // chave, para o empate já concluído aparecer também na fila de decisões.
+  if (t && isOrg && t.fmt2 && t.fmt2.tieResolution === 'referee_draw' &&
+      Array.isArray(t.phases) && Number(t.currentPhaseIndex || 0) + 1 < t.phases.length &&
+      typeof window._callCF === 'function') {
+    var refreshMap=window._phaseTieRefreshRequested||(window._phaseTieRefreshRequested={});
+    if (!refreshMap[String(t.id)]) {
+      refreshMap[String(t.id)]=true;
+      Promise.resolve().then(function(){
+        return window._callCF('refreshPhaseTies',{tournamentId:String(t.id)},
+          'Entre na sua conta para atualizar os desempates pendentes.');
+      }).then(function(response){
+        var out=response&&response.data||{};
+        if(out.tournament&&typeof window._applyCFTournament==='function')
+          window._applyCFTournament(String(t.id),out.tournament);
+        if(out.changed&&typeof window._rerenderBracket==='function') window._rerenderBracket(String(t.id));
+      }).catch(function(error){
+        if(window._warn) window._warn('[refreshPhaseTies] CF falhou',error);
+      });
+    }
+  }
+
   // Reparos legados são tratados por `reconcileBracket` na Cloud Function acima.
   // Esta view só lê e renderiza; não salva estado ao abrir.
 
@@ -6861,6 +6883,7 @@ function renderBracket(container, tournamentId, isInline) {
   // Ele mora fora de t.matches porque não altera a pontuação da classificatória.
   if (t.phaseTieDecisions && typeof t.phaseTieDecisions === 'object') {
     const tieItems = [];
+    const pendingDrawItems = [];
     let historicalTieGroups;
     Object.keys(t.phaseTieDecisions).sort((a, b) => Number(a) - Number(b)).forEach(phaseIndex => {
       const book = t.phaseTieDecisions[phaseIndex] || {};
@@ -6893,6 +6916,23 @@ function renderBracket(container, tournamentId, isInline) {
         const labels = Object.fromEntries((decision.players || []).map(p => [p.key, p.name]));
         const names = decision.contenders.map(k => labels[k] || String(k).replace(/^name:/, ''));
         const groupName = String(decision.groupName || '').trim();
+        const pendingRefereeDraw = decision.status === 'pending' && decision.tieMode === 'referee_draw' &&
+          decision.reason === 'awaiting-referee-draw';
+        if (pendingRefereeDraw) {
+          const groupMatch = groupName.match(/(?:^|\s|·)(Grupo\s+[^·]+)$/i);
+          const pendingGroup = groupMatch ? groupMatch[1].trim() : groupName;
+          const phaseName = window._openingPhaseDisplayName(t, Number(phaseIndex), 'Fase ' + (Number(phaseIndex) + 1));
+          const manage = isOrg && Number(phaseIndex) === Number(t.currentPhaseIndex || 0)
+            ? '<button type="button" class="btn btn-primary btn-sm no-print" style="margin-top:8px;" onclick="window._phaseTiePanelForExisting(\'' +
+              _tIdSafe + '\',' + window._safeHtml(JSON.stringify(decisionId)) + ')">Registrar sorteio presencial</button>' : '';
+          pendingDrawItems.push('<div role="status" style="padding:10px 0;border-top:1px solid var(--border-color);"><b>' +
+            window._safeHtml(decision.category || phaseName) + (pendingGroup ? ' · ' + window._safeHtml(pendingGroup) : '') +
+            '</b><div><b>Empate em ' + window._safeHtml(decision.cutRank || '?') + 'º lugar</b> · ' +
+            window._safeHtml(names.join(', ')) + '</div><div>Sorteio presencial pendente para definir quem avança com ' +
+            window._safeHtml((decision.qualifiedPlayers || []).map(p => p.name).filter(Boolean).join(', ') || 'quem já está classificado') + '.</div>' +
+            manage + '</div>');
+          return;
+        }
         const groupMatch = groupName.match(/(?:^|\s|·)(Grupo\s+[^·]+)$/i);
         const tieLabel = 'Simples desempate' + (groupName ? ' · ' + (groupMatch ? groupMatch[1].trim() : groupName) : '');
         const matches = (decision.matches || []).map(m => {
@@ -6924,6 +6964,8 @@ function renderBracket(container, tournamentId, isInline) {
     });
     if (tieItems.length) headerHtml += '<section aria-label="Desempates da classificatória" style="margin:12px 0;padding:12px 16px;border:1px solid var(--border-color);border-radius:10px;">' +
       '<b>Desempates da classificatória</b>' + tieItems.join('') + '</section>';
+    if (pendingDrawItems.length) headerHtml += '<section aria-label="Resultados pendentes: sorteio de classificação" style="margin:12px 0;padding:12px 16px;border:2px solid #f59e0b;border-radius:10px;background:rgba(245,158,11,.08);">' +
+      '<b>Resultados pendentes · decisão da direção do evento</b>' + pendingDrawItems.join('') + '</section>';
   }
   if (isOrg && t.phaseTieAutoError && Number(t.phaseTieAutoError.phaseIndex) === Number(t.currentPhaseIndex || 0)) {
     headerHtml += '<div role="alert" style="margin:12px 0;padding:12px 16px;border:1px solid #f59e0b;border-radius:10px;color:#fbbf24;">' +

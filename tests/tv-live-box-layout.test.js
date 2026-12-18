@@ -338,7 +338,7 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
           overflow:cards.filter(card=>card.scrollHeight>card.clientHeight+2).length,
           arrowOverlap:arrows.filter(cell=>cell.querySelector('.tv-standing-arrows').getBoundingClientRect().right>
             cell.getBoundingClientRect().right+1).length,
-          qualifying:getComputedStyle(first.querySelector('.tv-fast8-qualifying')).color,
+          tied:getComputedStyle(first.querySelector('.tv-fast8-tied')).color,
           nameWrap:[...document.querySelectorAll('.tv-quartet-variant .tv-standing-name')]
             .filter(name=>name.getClientRects().length>1).length};
       });
@@ -355,7 +355,7 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
       assert.equal(quartetGeometry.arrowOverlap,0,'setas cabem na coluna de variação');
       assert(quartetGeometry.tableHeight<quartetGeometry.cardHeight*.85 && quartetGeometry.rowHeight<28,
         'a tabela não estica quatro atletas pela altura toda do card');
-      assert.equal(quartetGeometry.qualifying,'rgb(74, 222, 128)','a faixa de avanço é verde');
+      assert.equal(quartetGeometry.tied,'rgb(251, 191, 36)','todos empatados, inclusive no grupo inicial 0–0, ficam amarelos');
       assert.equal(quartetGeometry.nameWrap,0,'nomes ficam em uma linha');
       const quartetSticky=await quartetPage.evaluate(()=>{
         window.dispatchEvent(new Event('resize'));
