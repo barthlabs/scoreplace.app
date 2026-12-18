@@ -1437,6 +1437,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
           if(!profileDb) throw new Error(text('athleteEditor.checkFailed','Não foi possível verificar a conta. Tente novamente.'));
           var lookup;
           try {
+            // user-vivo:isento — consulta apenas usersPublic.displayName para resolver nome digitado; mergedInto é filtrado e o callable revalida a conta antes de vincular.
             lookup=await profileDb.collection(window._COLECAO_PERFIL_PUBLICO || 'usersPublic')
               .where('displayName_lower','>=',value.toLowerCase())
               .where('displayName_lower','<',value.toLowerCase()+'\uf8ff').limit(20).get();
