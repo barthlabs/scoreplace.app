@@ -2688,8 +2688,25 @@ function renderDashboard(container) {
             '<span>' + (sourceLink || _sf(sourceLabel || 'a definir')) + '</span></div>';
         }
         var parts = String(teamStr).split(/\s*\/\s*/).filter(Boolean);
+        // O espelho leve pode compactar [null, uid] para [uid]. Não associar
+        // esse UID ao primeiro nome: seria mostrar a conta do segundo atleta
+        // na linha do parceiro manual.
+        var positionalUids = Array.isArray(uids) ? uids : [];
+        if (positionalUids.length && positionalUids.length !== parts.length) {
+          var aligned = Array(parts.length).fill('');
+          var normalizedName = function(value) { return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR'); };
+          positionalUids.forEach(function(candidate) {
+            if (!candidate) return;
+            var profileName = typeof window._nameForUid === 'function' ? window._nameForUid(candidate) : '';
+            if (!profileName && window._userProfileCache?.[candidate]) profileName = window._userProfileCache[candidate].displayName || '';
+            if (!profileName && candidate === window.AppStore?.currentUser?.uid) profileName = window.AppStore.currentUser.displayName || '';
+            var matching = parts.map(function(name, index) { return normalizedName(name) === normalizedName(profileName) ? index : -1; }).filter(function(index) { return index >= 0; });
+            if (profileName && matching.length === 1 && !aligned[matching[0]]) aligned[matching[0]] = candidate;
+          });
+          positionalUids = aligned;
+        }
         return '<div class="sp-mc-col" style="flex:1;min-width:0;">' +
-          parts.map(function(n, i) { return _playerRow(n, uids && uids[i]); }).join('') +
+          parts.map(function(n, i) { return _playerRow(n, positionalUids[i]); }).join('') +
         '</div>';
       }
       // uid do slot (dupla → team1Uids/team2Uids; 1v1 → p1Uid/p2Uid) p/ resolver nome vivo.
