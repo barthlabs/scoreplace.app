@@ -6148,7 +6148,9 @@ function _bracketMonarchDisplayGroupTitle(category, groupLabel) {
   var rawCategory = String(category || '').trim();
   var title = window.ScoreplacePhaseCallOrder?.categoryTitle
     ? window.ScoreplacePhaseCallOrder.categoryTitle(category) : rawCategory;
-  if (!title) return label;
+  // Grupos históricos Rei/Rainha não têm categoria; preservam o rótulo curto
+  // usado antes desta apresentação de categoria na chave operacional.
+  if (!title) return window._grpRotuloCurto(label, true);
   var lowerLabel = label.toLocaleLowerCase('pt-BR');
   if (lowerLabel.indexOf(title.toLocaleLowerCase('pt-BR')) === 0 ||
       rawCategory && lowerLabel.indexOf(rawCategory.toLocaleLowerCase('pt-BR')) === 0) return label;
