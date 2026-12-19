@@ -5,11 +5,11 @@ const vm = require('node:vm');
 const order = require('../js/domain/phase-call-order.js');
 const grid = require('../js/domain/phase-grid-plan.js');
 const plan = require('./fixtures/camis-interleaved-plan.js');
-assert.equal(order.categoryTitle('Masc D+/C-'), 'Masc D+/C-');
-assert.equal(order.categoryTitle('Fem B+ A-'), 'Fem B+/A-');
-assert.equal(order.categoryTitle('Masc C-/D+'), 'Masc D+/C-');
-assert.equal(order.categoryTitle('Masc C+ B-'), 'Masc C+/B-');
-assert.equal(order.categoryTitle('Fem C+ B-'), 'Fem C+/B-');
+assert.equal(order.categoryTitle('Masc D+/C-'), 'D+ Masc C-');
+assert.equal(order.categoryTitle('Fem B+ A-'), 'B+ Fem A-');
+assert.equal(order.categoryTitle('Masc C-/D+'), 'D+ Masc C-');
+assert.equal(order.categoryTitle('Masc C+ B-'), 'C+ Masc B-');
+assert.equal(order.categoryTitle('Fem C+ B-'), 'C+ Fem B-');
 const t = { scheduleWindow:{ interleavedPlan:{...plan, editorVersion:2} }, phaseCategoryMaterialized:{} };
 const categories = [['Fem Diamante',24,8], ['Fem Ouro',48,16], ['Fem Prata',36,12]];
 const matches = categories.flatMap(([category, groups, elimination]) => [

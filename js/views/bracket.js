@@ -6144,11 +6144,14 @@ window._grpRotuloCurto = function (nome, soLetraDoGrupo) {
 };
 
 function _bracketMonarchDisplayGroupTitle(category, groupLabel) {
-  var label = window._grpRotuloCurto(groupLabel, true);
+  var label = String(groupLabel == null ? '' : groupLabel).trim();
+  var rawCategory = String(category || '').trim();
   var title = window.ScoreplacePhaseCallOrder?.categoryTitle
-    ? window.ScoreplacePhaseCallOrder.categoryTitle(category) : String(category || '').trim();
+    ? window.ScoreplacePhaseCallOrder.categoryTitle(category) : rawCategory;
   if (!title) return label;
-  if (label.toLocaleLowerCase('pt-BR').indexOf(title.toLocaleLowerCase('pt-BR')) === 0) return label;
+  var lowerLabel = label.toLocaleLowerCase('pt-BR');
+  if (lowerLabel.indexOf(title.toLocaleLowerCase('pt-BR')) === 0 ||
+      rawCategory && lowerLabel.indexOf(rawCategory.toLocaleLowerCase('pt-BR')) === 0) return label;
   return title + ' · ' + label;
 }
 
