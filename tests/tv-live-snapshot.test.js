@@ -69,6 +69,8 @@ const pendingRefereeDraw=new Function(tvSource.slice(tvSource.indexOf('  functio
 const onAirTies=new Function(tvSource.slice(tvSource.indexOf('  function refereeChoiceBlock('),
   tvSource.indexOf('  function rankingSections(',tvSource.indexOf('  function onAirTies(')))+
   '\nreturn onAirTies;')();
+const onAirChoiceOnly=new Function(tvSource.slice(tvSource.indexOf('  function refereeChoiceBlock('),
+  tvSource.indexOf('  function onAirTies('))+'\nreturn onAirChoiceOnly;')();
 const tiedRows=(names,played=3)=>names.map((name,index)=>({key:'p'+index,name,wins:1,played,
   gamesWon:10,gamesLost:12}));
 assert(onAirTies(tiedRows(['A','B']),{tiebreakers:['vitorias','saldo_games']},null,2).standings.every(row=>row.tieRank==null),
@@ -109,6 +111,12 @@ const settledZilda=onAirTies(zildaRows,{tiebreakers:['vitorias','saldo_games']},
 assert.deepEqual(Array.from(settledZilda.standings,row=>[row.name,row.position,row.inAdvance,row.selectedByDraw]),[
   ['Duda',1,undefined,undefined],['Zilda',2,true,true],['Carol',3,false,false],['Rebeca',3,false,false]],
   'a decisão do grupo de uma categoria posterior move a escolhida para o corte e deixa as outras empatadas abaixo');
+const manualZildaRows=zildaRows.map(row=>({...row,key:'manual:'+row.name.toLowerCase().replace(/ /g,'-')}));
+const manualZildaDecision={...multiCategoryDecision,contenders:['name:Carol','name:Rebeca','name:Zilda'],selectedKey:'name:Zilda'};
+const settledManualZilda=onAirChoiceOnly(manualZildaRows,manualZildaDecision,2);
+assert.deepEqual(Array.from(settledManualZilda,(row,index)=>[row.name,row.position||index+1,row.inAdvance,row.selectedByDraw]),[
+  ['Duda',1,undefined,undefined],['Zilda',2,true,true],['Carol',3,false,false],['Rebeca',3,false,false]],
+  'a TV reconcilia a chave name: do sorteio com a identidade manual atual e coloca Zilda em segundo');
 const monarchGroupName=new Function(tvSource.slice(tvSource.indexOf('  function monarchGroupName('),
   tvSource.indexOf('  function rankingSections(',tvSource.indexOf('  function monarchGroupName(')))+
   '\nreturn monarchGroupName;')();

@@ -45,6 +45,18 @@ const wrongNumberOrder = [
 wrongNumberOrder.sort((a,b)=>order.compareSuggested(priorityRegression,wrongNumberOrder,a,b));
 assert.deepEqual(wrongNumberOrder.map(m=>m.id),['dc-27','cb-21','cb-24'],
   'prioridade Masc D+/C− antes de Masc C+/B− prevalece sobre os números 21, 24 e 27');
+const twoDayPriority = { scheduleWindow:{ categoryPriority:[
+  {day:'2026-12-19',categories:['Fem BA','Masc DC','Masc CB']},
+  {day:'2026-12-20',categories:['Masc BA','Fem CD']}
+]} };
+const acrossDays = [
+  {id:'next-day-first-category',category:'Masc BA',phaseIndex:0,scheduledAt:'2026-12-20T12:00:00Z'},
+  {id:'today-last-category',category:'Masc CB',phaseIndex:0,scheduledAt:'2026-12-19T13:25:00Z'},
+  {id:'today-dc',category:'Masc DC',phaseIndex:0,scheduledAt:'2026-12-19T13:25:00Z'}
+];
+acrossDays.sort((a,b)=>order.compareSuggested(twoDayPriority,acrossDays,a,b));
+assert.deepEqual(acrossDays.map(m=>m.id),['today-dc','today-last-category','next-day-first-category'],
+  'prioridade de categoria vale dentro do dia e nunca antecipa jogo de outro dia');
 const sequencePlan = {schema:2,day:'2026-12-19',blocks:[
   {category:'Fem BA',kind:'groups',day:'2026-12-19',startTime:'08:00'},
   {category:'Masc DC',kind:'groups',day:'2026-12-19',startTime:'10:00'},

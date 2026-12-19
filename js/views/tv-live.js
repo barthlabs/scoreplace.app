@@ -302,14 +302,26 @@
         !selectedKey || !keys.includes(selectedKey) || keys.length<2 || new Set(keys).size!==keys.length ||
         Number(decision.qualifierSlots)!==1 || rank<=0 || rank>Math.max(0,Number(cutoff)||0)) return null;
     var rows=Array.isArray(standings)?standings:[];
-    var matched=rows.filter(function(row){return keys.includes(String(row&&row.key||''));});
-    if(matched.length!==keys.length) return null;
+    function normalizedName(value) {
+      return String(value||'').trim().normalize('NFKC').replace(/\s+/g,' ').toLocaleUpperCase('pt-BR');
+    }
+    function matchesKey(row,key) {
+      if(String(row&&row.key||'')===key) return true;
+      // Um sorteio pode ter sido salvo antes da migração do atleta para uma
+      // identidade manual/UID. Nesses registros legados a chave `name:` ainda
+      // representa a mesma pessoa; só reutilize-a quando o nome é inequívoco.
+      return key.indexOf('name:')===0 && normalizedName(row&&row.name)===normalizedName(key.slice(5));
+    }
+    var resolved=keys.map(function(key){return rows.filter(function(row){return matchesKey(row,key);});});
+    if(resolved.some(function(found){return found.length!==1;})) return null;
+    var matched=resolved.map(function(found){return found[0];});
+    if(new Set(matched).size!==keys.length) return null;
     var start=rank-1, block=rows.slice(start,start+keys.length);
-    if(block.length!==keys.length || !block.every(function(row){return keys.includes(String(row&&row.key||''));})) return null;
-    var chosen=block.find(function(row){return String(row.key||'')===selectedKey;});
+    if(block.length!==keys.length || !block.every(function(row){return keys.some(function(key){return matchesKey(row,key);});})) return null;
+    var chosen=matched[keys.indexOf(selectedKey)];
     if(!chosen) return null;
     return {start:start,rank:rank,keys:keys,selectedKey:selectedKey,chosen:chosen,
-      ordered:[chosen].concat(block.filter(function(row){return String(row.key||'')!==selectedKey;}))};
+      ordered:[chosen].concat(block.filter(function(row){return row!==chosen;}))};
   }
   function onAirChoiceOnly(standings, decision, cutoff) {
     var rows=(standings||[]).map(function(row){return Object.assign({},row);});
