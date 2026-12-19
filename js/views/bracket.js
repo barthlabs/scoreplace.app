@@ -2440,6 +2440,11 @@ if (typeof document !== 'undefined' && !window._athleteSlotClickInstalled) {
 // grupo ou pela classificação final. Para nomes digitados manualmente, resolve
 // o ID apenas quando há um único inscrito com esse nome; homônimos ficam sem
 // ação para evitar editar a pessoa errada.
+window._linkedAccountBadgeHtml = function(uid) {
+  if (!/^[A-Za-z0-9]{28}$/.test(String(uid || ''))) return '';
+  return '<span class="sp-linked-account-badge" role="img" aria-label="Conta ScorePlace vinculada" title="Conta ScorePlace vinculada"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="9" fill="#2563eb"/><path d="m5.5 10 3 3 6-6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+};
+
 window._standingAthleteEditHtml = function(t, person, displayName, category) {
   if (!t || !t.id || typeof window._souOrganizador !== 'function' || !window._souOrganizador(t) ||
       typeof window._athleteEditButtonHtml !== 'function') return '';
@@ -11432,7 +11437,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
       (typeof window._contactPersonIconHtml === 'function' &&
         !(window._isConcentratedTournament && window._isConcentratedTournament(t))
         ? window._contactPersonIconHtml(t, _slotUid, name, { sameGroup: _souDoJogo, dentroDaCaixa: true }) : '') +
-      _editAthleteButton + `</span></div>` +
+      window._linkedAccountBadgeHtml(_slotUid) + _editAthleteButton + `</span></div>` +
     `</div>`;
   });
   if (members.length > 1) html += '</div>';
@@ -13523,7 +13528,7 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
         _nameCellHtml = window._camisManualNameLinkHtml(t,window._liveRowName(s),_nameCellHtml);
       var row = '<tr style="border-bottom:1px solid var(--border-color);' + (bg ? 'background:' + window._spCor(bg, 'background') + ';' : '') + '">' +
         '<td style="padding:6px 10px;font-weight:700;color:' + window._spCor(clr, 'color') + ';text-align:center;">' + (i + 1) + 'º</td>' +
-        '<td class="sp-monarch-standings-name" style="padding:6px 10px;font-weight:600;color:' + window._spCor((_presM ? '#4ade80' : 'var(--text-bright)'), 'color') + ';"><div class="sp-monarch-standings-box" data-sp-card-name-box data-sp-one-line-h="2.3rem" data-sp-two-line-h="2.3rem"><span class="sp-name-fit" data-maxrem="0.85" data-minrem="0.34" data-two-line-maxrem="0.85">' + _presDotM + _nameCellHtml + (typeof window._reiRainhaInvictoCrown === 'function' ? window._reiRainhaInvictoCrown(t, standings, s, { groupDone: groupDone }) : '') + '</span>' + _standingEditButton + '</div></td>' +
+        '<td class="sp-monarch-standings-name" style="padding:6px 10px;font-weight:600;color:' + window._spCor((_presM ? '#4ade80' : 'var(--text-bright)'), 'color') + ';"><div class="sp-monarch-standings-box" data-sp-card-name-box data-sp-one-line-h="2.3rem" data-sp-two-line-h="2.3rem"><span class="sp-name-fit" data-maxrem="0.85" data-minrem="0.34" data-two-line-maxrem="0.85">' + _presDotM + _nameCellHtml + (typeof window._reiRainhaInvictoCrown === 'function' ? window._reiRainhaInvictoCrown(t, standings, s, { groupDone: groupDone }) : '') + '</span>' + window._linkedAccountBadgeHtml(s.uid || (Array.isArray(s.uids) && s.uids.length === 1 ? s.uids[0] : '')) + _standingEditButton + '</div></td>' +
         '<td style="padding:6px 5px;text-align:center;">' + window._standingMovementHtml(_monMovement[s.key]) + '</td>' +
         (_configuredColumns ? _configuredColumns.map(function(column) { return '<td style="padding:6px 10px;text-align:center;" title="'+window._safeHtml(column.title)+'">'+window._safeHtml(column.value(s))+'</td>'; }).join('') : (
         (_isSuperEightMon && _gamesPrimaryMonarch ? '<td style="padding:6px 10px;text-align:center;color:var(--sp-c-fbbf24,#fbbf24);font-weight:800;" title="Critério principal: saldo de games">' + (gameDiff >= 0 ? '+' : '') + gameDiff + '</td>' : '') +
@@ -15092,7 +15097,7 @@ function renderStandings(t, isOrg, canEnterResult, readyBannerHtml, progressBarH
                    * 1º–4º (`--text-bright`), não a vermelha do nome: o vermelho conta o que
                    * aconteceu AQUI, e a indicação conta onde ela está — duas informações
                    * diferentes não podem ter a mesma cor. */
-                  '<td class="sp-group-standing-athlete" style="padding:3px 6px;color:' + window._spCor(_nmColor, 'color') + ';">' + (_md ? _md + ' ' : '') + _presDot + _gstNameHtml(s) + _woTag + _grupoNovoTag + _edit + (typeof window._reiRainhaInvictoCrown === 'function' ? window._reiRainhaInvictoCrown(t, _gst, s, { groupDone: gDone }) : '') + (typeof window._contactPersonIconHtml === 'function' ? window._contactPersonIconHtml(t, s.uid, s.name, { sameGroup: _gHasMe }) : '') + '</td>' +
+                  '<td class="sp-group-standing-athlete" style="padding:3px 6px;color:' + window._spCor(_nmColor, 'color') + ';">' + (_md ? _md + ' ' : '') + _presDot + _gstNameHtml(s) + _woTag + _grupoNovoTag + window._linkedAccountBadgeHtml(s.uid || (Array.isArray(s.uids) && s.uids.length === 1 ? s.uids[0] : '')) + _edit + (typeof window._reiRainhaInvictoCrown === 'function' ? window._reiRainhaInvictoCrown(t, _gst, s, { groupDone: gDone }) : '') + (typeof window._contactPersonIconHtml === 'function' ? window._contactPersonIconHtml(t, s.uid, s.name, { sameGroup: _gHasMe }) : '') + '</td>' +
                   '<td style="padding:3px 5px;text-align:center;">' + window._standingMovementHtml(_gstMovement[s.key]) + '</td>' +
                   (_advPtsOn ? '<td ' + (typeof window._paCellHandlers === 'function' ? window._paCellHandlers(t.id, s.name, g.category || '') : '') + ' style="padding:3px 6px;text-align:center;color:var(--sp-c-fbbf24,#fbbf24);font-weight:700;cursor:pointer;-webkit-touch-callout:none;user-select:none;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px;">' + (typeof s.points === 'number' ? s.points : 0) + '</td>' : '') +
                   '<td style="padding:3px 6px;text-align:center;color:var(--sp-c-4ade80,#4ade80);font-weight:700;">' + (s.wins || 0) + '</td>' +

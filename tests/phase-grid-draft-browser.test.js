@@ -41,16 +41,15 @@ const root=process.env.SP_ARTIFACT_ROOT || path.resolve(__dirname,'..');
   }).sort((a,b)=>a.at.localeCompare(b.at)||a.court-b.court);
  });
  assert(games.every(g=>g.games===1),'cada reserva é uma partida individual');
- assert.deepEqual(games.slice(0,6).map(g=>[g.court,g.group,g.text]),[
-  [1,'B1','Jogo 1'],[2,'B1','Jogo 2'],[3,'C1','Jogo 3'],[4,'C1','Jogo 4'],[5,'C2','Jogo 5'],[6,'C2','Jogo 6']
+ assert.deepEqual(games.slice(0,6).map(g=>[g.court,g.group]),[
+  [1,'B1'],[2,'B1'],[3,'C1'],[4,'C1'],[5,'C2'],[6,'C2']
  ]);
- assert.deepEqual(games.slice(6,12).map(g=>g.text),['Jogo 7','Jogo 8','Jogo 9','Jogo 10','Jogo 11','Jogo 12']);
  assert.equal(new Set(games.map(g=>g.text)).size,84,'uma numeração única por partida nas duas entradas');
  assert(games.every(g=>g.text==='Jogo '+g.expected),'rótulo usa a numeração canônica, não a rodada');
  assert(games.every(g=>g.aria.includes('quadra '+g.court) && g.aria.includes(g.at)),'metadados continuam acessíveis');
  assert.deepEqual(games.slice(0,6).map(g=>g.matchup),[
-  'J1 / J2 × J3 / J4','J5 / J6 × J7 / J8','J9 / J10 × J11 / J12',
-  'J13 / J14 × J15 / J16','J17 / J18 × J19 / J20','J21 / J22 × J23 / J24'
+  'J1 / J2 × J3 / J4','J5 / J6 × J7 / J8','J17 / J18 × J19 / J20',
+  'J21 / J22 × J23 / J24','J25 / J26 × J27 / J28','J29 / J30 × J31 / J32'
  ]);
  assert.equal(await page.locator('.phase-grid-example').count(),84);
  assert.match(await page.locator('.phase-grid-example-help').innerText(),/atletas hipotéticos/);

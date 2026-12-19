@@ -2828,6 +2828,8 @@ html, body,
    inteiro. Em fluxo inline quem manda é `vertical-align`, que o acompanha na última linha.
    [[project_card_de_jogo_geometria_canon]] */
 .sp-mc-nm{font-weight:600;white-space:nowrap;display:inline-block;}
+.sp-linked-account-badge{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin-left:4px;line-height:0;flex:none;}
+.sp-linked-account-badge svg{display:block;width:16px;height:16px;}
 .sp-mc-side{display:flex;align-items:center;gap:5px;overflow:hidden;min-width:0;}
 .sp-mc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:5px;}
 /* Espaçamento canônico entre os integrantes de uma dupla em TODO card de jogo.

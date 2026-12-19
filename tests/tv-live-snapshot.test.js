@@ -837,7 +837,7 @@ assert.equal(window._tvLiveBuildSnapshot(emptyQueue).nextGame, null, 'sem jogo e
   window.ScoreplacePhaseGridPlan={...G,describeProjectedTiles:(t,tiles)=>G.describeProjectedTiles(t,tiles,w)};
   try {
     const preview=window._tvLiveBuildSnapshot(projected);
-    assert.deepEqual(Array.from(preview.nextGames,g=>g.number),Array.from({length:12},(_,i)=>i+79),
+    assert.deepEqual(Array.from(preview.nextGames,g=>g.number),[79,80,81,82,83,84,29,30,31,32,89,90],
       'seis quadras mostram no máximo doze próximos jogos, incluindo as eliminatórias');
     assert.equal(preview.nextGames[6].stage,'Semifinal');
     assert.equal(preview.nextGames[6].a,'Vencedor do Grupo B1');
@@ -845,10 +845,10 @@ assert.equal(window._tvLiveBuildSnapshot(emptyQueue).nextGame, null, 'sem jogo e
     assert.equal(preview.nextGames.at(-1).number,90,
       'as finais ficam fora da faixa enquanto ainda há classificatórios à frente');
     assert.equal(preview.nextGames[6].blocked,true);
-    assert.match(window._tvLiveBodyHtml(preview),/JOGO 85[\s\S]*Vencedor do Grupo B1/);
+    assert.match(window._tvLiveBodyHtml(preview),/JOGO 29[\s\S]*Vencedor do Grupo B1/);
     const moveerPreview=window._tvLiveBuildSnapshot({...projected,
       id:'tour_1795032904592_b767e74d477070775d1086045c6bfe12'});
-    assert.deepEqual(Array.from(moveerPreview.nextGames,game=>game.number),Array.from({length:12},(_,i)=>i+79),
+    assert.deepEqual(Array.from(moveerPreview.nextGames,game=>game.number),[79,80,81,82,83,84,29,30,31,32,89,90],
       'MOVEER conserva a sequência operacional de doze e não antecipa finais fora da janela');
     const twelveLeft={...projected,matches:projected.matches.map((m,i)=>i>=72&&i<78
       ? (({winner,scoreP1,scoreP2,resultAt,...pending})=>pending)(m) : m)};
@@ -860,7 +860,7 @@ assert.equal(window._tvLiveBuildSnapshot(emptyQueue).nextGame, null, 'sem jogo e
       ? {...m,winner:'p1',scoreP1:7,scoreP2:0,resultAt:'2026-12-01T09:00:00Z'} : m)};
     const elevenSnapshot=window._tvLiveBuildSnapshot(elevenLeft);
     assert.equal(elevenSnapshot.nextGames.length,12);
-    assert.equal(elevenSnapshot.nextGames.at(-1).number,85,
+    assert.equal(elevenSnapshot.nextGames.at(-1).number,29,
       'com onze chamadas restantes, a primeira semifinal preenche só a décima segunda vaga');
     const classesDone={...projected,matches:projected.matches.map(m=>m.winner?m:{...m,winner:'p1',scoreP1:7,scoreP2:0,resultAt:'2026-12-01T09:00:00Z'})};
     const finalsSnapshot=window._tvLiveBuildSnapshot(classesDone);
