@@ -1,4 +1,4 @@
-// 2.7.250 — Atualização consolidada de produção com as correções validadas desde a última publicação.
+// 2.7.250 — A numeração dos jogos segue cada categoria: classificatórias, eliminatórias e depois a categoria seguinte. O organizador vê um check azul ao lado de atletas com conta vinculada, antes do lápis de edição. Categorias combinadas mostram gênero e faixa inferior/superior, como Fem D+/C-; Fem D- permanece com uma faixa.
 // 2.7.249 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.248 — Na classificatória com categorias, cada grupo mostra sua categoria canônica e seu nome oficial completo; grupos históricos sem categoria preservam o nome curto. Ao abrir a ficha Rei/Rainha, concentrada ou comum, a primeira categoria programada aparece primeiro, inclusive se Geral ou Próximos estava salvo no navegador; escolhas feitas durante a sessão permanecem. Categorias combinadas exibem faixa inferior, gênero e faixa superior.
 // 2.7.247 — Atualização consolidada de produção com as correções validadas desde a última publicação.
