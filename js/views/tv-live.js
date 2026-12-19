@@ -13,8 +13,8 @@
   var liveScoreTournamentId = '', liveScores = new Map(), liveScoresUnsubscribe = null;
   var liveDensity = null, liveDensityUnsubscribe = null;
   var clock = window.ScoreplaceMatchTiming;
-  function tvClockText(state, now) {
-    return state.phase === 'game' ? 'Jogo ' + clock.elapsed(state.phaseStart, now) : clock.text(state, now);
+  function tvClockText(state, now, courtFooter) {
+    return state.phase === 'game' ? (courtFooter ? '' : 'Jogo ') + clock.elapsed(state.phaseStart, now) : clock.text(state, now);
   }
   var MOVEER_FINALS_ID = 'tour_1795032904592_b767e74d477070775d1086045c6bfe12';
   var MOVEER_TV_ASSETS = '/assets/moveer-2026/tv/';
@@ -2522,7 +2522,7 @@
       'var clock=window.ScoreplaceMatchTiming,timing=window.__tvTiming;' +
       'if(clock&&timing)document.querySelectorAll("[data-tv-start]").forEach(function(node){' +
       'var state=clock.phaseAt(Number(node.getAttribute("data-tv-start")),timing,now);' +
-      'node.className="tv-phase-"+state.phase;node.title=clock.title(state.phase);node.textContent=state.phase==="game"?"Jogo "+clock.elapsed(state.phaseStart,now):clock.text(state,now);});' +
+      'node.className="tv-phase-"+state.phase;node.title=clock.title(state.phase);var footer=node.parentElement&&node.parentElement.classList.contains("tv-court-footer");node.textContent=state.phase==="game"?(footer?"":"Jogo ")+clock.elapsed(state.phaseStart,now):clock.text(state,now);});' +
       'var current=document.getElementById("tv-now");if(current)current.textContent=new Date(now).toLocaleTimeString("pt-BR");' +
       'signal("scoreplace-tv-heartbeat");' +
       'var warning=document.getElementById("tv-connection");if(warning)warning.hidden=!!window.__tvLastSync&&now-window.__tvLastSync<10000;' +
@@ -2560,7 +2560,7 @@
     '.tv-header time{font-size:clamp(1.5rem,2vw,3rem);font-weight:800;font-variant-numeric:tabular-nums}' +
     '.tv-win{color:#4ade80}.tv-loss{color:#f87171}' +
     '.tv-court-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:.4vw;border-bottom:1px solid #314151;padding-bottom:.25vw}.tv-court-phase{justify-self:center;color:#fff;font-size:clamp(.65rem,.78vw,1rem);font-weight:800;white-space:nowrap}.tv-court-top h2{color:#38bdf8;font-size:clamp(.85rem,1.1vw,1.5rem);white-space:nowrap}.tv-court-top>span{color:#fbbf24;font-size:clamp(.65rem,.78vw,1rem);font-weight:800;text-align:right;justify-self:end}.tv-side{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:1fr;align-items:stretch;gap:.55vw;border-left:0;border-radius:.45vw;min-width:0;padding:.35vw;background:#222}.tv-team-tag{display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);padding:.25vw .15vw;border:1px solid var(--team);border-radius:999px;background:color-mix(in srgb,var(--team) 28%,#222);color:#fff;font-size:clamp(.65rem,.8vw,1rem);font-weight:900;white-space:nowrap}.tv-players{min-width:0;display:flex;flex-direction:column;justify-content:space-evenly;gap:.15vw}.tv-players span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-size:clamp(.8rem,1vw,1.3rem);font-weight:750}.tv-score{grid-column:3;grid-row:1;align-self:center;min-width:2vw;padding:.1em .3em;border:1px solid #555;border-radius:.35em;background:#303030;text-align:center;font-size:clamp(1.4rem,2.3vw,3rem)}' +
-    '.tv-versus{font-size:clamp(.7rem,.8vw,1rem);letter-spacing:.1em}.tv-court-footer{display:grid;justify-items:end;width:100%;margin-top:.35vw;color:#34d399;font-weight:800;text-align:right}.tv-court-footer strong{font-variant-numeric:tabular-nums;font-size:clamp(1rem,1.2vw,1.8rem);white-space:nowrap}' +
+    '.tv-versus{font-size:clamp(.7rem,.8vw,1rem);letter-spacing:.1em}.tv-court-footer{display:grid;justify-items:end;width:100%;min-width:0;margin-top:.35vw;color:#34d399;font-weight:800;text-align:right}.tv-court-footer strong{font-variant-numeric:tabular-nums;font-size:clamp(1rem,1.2vw,1.8rem);white-space:nowrap}.tv-court-footer strong.tv-phase-game{display:flex;justify-content:space-between;align-items:baseline;gap:.5em;width:100%;min-width:0}.tv-court-footer strong.tv-phase-game::before{content:"Jogo";flex:none}' +
     '.tv-sidebar{grid-template-rows:60% 40%}' +
     '.tv-rankings{display:flex;flex-direction:column}.tv-standing-name{display:block;width:100%;white-space:nowrap;line-height:1.2;overflow:visible}.tv-standing-movement{display:inline-block;white-space:nowrap;font-size:.85em;font-weight:900}.tv-standing-up{color:#4ade80}.tv-standing-down{color:#f87171}.tv-standing-same{color:#60a5fa}' +
     '.tv-ranking-group{overflow:hidden;max-height:none;min-height:0}' +
@@ -2729,11 +2729,12 @@
     var now = Date.now();
     var markup = bodyHtml(snapshot)
       .replace('<time id="tv-now"></time>', '<time id="tv-now">' + esc(new Date(now).toLocaleTimeString('pt-BR')) + '</time>')
-      .replace(/<strong data-tv-start="([^"]*)">00:00:00<\/strong>/g, function (whole, raw) {
+      .replace(/<strong data-tv-start="([^"]*)">00:00:00<\/strong>/g, function (whole, raw, offset, source) {
         var start = Number(raw);
         if (!Number.isFinite(start) || !start || !clock) return whole;
         var phase = clock.phaseAt(start, snapshot.timing, now);
-        return '<strong data-tv-start="' + esc(raw) + '" class="tv-phase-' + esc(phase.phase) + '" title="' + esc(clock.title(phase.phase)) + '">' + esc(tvClockText(phase, now)) + '</strong>';
+        var footer = /<div class="tv-court-footer">$/.test(source.slice(Math.max(0, offset - 80), offset));
+        return '<strong data-tv-start="' + esc(raw) + '" class="tv-phase-' + esc(phase.phase) + '" title="' + esc(clock.title(phase.phase)) + '">' + esc(tvClockText(phase, now, footer)) + '</strong>';
       });
     return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><base href="' + esc(window.location.href) + '">' + styles +
       '</head><body><div id="tv-root">' + markup + '</div></body></html>';
@@ -3308,7 +3309,8 @@
           var phase = event.phase;
           node.className = 'tv-phase-' + phase;
           node.title = clock.title(phase);
-          node.textContent = tvClockText(event, tickNow);
+          node.textContent = tvClockText(event, tickNow,
+            !!(node.parentElement && node.parentElement.classList.contains('tv-court-footer')));
         });
         var now = popup.document.getElementById('tv-now');
         if (now) now.textContent = new Date().toLocaleTimeString('pt-BR');

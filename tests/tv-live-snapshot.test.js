@@ -1307,7 +1307,8 @@ let popupStyles = '';
 let wakeRequests = 0;
 const fullscreenHandlers = {};
 const onFullscreen = (name, fn) => (fullscreenHandlers[name] ||= []).push(fn);
-const tvTimer = { start:Date.now() - 15000, getAttribute() { return String(this.start); }, textContent:'', className:'', title:'' };
+const tvTimer = { start:Date.now() - 15000, getAttribute() { return String(this.start); }, textContent:'', className:'', title:'',
+  parentElement:{ classList:{ contains:name=>name==='tv-court-footer' } } };
 t.callTime = 1;
 t.warmupTime = 1;
 t.gameDuration = 1;
@@ -1390,8 +1391,10 @@ assert.match(tvTimer.textContent, /^Aquecimento 00:00:\d\d$/, 'aquecimento recom
 assert.equal(tvTimer.className, 'tv-phase-warmup', 'aquecimento usa a fase amarela');
 tvTimer.start = Date.now() - 150000;
 window._tvLiveRefresh();
-assert.match(tvTimer.textContent, /^Jogo 00:00:\d\d$/, 'a TV mostra Jogo e o cronômetro recomeça após o aquecimento');
+assert.match(tvTimer.textContent, /^00:00:\d\d$/, 'o cronômetro recomeça após o aquecimento sem texto que corte os segundos');
 assert.equal(tvTimer.className, 'tv-phase-game', 'tempo de jogo usa a fase verde');
+assert.match(popupHtml, /\.tv-court-footer strong\.tv-phase-game\{display:flex;justify-content:space-between/, 'o tempo de jogo ocupa a largura do rodapé');
+assert.match(popupHtml, /\.tv-court-footer strong\.tv-phase-game::before\{content:"Jogo"/, 'Jogo fica à esquerda do cronômetro na TV');
 tvTimer.start = Date.now() - 210000;
 window._tvLiveRefresh();
 assert.match(tvTimer.textContent, /^Atrasado 00:01:\d\d$/, 'o atraso preserva a contagem iniciada no tempo de jogo');

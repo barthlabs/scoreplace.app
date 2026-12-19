@@ -1,4 +1,4 @@
-// 2.7.255 — Na tela No ar, o cronômetro em andamento aparece como "Jogo" seguido do tempo decorrido.
+// 2.7.255 — Na tela No ar, "Jogo" fica à esquerda e o cronômetro inteiro à direita, sem cortar os segundos.
 // 2.7.254 — O cabeçalho do torneio oferece acesso rápido aos inscritos ao lado do controle de tela cheia. Na tela de inscritos, o histórico de movimentações aparece depois dos cards dos jogadores.
 // 2.7.253 — Trocar jogador pede apenas o nome, vincula uma conta quando houver correspondência única e preserva automaticamente a pontuação da vaga.
 // 2.7.252 — Atualização consolidada de produção com as correções validadas desde a última publicação.
