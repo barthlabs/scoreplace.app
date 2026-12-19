@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 global.window = global;
 require('../js/views/format2.js');
+require('../js/views/tournament-titles.js');
 const engine = require('../js/views/phases-engine.js');
 const tie = require('../functions-autodraw/phase-tie-core');
 
@@ -93,4 +94,25 @@ for (const chosenKey of ['uid:charles','uid:rodrigo','uid:ronaldo']) {
   assert.deepEqual(pairs(next,'main'),['Luiz Neves+'+selected],
     'qualquer um dos três pode ser escolhido e apenas ele ocupa a vaga do empate');
 }
+
+// A chave antecipada deve reler a escolha persistida. Antes, o comando usava
+// a ordem bruta do empate e podia chamar quem o árbitro não classificou.
+const official = {
+  phases:[{}, {fixedPairs:true,pairingStrategy:'top',source:{scope:'per_group',
+    mapping:[{dest:'main',rankFrom:1,rankTo:2}]}}],
+  groups:[{name:'Masc B- C+ · Grupo 1',category:'Masc B- C+',matches:[{winner:'A'}]}],
+  phaseTieDecisions:{'0':{'group-0:1:2':{
+    status:'complete',reason:'referee-in-person-choice',
+    contenders:['uid:kevin','uid:fabio'],selectedKey:'uid:fabio',qualifierSlots:1
+  }}}
+};
+const officialRows = [
+  {uid:'gustavo',name:'Gustavo Toledo'},
+  {uid:'kevin',name:'Kevin Bree'},
+  {uid:'fabio',name:'Fábio Ruggiero'},
+  {uid:'wilson',name:'Wilson'}
+];
+const resolved = engine.resolveOfficialGroupSlot(official,1,'Masc B- C+',
+  'Masc B- C+ · Grupo 1',()=>officialRows);
+assert.deepEqual((resolved.participants||[]).map(p=>p.name),['Gustavo Toledo','Fábio Ruggiero']);
 console.log('phase-tie-to-bracket: ok');

@@ -1487,6 +1487,21 @@
     var cfg = categoryQualification(projectPhaseCfg(t.phases[phaseIndex], t, phaseIndex), category);
     var mapping = mappingDaTransicao(cfg);
     var rows = computeStandings(group[0]) || [];
+    // A tabela bruta mantém empatados na ordem técnica. Para preencher a chave,
+    // a escolha presencial confirmada é a fonte da vaga, inclusive após reload.
+    // A TV já aplicava essa decisão; sem ela o comando chamava outra pessoa.
+    var groupIndex = (groups || []).indexOf(group[0]);
+    var hasDecision = Object.keys(tieBook).some(function (key) {
+      return key.indexOf('group-' + groupIndex + ':') === 0;
+    });
+    if (hasDecision) {
+      var titles = typeof window !== 'undefined' && window.ScoreplaceTournamentTitles;
+      if (!titles || typeof titles.orderedRowsAfterTies !== 'function')
+        throw new Error('Motor de desempate indisponível para a chave oficial.');
+      var decided = titles.orderedRowsAfterTies(rows, 'group-' + groupIndex, tieBook);
+      if (decided.error) throw new Error('Decisão de desempate diverge do grupo ' + code);
+      rows = decided.rows;
+    }
     var overrides = cfg.officialGroupBracketOverrides && cfg.officialGroupBracketOverrides[category] || {};
     var allCategoryGroups = (groups || []).filter(function (g) { return _groupCategory(g) === String(category); });
     var expected = overrides[String(allCategoryGroups.indexOf(group[0]) + 1)];
