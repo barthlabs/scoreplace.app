@@ -1347,6 +1347,7 @@ const SUITES = [
   'tests/borda-verde-apos-ok.test.js',
   'tests/controle-relogio-quadra.test.js',
   'tests/neon-agenda-categoria-contract.test.js',
+  'tests/prepared-phase-third-place.test.js',
   'tests/dashboard-atalho-aba-e-agenda.test.js',
   'tests/confra-jogo-pendente-na-dashboard.test.js',
   'tests/rodada-antecipada-regressiva.test.js',

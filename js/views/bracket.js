@@ -7081,33 +7081,48 @@ function renderBracket(container, tournamentId, isInline) {
   function preparedPhaseHtml() {
     var plan = t && t.phaseBracketPlanVersion === 1 && t.phaseBracketPlanV1;
     if (!plan || !Array.isArray(plan.matches) || (t.currentPhaseIndex || 0) >= plan.phaseIndex) return '';
-    // A fase antecipada já está em t.matches e usa os cards normais logo abaixo.
-    if (plan.matches.some(function (m) { return (t.matches || []).some(function (real) { return real && real.id === m.id; }); })) return '';
+    // Cada categoria avança separadamente. A primeira chave materializada não pode
+    // esconder as finais e os terceiros lugares planejados das demais categorias.
+    var realCategories = _phaseOperationalCategoriesForPreview(t, plan.phaseIndex);
     var esc = window._safeHtml || function (value) { return String(value); };
     var categories = Array.from(new Set(plan.matches.map(function (m) { return String(m.category || ''); })));
     var body = categories.filter(function (cat) {
-      return !(plan.operationalAtByCategory && plan.operationalAtByCategory[cat]);
+      return !realCategories.has(cat);
     }).map(function (cat) {
       var matches = plan.matches.filter(function (m) { return String(m.category || '') === cat && !m.isBye; });
-      var rounds = Array.from(new Set(matches.map(function (m) { return Number(m.round || 0); }))).sort(function (a, b) { return a - b; });
+      var normal = matches.filter(function (m) { return !m.isThirdPlace && m.bracket !== 'thirdplace'; });
+      var finalRound = Math.max.apply(null, normal.map(function (m) { return Number(m.round || 0); }));
+      function card(m) {
+        function side(slot) {
+          var value = String(m[slot] || 'TBD');
+          if (value && value !== 'TBD') return esc(value);
+          var group = m[slot + 'GroupSource'];
+          if (group) return esc(group);
+          var winnerSource = matches.find(function (prior) { return prior.nextMatchId === m.id && prior.nextSlot === slot; });
+          var loserSource = matches.find(function (prior) { return prior.loserNextMatchId === m.id && prior.loserNextSlot === slot; });
+          var source = winnerSource || loserSource;
+          if (!source) return 'A definir';
+          var label = source._gameNum ? 'jogo ' + source._gameNum :
+            'confronto ' + String(source.id).split('-').slice(-2).join('-');
+          return esc((loserSource ? 'Perdedor do ' : 'Vencedor do ') + label);
+        }
+        return '<div class="sp-match-card" data-planned-match="' + esc(m.id) + '" style="padding:10px 12px;margin:8px 0;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-card);font-size:.82rem;">' +
+          '<div style="font-weight:700;line-height:1.4;">' + side('p1') + '</div>' +
+          '<div style="color:var(--text-muted);font-size:.72rem;margin:3px 0;">×</div>' +
+          '<div style="font-weight:700;line-height:1.4;">' + side('p2') + '</div></div>';
+      }
+      var rounds = Array.from(new Set(normal.map(function (m) { return Number(m.round || 0); }))).sort(function (a, b) { return a - b; });
       var columns = rounds.map(function (round) {
-        var cards = matches.filter(function (m) { return Number(m.round || 0) === round; }).map(function (m) {
-          function side(slot) {
-            var value = String(m[slot] || 'TBD');
-            if (value && value !== 'TBD') return esc(value);
-            var group = m[slot + 'GroupSource'];
-            if (group) return esc('Vencedor do Grupo ' + group);
-            var source = matches.find(function (prior) { return prior.nextMatchId === m.id && prior.nextSlot === slot; });
-            return source ? esc('Vencedor do confronto ' + String(source.id).split('-').slice(-1)[0]) : 'A definir';
-          }
-          return '<div class="sp-match-card" data-planned-match="' + esc(m.id) + '" style="padding:10px 12px;margin:8px 0;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-card);font-size:.82rem;">' +
-            '<div style="font-weight:700;line-height:1.4;">' + side('p1') + '</div>' +
-            '<div style="color:var(--text-muted);font-size:.72rem;margin:3px 0;">×</div>' +
-            '<div style="font-weight:700;line-height:1.4;">' + side('p2') + '</div></div>';
-        }).join('');
+        var roundMatches = normal.filter(function (m) { return Number(m.round || 0) === round; });
+        var label = round === finalRound ? 'Final' : round === finalRound - 1 && roundMatches.length === 2
+          ? 'Semifinal' : 'Rodada ' + round;
+        var cards = roundMatches.map(card).join('');
         return '<div style="min-width:210px;flex:1;"><strong style="font-size:.78rem;">' +
-          'Rodada ' + round + '</strong>' + cards + '</div>';
+          label + '</strong>' + cards + '</div>';
       }).join('');
+      var third = matches.filter(function (m) { return m.isThirdPlace || m.bracket === 'thirdplace'; });
+      if (third.length) columns += '<div style="min-width:210px;flex:1;"><strong style="font-size:.78rem;">3º lugar</strong>' +
+        third.map(card).join('') + '</div>';
       return '<section style="margin-top:12px;"><h4 style="margin:0 0 8px;">' + esc(cat) +
         '</h4><div style="display:flex;gap:14px;overflow-x:auto;align-items:flex-start;">' + columns + '</div></section>';
     }).join('');
@@ -9995,6 +10010,26 @@ window._phaseGameOffset = function (t, phaseIndex) {
  * `bracket-model.js` carrega ANTES deste arquivo, então a chamada abaixo segue válida. */
 
 
+// O plano oficial instala também partidas TBD na subcoleção antes da chamada.
+// Existência física, portanto, não significa que a categoria entrou em operação.
+function _phaseOperationalCategoriesForPreview(t, phaseIndex) {
+  var categories = new Set();
+  Object.keys(t.phaseCategoryMaterialized || {}).forEach(function (cat) {
+    if (t.phaseCategoryMaterialized[cat]) categories.add(String(cat));
+  });
+  var plan = t.phaseBracketPlanV1;
+  if (plan && Number(plan.phaseIndex) === Number(phaseIndex)) {
+    Object.keys(plan.operationalAtByCategory || {}).forEach(function (cat) {
+      if (plan.operationalAtByCategory[cat]) categories.add(String(cat));
+    });
+  }
+  (t.matches || []).forEach(function (m) {
+    if (m && Number(m.phaseIndex) === Number(phaseIndex) &&
+        (m.courtCalledAt || m.startedAt || m.resultAt || m.winner)) categories.add(String(m.category || ''));
+  });
+  return categories;
+}
+
 // ─── Construtor de Fases: render das chaves da fase atual (Ouro/Prata + final) ─
 function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx) {
   var _t = window._t || function (k) { return k; };
@@ -10012,6 +10047,11 @@ function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx) {
   var curPhase = (_viewPhaseIdx != null) ? _viewPhaseIdx : _realCur;
   var phaseCfg = (t.phases && t.phases[curPhase]) || {};
   var pm = (t.matches || []).filter(function (m) { return (m.phaseIndex || 0) === curPhase; });
+  if (curPhase > _realCur && t.phaseBracketPlanVersion === 1 &&
+      Number(t.phaseBracketPlanV1 && t.phaseBracketPlanV1.phaseIndex) === curPhase) {
+    var operationalCategories = _phaseOperationalCategoriesForPreview(t, curPhase);
+    pm = pm.filter(function (m) { return operationalCategories.has(String(m.category || '')); });
+  }
   var categoryFinalSections = curPhase === _realCur && curPhase > 0 &&
     typeof window._categoryFinalPlacements === 'function' ? window._categoryFinalPlacements(t) : [];
 
