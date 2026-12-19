@@ -68,9 +68,10 @@ ok(/d\.sumiram\.forEach\(\(m\) => ops\.push\(\{ tipo: 'delete'/.test(grava) &&
 ok(/\['participants', 'history'\]/.test(grava),
   '⛔ mesma proteção do elenco no servidor');
 const _gravacoesSimples = (cf.match(/_gravaTorneio\(tx, ref, t, _tAntes, \{ agoraIso: _agoraIsoTx \}\)/g) || []).length;
-const _gravacaoComEnsaio = (cf.match(/_gravaTorneio\(tx, ref, t, _tAntes, \{\s*agoraIso: _agoraIsoTx,\s*preDrawRehearsalWaiver:/g) || []).length;
-ok(_gravacoesSimples === 4 && _gravacaoComEnsaio === 2,
-  '⭐ seis portas usam o gravador e o instante estável; sorteio estruturado e placar do ensaio recebem a flag restrita');
+const _gravacaoComEnsaio = (cf.match(/_gravaTorneio\(tx, ref, t, _tAntes, \{\s*agoraIso: _agoraIsoTx,\s*(?:scoreWrite: true,\s*)?preDrawRehearsalWaiver:/g) || []).length;
+const _placarSemCobranca = (cf.match(/_gravaTorneio\(tx, ref, t, _tAntes, \{\s*agoraIso: _agoraIsoTx,\s*scoreWrite: true,\s*preDrawRehearsalWaiver:/g) || []).length;
+ok(_gravacoesSimples === 4 && _gravacaoComEnsaio === 2 && _placarSemCobranca === 1,
+  '⭐ seis portas usam o gravador e o instante estável; só o placar dispensa nova cobrança');
 ok(!/tx\.set\(ref, b\.persist\)/.test(cf.slice(cf.indexOf('exports.'))),
   '⛔ e nenhuma exportada grava o doc cru direto');
 
