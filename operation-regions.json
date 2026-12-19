@@ -39,13 +39,13 @@
       }
     },
     "sp-op-end-court-v2": {
-      "digest": "259ed976be242eaaf92dcab92d115936c3d8f7881dc69db1428a6cf1484a5dfd",
+      "digest": "1e1f4ae329740d5e9dd5bdb77efa1e7e69398a5d11d04ca06bc3965a77e18b0a",
       "urls": {
         "us-east1": "https://sp-op-end-court-v2-4f45krjr3a-ue.a.run.app",
         "us-east4": "https://sp-op-end-court-v2-4f45krjr3a-uk.a.run.app",
         "us-south1": "https://sp-op-end-court-v2-4f45krjr3a-vp.a.run.app"
       },
-      "centralSourceDigest": "c794e012fffc3e5fe3abe109bbf6b43648dcff5f28afaaee985bf1c952f0f23b"
+      "centralSourceDigest": "1e6ac28ac9eac7e2cca129e98376dd26f7b97f5b37e7c9cb64518a5a64631179"
     },
     "sp-op-control-v2": {
       "digest": "6fba7c4033645d2b765eb26a98d116b31804b9b5eaaa754e64cdd432abcf8b11",
