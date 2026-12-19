@@ -113,7 +113,6 @@ const TABELA = [
   { nome: "editCanonicalTournamentSlot", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "fillOfficialGroupSlot", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "saveOfficialTournamentGroupCategory", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
-  { nome: "editCamisManualParticipant", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "desfazerFusao", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "dismissDuplicateAccount", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "dismissDuplicateSuspicion", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
