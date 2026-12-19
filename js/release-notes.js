@@ -1,3 +1,4 @@
+// 2.7.259 — O chaveamento exibe a final e o resultado da disputa de terceiro lugar de cada categoria na própria seção, sem misturar categorias ou ocultar as demais partidas.
 // 2.7.258 — A chave mostra finais e disputas de terceiro lugar das categorias ainda pendentes, com a origem de cada vaga. Categorias já em operação continuam nos cards dos jogos reais.
 // 2.7.257 — A chamada da chave planejada respeita o desempate presencial confirmado pelo árbitro; comando, jogo e No ar mostram os mesmos classificados.
 // 2.7.256 — Na tela No ar, todos os cronômetros de quadra mostram “Jogo” e o tempo completo, inclusive nos painéis Fast 8 e Super 8.
