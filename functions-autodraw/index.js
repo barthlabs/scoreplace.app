@@ -1667,7 +1667,9 @@ function _gravaTorneio(tx, ref, tDepois, tAntes, ctx) {
   if (tDepois?.billingContract?.schema === 1 && !tDepois.isSandbox && !tAntes) {
     throw new Error('[tournament-billing] gravação sem estado anterior do torneio');
   }
-  if (tAntes && tAntes.billingContract && tAntes.billingContract.schema === 1 && !tAntes.isSandbox) {
+  // O placar pode materializar a próxima fase na mesma transação. Isso não é um
+  // novo sorteio solicitado pela organização e não pode exigir nova quitação.
+  if (!ctx?.scoreWrite && tAntes && tAntes.billingContract && tAntes.billingContract.schema === 1 && !tAntes.isSandbox) {
     const snapshot = _billingSnapshots.get(tx)?.get(ref.path);
     _tournamentBilling.assertCanDraw(tAntes, tDepois, snapshot && snapshot.fingerprint,
       snapshot && snapshot.unreviewedProofCount, snapshot && snapshot.unsettledPaymentCount,
@@ -3558,10 +3560,11 @@ async function _aplicaPlacarNaTransacao(db, tId, matchId, payload, ator, logMess
       }
     }
     _reconcileSurplusBeforeWrite(t, tId, _tAntes);
-    // O próprio estado do ensaio, conferido antes e depois por assertCanDraw,
-    // limita a dispensa. O placar não passa pela opção autoStructured do sorteio.
+    // A cobrança do sorteio não se aplica à gravação de um placar. O motor acima
+    // já validou o jogo e a autorização sobre o estado fresco do torneio.
     const b = _gravaTorneio(tx, ref, t, _tAntes, {
       agoraIso: _agoraIsoTx,
+      scoreWrite: true,
       preDrawRehearsalWaiver: ator.uid === _rehearsal.OWNER_UID && _tAntes.creatorUid === ator.uid
     }); // clobber-free; divide se o marcador mandar
     // O mesmo commit do placar contém o antes/depois. Diferentemente do histórico de
