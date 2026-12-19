@@ -5728,8 +5728,7 @@ window._bracketCategoryTabsMount = function () {
   }
   // Uma categoria guardada de outra sessão não deve abrir antes da primeira
   // categoria programada. A escolha em memória permanece ao navegar na SPA.
-  if (restoredFromStorage && isTeamSchedule && (allScheduledCategoryTabs || dateMode) &&
-      state.category !== '__general' && state.category !== '__upcoming') state = {};
+  if (restoredFromStorage && isTeamSchedule && (allScheduledCategoryTabs || dateMode)) state = {};
   if (compact && (!state.category || state.category === '__all_categories' || state.category === '__general' || state.category === '__upcoming')) {
     _bracketTabsApply(id, byGender[state.gender] ? state.gender : 'fem', state.category === '__upcoming' ? '__upcoming' : '__general', '');
     return;
