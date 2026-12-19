@@ -8,8 +8,8 @@
       "mode": "only"
     },
     "updateTournamentConfiguration": {
-      "backendCommit": "f88d28f57b3d225a52512b30fd33e4a7c1449558",
-      "deployedAt": "2026-12-14T19:10:56.347Z",
+      "backendCommit": "6e2f5b4d91660ed918e5de1fa3b1271810842f93",
+      "deployedAt": "2026-12-19T02:44:23.431Z",
       "result": "success",
       "mode": "only"
     },
