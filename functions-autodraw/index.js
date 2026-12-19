@@ -9010,8 +9010,27 @@ exports.setPendingInitialSchedule = onCall(async (request) => {
     const courtRank = new Map(courtOrder.map((court, index) => [court, index]));
     // O jogo é numerado pela agenda final, nunca pelo ID de geração. Assim a troca
     // de dois slots antes da publicação preserva uma única sequência contínua.
-    const numbered = itens.slice().sort((a, b) => (Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt)) ||
-      ((courtRank.get(a.court) ?? courtOrder.length) - (courtRank.get(b.court) ?? courtOrder.length)) || a.matchId.localeCompare(b.matchId));
+    const categoryGrid = t.scheduleWindow?.interleavedPlan?.schema === 2 &&
+      t.scheduleWindow.interleavedPlan.categoryPlacement === 'grid';
+    const categoryPriority = new Map((t.scheduleWindow?.categoryPriority || [])
+      .flatMap(row => row.categories || []).map((category, index) => [category, index]));
+    const numbered = itens.slice().sort((a, b) => {
+      if (categoryGrid) {
+        const ma = byId.get(a.matchId), mb = byId.get(b.matchId);
+        const category = (categoryPriority.get(ma.category) ?? Infinity) -
+          (categoryPriority.get(mb.category) ?? Infinity);
+        if (category) return category;
+        const phase = Number(ma.phaseIndex || 0) - Number(mb.phaseIndex || 0);
+        if (phase) return phase;
+        const group = Number(ma.groupIdx ?? ma.monarchGroup ?? 0) -
+          Number(mb.groupIdx ?? mb.monarchGroup ?? 0);
+        if (phase === 0 && group) return group;
+        const round = Number(ma.round || 0) - Number(mb.round || 0);
+        if (phase > 0 && round) return round;
+      }
+      return (Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt)) ||
+        ((courtRank.get(a.court) ?? courtOrder.length) - (courtRank.get(b.court) ?? courtOrder.length)) || a.matchId.localeCompare(b.matchId);
+    });
     const scheduledGameNumber = new Map(numbered.map((item, index) => [item.matchId, index + 1]));
     itens.forEach((item) => {
       const match = byId.get(item.matchId);

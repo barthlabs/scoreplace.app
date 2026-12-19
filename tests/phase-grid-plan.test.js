@@ -1,6 +1,22 @@
 'use strict';
 const assert = require('node:assert/strict');
 const grid = require('../js/domain/phase-grid-plan.js');
+const categoryNumberingPlan = { schema:2, categoryPlacement:'grid', blocks:[
+  {category:'Fem B+ A'}, {category:'Masc C- D+'}, {category:'Fem B+ A'},
+  {category:'Masc C- D+'}, {category:'Fem B+ A'}, {category:'Masc C- D+'}
+] };
+const categoryNumberingTiles = [
+  ['a1','groups','Fem B+ A',1,0,3,'09:00'],
+  ['b1','groups','Masc C- D+',1,0,3,'09:00'],
+  ['a2','groups','Fem B+ A',2,0,3,'10:00'],
+  ['b2','groups','Masc C- D+',2,0,3,'10:00'],
+  ['ae','elimination','Fem B+ A',0,1,1,'11:00'],
+  ['be','elimination','Masc C- D+',0,1,1,'11:00']
+].map(([id,kind,category,groupNumber,round,games,startTime]) =>
+  ({id,kind,category,groupNumber,round,games,startTime,day:'2026-12-19',court:1}));
+assert.deepEqual(grid.numbered(categoryNumberingTiles,categoryNumberingPlan),
+  {a1:1,a2:4,ae:7,b1:8,b2:11,be:14},
+  'grupos e eliminatórias de uma categoria ocupam números consecutivos mesmo com horários intercalados');
 const fixture = require('./fixtures/camis-interleaved-plan.js');
 const tournament = { gameDuration:30, callTime:5, warmupTime:5 };
 const firstDay = { day:'2026-11-13', startTime:'08:00', endTime:'21:00' };

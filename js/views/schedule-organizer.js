@@ -205,13 +205,30 @@
     // categoria nem a ordem incidental do array para numerar. A prioridade de
     // quadra só desempata jogos que começam no mesmo instante.
     var _courtRank = {}; cs.forEach(function (court, index) { _courtRank[String(court)] = index; });
+    var categoryGrid = t.scheduleWindow?.interleavedPlan?.schema === 2 &&
+      t.scheduleWindow.interleavedPlan.categoryPlacement === 'grid';
+    var categoryNumbers = {};
+    if (categoryGrid) {
+      ms.forEach(function (match) {
+        var number = Number(match.scheduledGameNumber);
+        if (Number.isInteger(number) && number > 0) categoryNumbers[String(match.id)] = number;
+      });
+      if (grade?.slots) grade.slots.forEach(function (slot) {
+        if (!categoryNumbers[String(slot.matchId)]) categoryNumbers[String(slot.matchId)] = Number(slot.scheduledGameNumber);
+      });
+    }
+    var preserveCategoryNumbers = categoryGrid && items.every(function (item) {
+      return Number.isInteger(categoryNumbers[String(item.matchId)]) && categoryNumbers[String(item.matchId)] > 0;
+    }) && new Set(items.map(function (item) { return categoryNumbers[String(item.matchId)]; })).size === items.length;
     items.slice().sort(function (a, b) {
       var at = Date.parse(a.scheduledAt || ''), bt = Date.parse(b.scheduledAt || '');
       if (at !== bt) return at - bt;
       var ac = _courtRank[String(a.court)], bc = _courtRank[String(b.court)];
       if (ac !== bc) return ac - bc;
       return String(a.matchId).localeCompare(String(b.matchId));
-    }).forEach(function (item, index) { item.scheduledGameNumber = index + 1; });
+    }).forEach(function (item, index) {
+      item.scheduledGameNumber = preserveCategoryNumbers ? categoryNumbers[String(item.matchId)] : index + 1;
+    });
     return { baseScheduleRevision:Number(t.scheduleRevision || 0), items:items, courts:cs,
       // A agenda por categoria não pode ser aplicada se uma categoria explicitamente
       // presa a um dia ultrapassa a janela desse dia.

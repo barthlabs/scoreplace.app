@@ -138,7 +138,31 @@
   }
   function numbered(tiles, plan) {
     var result = {}, next = 1;
+    // Na grade de categorias, o número técnico fecha todos os grupos e a chave
+    // da categoria antes de avançar para a próxima. O horário pode continuar
+    // intercalado entre quadras sem quebrar a sequência dos jogos.
+    var byCategory = plan && plan.schema === 2 && plan.categoryPlacement === 'grid';
+    var categories = new Map();
+    if (byCategory) (plan.blocks || []).forEach(function (block) {
+      if (block.category && !categories.has(block.category)) categories.set(block.category, categories.size);
+    });
     tiles.slice().sort(function (a, b) {
+      if (byCategory) {
+        var category = (categories.get(a.category) ?? Infinity) - (categories.get(b.category) ?? Infinity);
+        if (category) return category;
+        var stage = (a.kind === 'groups' ? 0 : 1) - (b.kind === 'groups' ? 0 : 1);
+        if (stage) return stage;
+        if (a.kind === 'groups') {
+          var group = Number(a.groupNumber || 0) - Number(b.groupNumber || 0);
+          if (group) return group;
+        } else {
+          var round = Number(a.round || 0) - Number(b.round || 0);
+          if (round) return round;
+          var third = Number(!!b.isThirdPlace || b.bracket === 'thirdplace') -
+            Number(!!a.isThirdPlace || a.bracket === 'thirdplace');
+          if (third) return third;
+        }
+      }
       return ordinal(a, plan).localeCompare(ordinal(b, plan)) || a.court - b.court || a.id.localeCompare(b.id);
     }).forEach(function (tile) {
       result[tile.id] = next;
