@@ -3282,7 +3282,6 @@ function renderParticipants(container, tournamentId) {
     ${rollCallBanner}
     ${startBanner}
     ${startedBadge}
-    <aside data-roster-provenance role="status" style="font-size:.76rem;margin:8px 0;color:var(--text-muted);">Conferindo histórico do elenco…</aside>
     ${_participantCategoryTabs}
     ${_filterBarCtrls}
     ${parts.length > 0 ? `
@@ -3296,6 +3295,7 @@ function renderParticipants(container, tournamentId) {
     `}
     ${readyBannerHtml}
     ${standbyPanelHtml}
+    <aside data-roster-provenance role="status" style="font-size:.76rem;margin:8px 0;color:var(--text-muted);">Conferindo histórico do elenco…</aside>
   `;
   if (window.ScoreplaceRosterProvenance) {
     var _rosterNotice = container.querySelector('[data-roster-provenance]');
