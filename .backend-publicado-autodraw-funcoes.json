@@ -104,8 +104,8 @@
       "mode": "only"
     },
     "advanceTournamentPhase": {
-      "backendCommit": "5d2d9706b28149e56042e0046551a1896257fff0",
-      "deployedAt": "2026-12-18T19:52:49.857Z",
+      "backendCommit": "43740dc1b6ba2adbd6fa275b48b0073f3f2ee1ad",
+      "deployedAt": "2026-12-19T01:43:59.698Z",
       "result": "success",
       "mode": "only"
     },

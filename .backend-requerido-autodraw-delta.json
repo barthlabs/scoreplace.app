@@ -1,10 +1,8 @@
 {
   "schema": 1,
-  "backendCommit": "4e589f0a74ec1ec9e455d025c8ad3d82527316a7",
-  "scopeNote": "Empates de classificação referee_draw são persistidos como pendência e reconciliados para grupos já apurados.",
+  "backendCommit": "43740dc1b6ba2adbd6fa275b48b0073f3f2ee1ad",
+  "scopeNote": "A cópia compartilhada de bracket-ui foi sincronizada após ajustar a atualização visual da faixa de desempates; a confirmação segue pela função de avanço de fase.",
   "functions": [
-    "applyMatchResult",
-    "advanceTournamentPhase",
-    "refreshPhaseTies"
+    "advanceTournamentPhase"
   ]
 }
