@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "backendCommit": "43740dc1b6ba2adbd6fa275b48b0073f3f2ee1ad",
-  "scopeNote": "A cópia compartilhada de bracket-ui foi sincronizada após ajustar a atualização visual da faixa de desempates; a confirmação segue pela função de avanço de fase.",
+  "backendCommit": "6e2f5b4d91660ed918e5de1fa3b1271810842f93",
+  "scopeNote": "A cópia compartilhada de phase-call-order foi sincronizada após ajustar somente o título visível da categoria; updateTournamentConfiguration é a função que importa esse módulo.",
   "functions": [
-    "advanceTournamentPhase"
+    "updateTournamentConfiguration"
   ]
 }
