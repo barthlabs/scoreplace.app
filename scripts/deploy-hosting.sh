@@ -363,7 +363,15 @@ BASE_REVISAO="$(git rev-parse refs/remotes/origin/main)"
 # ── 1.1 · CORTE ÚNICO DE VERSÃO: só o Hosting promove uma release ────────────
 # GitHub é backup. O main pode receber várias correções com a mesma versão; somente
 # aqui, quando a versão SERVIDA foi lida, nasce o próximo patch e seus cache-busters.
-VERSAO_NO_AR="$(curl -fsS --max-time 15 https://scoreplace.app/version.txt 2>/dev/null || true)"
+VERSAO_URL="https://scoreplace.app/version.txt"
+VERSAO_NO_AR="$(curl -fsS --max-time 15 "$VERSAO_URL" 2>/dev/null || true)"
+if [[ -z "$VERSAO_NO_AR" ]]; then
+  # O domínio padrão serve o mesmo site do projeto quando o DNS do domínio
+  # personalizado não está acessível a partir do ambiente de publicação.
+  VERSAO_URL="https://scoreplace-app.firebaseapp.com/version.txt"
+  VERSAO_NO_AR="$(curl -fsS --max-time 15 "$VERSAO_URL" 2>/dev/null || true)"
+  [[ -n "$VERSAO_NO_AR" ]] && echo "  ⚠ domínio personalizado indisponível; conferindo o Hosting em $VERSAO_URL"
+fi
 if [[ -z "$VERSAO_NO_AR" ]]; then
   echo "✗ não consegui ler a versão atualmente servida — não publico sem saber se o cache vai trocar."
   exit 1
@@ -828,7 +836,7 @@ cd "$RAIZ"
 fase "push + upload"
 echo "▸ conferindo o ar…"
 for _ in $(seq 1 30); do
-  AR="$(curl -s https://scoreplace.app/version.txt || true)"
+  AR="$(curl -fsS --max-time 15 "$VERSAO_URL" 2>/dev/null || true)"
   [[ "$AR" == "$VERSAO" ]] && break
   sleep 5
 done
