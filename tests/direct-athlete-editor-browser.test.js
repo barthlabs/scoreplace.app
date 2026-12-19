@@ -26,24 +26,20 @@ const root=process.env.SP_ARTIFACT_ROOT || path.resolve(__dirname,'..');
    window._openTournamentAthleteEditor('synthetic',source==='uid'?'B'.repeat(28):'',source==='uid'?'':'manual','cat','Nome inicial');},source);
   await page.locator('#input-dialog-value').waitFor();
   assert.equal(await page.locator('#input-dialog-value').getAttribute('placeholder'),'Nome do atleta');
-  assert.equal(await page.locator('#athlete-target-uid').count(),0,'há um único campo de nome');
+  assert.equal(await page.locator('#athlete-target-uid, #athlete-points').count(),0,'há somente o campo de nome');
  }
- async function choose(policy){await page.locator('#athlete-points').selectOption(policy);}
- // Edição de nome de vaga manual continua sendo correção pelo callable antigo.
- await open();await page.locator('#input-dialog-value').fill('Nome corrigido');await choose('rename');
+ // Um nome manual trocado mantém a vaga, sem pedir política de pontuação.
+ await open();await page.locator('#input-dialog-value').fill('Nome corrigido');
  let count=await page.evaluate(()=>calls.length);await page.locator('#input-ok-btn').click();await page.waitForFunction(n=>calls.length===n+1,count);
- assert.equal((await page.evaluate(()=>calls.at(-1))).name,'renameTournamentParticipant');
- // Conta exata única entra como UID sem campo separado; ao resolver no submit,
- // a política de correção manual é trocada pelos controles de pontuação da vaga.
+ assert.equal((await page.evaluate(()=>calls.at(-1))).name,'editCanonicalTournamentSlot');
+ assert.equal((await page.evaluate(()=>calls.at(-1))).data.pointsPolicy,'inherit');
+ // Conta exata única entra como UID sem campo separado.
  await page.evaluate(()=>searchProfiles=[{uid:'A'.repeat(28),displayName:'João Silva'}]);
  await open();await page.locator('#input-dialog-value').fill('JOÃO SILVA');
- await choose('rename');await page.locator('#input-ok-btn').click();assert.equal(await page.locator('#athlete-edit-error').innerText(),'Esse nome corresponde a uma conta. Escolha se mantém a pontuação da vaga ou começa do zero.');
- assert.equal(await page.locator('#athlete-points option[value="rename"]').count(),0,'joão silva deixa de oferecer correção manual');
- assert(await page.locator('#athlete-points-label').isVisible());assert.equal(await page.locator('#input-dialog-value').inputValue(),'João Silva');
- await choose('inherit');count=await page.evaluate(()=>calls.length);await page.locator('#input-ok-btn').click();await page.waitForFunction(n=>calls.length===n+1,count);
+ count=await page.evaluate(()=>calls.length);await page.locator('#input-ok-btn').click();await page.waitForFunction(n=>calls.length===n+1,count);
  let saved=await page.evaluate(()=>calls.at(-1));assert.equal(saved.name,'editCanonicalTournamentSlot');assert.equal(saved.data.targetUid,target);assert.equal(saved.data.pointsPolicy,'inherit');
  // Substituição por nome sem conta: confirmação válida fica cinza, gira, bloqueia duplo clique e salva.
- await page.evaluate(()=>searchProfiles=[]);await open('uid');await page.locator('#input-dialog-value').fill('Fernando Bernacchi');await choose('inherit');
+ await page.evaluate(()=>searchProfiles=[]);await open('uid');await page.locator('#input-dialog-value').fill('Fernando Bernacchi');
  await page.evaluate(()=>pendingSave=true);count=await page.evaluate(()=>calls.length);await page.locator('#input-ok-btn').click();await page.waitForFunction(()=>typeof releaseSave==='function');
  assert(await page.locator('#input-ok-btn').isDisabled());assert(await page.locator('#input-ok-btn .btn-spinner').count());assert.equal(await page.locator('#input-ok-btn').innerText(),'Salvando…');
  await page.locator('#input-ok-btn').evaluate(btn=>btn.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true})));
@@ -51,29 +47,29 @@ const root=process.env.SP_ARTIFACT_ROOT || path.resolve(__dirname,'..');
  saved=await page.evaluate(()=>calls.at(-1));assert.equal(saved.data.newName,'Fernando Bernacchi');assert.equal(saved.data.pointsPolicy,'inherit');
  await page.evaluate(()=>{pendingSave=false;releaseSave();});await page.locator('#custom-input-dialog').waitFor({state:'detached'});
  // Falha de rede preserva o nome digitado, mostra o erro e devolve o botão.
- await open('uid');await page.locator('#input-dialog-value').fill('Nome para tentar');await choose('reset');
+ await open('uid');await page.locator('#input-dialog-value').fill('Nome para tentar');
  await page.evaluate(()=>fail=true);await page.locator('#input-ok-btn').click();await page.waitForFunction(()=>document.querySelector('#athlete-edit-error')?.textContent.includes('Falha simulada'));
  assert(await page.locator('#input-ok-btn').isEnabled());assert.equal(await page.locator('#input-dialog-value').inputValue(),'Nome para tentar');
  await page.locator('#input-cancel-btn').click();await page.evaluate(()=>fail=false);
  // Sem consulta de perfis, não assumir silenciosamente que o atleta é manual.
- await open('uid');await page.locator('#input-dialog-value').fill('Fernando Bernacchi');await choose('inherit');
+ await open('uid');await page.locator('#input-dialog-value').fill('Fernando Bernacchi');
  await page.evaluate(()=>{window.profileDbBackup=FirestoreDB.db;FirestoreDB.db=null;});count=await page.evaluate(()=>calls.length);
  await page.locator('#input-ok-btn').click();assert.equal(await page.locator('#athlete-edit-error').innerText(),'Não foi possível verificar a conta. Tente novamente.');
  assert.equal(await page.evaluate(()=>calls.length),count,'falha na busca de conta não grava como nome manual');
  assert(await page.locator('#input-ok-btn').isEnabled());await page.locator('#input-cancel-btn').click();
  await page.evaluate(()=>{FirestoreDB.db=profileDbBackup;delete window.profileDbBackup;});
- await open('uid');await page.locator('#input-dialog-value').fill('Fernando Bernacchi');await choose('inherit');
+ await open('uid');await page.locator('#input-dialog-value').fill('Fernando Bernacchi');
  await page.evaluate(()=>failProfileLookup=true);count=await page.evaluate(()=>calls.length);
  await page.locator('#input-ok-btn').click();assert.equal(await page.locator('#athlete-edit-error').innerText(),'Não foi possível verificar a conta. Tente novamente.');
  assert.equal(await page.evaluate(()=>calls.length),count,'falha de consulta não grava como nome manual');
  await page.locator('#input-cancel-btn').click();await page.evaluate(()=>failProfileLookup=false);
  await page.evaluate(()=>{searchProfiles=[{uid:'A'.repeat(28),displayName:'João Silva'}];failAccountGet=true;});
- await open();await page.locator('#input-dialog-value').fill('joão silva');await page.waitForFunction(()=>document.querySelector('#input-dialog-value')?.value==='João Silva');await choose('inherit');count=await page.evaluate(()=>calls.length);
+ await open();await page.locator('#input-dialog-value').fill('joão silva');await page.waitForFunction(()=>document.querySelector('#input-dialog-value')?.value==='João Silva');count=await page.evaluate(()=>calls.length);
  await page.locator('#input-ok-btn').click();assert.equal(await page.locator('#athlete-edit-error').innerText(),'Não foi possível verificar a conta. Tente novamente.');
  assert.equal(await page.evaluate(()=>calls.length),count,'falha ao validar conta selecionada não chama o servidor');
  await page.locator('#input-cancel-btn').click();await page.evaluate(()=>failAccountGet=false);
  // CAS do servidor/roster fresco: nome divergente não pode virar escrita.
- await open('uid');await page.locator('#input-dialog-value').fill('Concorrência');await choose('inherit');
+ await open('uid');await page.locator('#input-dialog-value').fill('Concorrência');
  await page.evaluate(()=>{roster[0].displayName='Outra edição'});count=await page.evaluate(()=>calls.length);
  await page.locator('#input-ok-btn').click();assert.match(await page.locator('#athlete-edit-error').innerText(),/mudou/);assert.equal(await page.evaluate(()=>calls.length),count);
  await page.locator('#input-cancel-btn').click();
@@ -82,5 +78,5 @@ const root=process.env.SP_ARTIFACT_ROOT || path.resolve(__dirname,'..');
  await open();await page.locator('#input-dialog-value').fill('Homônimo');await page.waitForFunction(()=>document.querySelector('#athlete-account-options').textContent.includes('mais de uma conta'));
  assert.equal(await page.locator('.sp-athlete-account-option').count(),0);assert(!/UID|uid:/.test(await page.locator('#athlete-account-options').innerText()));
  await page.locator('#input-cancel-btn').click();
- console.log('✓ editor de atleta: campo único, UID inferido pelo nome, nome manual, pontuação explícita, CAS, spinner, duplo clique, erro e homônimos');
+ console.log('✓ editor de atleta: campo único, UID inferido pelo nome, vaga preservada, CAS, spinner, duplo clique, erro e homônimos');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});

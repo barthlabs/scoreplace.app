@@ -1351,26 +1351,17 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     if (!dialog) return;
     var input=dialog.querySelector('#input-dialog-value'), ok=dialog.querySelector('#input-ok-btn');
     input.setAttribute('aria-label',text('athleteEditor.name','Nome do atleta'));
-    input.setAttribute('aria-controls','athlete-account-options'); input.setAttribute('aria-expanded','false'); input.maxLength=128;
+    input.setAttribute('aria-controls','athlete-account-options'); input.setAttribute('aria-expanded','false'); input.maxLength=120;
     var extra=document.createElement('div');
-    extra.innerHTML='<div id="athlete-account-options" class="sp-athlete-account-options" role="group" aria-live="polite" aria-label="'+_esc(text('athleteEditor.accounts','Contas encontradas'))+'" hidden></div><label id="athlete-points-label" hidden style="display:none;margin-top:12px">Pontuação da vaga<select id="athlete-points" class="form-control" style="display:block;margin-top:6px"><option value="">Escolha a pontuação</option><option value="inherit">Manter pontuação da vaga</option><option value="reset">Começar do zero</option></select></label><div id="athlete-edit-error" role="alert" style="margin-top:8px"></div>';
+    extra.innerHTML='<div id="athlete-account-options" class="sp-athlete-account-options" role="group" aria-live="polite" aria-label="'+_esc(text('athleteEditor.accounts','Contas encontradas'))+'" hidden></div><div id="athlete-edit-error" role="alert" style="margin-top:8px"></div>';
     input.after(extra);
-    var list=extra.querySelector('#athlete-account-options'), policy=extra.querySelector('#athlete-points'), policyLabel=extra.querySelector('#athlete-points-label');
-    var message=extra.querySelector('[role="alert"]'), busy=false, searchId=0, timer, policyMode=null, selectedAccount=null;
+    var list=extra.querySelector('#athlete-account-options');
+    var message=extra.querySelector('[role="alert"]'), busy=false, searchId=0, timer, selectedAccount=null;
     function target(value) { return selectedAccount && value===selectedAccount.name ? selectedAccount.uid : ''; }
     function hideOptions() { list.replaceChildren();list.hidden=true;input.setAttribute('aria-expanded','false'); }
     function changed(preserveSelection) {
       if(preserveSelection!==true) selectedAccount=null;
       var value=input.value.trim(), uid=target(value);
-      var manual=!row.uid && !uid;
-      var mode=manual?'correction':uid?'account':'manual';
-      var changedName=value!==row.name || !!(uid && uid!==row.uid);
-      if(policyMode!==mode) {
-        policyMode=mode;
-        policyLabel.firstChild.textContent=manual?'Ao confirmar':'Pontuação da vaga';
-        policy.innerHTML=manual ? '<option value="">Escolha correção ou troca</option><option value="rename">Corrigir nome da mesma pessoa</option><option value="inherit">Trocar atleta e manter pontuação</option><option value="reset">Trocar atleta e começar do zero</option>' : '<option value="">Escolha a pontuação</option><option value="inherit">Manter pontuação da vaga</option><option value="reset">Começar do zero</option>';
-      }
-      policyLabel.hidden=!changedName; policyLabel.style.display=changedName?'block':'none';
       message.textContent='';
       clearTimeout(timer); var request=++searchId;hideOptions();
       if (value.length<2 || uid) return;
@@ -1450,16 +1441,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
           if(exactProfiles.length===1){targetUid=exactProfiles[0].uid;value=String(exactProfiles[0].profile.displayName).trim();input.value=value;
             selectedAccount={uid:targetUid,name:value};changed(true);}
         }
-        if(!row.uid && !targetUid && !['rename','inherit','reset'].includes(policy.value)) {policy.focus({preventScroll:true});throw new Error('Escolha corrigir o nome ou trocar a pessoa.');}
-        var replacement=!!row.uid || !!targetUid || ['inherit','reset'].includes(policy.value);
-        if(targetUid && targetUid===row.uid){dialog.remove();return;}
-        if(replacement && !['inherit','reset'].includes(policy.value)) {
-          policyLabel.hidden=false; policyLabel.style.display='block';
-          throw new Error(targetUid
-            ? text('athleteEditor.renameToAccount','Esse nome corresponde a uma conta. Escolha se mantém a pontuação da vaga ou começa do zero.')
-            : 'Escolha se a nova pessoa mantém a pontuação ou começa do zero.');
-        }
-        if(!replacement && value.length>120) throw new Error('O nome deve ter até 120 caracteres.');
+        if(targetUid && targetUid===row.uid && value===row.name){dialog.remove();return;}
         var rosterResult=await window.FirestoreDB.loadCanonicalTournamentRoster(String(t.id));
         var roster=rosterResult?.data || rosterResult;
         var matches=(roster?.participants || []).filter(function(entry) {
@@ -1472,20 +1454,13 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         var entry=matches[0], side=row.uid ? (entry.p1Uid===row.uid?'p1':'p2') : (entry.p1ManualId===row.manualId?'p1':'p2');
         var freshName=String(entry.fixedPairId ? entry[side+'Name'] || entry[side+'DisplayName'] || '' : entry.displayName || entry.name || '').trim();
         if(freshName && freshName!==row.name) throw new Error('O atleta mudou. Atualize o elenco e abra a edição novamente.');
-        var payload;
-        if(replacement) {
-          if(t.status==='finished') throw new Error('O torneio foi encerrado; não há jogos futuros para substituir.');
-          payload={operation:'replace',tournamentId:String(t.id),sandbox:t.isSandbox===true,
-            uid:row.uid || '',manualParticipantId:row.manualId || '',categoryId:entry.categoryId,
-            expectedName:row.name,newName:targetUid?'':value,targetUid:targetUid,pointsPolicy:policy.value};
-        } else {
-          var camis=String(t.id)==='tour_1793804848447_94bfe2282535789667cb35f1080024ee';
-          payload={tournamentId:String(t.id),oldName:row.name,newName:value,manualParticipantId:row.manualId};
-          if(camis) payload.action='rename';
-        }
-        var result=replacement ? await window._callCF('editCanonicalTournamentSlot',payload,'Salvando atleta…') :
-          camis ? await window._callCF('editCamisManualParticipant',payload,'Salvando atleta…') :
-          await window._callCF('renameTournamentParticipant',payload,'Salvando atleta…');
+        if(t.status==='finished') throw new Error('O torneio foi encerrado; não há jogos futuros para substituir.');
+        // A vaga mantém sua classificação. O organizador só informa o nome;
+        // a conta é vinculada quando o nome resolve para um perfil único.
+        var payload={operation:'replace',tournamentId:String(t.id),sandbox:t.isSandbox===true,
+          uid:row.uid || '',manualParticipantId:row.manualId || '',categoryId:entry.categoryId,
+          expectedName:row.name,newName:targetUid?'':value,targetUid:targetUid,pointsPolicy:'inherit'};
+        var result=await window._callCF('editCanonicalTournamentSlot',payload,'Salvando atleta…');
         if((result?.data || result)?.ok!==true) throw new Error('O servidor não confirmou a edição.');
         saved=true; dialog.remove(); clearTimeout(timer); ++searchId;
         delete _erCanonicalLoaded[String(t.id)]; delete _erCanonicalRosterById[String(t.id)];
