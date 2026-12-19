@@ -10031,9 +10031,9 @@ function _phaseOperationalCategoriesForPreview(t, phaseIndex) {
 }
 
 // ─── Construtor de Fases: render das chaves da fase atual (Ouro/Prata + final) ─
-function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx) {
+function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx, _viewCategory) {
   var _t = window._t || function (k) { return k; };
-  if (typeof _updateProgressiveClassification === 'function') {
+  if (_viewCategory == null && typeof _updateProgressiveClassification === 'function') {
     try { _updateProgressiveClassification(t); } catch (e) {}
   }
   // A fase anterior é histórico para quem só consulta, mas não pode virar uma prisão para
@@ -10052,8 +10052,30 @@ function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx) {
     var operationalCategories = _phaseOperationalCategoriesForPreview(t, curPhase);
     pm = pm.filter(function (m) { return operationalCategories.has(String(m.category || '')); });
   }
+  // Cada categoria tem sua própria final e disputa de 3º lugar. Misturar todos os
+  // jogos em `main` fazia renderTier selecionar apenas o primeiro terceiro lugar.
+  if (_viewCategory != null) {
+    pm = pm.filter(function (m) { return String(m.category || '') === _viewCategory; });
+  } else if (_bracketIsEliminationTree(t, curPhase)) {
+    var phaseCategories = Array.from(new Set(pm.map(function (m) { return String(m.category || ''); })));
+    if (phaseCategories.length > 1) {
+      var anyMyGame = false;
+      var categoryHtml = phaseCategories.map(function (category) {
+        var html = _renderPhaseBracket(t, canEnterResult, '', curPhase, category);
+        anyMyGame = anyMyGame || !!window._chaveTenhoJogoNaFase;
+        return '<section class="bracket-category-section" data-bracket-category="' +
+          window._safeHtml(category) + '"><h3>' + window._safeHtml(category || 'Sem categoria') +
+          '</h3>' + html + '</section>';
+      }).join('');
+      window._chaveTenhoJogoNaFase = anyMyGame;
+      return categoryHtml + (standbyHtml || '');
+    }
+  }
   var categoryFinalSections = curPhase === _realCur && curPhase > 0 &&
     typeof window._categoryFinalPlacements === 'function' ? window._categoryFinalPlacements(t) : [];
+  if (_viewCategory != null) categoryFinalSections = categoryFinalSections.filter(function (section) {
+    return String(section.category || '') === _viewCategory;
+  });
 
   /* ⭐ "EU TENHO JOGO NESTA FASE?" — decidido AQUI, no MODELO, e lido pelo alvo da rolagem de
    * entrada (`_alvoDeEntrada`). É ele que autoriza o custo de montar os lotes adiados: sem
@@ -10460,7 +10482,8 @@ function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx) {
         : '';
       var roundMatches = isFinalCol && thirdM ? realMatches.concat(thirdM) : realMatches;
       var complete = roundMatches.length > 0 && roundMatches.every(function (m) { return !!m.winner; });
-      var hideKey = encodeURIComponent(String(t.id || '') + ':' + curPhase + ':' + bracketKey + ':' + col.round);
+      var hideKey = encodeURIComponent(String(t.id || '') + ':' + curPhase + ':' +
+        (_viewCategory == null ? '' : _viewCategory + ':') + bracketKey + ':' + col.round);
       var hidden = !!(window._bracketRoundHidden && window._bracketRoundHidden[hideKey]);
       var hideBtn = window._bracketRoundToggleHtml(hideKey, complete, hidden);
       return '<div class="bracket-round-column" data-round-num="' + col.round + '" data-round-hide-key="' + hideKey + '" data-bracket-round-collapsed="' + (hidden ? '1' : '0') + '" style="display:flex;flex-direction:column;gap:1rem;min-width:280px;">' +
@@ -10476,7 +10499,7 @@ function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx) {
       _tardioPendenteHtml(bracketKey, color) +
       '<div class="bracket-round-reveal-scope" data-bracket-round-reveal-scope>' +
         _bracketPreviousRoundButtonHtml() +
-        '<div class="bracket-scroll-container" data-sp-operational-card-lane="1" data-hscroll="tier:' + _hsKey(bracketKey) + '" style="display:flex;gap:32px;overflow-x:auto;padding-bottom:8px;flex:1;min-width:0;"><div class="bracket-columns-track" data-bracket-phase-index="' + curPhase + '" style="display:flex;gap:32px;min-width:max-content;">' + colsHtml + '<div style="min-width:120px;flex-shrink:0;">&nbsp;</div></div></div>' +
+        '<div class="bracket-scroll-container" data-sp-operational-card-lane="1" data-hscroll="tier:' + _hsKey((_viewCategory || '') + ':' + bracketKey) + '" style="display:flex;gap:32px;overflow-x:auto;padding-bottom:8px;flex:1;min-width:0;"><div class="bracket-columns-track" data-bracket-phase-index="' + curPhase + '" style="display:flex;gap:32px;min-width:max-content;">' + colsHtml + '<div style="min-width:120px;flex-shrink:0;">&nbsp;</div></div></div>' +
       '</div>' +
       // A chave vem antes; a classificação é consulta e fica recolhível abaixo.
       (showClassif === false ? '' : _tierClassifHtml(bracketKey, color)) +
@@ -10530,7 +10553,7 @@ function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx) {
   }
 
   var phaseTitle = window._safeHtml(window._openingPhaseDisplayName(t, curPhase, 'Fase ' + (curPhase + 1)));
-  var header = '<div style="margin-bottom:1rem;padding:10px 14px;background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.25);border-radius:12px;">' +
+  var header = _viewCategory != null ? '' : '<div style="margin-bottom:1rem;padding:10px 14px;background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.25);border-radius:12px;">' +
     '<span style="font-size:0.7rem;font-weight:700;color:var(--sp-c-818cf8,#818cf8);text-transform:uppercase;letter-spacing:1px;">Fase ' + (curPhase + 1) + '</span>' +
     '<span style="font-weight:700;color:var(--text-bright);margin-left:8px;">' + phaseTitle + '</span>' +
     '</div>';

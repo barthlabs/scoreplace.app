@@ -191,6 +191,13 @@ assert.equal((bracketHtml.match(/Classificação · Categoria/g) || []).length, 
   'o chaveamento usa as categorias individuais e não a chave técnica misturada');
 assert(bracketHtml.includes('data-classif-name="' + a.pairs[0].label + '"'),
   'a classificação no chaveamento também apresenta a dupla na mesma linha');
+assert.equal((bracketHtml.match(/🥉 3º lugar/g) || []).length, 2,
+  'cada categoria mostra seu próprio jogo e resultado de terceiro lugar');
+for (const categoryName of ['Categoria A', 'Categoria B']) {
+  const section = bracketHtml.match(new RegExp('<section class="bracket-category-section" data-bracket-category="' + categoryName + '"[\\s\\S]*?<\\/section>'));
+  assert(section && section[0].includes('🥉 3º lugar'),
+    categoryName + ' mantém a disputa de terceiro junto da própria final');
+}
 
 const c = category('Categoria C', 8);
 const eight = { ...t, id:'eight-pairs', status:'active', matches:c.matches,
