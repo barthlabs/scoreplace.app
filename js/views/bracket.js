@@ -5717,13 +5717,19 @@ window._bracketCategoryTabsMount = function () {
   // montagem — e não depois da rolagem — garante que o card já nasça visível
   // na categoria solicitada, inclusive quando o gênero informado era antigo.
   var state = (window._bracketTabState || {})[id] || {};
+  var restoredFromStorage = false;
   if (!state || !state.category) {
     try { state = JSON.parse(sessionStorage.getItem('scoreplace_bracket_tab_state_' + id) || '{}') || {}; } catch (e) { state = {}; }
+    restoredFromStorage = !!state.category;
     if (state && state.category) {
       window._bracketTabState = window._bracketTabState || {};
       window._bracketTabState[id] = state;
     }
   }
+  // Uma categoria guardada de outra sessão não deve abrir antes da primeira
+  // categoria programada. A escolha em memória permanece ao navegar na SPA.
+  if (restoredFromStorage && isTeamSchedule && (allScheduledCategoryTabs || dateMode) &&
+      state.category !== '__general' && state.category !== '__upcoming') state = {};
   if (compact && (!state.category || state.category === '__all_categories' || state.category === '__general' || state.category === '__upcoming')) {
     _bracketTabsApply(id, byGender[state.gender] ? state.gender : 'fem', state.category === '__upcoming' ? '__upcoming' : '__general', '');
     return;
@@ -5756,6 +5762,22 @@ window._bracketCategoryTabsMount = function () {
   if (isOnlyLines && !state.category) {
     _bracketTabsApply(id, '__all__', '__all_categories', '');
     return;
+  }
+  if (isTeamSchedule && !state.category &&
+      scope.querySelector('[data-monarch-group="1"]')) {
+    var firstGroupCategoryCard = categoryCards.find(function (card) {
+      return !!card.getAttribute('data-bracket-tab-category');
+    });
+    var firstGroupCategory = firstGroupCategoryCard && firstGroupCategoryCard.getAttribute('data-bracket-tab-category');
+    var firstGroupGender = firstGroupCategory && (dateMode
+      ? firstGroupCategoryCard.getAttribute('data-bracket-tab-day')
+      : order.find(function (candidate) {
+          return (byGender[candidate] || []).indexOf(firstGroupCategory) !== -1;
+        }));
+    if (firstGroupGender) {
+      _bracketTabsApply(id, firstGroupGender, firstGroupCategory, '');
+      return;
+    }
   }
   // Em agenda concentrada, Geral é a entrada canônica. Categorias continuam
   // acessíveis como abas, mas Light/Power/Extreme não podem virar o padrão só
@@ -6120,6 +6142,15 @@ window._grpRotuloCurto = function (nome, soLetraDoGrupo) {
   var m = n.match(/^(.+?)\s+Grupo\s+(\S+)$/i);
   return m ? (m[1] + ' (' + m[2] + ')') : n;
 };
+
+function _bracketMonarchDisplayGroupTitle(category, groupLabel) {
+  var label = window._grpRotuloCurto(groupLabel, true);
+  var title = window.ScoreplacePhaseCallOrder?.categoryTitle
+    ? window.ScoreplacePhaseCallOrder.categoryTitle(category) : String(category || '').trim();
+  if (!title) return label;
+  if (label.toLocaleLowerCase('pt-BR').indexOf(title.toLocaleLowerCase('pt-BR')) === 0) return label;
+  return title + ' · ' + label;
+}
 
 window._hsKey = function (s) {
   return String(s == null ? '' : s).replace(/["'<>&\\]/g, '').replace(/\s+/g, '-').slice(0, 60);
@@ -13590,7 +13621,7 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
     html += '<div data-group-box="1" data-monarch-group="1" data-sp-operational-card-lane="1"' + (_isSuperEightMon ? ' data-super-eight-round="1"' : '') + (_groupCodeMatch ? ' data-group-code="' + _groupCodeMatch[1] + '"' : '') + (_largeMonarch ? ' data-monarch-large="1" data-monarch-category="' + window._safeHtml(_monarchCategories[gi]) + '" hidden' : '') + (_isMineMon ? ' data-my-group="1"' : '') + ' data-group-label="' + window._safeHtml(window._grpKey(sg.name)) + '" style="box-sizing:border-box;width:100%;' + (_isSuperEightMon ? 'max-width:none;' : 'max-width:380px;') + 'scroll-margin-top:var(--scroll-anchor,120px);background:var(--bg-card);border:1px solid var(--border-color);border-left:4px solid ' + window._spCor((opts && opts.showHistoricalFullStandings ? '#818cf8' : groupDone ? '#4ade80' : (_isMineMon ? '#22d3ee' : '#fbbf24')), 'borda') + ';border-radius:12px;padding:1.25rem;margin-bottom:1.5rem;">' +
       '<div class="sp-monarch-group-heading" style="display:flex;flex-direction:column;align-items:stretch;gap:7px;margin-bottom:0.45rem;">' +
         (_isSuperEightMon ? '' : '<div class="sp-monarch-group-title-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">' +
-          '<h3 style="margin:0;font-size:1.1rem;line-height:1.2;white-space:normal;overflow-wrap:anywhere;color:' + window._spCor((_isMineMon ? '#22d3ee' : 'var(--text-bright)'), 'color') + ';">' + window._safeHtml(window._grpRotuloCurto(window._bracketMonarchGroupLabel(t, sg), true)) + '</h3>' +
+          '<h3 style="margin:0;font-size:1.1rem;line-height:1.2;white-space:normal;overflow-wrap:anywhere;color:' + window._spCor((_isMineMon ? '#22d3ee' : 'var(--text-bright)'), 'color') + ';">' + window._safeHtml(_bracketMonarchDisplayGroupTitle(_monarchCategories[gi], window._bracketMonarchGroupLabel(t, sg))) + '</h3>' +
           _mineBadgeMon + (statusBadge || '') +
         '</div>') +
         '<div class="sp-monarch-group-controls" style="display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;min-width:0;">' +

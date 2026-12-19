@@ -1323,6 +1323,7 @@ const SUITES = [
   'tests/fase-historica-abas-nao-ocultam-jogos.test.js',
   'tests/bracket-operations-strip.test.js',
   'tests/bracket-detail-tab-order.test.js',
+  'tests/monarch-category-heading-order.test.js',
   'tests/bracket-operations-simulate.test.js',
   'tests/bracket-avatar-presence.test.js',
   'tests/bracket-avatar-no-jump.test.js',
