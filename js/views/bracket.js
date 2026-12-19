@@ -5663,7 +5663,7 @@ window._bracketCategoryTabsMount = function () {
       : '';
     return generalSubtab + upcomingSubtab + ((!showCategoryLabels && !dateMode) ? [] : byGender[gender]).map(function (cat) {
       var safe = String(cat).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      var label = dateMode ? cat : (allScheduledCategoryTabs ? fullCategoryLabel(cat) : _bracketTabLabel(cat, gender));
+      var label = dateMode || allScheduledCategoryTabs ? fullCategoryLabel(cat) : _bracketTabLabel(cat, gender);
       return '<button type="button" data-bracket-tab-gender="' + gender + '" data-bracket-subtab="' + String(cat).replace(/"/g, '&quot;') + '" onclick="window._bracketManualSelectCategoryTab(\'' + String(id).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\',\'' + gender + '\',\'' + safe + '\')" style="border:1px solid;border-radius:8px;padding:6px 10px;font-size:.78rem;font-weight:750;cursor:pointer;' + (allScheduledCategoryTabs ? 'order:' + (scheduledCategoryRank[cat] === undefined ? Object.keys(scheduledCategoryRank).length : scheduledCategoryRank[cat]) + ';' : '') + '">' + (window._safeHtml ? window._safeHtml(label) : label) + '</button>';
     }).join('');
   }).join('');
