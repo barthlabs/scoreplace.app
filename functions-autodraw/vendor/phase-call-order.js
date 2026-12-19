@@ -68,7 +68,7 @@
     // A primeira faixa é sempre a mais baixa (menos habilidosa); a categoria vai
     // depois do gênero e as duas faixas ficam explícitas separadas por barra.
     var ordered = order[first] >= order[second] ? [first, second] : [second, first];
-    return (gender[1].toLowerCase().indexOf('fem') === 0 ? 'Fem' : 'Masc') + ' ' + ordered[0] + '/' + ordered[1];
+    return ordered[0] + ' ' + (gender[1].toLowerCase().indexOf('fem') === 0 ? 'Fem' : 'Masc') + ' ' + ordered[1];
   }
   function matchDay(match) {
     var candidates = match ? [match.requiredDay, match.scheduledAt, match.day] : [];
