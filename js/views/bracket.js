@@ -11742,6 +11742,7 @@ function _matchCardTimelineTextHtml(t, m) {
     // quadra, no mesmo lugar do estimado — não duplica "Jogado em" no cabeçalho.
     if (window._isConcentratedTournament && window._isConcentratedTournament(t)) {
       var concentratedCategory = String(m.category || m.tierLabel || '').trim();
+      if (typeof window._displayCategoryName === 'function') concentratedCategory = window._displayCategoryName(concentratedCategory);
       return concentratedCategory ? '<span style="font-size:0.62rem;font-weight:700;color:var(--sp-c-7dd3fc,#7dd3fc);line-height:1.2;white-space:nowrap;">' + window._safeHtml(concentratedCategory) + '</span>' : '';
     }
     // `resultAt` é escrito no instante em que o último placar é salvo. Os outros

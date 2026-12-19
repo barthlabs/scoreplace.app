@@ -82,7 +82,9 @@ window._addParticipantCategory = function(p, cat) {
 window._displayCategoryName = function(cat) {
     if (!cat) return '';
     // "Misto Aleat. A" → "Misto A", "Misto Obrig. B" → "Misto B", "Misto Aleat." → "Misto"
-    return cat.replace(/^Misto Aleat\.\s*/i, 'Misto ').replace(/^Misto Obrig\.\s*/i, 'Misto ').trim();
+    var display = String(cat).replace(/^Misto Aleat\.\s*/i, 'Misto ').replace(/^Misto Obrig\.\s*/i, 'Misto ').trim();
+    return window.ScoreplacePhaseCallOrder && typeof window.ScoreplacePhaseCallOrder.categoryTitle === 'function'
+        ? window.ScoreplacePhaseCallOrder.categoryTitle(display) : display;
 };
 
 // Sort categories respecting the skill order defined by the organizer.
