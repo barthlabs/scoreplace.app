@@ -893,6 +893,24 @@ function _invalidarFocoAgendado(tId, matchId) {
     return;
   }
 }
+function _refreshResolvedTieOperations(tId) {
+  if (typeof window._findTournamentById !== 'function' ||
+      typeof window._bracketOperationsRefresh !== 'function') return;
+  var tournament = window._findTournamentById(String(tId));
+  if (!tournament) return;
+  var book = tournament.phaseTieDecisions &&
+    tournament.phaseTieDecisions[String(tournament.currentPhaseIndex || 0)] || {};
+  var stale = Array.prototype.some.call(document.querySelectorAll(
+    '[data-bracket-operations-strip] [data-operations-open-tie]'), function (button) {
+    var strip = button.closest('[data-bracket-operations-strip]');
+    if (!strip || strip.getAttribute('data-operations-tournament-id') !== String(tId)) return false;
+    var decision = book[String(button.getAttribute('data-operations-open-tie') || '')];
+    return !decision || decision.status !== 'pending' ||
+      decision.reason !== 'awaiting-referee-draw';
+  });
+  if (stale) window._bracketOperationsRefresh(tournament);
+}
+
 function _rerenderBracket(tId, anchorMatchId) {
   // Se o usuário está no dashboard, re-renderizar o dashboard — não o bracket.
   // Evita substituir a view atual por um bracket quando o resultado foi lançado
@@ -1067,6 +1085,9 @@ function _rerenderBracket(tId, anchorMatchId) {
   // próprio (que duplicaria o header da página de detalhe).
   try {
     renderBracket(container, tId, !!inlineContainer);
+    // A faixa de Placares pendentes fica fora do container da chave. Se a CF
+    // confirmou o sorteio, retire seu card já neste render, sem exigir navegação.
+    _refreshResolvedTieOperations(tId);
     window._log('[_rerenderBracket v0.16.87] renderBracket completed OK');
   } catch (rerr) {
     window._error('[_rerenderBracket v0.16.87] renderBracket THREW:', rerr);
