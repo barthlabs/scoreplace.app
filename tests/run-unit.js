@@ -986,6 +986,7 @@ const SUITES = [
   'tests/phase-inactive-include.test.js',
   'tests/phase-promote-line.test.js',
   'tests/phase-tie-core.test.js',
+  'tests/phase-tie-choice-refresh.test.js',
   'tests/format2-referee-roundtrip.test.js',
   'tests/automatic-phase-tie-after-score.test.js',
   'tests/final-classification-tie-flow.test.js',
