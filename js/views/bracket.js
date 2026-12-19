@@ -5402,7 +5402,10 @@ window._bracketCategoryTabsMount = function () {
   var tiersMeetAtFinal = currentMatches.some(function (m) { return String((m && m.bracket) || '').toLowerCase() === 'grandfinal'; });
   var byGender = {}, order = [];
   var concentrated = window._isConcentratedTournament && window._isConcentratedTournament(currentTournament);
-  var categoryCards = concentrated ? cards.map(function (card, index) {
+  var hasMonarchGroupCards = cards.some(function (card) {
+    return !!(card.closest && card.closest('[data-monarch-group="1"]'));
+  });
+  var categoryCards = (concentrated || hasMonarchGroupCards) ? cards.map(function (card, index) {
     return { card:card, index:index,
       at:Number(card.getAttribute('data-bracket-scheduled-at')) || Infinity,
       number:Number(card.getAttribute('data-scheduled-game-number')) || Number(card.getAttribute('data-match-num')) || Infinity };
@@ -5728,7 +5731,7 @@ window._bracketCategoryTabsMount = function () {
   }
   // Uma categoria guardada de outra sessão não deve abrir antes da primeira
   // categoria programada. A escolha em memória permanece ao navegar na SPA.
-  if (restoredFromStorage && isTeamSchedule && (allScheduledCategoryTabs || dateMode)) state = {};
+  if (restoredFromStorage && (hasMonarchGroupCards || (isTeamSchedule && (allScheduledCategoryTabs || dateMode)))) state = {};
   if (compact && (!state.category || state.category === '__all_categories' || state.category === '__general' || state.category === '__upcoming')) {
     _bracketTabsApply(id, byGender[state.gender] ? state.gender : 'fem', state.category === '__upcoming' ? '__upcoming' : '__general', '');
     return;
@@ -5762,7 +5765,7 @@ window._bracketCategoryTabsMount = function () {
     _bracketTabsApply(id, '__all__', '__all_categories', '');
     return;
   }
-  if (isTeamSchedule && !state.category &&
+  if (hasMonarchGroupCards && !state.category &&
       scope.querySelector('[data-monarch-group="1"]')) {
     var firstGroupCategoryCard = categoryCards.find(function (card) {
       return !!card.getAttribute('data-bracket-tab-category');
@@ -6151,8 +6154,9 @@ function _bracketMonarchDisplayGroupTitle(category, groupLabel) {
   // usado antes desta apresentação de categoria na chave operacional.
   if (!title) return window._grpRotuloCurto(label, true);
   var lowerLabel = label.toLocaleLowerCase('pt-BR');
-  if (lowerLabel.indexOf(title.toLocaleLowerCase('pt-BR')) === 0 ||
-      rawCategory && lowerLabel.indexOf(rawCategory.toLocaleLowerCase('pt-BR')) === 0) return label;
+  if (lowerLabel.indexOf(title.toLocaleLowerCase('pt-BR')) === 0) return label;
+  if (rawCategory && lowerLabel.indexOf(rawCategory.toLocaleLowerCase('pt-BR')) === 0)
+    return title + label.slice(rawCategory.length);
   return title + ' · ' + label;
 }
 

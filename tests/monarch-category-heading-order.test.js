@@ -19,7 +19,8 @@ vm.runInContext(source.slice(start, end), context);
 const groupTitle = context._bracketMonarchDisplayGroupTitle;
 assert.equal(groupTitle('Fem B+/A-', 'Grupo 1'), 'B+ Fem A- · Grupo 1');
 assert.equal(groupTitle('Masc D+/C-', 'Grupo 1'), 'D+ Masc C- · Grupo 1');
-assert.equal(groupTitle('Fem B+/A-', 'Fem B+/A- · Grupo 1'), 'Fem B+/A- · Grupo 1');
+assert.equal(groupTitle('Fem B+/A-', 'Fem B+/A- · Grupo 1'), 'B+ Fem A- · Grupo 1',
+  'prefixo antigo da categoria é normalizado sem perder o nome oficial');
 assert.equal(groupTitle('Fem B+/A-', 'R1 Grupo A'), 'B+ Fem A- · R1 Grupo A',
   'nome oficial da rodada permanece inteiro');
 
@@ -52,8 +53,10 @@ assert.equal(groupTitle('Fem B+/A-', 'R1 Grupo A'), 'B+ Fem A- · R1 Grupo A',
       const root=document.querySelector('#inline-bracket-container');
       const fixtureHtml='<div class="bracket-scroll-container">'+t.matches.map(m=>
         '<section data-group-box="1" data-monarch-group="1"><h3>'+m.category+' · Grupo 1</h3><article class="sp-match-card" data-bracket-tab-category="'+m.category+'" data-bracket-tab-gender="'+(m.category.startsWith('Fem')?'fem':'masc')+'" data-bracket-tab-round="1" data-match-num="'+m._gameNum+'" data-bracket-scheduled-at="'+Date.parse(m.scheduledAt)+'" data-bracket-court="Quadra 1">'+m.p1+'</article></section>').join('')+'</div>';
-      function openWithSavedCategory(category) {
+      function openWithSavedCategory(category, nonConcentrated) {
+        window._isConcentratedTournament=()=>!nonConcentrated;
         root.innerHTML=fixtureHtml;
+        if (nonConcentrated) root.firstElementChild.prepend(root.firstElementChild.children[1]);
         window._bracketTabState={};
         sessionStorage.setItem('scoreplace_bracket_tab_state_'+t.id,JSON.stringify({gender:'2026-12-19',category}));
         window._bracketCategoryTabsMount();
@@ -63,10 +66,11 @@ assert.equal(groupTitle('Fem B+/A-', 'R1 Grupo A'), 'B+ Fem A- · R1 Grupo A',
       const initial=openWithSavedCategory('Masc D+/C-');
       const restoredGeneral=openWithSavedCategory('__general');
       const restoredUpcoming=openWithSavedCategory('__upcoming');
+      const ordinaryMonarch=openWithSavedCategory('Masc D+/C-',true);
       window._bracketSelectCategoryTab(t.id,'2026-12-19','Masc D+/C-');
       window._bracketCategoryTabsMount();
       const retained=window._bracketTabState[t.id];
-      return {initial,restoredGeneral,restoredUpcoming,retained};
+      return {initial,restoredGeneral,restoredUpcoming,ordinaryMonarch,retained};
     });
     assert.equal(result.initial.category,'Fem B+/A-','nova sessão começa pela primeira categoria programada');
     assert.equal(result.initial.firstVisible,'Duda','o primeiro grupo visível contém o jogo 1');
@@ -74,6 +78,9 @@ assert.equal(groupTitle('Fem B+/A-', 'R1 Grupo A'), 'B+ Fem A- · R1 Grupo A',
       assert.equal(restored.category,'Fem B+/A-','visão persistida não substitui a primeira categoria programada');
       assert.equal(restored.firstVisible,'Duda','visão persistida abre o primeiro jogo');
     }
+    assert.equal(result.ordinaryMonarch.category,'Fem B+/A-',
+      'classificatória comum abre pela primeira categoria agendada, mesmo se o masculino vier primeiro no DOM');
+    assert.equal(result.ordinaryMonarch.firstVisible,'Duda');
     assert.equal(result.retained.category,'Masc D+/C-','escolha manual permanece na sessão');
     console.log('✓ categoria explícita no grupo e primeira categoria programada ao abrir');
   } finally { await browser.close(); }

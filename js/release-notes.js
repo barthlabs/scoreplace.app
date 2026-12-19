@@ -1,4 +1,4 @@
-// 2.7.248 — Na classificatória com categorias, cada grupo mostra sua categoria e seu nome oficial completo; grupos históricos sem categoria preservam o nome curto. Ao abrir a ficha, a primeira categoria programada aparece primeiro, inclusive se Geral ou Próximos estava salvo no navegador; escolhas feitas durante a sessão permanecem. Categorias combinadas exibem faixa inferior, gênero e faixa superior.
+// 2.7.248 — Na classificatória com categorias, cada grupo mostra sua categoria canônica e seu nome oficial completo; grupos históricos sem categoria preservam o nome curto. Ao abrir a ficha Rei/Rainha, concentrada ou comum, a primeira categoria programada aparece primeiro, inclusive se Geral ou Próximos estava salvo no navegador; escolhas feitas durante a sessão permanecem. Categorias combinadas exibem faixa inferior, gênero e faixa superior.
 // 2.7.247 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.246 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.245 — Atualização consolidada de produção com as correções validadas desde a última publicação.
