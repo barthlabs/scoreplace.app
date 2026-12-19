@@ -13,8 +13,8 @@
   var liveScoreTournamentId = '', liveScores = new Map(), liveScoresUnsubscribe = null;
   var liveDensity = null, liveDensityUnsubscribe = null;
   var clock = window.ScoreplaceMatchTiming;
-  function tvClockText(state, now, courtFooter) {
-    return state.phase === 'game' ? (courtFooter ? '' : 'Jogo ') + clock.elapsed(state.phaseStart, now) : clock.text(state, now);
+  function tvClockText(state, now, courtClock) {
+    return state.phase === 'game' ? (courtClock ? '' : 'Jogo ') + clock.elapsed(state.phaseStart, now) : clock.text(state, now);
   }
   var MOVEER_FINALS_ID = 'tour_1795032904592_b767e74d477070775d1086045c6bfe12';
   var MOVEER_TV_ASSETS = '/assets/moveer-2026/tv/';
@@ -1673,7 +1673,7 @@
         (active?(options.number?'<b class="tv-fast8-number">JOGO '+esc(shownNumber(card))+
           (card.rounds?' <span>('+card.round+'/'+card.rounds+')</span>':'')+'</b>':'')+(options.category?'<small>'+esc(onAirCategoryTitle(card.category))+'</small>':'')+'<div class="tv-fast8-match">'+
           side(card.a,card.aUids,card.scoreA,false,card.livePoints)+'<span class="tv-fast8-versus">VS</span>'+side(card.b,card.bUids,card.scoreB,true,card.livePoints)+'</div>'+
-          (options.timer?'<footer><strong data-tv-start="'+card.timerStart+'">00:00:00</strong></footer>':''):
+          (options.timer?'<footer><strong data-tv-start="'+card.timerStart+'" data-tv-court-clock>00:00:00</strong></footer>':''):
           '<p>Livre</p>')+'</div></article>';
     }
     return '<style>'+fast8Styles+tvDrawChosenStyles+'</style><div class="tv-fast8-board"><div class="tv-fast8-courts">'+cards.map(game).join('')+
@@ -1745,7 +1745,7 @@
         (options.category?'<span>'+esc(onAirCategoryTitle(group.category))+'</span>':'')+'<b class="tv-court-phase">'+(group.games.length ? group.rounds+' rodadas · '+group.games.length+' jogos' : esc(waitingLabel))+'</b></div>'+
         '<div class="tv-super8-content"><div class="tv-super8-play">'+anchors+'<div class="tv-super8-headings">'+group.courts.map(function(court,lane) {
           return '<section class="tv-super8-lane"><div class="tv-super8-lane-header"><h3>'+esc(court.name)+'</h3>'+(
-            options.timer && active[lane] && active[lane].timerStart ? '<strong data-tv-start="'+active[lane].timerStart+'">00:00:00</strong>' : '')+'</div></section>';
+            options.timer && active[lane] && active[lane].timerStart ? '<strong data-tv-start="'+active[lane].timerStart+'" data-tv-court-clock>00:00:00</strong>' : '')+'</div></section>';
         }).join('')+'</div><div class="tv-super8-body"><div class="tv-super8-games">'+
         '<div class="tv-super8-round'+(active.every(Boolean) && active[0].round===active[1].round?' tv-super8-round-called':'')+'">'+
           group.courts.map((court,lane)=>active[lane]?gameHtml(active[lane]):'<p class="tv-super8-free-label">'+esc(court.active?waitingLabel:'Livre')+'</p>').join('')+'</div>'+
@@ -1780,7 +1780,7 @@
         return '<div class="tv-series-focus-panel" data-tv-series-panel="' + index + '" data-tv-game-number="' + esc(shownNumber(game)) + '"' + (index === currentIndex ? '' : ' hidden') + '>' +
           sideHtml(game.a, game.ta, game.scoreA, options, game.aUids, false, game.livePoints) + '<div class="tv-versus">VS</div>' +
           sideHtml(game.b, game.tb, game.scoreB, options, game.bUids, true, game.livePoints) +
-          (options.timer && game.timerStart ? '<div class="tv-court-footer"><strong data-tv-start="' + game.timerStart + '">00:00:00</strong></div>' : '') + '</div>';
+          (options.timer && game.timerStart ? '<div class="tv-court-footer"><strong data-tv-start="' + game.timerStart + '" data-tv-court-clock>00:00:00</strong></div>' : '') + '</div>';
       }).join('');
       var selectedSeriesGame = card.series[currentIndex] || card.series[0];
       var seriesNav = '<strong class="tv-series-nav">JOGO ' + esc(shownNumber(selectedSeriesGame)) + ' (' + esc(selectedSeriesGame.seriesPosition) + '/' + esc(selectedSeriesGame.seriesLength) + ')</strong>';
@@ -1805,16 +1805,16 @@
         return '<div class="tv-series-game tv-series-' + game.status + (game.latestUpdate ? ' tv-series-latest-update' : '') + '"><b>JOGO ' + esc(shownNumber(game)) + '<small>(' + esc(game.seriesPosition) + '/' + esc(game.seriesLength) + ')</small></b>' +
           side(game.a, game.aUids, game.scoreA, 'left', game.status === 'done' && winnerSide ? (winnerSide === 1 ? 'win' : 'loss') : '') + '<span class="tv-series-versus">×</span>' + side(game.b, game.bUids, game.scoreB, 'right', game.status === 'done' && winnerSide ? (winnerSide === 2 ? 'win' : 'loss') : '') + '</div>';
       }).join('') + '</div>' +
-      (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '">00:00:00</strong></div>' : '') + '</article>';
+      (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '" data-tv-court-clock>00:00:00</strong></div>' : '') + '</article>';
     if (moveerBrandSlot && !options.singleActiveGame) return '<article class="tv-court tv-court-active tv-moveer-active-court' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '>' +
       '<div class="tv-moveer-court-heading"><h2>' + (options.court ? esc(card.name) + gameHeading : '') + '</h2><b>' + esc(card.phaseName || String(card.phase || '').split(' · ')[0]) + '</b></div>' +
       '<div class="tv-moveer-game-box"><div class="tv-moveer-game-meta"><strong>' + (options.number ? 'JOGO ' + esc(shownNumber(card)) + seriesSuffix : '') + '</strong><span>' + esc(card.groupName || '') + '</span>' +
       (options.category ? '<em>' + esc(onAirCategoryTitle(card.category)) + '</em>' : '') + '</div>' +
       sideHtml(card.a, card.ta, card.scoreA, options, card.aUids, false, card.livePoints) + '<div class="tv-versus">VS</div>' + sideHtml(card.b, card.tb, card.scoreB, options, card.bUids, true, card.livePoints) +
-      (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '">00:00:00</strong></div>' : '') + '</div></article>';
+      (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '" data-tv-court-clock>00:00:00</strong></div>' : '') + '</div></article>';
     return '<article class="tv-court tv-court-active' + (card.latest ? ' tv-court-latest' : '') + '"' + identity + '><div class="tv-court-top"><h2>' + (options.court ? esc(card.name) + gameHeading : '') + '</h2><b class="tv-court-phase">' + esc(card.phase || '') + '</b>' + (options.category ? '<span>' + esc(onAirCategoryTitle(card.category)) + '</span>' : '') + '</div>' +
       sideHtml(card.a, card.ta, card.scoreA, options, card.aUids, false, card.livePoints) + '<div class="tv-versus">VS</div>' + sideHtml(card.b, card.tb, card.scoreB, options, card.bUids, true, card.livePoints) +
-      (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '">00:00:00</strong></div>' : '') + '</article>';
+      (options.timer ? '<div class="tv-court-footer"><strong data-tv-start="' + card.timerStart + '" data-tv-court-clock>00:00:00</strong></div>' : '') + '</article>';
   }
   function rankingHtml(section, showTitle) {
     var byGames = section.ranking === 'games_diff';
@@ -2522,7 +2522,7 @@
       'var clock=window.ScoreplaceMatchTiming,timing=window.__tvTiming;' +
       'if(clock&&timing)document.querySelectorAll("[data-tv-start]").forEach(function(node){' +
       'var state=clock.phaseAt(Number(node.getAttribute("data-tv-start")),timing,now);' +
-      'node.className="tv-phase-"+state.phase;node.title=clock.title(state.phase);var footer=node.parentElement&&node.parentElement.classList.contains("tv-court-footer");node.textContent=state.phase==="game"?(footer?"":"Jogo ")+clock.elapsed(state.phaseStart,now):clock.text(state,now);});' +
+      'node.className="tv-phase-"+state.phase;node.title=clock.title(state.phase);node.textContent=state.phase==="game"?(node.hasAttribute("data-tv-court-clock")?"":"Jogo ")+clock.elapsed(state.phaseStart,now):clock.text(state,now);});' +
       'var current=document.getElementById("tv-now");if(current)current.textContent=new Date(now).toLocaleTimeString("pt-BR");' +
       'signal("scoreplace-tv-heartbeat");' +
       'var warning=document.getElementById("tv-connection");if(warning)warning.hidden=!!window.__tvLastSync&&now-window.__tvLastSync<10000;' +
@@ -2579,6 +2579,7 @@
     '.tv-result.tv-result-latest{border:2px solid #fbbf24;border-radius:.55vw;background:#16253a;box-shadow:0 0 14px #fbbf2440;padding:.3vw .4vw;margin-bottom:.25vw}.tv-result.tv-result-pinned{position:sticky;top:0;z-index:2;box-shadow:0 3px 18px #000b,0 0 16px #fbbf2466}' +
     '.tv-court.tv-court-latest{border:3px solid #fbbf24;box-shadow:0 0 18px #fbbf2466}' +
     '.tv-court-footer strong.tv-phase-call{color:#38bdf8}.tv-court-footer strong.tv-phase-warmup{color:#fbbf24}.tv-court-footer strong.tv-phase-game{color:#4ade80}.tv-court-footer strong.tv-phase-overdue{color:#f87171}' +
+    '.tv-fast8-game-card footer{min-width:0}.tv-fast8-game-card footer strong.tv-phase-game{display:flex;justify-content:space-between;align-items:baseline;gap:.5em;width:100%;min-width:0;color:#4ade80}.tv-fast8-game-card footer strong.tv-phase-game::before,.tv-super8-lane-header strong.tv-phase-game::before{content:"Jogo";flex:none}.tv-super8-lane-header strong.tv-phase-game{display:inline-flex;align-items:baseline;gap:.3em;min-width:0}' +
     '.tv-result-left .tv-result-players span{text-align:left}.tv-result>div.tv-result-match .tv-result-left .tv-result-players span{text-align:left}.tv-result-right .tv-result-players span{text-align:right}' +
     '.tv-result>div.tv-result-match .tv-result-score strong{font-size:clamp(1rem,1.5vw,2rem);font-variant-numeric:tabular-nums}.tv-result>div.tv-result-match .tv-result-score strong.tv-result-win{color:#4ade80}.tv-result>div.tv-result-match .tv-result-score strong.tv-result-loss{color:#f87171}' +
     '.tv-qr{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.55vw;width:clamp(112px,9vw,190px)}' +
@@ -2729,12 +2730,11 @@
     var now = Date.now();
     var markup = bodyHtml(snapshot)
       .replace('<time id="tv-now"></time>', '<time id="tv-now">' + esc(new Date(now).toLocaleTimeString('pt-BR')) + '</time>')
-      .replace(/<strong data-tv-start="([^"]*)">00:00:00<\/strong>/g, function (whole, raw, offset, source) {
+      .replace(/<strong data-tv-start="([^"]*)" data-tv-court-clock>00:00:00<\/strong>/g, function (whole, raw) {
         var start = Number(raw);
         if (!Number.isFinite(start) || !start || !clock) return whole;
         var phase = clock.phaseAt(start, snapshot.timing, now);
-        var footer = /<div class="tv-court-footer">$/.test(source.slice(Math.max(0, offset - 80), offset));
-        return '<strong data-tv-start="' + esc(raw) + '" class="tv-phase-' + esc(phase.phase) + '" title="' + esc(clock.title(phase.phase)) + '">' + esc(tvClockText(phase, now, footer)) + '</strong>';
+        return '<strong data-tv-start="' + esc(raw) + '" data-tv-court-clock class="tv-phase-' + esc(phase.phase) + '" title="' + esc(clock.title(phase.phase)) + '">' + esc(tvClockText(phase, now, true)) + '</strong>';
       });
     return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><base href="' + esc(window.location.href) + '">' + styles +
       '</head><body><div id="tv-root">' + markup + '</div></body></html>';
@@ -3309,8 +3309,7 @@
           var phase = event.phase;
           node.className = 'tv-phase-' + phase;
           node.title = clock.title(phase);
-          node.textContent = tvClockText(event, tickNow,
-            !!(node.parentElement && node.parentElement.classList.contains('tv-court-footer')));
+          node.textContent = tvClockText(event, tickNow, node.hasAttribute('data-tv-court-clock'));
         });
         var now = popup.document.getElementById('tv-now');
         if (now) now.textContent = new Date().toLocaleTimeString('pt-BR');

@@ -45,6 +45,37 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
     const html = fs.readFileSync(capture, 'utf8').replace(/<script src="[^"]*match-timing[^>]*><\/script>/, '');
     const browser = await chromium.launch();
     try {
+      async function assertGameClocksFit(page, selector, variant) {
+        const clocks = await page.evaluate(selector => [...document.querySelectorAll(selector)].map(node => {
+          node.className = 'tv-phase-game';
+          node.textContent = '00:17:19';
+          const box = node.getBoundingClientRect();
+          const parent = node.parentElement.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const digits = range.getBoundingClientRect();
+          return { label:getComputedStyle(node, '::before').content,
+            color:getComputedStyle(node).color,
+            full:digits.left >= box.left - 1 && digits.right <= box.right + 1 &&
+              digits.right <= parent.right + 1 && node.scrollWidth <= node.clientWidth + 1,
+            rightAligned:Math.abs(digits.right - parent.right) <= 2 };
+        }), selector);
+        assert(clocks.length > 0, `${variant}: há cronômetro de quadra`);
+        assert(clocks.every(clock => clock.label === '"Jogo"' && clock.color === 'rgb(74, 222, 128)' &&
+          clock.full && clock.rightAligned),
+          `${variant}: Jogo e todos os segundos cabem no cartão: ${JSON.stringify(clocks)}`);
+      }
+      for (const [variant, file, selector] of [
+        ['quadra comum', capture, '.tv-court-footer strong[data-tv-court-clock]'],
+        ['Fast 8', fast8Capture, '.tv-fast8-game-card footer strong[data-tv-court-clock]'],
+        ['Super 8', super8Capture, '.tv-super8-lane-header strong[data-tv-court-clock]']
+      ]) {
+        const page = await browser.newPage({ viewport:{ width:1024, height:768 } });
+        await page.setContent(fs.readFileSync(file, 'utf8').replace(/<script src="[^"]*match-timing[^>]*><\/script>/, ''),
+          { waitUntil:'domcontentloaded' });
+        await assertGameClocksFit(page, selector, variant + ' em 1024px');
+        await page.close();
+      }
       async function assertEmptyCourtHeader(page, variant) {
         const geometry = await page.evaluate(() => {
           const active=document.querySelector('.tv-court-active .tv-court-top h2');
@@ -80,6 +111,7 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
         // A fixture inclui QR externo fictício; "load" espera a rede sem acrescentar
         // evidência à geometria que este teste mede.
         await page.setContent(html, { waitUntil: 'domcontentloaded' });
+        await assertGameClocksFit(page, '.tv-court-footer strong[data-tv-court-clock]', 'quadra comum');
         await assertEmptyCourtHeader(page,'padrão');
         await page.evaluate(() => {
           document.querySelectorAll('.tv-team-tag,.tv-result-team').forEach(el => { el.textContent = 'BLACKOUT'; });
@@ -644,6 +676,7 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
         await page.route('**/js/domain/match-timing.js*',route=>route.fulfill({path:path.join(__dirname,'../js/domain/match-timing.js'),contentType:'application/javascript'}));
         await page.route('https://qr.example/**',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>'}));
         await page.setContent(fs.readFileSync(super8Capture,'utf8'),{waitUntil:'domcontentloaded'});
+        await assertGameClocksFit(page, '.tv-super8-lane-header strong[data-tv-court-clock]', 'Super 8');
         const payload=html=>html.match(/<div id="tv-root">([\s\S]*?)<div id="tv-sponsor"/)[1].replace(/<\/div>$/,'');
         const full=payload(fs.readFileSync(super8Capture,'utf8')),single=payload(fs.readFileSync(super8Single,'utf8')),
           idle=payload(fs.readFileSync(super8Idle,'utf8')),advanced=payload(fs.readFileSync(super8Advanced,'utf8'));
@@ -711,6 +744,7 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
       for(const viewport of [{width:1920,height:1080},{width:3840,height:2160}]) {
         const page=await browser.newPage({viewport});
         await page.setContent(fs.readFileSync(fast8Capture,'utf8'),{waitUntil:'domcontentloaded'});
+        await assertGameClocksFit(page, '.tv-fast8-game-card footer strong[data-tv-court-clock]', 'Fast 8');
         const standingNames=await page.evaluate(()=>{
           const standing=document.querySelector('.tv-fast8-standing');
           const names=standing.querySelectorAll('.tv-standing-name');

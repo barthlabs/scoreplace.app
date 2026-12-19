@@ -1,3 +1,4 @@
+// 2.7.256 — Na tela No ar, todos os cronômetros de quadra mostram “Jogo” e o tempo completo, inclusive nos painéis Fast 8 e Super 8.
 // 2.7.255 — Na tela No ar, "Jogo" fica à esquerda e o cronômetro inteiro à direita, sem cortar os segundos.
 // 2.7.254 — O cabeçalho do torneio oferece acesso rápido aos inscritos ao lado do controle de tela cheia. Na tela de inscritos, o histórico de movimentações aparece depois dos cards dos jogadores.
 // 2.7.253 — Trocar jogador pede apenas o nome, vincula uma conta quando houver correspondência única e preserva automaticamente a pontuação da vaga.

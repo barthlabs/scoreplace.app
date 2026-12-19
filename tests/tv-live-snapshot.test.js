@@ -1307,7 +1307,7 @@ let popupStyles = '';
 let wakeRequests = 0;
 const fullscreenHandlers = {};
 const onFullscreen = (name, fn) => (fullscreenHandlers[name] ||= []).push(fn);
-const tvTimer = { start:Date.now() - 15000, getAttribute() { return String(this.start); }, textContent:'', className:'', title:'',
+const tvTimer = { start:Date.now() - 15000, getAttribute() { return String(this.start); }, hasAttribute(name) { return name === 'data-tv-court-clock'; }, textContent:'', className:'', title:'',
   parentElement:{ classList:{ contains:name=>name==='tv-court-footer' } } };
 t.callTime = 1;
 t.warmupTime = 1;
@@ -1405,7 +1405,7 @@ assert.match(tvRoot.innerHTML, /class="tv-team-tag">VORTEX<\/span><div class="tv
   'card da TV mantém etiqueta vertical do time e atletas em linhas, como na chave');
 assert.match(tvRoot.innerHTML, /<h2>Quadra 4 · JOGO 1<\/h2><b class="tv-court-phase">Classificatória<\/b><span>Fem Light<\/span>/,
   'quadra e jogo ficam à esquerda, fase no centro e categoria à direita');
-assert.match(tvRoot.innerHTML, /class="tv-court-footer"><strong data-tv-start=/,
+assert.match(tvRoot.innerHTML, /class="tv-court-footer"><strong data-tv-start="[^"]*" data-tv-court-clock>/,
   'timer aparece sozinho abaixo do confronto');
 assert.doesNotMatch(tvRoot.innerHTML, /ÚLTIMOS 3 RESULTADOS/);
 assert.match(tvRoot.innerHTML, /<article class="tv-court tv-court-active tv-court-latest" data-tv-court=/, 'slot da transição mais recente recebe destaque');
@@ -1736,9 +1736,9 @@ if (process.env.SP_TV_CAPTURE_CUSTOM) {
 if (process.env.SP_TV_CAPTURE_CAMIS) fs.writeFileSync(process.env.SP_TV_CAPTURE_CAMIS,
   popupHtml.replace('<div id="tv-root"></div>', '<div id="tv-root">' + camisHtml + '</div>'));
 assert.equal(require('node:crypto').createHash('sha256').update(window._tvLiveBodyHtml(snapshot)).digest('hex'),
-  '81a006561df2e9218fe67552d7517d429ba543515bd71e80e5f7019980dfaedb','Neon HTML includes the approved empty-court header without fullscreen control');
+  'cb55d41e655674c8bd9910bd7ffe45da060fdc004e0f464805a22fdf6b40a93c','Neon HTML includes the approved empty-court header without fullscreen control');
 assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).digest('hex'),
-  '49a8acb6b54d09ec9248d0fd92f7a4c7dbd802e74188f11abca6b6187a3b800f','Rei/Rainha HTML includes the approved empty-court header without fullscreen control');
+  'b6ccbdd97bbd69fd22e1fd3132ecc2128643d969abeb12d902d6db12efff4c18','Rei/Rainha HTML includes the approved empty-court header without fullscreen control');
 {
   const real=require('./render-harness').window;
   window._super8StandingsGroups=real._super8StandingsGroups;
@@ -2003,6 +2003,7 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
     assert.equal((html.match(/class="tv-fast8-standing"/g)||[]).length,6);
     assert.match(html,/Areia E · Grupo B2/);
     assert.equal((html.match(/class="tv-fast8-player-name"/g)||[]).length,24,'os quatro atletas aparecem em cada uma das seis quadras');
+    assert.equal((html.match(/data-tv-court-clock/g)||[]).length,6,'Fast 8 marca os seis cronômetros de quadra');
     assert.doesNotMatch(html,/Areia A e Areia B/);
     assert.match(html,/tv-upcoming-pinned/);
     assert.doesNotMatch(html,/tv-upcoming-blocked|tv-series-player-busy|tv-super8-busy-label/);
@@ -2129,6 +2130,7 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
   assert.equal((oneCalledHtml.match(/class="tv-super8-lane-header"/g)||[]).length,6);
   assert.equal((oneCalledHtml.match(/data-tv-start=/g)||[]).length,1,'one called court has one header clock');
   assert.equal((calledHtml.match(/data-tv-start=/g)||[]).length,6,'six called courts have six clocks');
+  assert.equal((calledHtml.match(/data-tv-court-clock/g)||[]).length,6,'Super 8 marca os seis cronômetros de quadra');
   assert.doesNotMatch(calledHtml,/<small data-tv-start=/,'no clocks inside scrolling cards');
   assert.equal((window._tvLiveBodyHtml(namedOnlySnapshot).match(/data-tv-start=/g)||[]).length,0,'idle lanes do not invent a clock');
   const timerOff=JSON.parse(JSON.stringify(calledNames));timerOff.tvLayout.card.timer=false;
@@ -2138,11 +2140,11 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
     nowMs=calledAt+seconds*1000;
     const preview=window._tvLivePreviewDocument({...oneCalled,timing:{call:1,warmup:1,game:1}});
     const header=preview.match(/class="tv-super8-lane-header">[\s\S]*?<\/div>/)[0];
-    assert(header.includes(label+' 00:'),'header preview uses canonical phase '+label);
+    assert(header.includes((label === 'Jogo' ? '' : label+' ')+'00:'),'header preview uses canonical phase '+label);
   }
   nowMs=savedNow;
   const currentHeader=window._tvLiveBodyHtml(groupSnapshot).match(/class="tv-super8-lane-header">[\s\S]*?<\/div>/)[0];
-  assert(currentHeader.includes('data-tv-start="'+Date.parse('2026-10-22T21:03:00Z')+'"'),'new round updates its court header clock');
+  assert(currentHeader.includes('data-tv-start="'+Date.parse('2026-10-22T21:03:00Z')+'" data-tv-court-clock'),'new round updates its court header clock');
   const released=window._tvLiveBuildSnapshot({...namedOnly,matches:namedOnly.matches.map(game=>game.id==='B1-1-0'?{...game,court:'Areia A',courtCalledAt:'2026-10-22T21:00:00Z',courtReleasedAt:'2026-10-22T21:02:00Z'}:game)});
   assert.equal((window._tvLiveBodyHtml(released).match(/>Livre<\/p>/g)||[]).length,6);
   assert.equal(released.courts[0].super8Group.games.find(g=>g.round===1 && g.lane===0).status,'pending','encerrado sem placar não volta a waiting');
