@@ -17,11 +17,11 @@ const context = vm.createContext({window:{
 }});
 vm.runInContext(source.slice(start, end), context);
 const groupTitle = context._bracketMonarchDisplayGroupTitle;
-assert.equal(groupTitle('Fem B+/A-', 'Grupo 1'), 'B+ Fem A- · Grupo 1');
-assert.equal(groupTitle('Masc D+/C-', 'Grupo 1'), 'D+ Masc C- · Grupo 1');
-assert.equal(groupTitle('Fem B+/A-', 'Fem B+/A- · Grupo 1'), 'B+ Fem A- · Grupo 1',
+assert.equal(groupTitle('Fem B+/A-', 'Grupo 1'), 'Fem B+/A- · Grupo 1');
+assert.equal(groupTitle('Masc D+/C-', 'Grupo 1'), 'Masc D+/C- · Grupo 1');
+assert.equal(groupTitle('Fem B+/A-', 'Fem B+/A- · Grupo 1'), 'Fem B+/A- · Grupo 1',
   'prefixo antigo da categoria é normalizado sem perder o nome oficial');
-assert.equal(groupTitle('Fem B+/A-', 'R1 Grupo A'), 'B+ Fem A- · R1 Grupo A',
+assert.equal(groupTitle('Fem B+/A-', 'R1 Grupo A'), 'Fem B+/A- · R1 Grupo A',
   'nome oficial da rodada permanece inteiro');
 
 (async () => {
