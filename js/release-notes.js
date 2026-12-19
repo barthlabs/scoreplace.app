@@ -1,3 +1,4 @@
+// 2.7.254 — O cabeçalho do torneio oferece acesso rápido aos inscritos ao lado do controle de tela cheia.
 // 2.7.253 — Trocar jogador pede apenas o nome, vincula uma conta quando houver correspondência única e preserva automaticamente a pontuação da vaga.
 // 2.7.252 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.7.251 — O resumo da ficha e a linha da chave mostram as categorias combinadas no mesmo formato dos jogos: gênero, faixa inferior e faixa superior (ex.: Fem D+/C-). A categoria única Fem D- continua sem barra. Na tela inicial, o nome do parceiro manual não recebe a conta do outro atleta quando o espelho leve traz só um UID da dupla.
