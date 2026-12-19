@@ -2644,7 +2644,12 @@ const PRENDEM_PORTA = [
   'tests/official-group-slot-emulator.test.js', // mesmas portas 8093/9092 e Functions 5011
   'tests/organizer-distribution-emulator.test.js', // codebase autodraw: portas 8080/9099/5001
 ];
-const EXCLUSIVAS = new Set(MEXEM_NO_REPO.concat(PRENDEM_PORTA));
+// Esta medição move o scroll durante repinturas assíncronas. Sob três instâncias
+// de Chromium concorrentes, já retornou scrollY=0 e deixou a trava pendente;
+// isolada, a mesma suíte passou. Execute-a sem disputa de navegador.
+const EXCLUSIVAS = new Set(MEXEM_NO_REPO.concat(PRENDEM_PORTA, [
+  'tests/inscritos-em-fatias.test.js'
+]));
 
 // (2) sobem Chromium — pool curto para as medições de layout não ficarem ruidosas.
 const PESADAS = new Set(SUITES.filter((rel) => {
