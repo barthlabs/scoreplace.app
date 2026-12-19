@@ -13,6 +13,9 @@
   var liveScoreTournamentId = '', liveScores = new Map(), liveScoresUnsubscribe = null;
   var liveDensity = null, liveDensityUnsubscribe = null;
   var clock = window.ScoreplaceMatchTiming;
+  function tvClockText(state, now) {
+    return state.phase === 'game' ? 'Jogo ' + clock.elapsed(state.phaseStart, now) : clock.text(state, now);
+  }
   var MOVEER_FINALS_ID = 'tour_1795032904592_b767e74d477070775d1086045c6bfe12';
   var MOVEER_TV_ASSETS = '/assets/moveer-2026/tv/';
   // A posição é a quadra física (índice 0 = Quadra 1), não a ordem de rotação.
@@ -2519,7 +2522,7 @@
       'var clock=window.ScoreplaceMatchTiming,timing=window.__tvTiming;' +
       'if(clock&&timing)document.querySelectorAll("[data-tv-start]").forEach(function(node){' +
       'var state=clock.phaseAt(Number(node.getAttribute("data-tv-start")),timing,now);' +
-      'node.className="tv-phase-"+state.phase;node.title=clock.title(state.phase);node.textContent=clock.text(state,now);});' +
+      'node.className="tv-phase-"+state.phase;node.title=clock.title(state.phase);node.textContent=state.phase==="game"?"Jogo "+clock.elapsed(state.phaseStart,now):clock.text(state,now);});' +
       'var current=document.getElementById("tv-now");if(current)current.textContent=new Date(now).toLocaleTimeString("pt-BR");' +
       'signal("scoreplace-tv-heartbeat");' +
       'var warning=document.getElementById("tv-connection");if(warning)warning.hidden=!!window.__tvLastSync&&now-window.__tvLastSync<10000;' +
@@ -2730,7 +2733,7 @@
         var start = Number(raw);
         if (!Number.isFinite(start) || !start || !clock) return whole;
         var phase = clock.phaseAt(start, snapshot.timing, now);
-        return '<strong data-tv-start="' + esc(raw) + '" class="tv-phase-' + esc(phase.phase) + '" title="' + esc(clock.title(phase.phase)) + '">' + esc(clock.text(phase, now)) + '</strong>';
+        return '<strong data-tv-start="' + esc(raw) + '" class="tv-phase-' + esc(phase.phase) + '" title="' + esc(clock.title(phase.phase)) + '">' + esc(tvClockText(phase, now)) + '</strong>';
       });
     return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><base href="' + esc(window.location.href) + '">' + styles +
       '</head><body><div id="tv-root">' + markup + '</div></body></html>';
@@ -3305,7 +3308,7 @@
           var phase = event.phase;
           node.className = 'tv-phase-' + phase;
           node.title = clock.title(phase);
-          node.textContent = clock.text(event, tickNow);
+          node.textContent = tvClockText(event, tickNow);
         });
         var now = popup.document.getElementById('tv-now');
         if (now) now.textContent = new Date().toLocaleTimeString('pt-BR');

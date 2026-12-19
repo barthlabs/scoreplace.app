@@ -1390,7 +1390,7 @@ assert.match(tvTimer.textContent, /^Aquecimento 00:00:\d\d$/, 'aquecimento recom
 assert.equal(tvTimer.className, 'tv-phase-warmup', 'aquecimento usa a fase amarela');
 tvTimer.start = Date.now() - 150000;
 window._tvLiveRefresh();
-assert.match(tvTimer.textContent, /^Tempo de jogo 00:00:\d\d$/, 'o tempo de jogo recomeça após o aquecimento');
+assert.match(tvTimer.textContent, /^Jogo 00:00:\d\d$/, 'a TV mostra Jogo e o cronômetro recomeça após o aquecimento');
 assert.equal(tvTimer.className, 'tv-phase-game', 'tempo de jogo usa a fase verde');
 tvTimer.start = Date.now() - 210000;
 window._tvLiveRefresh();
@@ -2131,7 +2131,7 @@ assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).diges
   const timerOff=JSON.parse(JSON.stringify(calledNames));timerOff.tvLayout.card.timer=false;
   assert.equal((window._tvLiveBodyHtml(timerOff).match(/data-tv-start=/g)||[]).length,0,'timer toggle still applies');
   const savedNow=nowMs,calledAt=Date.parse('2026-10-22T21:00:00Z');
-  for(const [seconds,label] of [[30,'Chamado'],[90,'Aquecimento'],[150,'Tempo de jogo'],[200,'Atrasado']]) {
+  for(const [seconds,label] of [[30,'Chamado'],[90,'Aquecimento'],[150,'Jogo'],[200,'Atrasado']]) {
     nowMs=calledAt+seconds*1000;
     const preview=window._tvLivePreviewDocument({...oneCalled,timing:{call:1,warmup:1,game:1}});
     const header=preview.match(/class="tv-super8-lane-header">[\s\S]*?<\/div>/)[0];

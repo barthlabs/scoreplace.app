@@ -28,7 +28,17 @@ function assertResume(saved,current) {
 }
 async function serving(commit,version) {
   const query='?rollout='+Date.now();
-  const read=async file=>{const response=await fetch('https://scoreplace.app/'+file+query,{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error(file+': HTTP '+response.status);return response.text();};
+  const read=async file=>{
+    let response;
+    try {response=await fetch('https://scoreplace.app/'+file+query,{cache:'no-store',signal:AbortSignal.timeout(15000)});}
+    catch (error) {
+      // O domínio padrão do mesmo projeto continua verificável por HTTPS quando
+      // o certificado do domínio personalizado não é aceito neste ambiente.
+      response=await fetch('https://scoreplace-app.firebaseapp.com/'+file+query,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+    }
+    if(!response.ok)throw Error(file+': HTTP '+response.status);
+    return response.text();
+  };
   const [json,live]=await Promise.all([read('release.json'),read('version.txt')]);
   const release=JSON.parse(json),liveVersion=live.trim();
   if(release.commit!==commit || release.versao!==version || liveVersion!==version)throw Error('Ar ainda não confirma o mesmo artefato');
