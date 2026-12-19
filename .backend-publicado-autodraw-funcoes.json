@@ -140,8 +140,8 @@
       "mode": "only"
     },
     "applyMatchResult": {
-      "backendCommit": "b032098bcc420791318271c175af529bce2311c6",
-      "deployedAt": "2026-12-19T00:22:02.190Z",
+      "backendCommit": "40198df22542f29d1338c788731d74a35416ce70",
+      "deployedAt": "2026-12-19T12:43:27.028Z",
       "result": "success",
       "mode": "only"
     },
@@ -170,8 +170,8 @@
       "mode": "only"
     },
     "applyQueuedResult": {
-      "backendCommit": "644c4f8ac86cbd2f147e15cd261babe4b4d60bda",
-      "deployedAt": "2026-12-16T17:48:29.271Z",
+      "backendCommit": "40198df22542f29d1338c788731d74a35416ce70",
+      "deployedAt": "2026-12-19T12:43:27.028Z",
       "result": "success",
       "mode": "only"
     },
