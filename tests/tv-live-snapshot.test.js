@@ -681,7 +681,7 @@ window._categoryFinalPlacements = () => [{ category:'Fem Light', lineLabel:'Ouro
   { pos:5, name:'PARCEIRA DEFINIDA', stats:{wins:3,losses:2,gamesWon:23,gamesLost:17} },
   { pos:6, name:'OUTRA DEFINIDA', stats:{wins:2,losses:3,gamesWon:12,gamesLost:17} }
 ], displayEntries:[
-  { pos:5, name:'JOGADORA DEFINIDA / PARCEIRA DEFINIDA', stats:{wins:4,losses:2,gamesWon:26,gamesLost:18} },
+  { pos:5, name:'JOGADORA DEFINIDA / PARCEIRA DEFINIDA', isPair:true, stats:{wins:4,losses:2,gamesWon:26,gamesLost:18} },
   { pos:6, name:'OUTRA DEFINIDA', stats:{wins:2,losses:3,gamesWon:12,gamesLost:17} }
 ] }];
 const withPlacements = window._tvLiveBuildSnapshot(t, Date.parse('2026-10-22T21:02:10Z'));
@@ -692,10 +692,12 @@ assert.match(scrollHtml, /CLASSIFICAÇÃO FINAL · POSIÇÕES DEFINIDAS[\s\S]*5�
   'bloco mostra as colocações definitivas disponíveis');
 assert.match(scrollHtml, /Fem Light · Ouro/,
   'a classificação final da TV identifica a linha Ouro/Prata');
-assert.match(scrollHtml, /class="tv-final-row"><b>5º<\/b><span>JOGADORA DEFINIDA<\/span><span>4<\/span><span>2<\/span><span>\+8<\/span><span>59%<\/span>/,
-  'cada atleta ocupa uma linha com posição, vitórias, derrotas, saldo e percentual');
-assert.doesNotMatch(scrollHtml, /JOGADORA DEFINIDA \/ PARCEIRA DEFINIDA/,
-  'a lista da TV mostra atletas individualmente');
+assert.match(scrollHtml, /class="tv-final-row"><b>5º<\/b><span>JOGADORA DEFINIDA \/ PARCEIRA DEFINIDA<\/span><span>4<\/span><span>2<\/span><span>\+8<\/span><span>59%<\/span>/,
+  'a dupla fixa ocupa uma posição e uma linha na TV');
+assert.doesNotMatch(scrollHtml, /class="tv-final-row"><b>5º<\/b><span>PARCEIRA DEFINIDA<\/span>/,
+  'a parceira não recebe uma segunda linha na mesma posição');
+assert.match(scrollHtml, /<span>Dupla \/ Atleta<\/span>/,
+  'o cabeçalho identifica as duplas fixas e quem ficou individualmente na classificatória');
 assert.match(scrollHtml, /<span>V<\/span><span>D<\/span><span>Saldo<\/span><span>%<\/span>/,
   'a classificação final repete os critérios da tabela de grupos');
 assert.match(scrollHtml, /<span>4<\/span><span>2<\/span><span>\+8<\/span><span>59%<\/span>/,

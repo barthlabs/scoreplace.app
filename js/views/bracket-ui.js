@@ -1087,7 +1087,10 @@ function _rerenderBracket(tId, anchorMatchId) {
     renderBracket(container, tId, !!inlineContainer);
     // A faixa de Placares pendentes fica fora do container da chave. Se a CF
     // confirmou o sorteio, retire seu card já neste render, sem exigir navegação.
-    _refreshResolvedTieOperations(tId);
+    try { _refreshResolvedTieOperations(tId); }
+    catch (operationsError) {
+      if (typeof window._warn === 'function') window._warn('[bracket] faixa após sorteio', operationsError);
+    }
     window._log('[_rerenderBracket v0.16.87] renderBracket completed OK');
   } catch (rerr) {
     window._error('[_rerenderBracket v0.16.87] renderBracket THREW:', rerr);

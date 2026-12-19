@@ -1914,9 +1914,13 @@
     return '<section class="tv-final-standings" aria-label="Classificação final definida"><h3>CLASSIFICAÇÃO FINAL · POSIÇÕES DEFINIDAS</h3>' +
       sections.map(function (section) {
         var heading = section.lineLabel ? section.category + ' · ' + section.lineLabel : section.category;
-        var entries=section.entries.slice().sort(function (a,b) { return a.pos-b.pos; }).slice(0,8);
+        // Após formar duplas, a posição pertence à dupla. Os atletas que não
+        // avançaram continuam individuais depois das vagas da eliminatória.
+        var entries=(section.displayEntries || section.entries).slice()
+          .sort(function (a,b) { return a.pos-b.pos; }).slice(0,8);
+        var headingName=entries.some(function (entry) { return entry.isPair; }) ? 'Dupla / Atleta' : 'Atleta';
         return '<div class="tv-final-category"><h4>' + esc(heading) + '</h4>' +
-          '<div class="tv-final-head"><span>#</span><span>Atleta</span><span>V</span><span>D</span><span>Saldo</span><span>%</span></div>'+
+          '<div class="tv-final-head"><span>#</span><span>' + headingName + '</span><span>V</span><span>D</span><span>Saldo</span><span>%</span></div>'+
           entries.map(function (entry) {
             var stats=entry.stats || {}, diff=Number(stats.gamesWon || 0)-Number(stats.gamesLost || 0);
             return '<div class="tv-final-row"><b>' + esc(entry.pos) + 'º</b><span>' + esc(entry.name) + '</span><span>'+

@@ -6,8 +6,10 @@ const source = fs.readFileSync('js/views/bracket-ui.js', 'utf8');
 const start = source.indexOf('function _refreshResolvedTieOperations(tId) {');
 const end = source.indexOf('function _rerenderBracket(tId, anchorMatchId) {', start);
 assert(start > 0 && end > start);
-assert.match(source.slice(end, source.indexOf('window._rerenderBracket =', end)),
-  /renderBracket\(container, tId, !!inlineContainer\);\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*_refreshResolvedTieOperations\(tId\);/,
+const renderBody = source.slice(end, source.indexOf('window._rerenderBracket =', end));
+assert(renderBody.indexOf('renderBracket(container, tId, !!inlineContainer)') >= 0 &&
+  renderBody.indexOf('_refreshResolvedTieOperations(tId)') >
+  renderBody.indexOf('renderBracket(container, tId, !!inlineContainer)'),
   'o render após confirmar também sincroniza Placares pendentes');
 
 const decision = { status:'complete', reason:'referee-in-person-choice', selectedKey:'name:ronaldo' };
