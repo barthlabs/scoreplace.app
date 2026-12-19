@@ -362,14 +362,14 @@
     var settledBlock=refereeChoiceBlock(standings,pendingDecision,advanceCount);
     var settledChoice = !!settledBlock;
     var settledKeys = new Set();
-    if (settledChoice && pendingRows.length === pendingKeys.length) {
+    if (settledChoice) {
       var tieStart = settledBlock.start;
       rows.splice.apply(rows,[tieStart,settledBlock.ordered.length].concat(settledBlock.ordered.map(function(row,index){
         var selected=index===0;
         return Object.assign({},row,{position:selected?pendingRank:pendingRank+1,tieRank:null,
           selectedByDraw:selected,inAdvance:selected});
       })));
-      settledBlock.keys.forEach(function(key){settledKeys.add(String(key));});
+      settledBlock.ordered.forEach(function(row){settledKeys.add(String(row.key||''));});
     } else settledChoice = false;
     var pendingCrossesAdvance=!!(advanceCount&&pendingRank>0&&pendingRank<=advanceCount&&
       pendingRank+pendingKeys.length-1>advanceCount);
@@ -389,7 +389,10 @@
       while(end<rows.length&&equal(rows[start],rows[end])) end++;
       if(end-start>1){
         var contenders=rows.slice(start,end), keys=contenders.map(function(row){return String(row.key||'');});
-        var overlapsPending=(pendingMatched||settledChoice)&&contenders.some(function(row){return pendingKeys.indexOf(String(row.key||''))>=0;});
+        var overlapsPending=contenders.some(function(row){
+          var key=String(row.key||'');
+          return (pendingMatched&&pendingKeys.indexOf(key)>=0)||(settledChoice&&settledKeys.has(key));
+        });
         var crossesAdvance=advanceCount>0&&start<advanceCount&&end>advanceCount;
         if(!overlapsPending&&crossesAdvance){
           var rank=start+1;

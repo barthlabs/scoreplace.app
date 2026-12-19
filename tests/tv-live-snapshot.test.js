@@ -117,6 +117,12 @@ const settledManualZilda=onAirChoiceOnly(manualZildaRows,manualZildaDecision,2);
 assert.deepEqual(Array.from(settledManualZilda,(row,index)=>[row.name,row.position||index+1,row.inAdvance,row.selectedByDraw]),[
   ['Duda',1,undefined,undefined],['Zilda',2,true,true],['Carol',3,false,false],['Rebeca',3,false,false]],
   'a TV reconcilia a chave name: do sorteio com a identidade manual atual e coloca Zilda em segundo');
+const settledManualZildaOnAir=onAirTies(manualZildaRows,{tiebreakers:['vitorias','saldo_games']},manualZildaDecision,2);
+assert.deepEqual(Array.from(settledManualZildaOnAir.standings,row=>[row.name,row.position,row.inAdvance,row.selectedByDraw]),[
+  ['Duda',1,undefined,undefined],['Zilda',2,true,true],['Carol',3,false,false],['Rebeca',3,false,false]],
+  'a tabela da TV aplica o sorteio salvo com chaves name: às linhas atuais manual:');
+assert.equal(settledManualZildaOnAir.ties.length,0,
+  'a TV não recria o empate de segundo depois de aplicar a escolha do organizador');
 const ambiguousManualRows=manualZildaRows.map(row=>({...row}));
 ambiguousManualRows.push({...ambiguousManualRows[3],key:'manual:another-zilda'});
 assert.equal(onAirChoiceOnly(ambiguousManualRows,manualZildaDecision,2).some(row=>row.selectedByDraw),false,
