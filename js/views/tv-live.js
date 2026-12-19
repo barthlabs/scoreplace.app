@@ -317,7 +317,7 @@
     var matched=resolved.map(function(found){return found[0];});
     if(new Set(matched).size!==keys.length) return null;
     var start=rank-1, block=rows.slice(start,start+keys.length);
-    if(block.length!==keys.length || !block.every(function(row){return keys.some(function(key){return matchesKey(row,key);});})) return null;
+    if(block.length!==keys.length || !block.every(function(row){return matched.includes(row);})) return null;
     var chosen=matched[keys.indexOf(selectedKey)];
     if(!chosen) return null;
     return {start:start,rank:rank,keys:keys,selectedKey:selectedKey,chosen:chosen,

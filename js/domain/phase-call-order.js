@@ -114,7 +114,7 @@
       // A prioridade só compara categorias dentro do mesmo dia. Aplicá-la
       // entre linhas de datas distintas fazia, por exemplo, a primeira
       // categoria de amanhã ultrapassar a última categoria de hoje.
-      if (dayA === dayB && categoryA >= 0 && categoryB >= 0 && categoryA !== categoryB)
+      if (dayA && dayA === dayB && categoryA >= 0 && categoryB >= 0 && categoryA !== categoryB)
         return categoryA < categoryB ? -1 : 1;
     }
     if (!explicitStageOrder && (Number(a.phaseIndex || 0) !== 0 || Number(b.phaseIndex || 0) !== 0)) {

@@ -117,6 +117,10 @@ const settledManualZilda=onAirChoiceOnly(manualZildaRows,manualZildaDecision,2);
 assert.deepEqual(Array.from(settledManualZilda,(row,index)=>[row.name,row.position||index+1,row.inAdvance,row.selectedByDraw]),[
   ['Duda',1,undefined,undefined],['Zilda',2,true,true],['Carol',3,false,false],['Rebeca',3,false,false]],
   'a TV reconcilia a chave name: do sorteio com a identidade manual atual e coloca Zilda em segundo');
+const ambiguousManualRows=manualZildaRows.map(row=>({...row}));
+ambiguousManualRows.push({...ambiguousManualRows[3],key:'manual:another-zilda'});
+assert.equal(onAirChoiceOnly(ambiguousManualRows,manualZildaDecision,2).some(row=>row.selectedByDraw),false,
+  'a TV não aplica o sorteio quando o nome legado aponta para mais de uma atleta');
 const monarchGroupName=new Function(tvSource.slice(tvSource.indexOf('  function monarchGroupName('),
   tvSource.indexOf('  function rankingSections(',tvSource.indexOf('  function monarchGroupName(')))+
   '\nreturn monarchGroupName;')();

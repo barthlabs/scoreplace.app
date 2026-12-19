@@ -38,9 +38,9 @@ plannedOrder.sort((a,b)=>order.compareSuggested(orderTournament,plannedOrder,a,b
 assert.deepEqual(plannedOrder.map(m=>m.id), ['fsemi','msemi','fthird','mthird','mcb']);
 const priorityRegression = { scheduleWindow:{ categoryPriority:[{day:'2026-12-19',categories:['Fem BA','Masc DC','Masc CB']}] } };
 const wrongNumberOrder = [
-  {id:'cb-21',category:'Masc CB',phaseIndex:0,scheduledGameNumber:21},
-  {id:'cb-24',category:'Masc CB',phaseIndex:0,scheduledGameNumber:24},
-  {id:'dc-27',category:'Masc DC',phaseIndex:0,scheduledGameNumber:27}
+  {id:'cb-21',category:'Masc CB',phaseIndex:0,scheduledGameNumber:21,scheduledAt:'2026-12-19T13:25:00Z'},
+  {id:'cb-24',category:'Masc CB',phaseIndex:0,scheduledGameNumber:24,scheduledAt:'2026-12-19T13:25:00Z'},
+  {id:'dc-27',category:'Masc DC',phaseIndex:0,scheduledGameNumber:27,scheduledAt:'2026-12-19T13:25:00Z'}
 ];
 wrongNumberOrder.sort((a,b)=>order.compareSuggested(priorityRegression,wrongNumberOrder,a,b));
 assert.deepEqual(wrongNumberOrder.map(m=>m.id),['dc-27','cb-21','cb-24'],
@@ -57,6 +57,10 @@ const acrossDays = [
 acrossDays.sort((a,b)=>order.compareSuggested(twoDayPriority,acrossDays,a,b));
 assert.deepEqual(acrossDays.map(m=>m.id),['today-dc','today-last-category','next-day-first-category'],
   'prioridade de categoria vale dentro do dia e nunca antecipa jogo de outro dia');
+assert(order.compareSuggested(twoDayPriority,[],
+  {id:'undated-later-priority',category:'Masc BA',phaseIndex:0,scheduledGameNumber:65},
+  {id:'undated-earlier-number',category:'Masc DC',phaseIndex:0,scheduledGameNumber:27}) > 0,
+  'sem data identificada, a prioridade diária não substitui a ordem do jogo');
 const sequencePlan = {schema:2,day:'2026-12-19',blocks:[
   {category:'Fem BA',kind:'groups',day:'2026-12-19',startTime:'08:00'},
   {category:'Masc DC',kind:'groups',day:'2026-12-19',startTime:'10:00'},
