@@ -154,6 +154,12 @@ assert.throws(() => core.plan(tid, [a, b], { manualParticipantId: 'a' }, categor
 const homonym = core.plan(tid, [a, b], { manualParticipantId: 'a' }, categoryId,
   'Nome anterior', 'Nome anterior', null, 'homonym-uid');
 assert.equal(homonym.newIdentity.uid, 'homonym-uid', 'conta e manual homônimos são identidades distintas');
+const soloManual = { ...registration('manual:solo', 'Atleta Cadastrado'), manualNameKey:'atleta cadastrado' };
+const soloLinked = core.plan(tid, [soloManual], { manualParticipantId:'solo' }, categoryId,
+  'Atleta Cadastrado', 'Atleta Cadastrado', null, 'registered-uid', 'inherit');
+assert.equal(soloLinked.changes.creates[0].participantKind, 'account');
+assert.equal(soloLinked.changes.creates[0].manualNameKey, undefined,
+  'a inscrição de conta não herda o índice de nome da antiga vaga manual');
 const next = [a, replace.changes.updates[0], replace.changes.creates[0]];
 assert.throws(() => claimManualParticipant(tid, next, 'replacement', 'b'), /retirada/);
 const source = fs.readFileSync(path.join(__dirname, '../functions/index.js'), 'utf8');

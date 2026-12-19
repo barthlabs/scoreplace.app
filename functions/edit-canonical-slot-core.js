@@ -101,7 +101,10 @@ function planSolo(tournamentId,all,current,identity,categoryId,expectedName,newN
     participantKey,participantKind:target?'account':'manual',participantUid:target || null,manualParticipantId:nextManual || null,
     status:'confirmed',validationState:'approved',fixedPairId:null});
   delete next.withdrawnReason;
-  if(target) delete next.manualDisplayName;else next.manualDisplayName=name;
+  if(target){
+    delete next.manualDisplayName;
+    delete next.manualNameKey;
+  }else next.manualDisplayName=name;
   return {solo:true,source:current,partner:null,newPairId:null,newName:name,
     newIdentity:target?{uid:target}:{manualParticipantId:nextManual},changes:{
       updates:[Object.assign({},current,{status:'withdrawn',fixedPairId:null,withdrawnReason:'organizer_replaced'})].concat(existing?[next]:[]),creates:existing?[]:[next]}};

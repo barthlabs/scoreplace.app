@@ -7543,6 +7543,23 @@ window._saveTournamentClickHandler = async function(event) {
           (Array.isArray(testTournament.matches) && testTournament.matches.length > 0) ||
           (Array.isArray(testTournament.rounds) && testTournament.rounds.length > 0) ||
           (Array.isArray(testTournament.groups) && testTournament.groups.length > 0));
+        // Desativar o teste é um comando isolado: a ficha completa recompila a
+        // grade já sorteada e o servidor a recusa antes de gravar a opção.
+        if (publishedTestGames && testTournament.testModeEnabled === true &&
+            testSettingsPatch.testModeEnabled === false) {
+          await window.AppStore.addTournament({ id:editId, testModeEnabled:false });
+          var productionTournament = window.AppStore.tournaments.find(function (item) {
+            return String(item.id) === String(editId);
+          });
+          if (!productionTournament || productionTournament.testModeEnabled !== false)
+            throw new Error('O servidor não confirmou a desativação do teste. Reabra a ficha antes de tentar novamente.');
+          if (testControl) testControl.dataset.initialChecked = 'false';
+          if (preserveControl) preserveControl.dataset.initialChecked = 'false';
+          showNotification('Modo de produção salvo', 'O teste foi desativado. Outras alterações da ficha não foram salvas.', 'success');
+          closeModal('modal-create-tournament');
+          window.location.hash = '#tournaments/' + editId;
+          return;
+        }
         // Esta opção é um comando pós-sorteio. A ficha recompila fmt2/fases com
         // defaults históricos; reenviá-los bloquearia a grade oficial sem necessidade.
         if (publishedTestGames && testTournament.testModeEnabled === true &&

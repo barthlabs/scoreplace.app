@@ -28,6 +28,33 @@ const preserveSaveEnd = form.indexOf('        // O Salvar do topo também serve 
 assert(preserveSaveStart > 0 && preserveSaveEnd > preserveSaveStart,
   'o comando de preservar sorteio antecede a recompilação da ficha');
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+const saveProduction = new AsyncFunction('editId', 'testSettingsPatch', 'testControl',
+  'preserveControl', 'window', 'showNotification', 'closeModal',
+  form.slice(form.indexOf('        var testTournament = editId &&'),
+    form.indexOf('        // Esta opção é um comando pós-sorteio.')));
+async function verifyProductionSave() {
+  const tournament = { id:'tour1', testModeEnabled:true, preserveDrawOnTestReset:true,
+    _nPartes:{ matches:119 }, scheduleWindow:{ interleavedPlan:{ schema:2 } } };
+  const control = { dataset:{ initialChecked:'true' } };
+  const preserve = { dataset:{ initialChecked:'true' } };
+  const sent = [], notices = [], closed = [];
+  const win = { location:{ hash:'' }, AppStore:{ tournaments:[tournament], async addTournament(data) {
+    sent.push(structuredClone(data));
+    assert.deepEqual(data, { id:'tour1', testModeEnabled:false },
+      'desativar teste envia apenas a opção, sem reenviar a grade');
+    tournament.testModeEnabled = false;
+    tournament.preserveDrawOnTestReset = false;
+  } } };
+  await saveProduction('tour1', { testModeEnabled:false }, control, preserve, win,
+    (...args) => notices.push(args), (...args) => closed.push(args));
+  assert.equal(sent.length, 1);
+  assert.equal(control.dataset.initialChecked, 'false');
+  assert.equal(preserve.dataset.initialChecked, 'false');
+  assert.equal(win.location.hash, '#tournaments/tour1');
+  assert.equal(notices[0][0], 'Modo de produção salvo');
+  assert.deepEqual(closed[0], ['modal-create-tournament']);
+}
+verifyProductionSave().catch(error => { console.error(error); process.exitCode = 1; });
 const savePreserve = new AsyncFunction('editId', 'editedTestSettings', 'document', 'window',
   'showAlertDialog', 'showNotification', form.slice(preserveSaveStart, preserveSaveEnd));
 async function verifyPreserveSave() {
