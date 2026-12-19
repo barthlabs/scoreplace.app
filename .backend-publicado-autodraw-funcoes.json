@@ -8,8 +8,8 @@
       "mode": "only"
     },
     "updateTournamentConfiguration": {
-      "backendCommit": "6e2f5b4d91660ed918e5de1fa3b1271810842f93",
-      "deployedAt": "2026-12-19T02:44:23.431Z",
+      "backendCommit": "295d42097f219666f25a53914c075ce1d3ed7335",
+      "deployedAt": "2026-12-19T08:49:59.136Z",
       "result": "success",
       "mode": "only"
     },
@@ -20,8 +20,8 @@
       "mode": "only"
     },
     "setPendingInitialSchedule": {
-      "backendCommit": "50d534191b09756ca82d2aa8ed0331a67e26ddde",
-      "deployedAt": "2026-12-12T10:54:24.731Z",
+      "backendCommit": "295d42097f219666f25a53914c075ce1d3ed7335",
+      "deployedAt": "2026-12-19T08:49:59.136Z",
       "result": "success",
       "mode": "only"
     },
