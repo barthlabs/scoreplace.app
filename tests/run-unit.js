@@ -1061,6 +1061,7 @@ const SUITES = [
   'tests/scheduled-elimination-preview.test.js',
   'tests/monarch-predraw-grid.test.js',
   'tests/phase-call-order.test.js',
+  'tests/category-display-format.test.js',
   'tests/camis-category-advance.test.js',
   'tests/phase-bracket-prepared.test.js',
   'tests/formed-crossovers-config.test.js',
