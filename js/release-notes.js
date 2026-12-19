@@ -1,3 +1,4 @@
+// 2.7.257 — A chamada da chave planejada respeita o desempate presencial confirmado pelo árbitro; comando, jogo e No ar mostram os mesmos classificados.
 // 2.7.256 — Na tela No ar, todos os cronômetros de quadra mostram “Jogo” e o tempo completo, inclusive nos painéis Fast 8 e Super 8.
 // 2.7.255 — Na tela No ar, "Jogo" fica à esquerda e o cronômetro inteiro à direita, sem cortar os segundos.
 // 2.7.254 — O cabeçalho do torneio oferece acesso rápido aos inscritos ao lado do controle de tela cheia. Na tela de inscritos, o histórico de movimentações aparece depois dos cards dos jogadores.
