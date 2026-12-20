@@ -1,3 +1,4 @@
+// 2.8.3 — Placar: jogos já chamados após correção da chave não bloqueiam o lançamento; a edição conserva os números até o servidor confirmar.
 // 2.8.2 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.1 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.0 — O progresso e os últimos resultados da TV acompanham apenas o dia atual; organizadores podem aplicar W.O. diretamente no card de qualquer inscrito.
