@@ -359,7 +359,14 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
       const quartetGeometry=await quartetPage.evaluate(()=>{
         const cards=[...document.querySelectorAll('.tv-quartet-variant .tv-fast8-standing')];
         const first=cards[0],table=first.querySelector('table'),row=first.querySelector('tbody tr');
+        const movement=row.querySelector('td:nth-child(3)');
+        movement.innerHTML='<span class="tv-standing-movement tv-standing-up">▲2</span>';
         const arrows=[...document.querySelectorAll('.tv-quartet-variant .tv-fast8-standing th:nth-child(3)')];
+        const gapToWins=(cell,selector)=>{
+          const content=cell.querySelector(selector),wins=cell.nextElementSibling;
+          const range=document.createRange();range.selectNodeContents(wins);
+          return range.getBoundingClientRect().left-content.getBoundingClientRect().right;
+        };
         const header=document.querySelector('.tv-quartet-preset .tv-custom-header').getBoundingClientRect();
         const title=document.querySelector('.tv-quartet-preset .tv-header h1').getBoundingClientRect();
         const clock=document.querySelector('.tv-quartet-preset .tv-header time').getBoundingClientRect();
@@ -370,6 +377,8 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
           overflow:cards.filter(card=>card.scrollHeight>card.clientHeight+2).length,
           arrowOverlap:arrows.filter(cell=>cell.querySelector('.tv-standing-arrows').getBoundingClientRect().right>
             cell.getBoundingClientRect().right+1).length,
+          headerArrowWinGap:gapToWins(arrows[0],'.tv-standing-arrows'),
+          rowArrowWinGap:gapToWins(movement,'.tv-standing-movement'),
           tied:getComputedStyle(first.querySelector('.tv-fast8-tied')).color,
           nameWrap:[...document.querySelectorAll('.tv-quartet-variant .tv-standing-name')]
             .filter(name=>name.getClientRects().length>1).length};
@@ -385,6 +394,8 @@ const courtFitSource=tvSource.slice(courtFitStart,courtFitEnd)+'window._tvFitSin
       assert.equal(quartetGeometry.categories,6,'cada categoria tem um único título de bloco');
       assert.equal(quartetGeometry.overflow,0,'nenhuma classificação excede seu card');
       assert.equal(quartetGeometry.arrowOverlap,0,'setas cabem na coluna de variação');
+      assert(quartetGeometry.headerArrowWinGap>=3 && quartetGeometry.rowArrowWinGap>=3,
+        'setas do cabeçalho e atleta ficam separadas das vitórias: '+JSON.stringify(quartetGeometry));
       assert(quartetGeometry.tableHeight<quartetGeometry.cardHeight*.85 && quartetGeometry.rowHeight<28,
         'a tabela não estica quatro atletas pela altura toda do card');
       assert.equal(quartetGeometry.tied,'rgb(251, 191, 36)','todos empatados, inclusive no grupo inicial 0–0, ficam amarelos');
