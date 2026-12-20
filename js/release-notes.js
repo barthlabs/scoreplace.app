@@ -1,3 +1,4 @@
+// 2.8.1 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.0 — O progresso e os últimos resultados da TV acompanham apenas o dia atual; organizadores podem aplicar W.O. diretamente no card de qualquer inscrito.
 // 2.7.261 — Em torneios com agenda de vários dias, o progresso mostra o dia atual desde a virada do dia, inclusive antes da primeira chamada à quadra.
 // 2.7.260 — O organizador pode abrir Aplicar W.O. no card de qualquer inscrito, inclusive quem já marcou presença; quem já levou W.O. mantém a ação Reverter.
