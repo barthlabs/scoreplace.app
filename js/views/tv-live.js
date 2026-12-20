@@ -1438,14 +1438,9 @@
     nextGames.forEach(function (game) { delete game.source; });
     var zone = eventZone(t);
     var today = localDay(now, zone);
-    var resultDays = matches.concat(tieMatches).filter(function (m) { return m && occupancy.isFinished(m) && !m.isBye && !m.isSitOut; })
-      .map(function (m) { return matchDay(m, zone); })
-      .filter(Boolean).sort();
-    // Em ensaios antecipados, placares já gravados podem ter data operacional futura.
-    // Sem resultados de hoje ou de dias anteriores, exiba o dia operacional
-    // mais recente que já tenha placar, mesmo em uma simulação antecipada.
-    var elapsedResultDays = resultDays.filter(function (day) { return day <= today; });
-    var resultDay = elapsedResultDays[elapsedResultDays.length - 1] || resultDays[resultDays.length - 1] || today;
+    // A TV acompanha o dia corrente. Antes do primeiro placar, não reutiliza os
+    // resultados do dia anterior, que dariam a impressão de jogos concluídos hoje.
+    var resultDay = today;
     var resultsPolicy = window.ScoreplaceTvResultVisibility.effective(t, groupVariant);
     var results = matches.concat(tieMatches).filter(function (m) { return m && occupancy.isFinished(m) && !m.isBye && !m.isSitOut &&
       matchDay(m, zone) === resultDay && window.ScoreplaceTvResultVisibility.visible(resultsPolicy, m); })

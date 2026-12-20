@@ -1159,8 +1159,8 @@ assert.equal(daySnapshot.results.map(r => r.number).join(','), '41', 'TV mostra 
 const beforeFirstScore = { ...nextDayResults, matches: nextDayResults.matches.map(m => m.id === 41
   ? { ...m, winner: null, resultAt: null } : m) };
 const waitingSnapshot = window._tvLiveBuildSnapshot(beforeFirstScore, Date.parse('2026-10-23T21:05:00Z'));
-assert.equal(waitingSnapshot.resultDay, '2026-10-22', 'resultados de ontem permanecem até o primeiro placar de hoje');
-assert.equal(waitingSnapshot.results.map(r => r.number).join(','), '40');
+assert.equal(waitingSnapshot.resultDay, '2026-10-23', 'a TV muda para hoje mesmo antes do primeiro placar');
+assert.equal(waitingSnapshot.results.length, 0, 'a TV não mostra placares de ontem enquanto hoje não há resultados');
 const lateOldScore = { ...nextDayResults, matches: [...nextDayResults.matches,
   match(43, 'Quadra 6', 'ECLIPSE', 'VENOM', { requiredDay:'2026-10-22',
     resultAt:'2026-10-23T22:05:00Z', winner:'p1' })] };
@@ -1175,8 +1175,8 @@ const earlySimulation = { ...t, matches: [
     resultAt:'2026-11-12T07:00:00Z', winner:'p1' })
 ] };
 const earlySnapshot = window._tvLiveBuildSnapshot(earlySimulation, Date.parse('2026-11-12T07:05:00Z'));
-assert.equal(earlySnapshot.resultDay, '2026-11-13', 'simulação antecipada usa o dia operacional com placar');
-assert.equal(earlySnapshot.results.map(r => r.number).join(','), '46', 'placar simulado aparece em Últimos resultados');
+assert.equal(earlySnapshot.resultDay, '2026-11-12', 'resultados da TV acompanham o dia corrente');
+assert.equal(earlySnapshot.results.length, 0, 'placar de dia operacional futuro não aparece antes do dia previsto');
 const noDay = { ...nextDayResults, matches: [...nextDayResults.matches,
   match(45, 'Quadra 8', 'VORTEX', 'PHANTOM', { scheduledAt:null, resultAt:'2026-10-23T22:02:00Z', winner:'p1' })] };
 assert.equal(window._tvLiveBuildSnapshot(noDay, Date.parse('2026-10-23T22:05:00Z')).resultDay,
@@ -1274,7 +1274,7 @@ assert.equal(profileSnapshot.courts[0].b, 'Flavia Cocozza / Juliana Carneiro');
 const finishedSnapshot = window._tvLiveBuildSnapshot({ ...t, matches: [
   match(10, 'Quadra 4', 'PANIC', 'PHANTOM', { courtCalledAt: '2026-10-22T21:00:00Z',
     winner: 'p1', scoreP1: 6, scoreP2: 4, resultAt: '2026-10-22T21:35:00Z' })
-] });
+] }, Date.parse('2026-10-22T21:36:00Z'));
 assert.equal(finishedSnapshot.courts[0].number, undefined, 'resultado final libera o slot da quadra');
 assert.equal(finishedSnapshot.results[0].scoreA, '6', 'resultado final passa aos últimos resultados');
 delete window._slotUidsPositional;
@@ -1288,7 +1288,7 @@ const multi = { ...t, matches: [
   match(9, 'Quadra 5', 'ECLIPSE', 'VENOM', { winner: 'p1', resultAt: '2026-10-22T21:30:00Z',
     sets: [{ gamesP1: 6, gamesP2: 4 }, { gamesP1: 3, gamesP2: 6 }, { gamesP1: 10, gamesP2: 8 }] })
 ] };
-const multiSnapshot = window._tvLiveBuildSnapshot(multi);
+const multiSnapshot = window._tvLiveBuildSnapshot(multi, Date.parse('2026-10-22T21:36:00Z'));
 assert.equal(multiSnapshot.courts[0].scoreA, '2', 'placar ao vivo usa set atual');
 assert.equal(multiSnapshot.courts[0].scoreB, '3');
 assert.equal(multiSnapshot.results[0].scoreA, '6 / 3 / 10', 'resultado mostra todos os sets');
@@ -1419,7 +1419,8 @@ assert.doesNotMatch(popupHtml, /\.tv-court\.tv-court-active\{border:3px solid #2
   'TV não destaca toda quadra ocupada em verde');
 assert.match(popupHtml, /\.tv-court\.tv-court-latest\{border:3px solid #fbbf24/,
   'TV conserva o destaque dourado da transição mais recente');
-assert.match(tvRoot.innerHTML, /tv-result-left.*tv-result-side-score.*tv-result-versus">VS.*tv-result-right/, 'resultados exibem placares dentro dos boxes e VS entre eles');
+assert.match(tvRoot.innerHTML, /<div class="tv-results-list" data-result-day="\d{4}-\d{2}-\d{2}"><\/div>/,
+  'a janela No ar não reaproveita resultados antigos quando o dia atual não tem placares');
 assert.match(tvRoot.innerHTML, /<span>GAMES<\/span><span class="tv-win">V<\/span><span class="tv-loss">D<\/span><span>J<\/span>/);
 assert.match(tvRoot.innerHTML, /class="tv-ranking-team"[^>]*>VORTEX<\/strong><b>\+8<\/b><span>12 - 4<\/span><span class="tv-win">2<\/span><span class="tv-loss">0<\/span><span>2<\/span>/);
 assert.doesNotMatch(tvRoot.innerHTML, /<h3>Times<\/h3>/, 'classificação geral usa somente o cabeçalho da tabela');
@@ -1738,7 +1739,7 @@ if (process.env.SP_TV_CAPTURE_CAMIS) fs.writeFileSync(process.env.SP_TV_CAPTURE_
 assert.equal(require('node:crypto').createHash('sha256').update(window._tvLiveBodyHtml(snapshot)).digest('hex'),
   'cb55d41e655674c8bd9910bd7ffe45da060fdc004e0f464805a22fdf6b40a93c','Neon HTML includes the approved empty-court header without fullscreen control');
 assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).digest('hex'),
-  'b6ccbdd97bbd69fd22e1fd3132ecc2128643d969abeb12d902d6db12efff4c18','Rei/Rainha HTML includes the approved empty-court header without fullscreen control');
+  '2407b5455e3065457191d6449d0a75e2f85939c5fc3e5aa38db8e33516a1eabd','Rei/Rainha HTML includes the approved empty-court header without fullscreen control');
 {
   const real=require('./render-harness').window;
   window._super8StandingsGroups=real._super8StandingsGroups;
