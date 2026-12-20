@@ -2160,6 +2160,7 @@ window._saveEditedSetsInCard = function (tId, matchId) {
   return window._saveEditedSetsInline(tId, matchId, sc, rows, null, function () {
     window._setsEditState = null;
     window._suppressSoftRefresh = false;
+    _rerenderBracket(tId, matchId);
   });
 };
 
@@ -2213,11 +2214,19 @@ window._saveEditedSetsInline = function (tId, matchId, sc, rows, overlay, onAcce
     sets.push(entry); countSet(entry);
   }
   if (!sets.length) { showNotification('Sem placar', 'Informe ao menos um set para salvar.', 'warning'); return; }
-  if (overlay) overlay.remove();
-  if (typeof onAccepted === 'function') onAccepted();
   var finalPlan = window._matchSetPlan(sc, m, { sets: sets });
-  if (p1 >= finalPlan.setsToWin || p2 >= finalPlan.setsToWin) return window._commitSetsResult(tId, matchId, sets, p1, p2, false);
-  return window._saveSetsEmAndamento(tId, matchId, sets, p1, p2);
+  var commit = p1 >= finalPlan.setsToWin || p2 >= finalPlan.setsToWin
+    ? window._commitSetsResult(tId, matchId, sets, p1, p2, false)
+    : window._saveSetsEmAndamento(tId, matchId, sets, p1, p2);
+  return Promise.resolve(commit).then(function (saved) {
+    // Uma recusa do servidor mantém os números digitados e os botões de edição.
+    // Só a confirmação canônica encerra o editor.
+    if (saved === true) {
+      if (overlay) overlay.remove();
+      if (typeof onAccepted === 'function') onAccepted();
+    }
+    return saved;
+  });
 };
 
 // v2.3.46: re-renderiza UM card de partida in-place (sem re-render do bracket

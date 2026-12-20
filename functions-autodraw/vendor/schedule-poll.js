@@ -877,7 +877,24 @@ window._spMatchActionButtonHtml = function (kind, labelHtml, onclick, opts) {
             durationMs:end-ms,scheduledGameNumber:numbered[tile.id]+i,groupAssignment:tile.assignment});
         }
       }
-      if (lookup.size) return invalid('a grade não cobre todas as partidas oficiais');
+      if (lookup.size) {
+        // Uma chave oficial corrigida após a publicação da grade pode conter
+        // partidas adicionais já chamadas em quadra. Elas têm horário e número
+        // próprios e são imóveis; exigir uma reserva antiga para elas bloqueava
+        // o lançamento de placar de qualquer OUTRA categoria. A projeção não
+        // reprograma esses jogos. Partidas novas sem chamada continuam exigindo
+        // reserva, para não ocultar um buraco real da agenda.
+        var uncovered = Array.from(lookup.values()).filter(function (job) {
+          return !job.matchIds.every(function (id) {
+            var match = byId.get(id);
+            return match && job.phaseIndex > 0 &&
+              t.phaseCategoryMaterialized && t.phaseCategoryMaterialized[job.category] &&
+              !!match.courtCalledAt && !!match.scheduledAt &&
+              Number.isSafeInteger(Number(match.scheduledGameNumber || match._gameNum));
+          });
+        });
+        if (uncovered.length) return invalid('a grade não cobre todas as partidas oficiais');
+      }
       var teamSchedule=t.teamCompetition?.schedule || t.phases?.[0]?.teamCompetition?.schedule;
       var cadence=!!pairsByDay.size && Array.from(pairsByDay.values()).every(n=>n===Number(teamSchedule?.gamesPerTeam));
       var capacity=plan.schedulePolicyVersion===1 && model.assessCapacity(tiles,plan,t.scheduleWindow.days,t);

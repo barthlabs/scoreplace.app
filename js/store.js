@@ -12699,6 +12699,8 @@ window.AppStore = {
                    /unavailable|deadline-exceeded/.test(_errorCode)) {
           showNotification('Não consegui lançar o placar',
             'A conexão com o servidor falhou. Confira a conexão e tente novamente.', 'error');
+        } else if (_serverMessage && /failed-precondition|invalid-argument|resource-exhausted|aborted/.test(_errorCode)) {
+          showNotification('Placar recusado pelo servidor', _serverMessage.slice(0, 300), 'error');
         } else {
           showNotification('Não consegui lançar o placar',
             'O servidor não confirmou este placar. Atualize o torneio e tente novamente.', 'error');
