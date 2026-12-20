@@ -91,14 +91,15 @@
           decision.contenders.some(function (key) { return !byKey.has(key); }))
         return { error: 'tie-order-invalid' };
       if (decision.reason === 'referee-in-person-choice') {
-        if (!decision.selectedKey || decision.contenders.indexOf(decision.selectedKey) < 0)
-          return { error:'tie-order-invalid' };
-        var selected = byKey.get(decision.selectedKey);
-        if (!selected || Number(decision.qualifierSlots) !== 1) return { error:'tie-order-invalid' };
-        var remaining = decision.contenders.filter(function (key) { return key !== decision.selectedKey; });
-        ordered.splice.apply(ordered, [from, block.length].concat([selected].concat(remaining.map(function (key) { return byKey.get(key); }))));
-        rankById[decision.selectedKey] = from + 1;
-        remaining.forEach(function (key) { rankById[key] = from + 2; });
+        var selectedKeys = Array.isArray(decision.selectedKeys) ? decision.selectedKeys : [decision.selectedKey];
+        if (selectedKeys.length !== Number(decision.qualifierSlots) ||
+            new Set(selectedKeys).size !== selectedKeys.length ||
+            selectedKeys.some(function (key) { return !byKey.has(key); })) return { error:'tie-order-invalid' };
+        var selectedSet = new Set(selectedKeys);
+        var remaining = decision.contenders.filter(function (key) { return !selectedSet.has(key); });
+        ordered.splice.apply(ordered, [from, block.length].concat(selectedKeys.concat(remaining).map(function (key) { return byKey.get(key); })));
+        selectedKeys.forEach(function (key, index) { rankById[key] = from + index + 1; });
+        remaining.forEach(function (key) { rankById[key] = from + selectedKeys.length + 1; });
       } else {
         if (!Array.isArray(decision.order) || decision.order.length !== block.length ||
             new Set(decision.order).size !== decision.order.length ||

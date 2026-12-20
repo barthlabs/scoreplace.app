@@ -25,6 +25,13 @@ assert.deepEqual(refereeRanking.rows.map(row=>refereeRanking.rankById['uid:'+row
   'o escolhido fica em segundo, os demais empatam em terceiro e a colocação seguinte é quinta');
 assert.equal(refereeRanking.error,undefined,
   'a escolha única sem ordem completa continua válida para a classificação');
+const firstPlaceTie={'ranking-0:0:2':{status:'complete',reason:'referee-in-person-choice',
+  tieMode:'referee_draw',qualifierSlots:2,contenders:['uid:u0','uid:u1','uid:u2'],
+  selectedKeys:['uid:u2','uid:u0'],selectedKey:'uid:u2'}};
+const firstPlaceRanking=titles.orderedRowsAfterTies(moveerRows,'ranking-0',firstPlaceTie);
+assert.deepEqual(firstPlaceRanking.rows.map(row=>row.name),['Cris','Ana','Bia','Dani']);
+assert.deepEqual(firstPlaceRanking.rankById,{'uid:u2':1,'uid:u0':2,'uid:u1':3,'uid:u3':4},
+  'empate triplo no primeiro classifica duas pessoas na ordem presencial');
 assert.deepEqual(titles.orderedRowsAfterTies([{name:'',displayName:'Somente rótulo'}],'ranking-1',{}).rankById,
   {'name:':1},'a chave pública usa name vazio, sem substituir por displayName');
 const moveerFinal = {id:'tour_1795032904592_b767e74d477070775d1086045c6bfe12',
