@@ -1,3 +1,4 @@
+// 2.8.0 — O progresso do torneio acompanha o dia atual antes da primeira partida; organizadores podem aplicar W.O. diretamente no card de qualquer inscrito.
 // 2.7.261 — Em torneios com agenda de vários dias, o progresso mostra o dia atual desde a virada do dia, inclusive antes da primeira chamada à quadra.
 // 2.7.260 — O organizador pode abrir Aplicar W.O. no card de qualquer inscrito, inclusive quem já marcou presença; quem já levou W.O. mantém a ação Reverter.
 // 2.7.259 — O chaveamento exibe a final e o resultado da disputa de terceiro lugar de cada categoria na própria seção, sem misturar categorias ou ocultar as demais partidas.
@@ -2136,6 +2137,10 @@ window._RELEASE_NOTES_HTML = (function () {
     // Mesma lição da 1.7.35: quando o formato do dado muda, a ida à loja É o conserto.
     // Os itens abaixo são consolidados por tema, como manda a convenção do arquivo.
     // Próximo corte web — capacidades configuráveis consolidadas desde a última nota.
+    '<div style="margin-bottom:1rem;padding:14px 16px;">' +
+      '<div style="font-weight:800;margin-bottom:8px;">v2.8 — Operação do torneio</div>' +
+      '<p>Em torneios de vários dias, o progresso acompanha o dia atual desde a virada do dia, antes mesmo da primeira partida. A organização pode aplicar W.O. diretamente no card de qualquer inscrito.</p>' +
+    '</div>' +
     '<div style="margin-bottom:1rem;padding:14px 16px;">' +
       '<div style="font-weight:800;margin-bottom:8px;">v2.7 — Configuração de torneios</div>' +
       '<p>O organizador pode configurar a abertura da eliminatória com grupos Rei/Rainha, com ou sem uma classificatória anterior. Em Inscritos e vagas, “Preencher as vagas” completa as reservas até o limite de cada categoria ou até o total do torneio.</p>' +
