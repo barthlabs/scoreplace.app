@@ -44,8 +44,8 @@
       "mode": "only"
     },
     "autoDraw": {
-      "backendCommit": "80487423e9c6bbcd188148480038f6a74b284ada",
-      "deployedAt": "2026-12-20T13:53:41.724Z",
+      "backendCommit": "4f50bff4280589d5c60a8fc22d21065b30c1c6d1",
+      "deployedAt": "2026-12-20T13:56:17.578Z",
       "result": "success",
       "mode": "only"
     },
@@ -104,8 +104,8 @@
       "mode": "only"
     },
     "advanceTournamentPhase": {
-      "backendCommit": "80487423e9c6bbcd188148480038f6a74b284ada",
-      "deployedAt": "2026-12-20T13:53:41.724Z",
+      "backendCommit": "4f50bff4280589d5c60a8fc22d21065b30c1c6d1",
+      "deployedAt": "2026-12-20T13:56:17.578Z",
       "result": "success",
       "mode": "only"
     },
@@ -164,8 +164,8 @@
       "mode": "only"
     },
     "endMatchOnCourt": {
-      "backendCommit": "80487423e9c6bbcd188148480038f6a74b284ada",
-      "deployedAt": "2026-12-20T13:53:41.724Z",
+      "backendCommit": "4f50bff4280589d5c60a8fc22d21065b30c1c6d1",
+      "deployedAt": "2026-12-20T13:56:17.578Z",
       "result": "success",
       "mode": "only"
     },
@@ -398,8 +398,8 @@
       "mode": "only"
     },
     "finishTournament": {
-      "backendCommit": "80487423e9c6bbcd188148480038f6a74b284ada",
-      "deployedAt": "2026-12-20T13:53:41.724Z",
+      "backendCommit": "4f50bff4280589d5c60a8fc22d21065b30c1c6d1",
+      "deployedAt": "2026-12-20T13:56:17.578Z",
       "result": "success",
       "mode": "only"
     },
