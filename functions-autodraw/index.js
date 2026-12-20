@@ -4945,7 +4945,11 @@ exports.applyMatchResult = onCall(async (request) => {
     }
     if (!out.ok && out.reason === 'not-found') throw new HttpsError('not-found', 'Torneio não encontrado.');
   } catch (e) {
-    if (e instanceof HttpsError) throw e;
+    if (e instanceof HttpsError) {
+      console.error('applyMatchResult recusou', { tId, matchId, uid,
+        code: e.code, message: e.message });
+      throw e;
+    }
     console.error(`applyMatchResult EXPLODIU em ${tId}/${matchId} (uid ${uid}):`, e && e.stack || e);
     throw new HttpsError('internal', 'Falha ao lançar placar: ' + String((e && e.message) || e).slice(0, 300));
   }
