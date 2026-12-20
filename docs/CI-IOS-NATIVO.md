@@ -7,11 +7,12 @@ compila o Scoreplace em um runner macOS hospedado pelo GitHub. Ele fixa o
 
 ## Fluxos
 
-- **Push e pull request:** instala dependências, monta os assets do Capacitor e
-  compila iPhone e Watch sem assinatura. Não acessa a conta Apple nem envia
-  binários.
-- **Disparo manual, sem upload:** gera um archive assinado e o anexa ao job por
-  sete dias para diagnóstico.
+- **Disparo manual:** o job `validate` instala dependências, monta os assets do
+  Capacitor e abre iPhone e Watch em simuladores. O workflow não roda por push
+  ou pull request.
+- **Disparo manual, sem upload:** após `validate`, o job `testflight` gera e
+  valida um archive assinado, sem enviá-lo à Apple. O archive só é anexado ao
+  job se `archive_recipient` for preenchido; o anexo é cifrado e fica por um dia.
 - **Disparo manual com `upload_testflight=true`:** gera o mesmo archive, valida
   que `ScoreplaceWatch.app` está dentro dele e o envia ao TestFlight.
 
@@ -58,7 +59,7 @@ segredos relacionados ao `.p12`.
 
 ## Primeiro uso
 
-1. Configurar os cinco segredos.
+1. Configurar os sete segredos.
 2. Em **Actions**, abrir **iOS nativo — validação e TestFlight** e executar com
    `upload_testflight=false`. Conferir o archive e o log do companion Watch.
 3. Executar novamente com `upload_testflight=true` quando a build estiver
