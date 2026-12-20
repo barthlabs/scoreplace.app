@@ -2805,12 +2805,10 @@ function renderParticipants(container, tournamentId) {
           ? `window._markAbsent('${tId}', '${safeName}', '${_woToken.replace(/'/g, "\\'")}')`
           : `window._declareAbsent('${tId}', '${safeName}', '${_woToken.replace(/'/g, "\\'")}')`);
       const woLabel = isAbsent ? 'Reverter' : '';   // declarar → rótulo canônico do _woBtnHtml
-      // Regra simples: botão W.O./Reverter aparece para todo participante que
-      // NÃO está com o toggle Presente ativado (!mc). Quando isAbsent=true →
-      // mostra "Reverter"; quando !mc && !isAbsent → mostra "W.O.".
-      // Remover a restrição !isWO que escondia o botão para jogadores cujo
-      // jogo já foi resolvido por W.O. mas que ainda não estão marcados ausentes.
-      const _showWoBtn = isOrg && !mc && !!_woToken;
+      // Presença é independente da decisão de aplicar W.O.: a organização
+      // precisa da ação também para quem já fez check-in. A ausência aplicada
+      // continua trocando o botão por "Reverter".
+      const _showWoBtn = isOrg && !!_woToken;
       const woBtn = _showWoBtn
         ? window._woBtnHtml('event.stopPropagation(); ' + woAction, !isAbsent, { label: woLabel, size: 'btn-micro', fontSize: '0.7rem', extraStyle: 'min-height:0;height:24px;line-height:1;padding:0 12px;' })
         : '';
