@@ -140,8 +140,8 @@
       "mode": "only"
     },
     "applyMatchResult": {
-      "backendCommit": "9f6465dbf0ea1df18c80d209516c7cfd01f7fd61",
-      "deployedAt": "2026-12-20T15:23:37.094Z",
+      "backendCommit": "b28766f6438970d2c6e9e8eedb8a282d6be037ae",
+      "deployedAt": "2026-12-20T15:31:51.534Z",
       "result": "success",
       "mode": "only"
     },
