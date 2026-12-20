@@ -8382,7 +8382,9 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
     try {
       choiceReceipt = _operationReceipt.prepare({ operationId:compatOperationId, actorUid:uid,
         parentPath:ref.path, kind:'phase-tie-choice', target:String(requestedTieAction.decisionId || ''),
-        action:'choice', payload:{ chosenKey:String(requestedTieAction.chosenKey || '') } });
+        action:'choice', payload:Array.isArray(requestedTieAction.chosenKeys)
+          ? {chosenKeys:requestedTieAction.chosenKeys.map(String)}
+          : {chosenKey:String(requestedTieAction.chosenKey || '')} });
     } catch (_) { throw new HttpsError('invalid-argument', 'A confirmação do desempate precisa de um identificador de operação válido.'); }
     choiceReceiptRef = ref.collection('operationReceipts').doc(choiceReceipt.id);
   }
@@ -8472,7 +8474,10 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
     if (tieRule === 'referee_draw' && request.data && request.data.tieAction) {
       const action = request.data.tieAction;
       const validDraw = action.type === 'draw' && Array.isArray(action.orderedKeys);
-      const validChoice = action.type === 'choice' && typeof action.chosenKey === 'string' && !!action.chosenKey;
+      const validChoice = action.type === 'choice' && (
+        (typeof action.chosenKey === 'string' && !!action.chosenKey) ||
+        (Array.isArray(action.chosenKeys) && action.chosenKeys.length > 0 &&
+          action.chosenKeys.every(key => typeof key === 'string' && !!key)));
       if (!String(action.decisionId || '') || (!validDraw && !validChoice))
         throw new HttpsError('failed-precondition', 'Registre a escolha confirmada ou a ordem completa do sorteio presencial.');
     }
@@ -9629,7 +9634,9 @@ exports.finishTournament = onCall(async request => {
     try {
       choiceReceipt = _operationReceipt.prepare({ operationId:data.operationId, actorUid:uid,
         parentPath:ref.path, kind:'phase-tie-choice', target:String(tieAction.decisionId || ''),
-        action:'choice', payload:{ chosenKey:String(tieAction.chosenKey || '') } });
+        action:'choice', payload:Array.isArray(tieAction.chosenKeys)
+          ? {chosenKeys:tieAction.chosenKeys.map(String)}
+          : {chosenKey:String(tieAction.chosenKey || '')} });
     } catch (_) { throw new HttpsError('invalid-argument', 'A confirmação do desempate precisa de um identificador de operação válido.'); }
     choiceReceiptRef = ref.collection('operationReceipts').doc(choiceReceipt.id);
   }

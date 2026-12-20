@@ -300,10 +300,14 @@
   }
   function refereeChoiceBlock(standings, decision, cutoff) {
     var keys=decision&&Array.isArray(decision.contenders)?decision.contenders.map(String):[];
-    var rank=Number(decision&&decision.cutRank)||0, selectedKey=String(decision&&decision.selectedKey||'');
+    var rank=Number(decision&&decision.cutRank)||0;
+    var selectedKeys=decision&&Array.isArray(decision.selectedKeys)?decision.selectedKeys.map(String):
+      [String(decision&&decision.selectedKey||'')];
     if (!decision || decision.status!=='complete' || decision.reason!=='referee-in-person-choice' ||
-        !selectedKey || !keys.includes(selectedKey) || keys.length<2 || new Set(keys).size!==keys.length ||
-        Number(decision.qualifierSlots)!==1 || rank<=0 || rank>Math.max(0,Number(cutoff)||0)) return null;
+        keys.length<2 || new Set(keys).size!==keys.length ||
+        selectedKeys.length!==Number(decision.qualifierSlots) || new Set(selectedKeys).size!==selectedKeys.length ||
+        selectedKeys.some(function(key){return !key || !keys.includes(key);}) ||
+        rank<=0 || rank+selectedKeys.length-1>Math.max(0,Number(cutoff)||0)) return null;
     var rows=Array.isArray(standings)?standings:[];
     function normalizedName(value) {
       return String(value||'').trim().normalize('NFKC').replace(/\s+/g,' ').toLocaleUpperCase('pt-BR');
@@ -321,18 +325,18 @@
     if(new Set(matched).size!==keys.length) return null;
     var start=rank-1, block=rows.slice(start,start+keys.length);
     if(block.length!==keys.length || !block.every(function(row){return matched.includes(row);})) return null;
-    var chosen=matched[keys.indexOf(selectedKey)];
-    if(!chosen) return null;
-    return {start:start,rank:rank,keys:keys,selectedKey:selectedKey,chosen:chosen,
-      ordered:[chosen].concat(block.filter(function(row){return row!==chosen;}))};
+    var chosen=selectedKeys.map(function(key){return matched[keys.indexOf(key)];});
+    if(chosen.some(function(row){return !row;})) return null;
+    return {start:start,rank:rank,keys:keys,selectedKeys:selectedKeys,chosen:chosen,
+      ordered:chosen.concat(block.filter(function(row){return !chosen.includes(row);}))};
   }
   function onAirChoiceOnly(standings, decision, cutoff) {
     var rows=(standings||[]).map(function(row){return Object.assign({},row);});
     var choice=refereeChoiceBlock(rows,decision,cutoff);
     if(!choice) return rows;
     var block=choice.ordered.map(function(row,index){
-      var selected=index===0;
-      return Object.assign({},row,{position:selected?choice.rank:choice.rank+1,tieRank:null,
+      var selected=index<choice.selectedKeys.length;
+      return Object.assign({},row,{position:selected?choice.rank+index:choice.rank+choice.selectedKeys.length,tieRank:null,
         inAdvance:selected,selectedByDraw:selected});
     });
     rows.splice.apply(rows,[choice.start,block.length].concat(block));
@@ -368,8 +372,8 @@
     if (settledChoice) {
       var tieStart = settledBlock.start;
       rows.splice.apply(rows,[tieStart,settledBlock.ordered.length].concat(settledBlock.ordered.map(function(row,index){
-        var selected=index===0;
-        return Object.assign({},row,{position:selected?pendingRank:pendingRank+1,tieRank:null,
+        var selected=index<settledBlock.selectedKeys.length;
+        return Object.assign({},row,{position:selected?pendingRank+index:pendingRank+settledBlock.selectedKeys.length,tieRank:null,
           selectedByDraw:selected,inAdvance:selected});
       })));
       settledBlock.ordered.forEach(function(row){settledKeys.add(String(row.key||''));});

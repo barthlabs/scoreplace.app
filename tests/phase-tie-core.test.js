@@ -472,6 +472,31 @@ const top = { fmt2: { tieResolution: 'singles_then_draw', tieSinglesPoints: 5, t
 let topFlow = topStep(top);
 const topId = topFlow.tie.decisionId;
 assert.equal(topFlow.decision.qualifierSlots, 2, 'empate entre os três primeiros disputa duas vagas');
+const topReferee = {fmt2:{tieResolution:'referee_draw'}};
+const topRefereePending = tie.resolvePhaseTies(topReferee,0,topPool,topConfig,()=>cmp,
+  null,1,false,null,'2026-11-11T10:00:00Z',{persistRefereeDraw:true});
+assert.equal(topRefereePending.status,'pending');
+assert.equal(topRefereePending.decision.qualifierSlots,2);
+assert.throws(() => tie.resolvePhaseTies(topReferee,0,topPool,topConfig,()=>cmp,
+  {type:'choice',decisionId:topRefereePending.tie.decisionId,chosenKeys:['uid:C','uid:C']},
+  1,false,null,'2026-11-11T10:01:00Z'),/inválida/,'não aceita duas vagas para a mesma pessoa');
+assert.throws(() => tie.resolvePhaseTies(topReferee,0,topPool,topConfig,()=>cmp,
+  {type:'choice',decisionId:topRefereePending.tie.decisionId,chosenKey:'uid:C'},
+  1,false,null,'2026-11-11T10:01:00Z'),/inválida/,'não confirma somente uma das duas vagas');
+const topRefereeChosen = tie.resolvePhaseTies(topReferee,0,topPool,topConfig,()=>cmp,
+  {type:'choice',decisionId:topRefereePending.tie.decisionId,chosenKeys:['uid:C','uid:A']},
+  1,false,null,'2026-11-11T10:02:00Z');
+assert.equal(topRefereeChosen.status,'ready');
+assert.deepStrictEqual(topRefereeChosen.orderedPools[0].rows.map(row=>row.name),['C','A','B','D'],
+  'o árbitro define primeiro e segundo, mantendo o terceiro fora');
+assert.deepStrictEqual(topReferee.phaseTieDecisions['0'][topRefereePending.tie.decisionId].selectedKeys,
+  ['uid:C','uid:A']);
+assert.equal(tie.resolvePhaseTies(topReferee,0,topPool,topConfig,()=>cmp,
+  {type:'choice',decisionId:topRefereePending.tie.decisionId,chosenKeys:['uid:C','uid:A']},
+  1,false,null,'2026-11-11T10:03:00Z').changed,false,'repetição da mesma ordem é idempotente');
+assert.throws(() => tie.resolvePhaseTies(topReferee,0,topPool,topConfig,()=>cmp,
+  {type:'choice',decisionId:topRefereePending.tie.decisionId,chosenKeys:['uid:A','uid:C']},
+  1,false,null,'2026-11-11T10:03:00Z'),/desatualizada/,'trocar primeiro e segundo exige nova decisão');
 assert.equal(topFlow.decision.matches.length, 1);
 const occupied = [{ id: 'regular-1', court: 'Quadra 1', courtCalledAt: '2026-11-11T09:00:00Z' }];
 const isOccupied = m => !!(m.court && m.courtCalledAt && !m.winnerKey);

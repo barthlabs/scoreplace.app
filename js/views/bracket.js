@@ -2542,8 +2542,11 @@ function _bracketTieGroupCards(t, sg, phaseIndex) {
         if (status) status.insertAdjacentHTML('afterend', '<span class="sp-operations-tie-designation">' +
           (decision.choice === 'draw' && !match.winnerKey ? 'DESEMPATE NÃO DISPUTADO' : 'SIMPLES DESEMPATE') + '</span>');
         var labels = Object.fromEntries((decision.players || []).map(function (p) { return [p.key, p.name]; }));
+        var chosenNames = (Array.isArray(decision.selectedKeys) ? decision.selectedKeys : [decision.selectedKey])
+          .filter(Boolean).map(function (key, index) { return (labels[key] || String(key).replace(/^name:/, '')) +
+            ' passa em ' + (Number(decision.cutRank || 1) + index) + 'º'; });
         var reason = decision.reason === 'referee-in-person-choice'
-          ? 'Escolha presencial confirmada: ' + (labels[decision.selectedKey] || String(decision.selectedKey || '').replace(/^name:/, '')) + ' avança.'
+          ? 'Escolha presencial confirmada: ' + chosenNames.join('; ') + '.'
           : decision.choice === 'draw'
           ? (decision.reason === 'organizer-used-original-draw-order'
             ? 'Jogos extras dispensados pela organização; aplicada a ordem do sorteio original.'
@@ -7014,7 +7017,8 @@ function renderBracket(container, tournamentId, isInline) {
           pendingDrawItems.push('<div role="status" style="padding:10px 0;border-top:1px solid var(--border-color);"><b>' +
             window._safeHtml(decision.category || phaseName) + (pendingGroup ? ' · ' + window._safeHtml(pendingGroup) : '') +
             '</b><div><b>Empate em ' + window._safeHtml(decision.cutRank || '?') + 'º lugar</b> · ' +
-            window._safeHtml(names.join(', ')) + '</div><div>Sorteio presencial pendente para definir quem avança com ' +
+            window._safeHtml(names.join(', ')) + '</div><div>Sorteio presencial pendente para definir ' +
+            (Number(decision.qualifierSlots) > 1 ? 'quem passa em 1º e 2º' : 'quem avança') + ' com ' +
             window._safeHtml((decision.qualifiedPlayers || []).map(p => p.name).filter(Boolean).join(', ') || 'quem já está classificado') + '.</div>' +
             manage + '</div>');
           return;
@@ -7029,7 +7033,9 @@ function renderBracket(container, tournamentId, isInline) {
             (score ? ' · ' + window._safeHtml(score) : ' · aguardando resultado') + '</li>';
         }).join('');
         const choice = decision.reason === 'referee-in-person-choice'
-          ? 'Escolha presencial confirmada: ' + window._safeHtml(labels[decision.selectedKey] || String(decision.selectedKey || '').replace(/^name:/, '')) + ' avança'
+          ? 'Escolha presencial confirmada: ' + (Array.isArray(decision.selectedKeys) ? decision.selectedKeys : [decision.selectedKey])
+            .filter(Boolean).map((key, index) => window._safeHtml(labels[key] || String(key).replace(/^name:/, '')) +
+              ' passa em ' + (Number(decision.cutRank || 1) + index) + 'º').join('; ')
           : decision.choice === 'play'
           ? (decision.status === 'complete' ? 'Desempate disputado' : 'Desempate necessário para definir quem avança')
           : (decision.reason === 'organizer-used-original-draw-order'

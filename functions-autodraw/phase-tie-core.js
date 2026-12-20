@@ -278,13 +278,16 @@ function applyOrder(rows, tie, orderKeys) {
   return rows.slice(0, tie.from).concat(orderKeys.map(k => byKey.get(k)), rows.slice(tie.to + 1));
 }
 
-function applySelectedChoice(rows, tie, selectedKey) {
+function applySelectedChoice(rows, tie, selectedKeys) {
   const { segment, byKey } = validatedTieSegment(rows, tie);
-  if (Number(tie.qualifierSlots) !== 1 || typeof selectedKey !== 'string' ||
-      !byKey.has(selectedKey) || !tie.players.some(player => player.key === selectedKey))
+  const chosen = Array.isArray(selectedKeys) ? selectedKeys : [selectedKeys];
+  if (chosen.length !== Number(tie.qualifierSlots) || new Set(chosen).size !== chosen.length ||
+      chosen.some(selectedKey => typeof selectedKey !== 'string' || !byKey.has(selectedKey) ||
+        !tie.players.some(player => player.key === selectedKey)))
     throw new Error('escolha presencial desatualizada ou inválida');
-  return rows.slice(0, tie.from).concat([byKey.get(selectedKey)],
-    segment.filter(player => key(player) !== selectedKey), rows.slice(tie.to + 1));
+  const selectedSet = new Set(chosen);
+  return rows.slice(0, tie.from).concat(chosen.map(selectedKey => byKey.get(selectedKey)),
+    segment.filter(player => !selectedSet.has(key(player))), rows.slice(tie.to + 1));
 }
 
 function archivePoolDecisions(t, phaseIndex, poolId, nowIso) {
@@ -448,21 +451,26 @@ function resolvePhaseTies(t, phaseIndex, pools, nextPhase, compareForPool, actio
       }
       if (decision && refereeDraw && action && action.decisionId === decisionId && action.type === 'choice' &&
           decision.status === 'pending') {
+        const qualifierSlots = Number(decision.qualifierSlots);
+        const selectedKeys = Array.isArray(action.chosenKeys) ? action.chosenKeys : [action.chosenKey];
         if (decision.reason !== 'awaiting-referee-draw' ||
-            Number(decision.qualifierSlots) !== 1 || !Array.isArray(decision.contenders) ||
+            qualifierSlots !== tie.cut - tie.from || !Array.isArray(decision.contenders) ||
             decision.contenders.length !== keys.length ||
             decision.contenders.some((key, index) => key !== keys[index]) ||
             new Set(decision.contenders).size !== decision.contenders.length ||
-            typeof action.chosenKey !== 'string' || !decision.contenders.includes(action.chosenKey)) {
+            selectedKeys.length !== qualifierSlots || new Set(selectedKeys).size !== selectedKeys.length ||
+            selectedKeys.some(selectedKey => typeof selectedKey !== 'string' ||
+              !decision.contenders.includes(selectedKey))) {
           throw new Error('escolha presencial desatualizada ou inválida');
         }
-        // O resultado do sorteio presencial é somente o atleta escolhido;
-        // a posição de corte usa selectedKey sem ordenar quem ficou empatado.
+        // Salve apenas as vagas classificatórias, em ordem. Quem ficou fora
+        // conserva a posição relativa e não recebe uma ordem sorteada fictícia.
         delete decision.order;
         decision.choice = 'choice';
         decision.status = 'complete';
         decision.origin = 'referee_choice';
-        decision.selectedKey = action.chosenKey;
+        decision.selectedKeys = selectedKeys.slice();
+        decision.selectedKey = selectedKeys[0];
         decision.reason = 'referee-in-person-choice';
         decision.confirmedAt = String(action.at || nowIso || new Date().toISOString());
         usedAction = true;
@@ -474,7 +482,8 @@ function resolvePhaseTies(t, phaseIndex, pools, nextPhase, compareForPool, actio
            (refereeDraw && action.type === 'draw' && decision.choice === 'draw' &&
              JSON.stringify(action.orderedKeys) === JSON.stringify(decision.order)) ||
            (refereeDraw && action.type === 'choice' && decision.choice === 'choice' &&
-             decision.selectedKey === action.chosenKey) ||
+             JSON.stringify(Array.isArray(decision.selectedKeys) ? decision.selectedKeys : [decision.selectedKey]) ===
+               JSON.stringify(Array.isArray(action.chosenKeys) ? action.chosenKeys : [action.chosenKey])) ||
            (action.type === 'confirm' && decision.status === 'complete'))) {
         usedAction = true;
       }
@@ -706,7 +715,7 @@ function resolvePhaseTies(t, phaseIndex, pools, nextPhase, compareForPool, actio
         }
       }
       if (decision.reason === 'referee-in-person-choice') {
-        // `selectedKey` é o único resultado do sorteio. Uma decisão antiga pode
+        // Uma decisão antiga pode
         // conter uma ordem técnica gravada; ela não representa sorteio e não
         // pode desempatar os atletas que ficaram fora da vaga.
         if (Object.prototype.hasOwnProperty.call(decision, 'order')) {
@@ -714,7 +723,7 @@ function resolvePhaseTies(t, phaseIndex, pools, nextPhase, compareForPool, actio
           changed = true;
         }
         rows = applySelectedChoice(rows, Object.assign({}, tie, { qualifierSlots:decision.qualifierSlots }),
-          decision.selectedKey);
+          Array.isArray(decision.selectedKeys) ? decision.selectedKeys : decision.selectedKey);
       } else {
         rows = applyOrder(rows, tie, decision.order);
       }

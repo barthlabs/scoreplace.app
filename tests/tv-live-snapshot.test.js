@@ -91,6 +91,18 @@ assert.deepEqual(Array.from(refereeTie.standings,row=>row.tieRank),[null,2,2,2],
   'decisão persistida pinta os três empatados que disputam a segunda vaga');
 const settledRows=tiedRows(['Luiz','Charles','Rodrigo','Ronaldo']).map((row,index)=>Object.assign(row,{key:'settled-'+index,
   wins:index===0?3:1,gamesWon:index===0?20:10,gamesLost:index===0?2:12}));
+const topThreeRows=tiedRows(['Ana','Bia','Cris','Dora']).map((row,index)=>Object.assign(row,{
+  key:'top-'+index,wins:index===3?0:2,gamesWon:index===3?0:12,gamesLost:index===3?12:6}));
+const topThreeDecision={contenders:['top-0','top-1','top-2'],selectedKeys:['top-2','top-0'],
+  selectedKey:'top-2',cutRank:1,qualifierSlots:2,status:'complete',
+  reason:'referee-in-person-choice',tieMode:'referee_draw'};
+assert.deepEqual(Array.from(onAirTies(topThreeRows,{tiebreakers:['vitorias','saldo_games']},
+  topThreeDecision,2).standings,row=>[row.name,row.position,row.inAdvance]),[
+  ['Cris',1,true],['Ana',2,true],['Bia',3,false],['Dora',4,undefined]],
+  'a TV mostra as duas classificadas na ordem definida pelo árbitro');
+assert.deepEqual(Array.from(onAirChoiceOnly(topThreeRows,topThreeDecision,2),row=>[row.name,row.position]),
+  [['Cris',1],['Ana',2],['Bia',3],['Dora',undefined]],
+  'o recorte de classificação da tela No Ar usa a mesma ordem');
 const settledTie=onAirTies(settledRows,{tiebreakers:['vitorias','saldo_games']},{
   contenders:['settled-1','settled-2','settled-3'],qualifiedPlayers:[{name:'Luiz'}],
   selectedKey:'settled-2',cutRank:2,qualifierSlots:1,status:'complete',reason:'referee-in-person-choice',tieMode:'referee_draw'},2);

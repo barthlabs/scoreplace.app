@@ -3772,18 +3772,23 @@
     if (out.reason === 'tie-choice-required') {
       if (refereeDraw) {
         var chosenKey = String(context && context.firstDrawKey || '');
+        var secondKey = String(context && context.secondDrawKey || '');
+        var qualifierSlots = Number(decision && decision.qualifierSlots || 1);
         var qualified = decision && Array.isArray(decision.qualifiedPlayers) ? decision.qualifiedPlayers : [];
         var selectedPlayer = (tie.players || []).find(function (player) { return String(player.key) === chosenKey; });
+        var secondPlayer = (tie.players || []).find(function (player) { return String(player.key) === secondKey && secondKey !== chosenKey; });
         body = '<div style="display:flex;flex-direction:column;gap:10px;">' +
           qualified.map(function (player, index) { return '<strong style="color:var(--success,#22c55e);">' +
             safe(player.name) + ' avança em ' + (index + 1) + 'º lugar</strong>'; }).join('') +
           '<b>Empate em ' + safe(String(decision && decision.cutRank || tie.cutRank || '?')) + 'º lugar</b>';
-        if (selectedPlayer) {
+        if (selectedPlayer && (qualifierSlots === 1 || secondPlayer)) {
           var qualifiedSummary = qualified.map(function (player, index) {
             return safe(player.name) + ' avança em ' + (index + 1) + 'º';
           }).join(', ');
           var selectedSummary = safe(selectedPlayer.name) + ' avança em ' +
             safe(String(decision && decision.cutRank || tie.cutRank || 1)) + 'º lugar';
+          if (secondPlayer) selectedSummary += ' e ' + safe(secondPlayer.name) + ' avança em ' +
+            safe(String(Number(decision && decision.cutRank || tie.cutRank || 1) + 1)) + 'º lugar';
           body += '<p style="margin:0;line-height:1.5;">' +
             (qualified.length === 1 && Number(decision && decision.cutRank) === 2
               ? safe(qualified[0].name) + ' avança em 1º e ' + safe(selectedPlayer.name) + ' avança junto com ele. Confirma?'
@@ -3792,11 +3797,16 @@
             '<button type="button" id="phase-tie-choice-confirm" class="btn btn-primary">Confirmar</button>' +
             '<button type="button" id="phase-tie-choice-cancel" class="btn btn-secondary">Cancelar</button></div>';
         } else {
-          body += '<b>Quem avança?</b><div style="display:flex;flex-direction:column;gap:8px;">' +
-            (tie.players || []).map(function (player) {
+          if (selectedPlayer) body += '<strong style="color:var(--success,#22c55e);">' +
+            safe(selectedPlayer.name) + ' passa em 1º lugar</strong>';
+          body += '<b>' + (qualifierSlots > 1
+            ? selectedPlayer ? 'Quem passa em 2º lugar?' : 'Quem passa em 1º lugar?'
+            : 'Quem avança?') + '</b><div style="display:flex;flex-direction:column;gap:8px;">' +
+            (tie.players || []).filter(function (player) { return String(player.key) !== chosenKey; }).map(function (player) {
               return '<button type="button" class="btn btn-primary" data-referee-choice="' + safe(player.key) + '">' +
-                safe(player.name) + ' avança</button>';
+                safe(player.name) + (qualifierSlots > 1 ? ' passa em ' + (selectedPlayer ? '2º' : '1º') : ' avança') + '</button>';
             }).join('') + '</div>';
+          if (selectedPlayer) body += '<button type="button" id="phase-tie-choice-cancel" class="btn btn-secondary">Recomeçar escolha</button>';
         }
         body += '</div>';
       } else body += '<p style="font-size:.82rem;line-height:1.5;">O regulamento prevê ' +
@@ -3847,21 +3857,26 @@
     if (play) play.onclick = function () { _phaseTieRequest(tId, context, { type: 'play', decisionId: tie.decisionId }); };
     Array.prototype.forEach.call(overlay.querySelectorAll('[data-referee-choice]'), function (button) {
       button.onclick = function () {
-        context = Object.assign({}, context || {}, { firstDrawKey:String(button.getAttribute('data-referee-choice') || '') });
+        var selected = String(button.getAttribute('data-referee-choice') || '');
+        context = Object.assign({}, context || {}, context && context.firstDrawKey && Number(decision && decision.qualifierSlots) > 1
+          ? { secondDrawKey:selected } : { firstDrawKey:selected, secondDrawKey:'' });
         _phaseTiePanel(tId, out, context);
       };
     });
     var cancelChoice = overlay.querySelector('#phase-tie-choice-cancel');
     if (cancelChoice) cancelChoice.onclick = function () {
-      context = Object.assign({}, context || {}, { firstDrawKey:'' });
+      context = Object.assign({}, context || {}, { firstDrawKey:'', secondDrawKey:'' });
       _phaseTiePanel(tId, out, context);
     };
     var confirmChoice = overlay.querySelector('#phase-tie-choice-confirm');
     if (confirmChoice) confirmChoice.onclick = function () {
       var chosenKey = String(context && context.firstDrawKey || '');
-      if (!chosenKey || confirmChoice.disabled) return;
+      var secondKey = String(context && context.secondDrawKey || '');
+      var qualifierSlots = Number(decision && decision.qualifierSlots || 1);
+      if (!chosenKey || (qualifierSlots > 1 && (!secondKey || secondKey === chosenKey)) || confirmChoice.disabled) return;
       if (typeof window._spinButton === 'function') window._spinButton(confirmChoice, 'Confirmando…');
-      Promise.resolve(_phaseTieRequest(tId, context, { type:'choice', decisionId:tie.decisionId, chosenKey:chosenKey }))
+      Promise.resolve(_phaseTieRequest(tId, context, { type:'choice', decisionId:tie.decisionId,
+        chosenKeys:qualifierSlots > 1 ? [chosenKey, secondKey] : [chosenKey] }))
         .finally(function () {
           if (typeof window._spinButtonDone === 'function') window._spinButtonDone(confirmChoice);
         });
