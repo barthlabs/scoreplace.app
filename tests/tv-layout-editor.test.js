@@ -51,7 +51,8 @@ const { chromium } = require('@playwright/test');
         combinedCategories: ['Fem Diamante', 'Fem Ouro', 'Fem Prata'],
         matches: [{
           id: 'jogo-1', court: 'Quadra 4', category: 'Fem Light',
-          scheduledAt: '2026-10-25T12:00:00Z', resultAt: '2026-10-25T12:30:00Z',
+          requiredDay: window.ScoreplaceMatchDay.localDay(Date.now(), 'America/Sao_Paulo'),
+          scheduledAt: '2026-10-25T12:00:00Z', resultAt: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
           p1: 'Ana / Bia', p2: 'Clara / Dora', scoreP1: 6, scoreP2: 3, winner: 'p1'
         }]
       };
