@@ -28,6 +28,9 @@ function validateRows(rows, version, options) {
   // sync-operation-regions-current.js e os manifestos, antes de abrir o Hosting.
   const releaseCommit = '470c6c972130c2d4225952f214755d622595e0a6';
   const scoreRefreshCommit = '84f854aadea8603a16af54acf84bd2b21e1a5f53';
+  // Placar e chamada foram atualizados novamente no corte dirigido de 20/dez;
+  // o controle continua na revisão anterior registrada no manifesto.
+  const latestScoreCourtCommit = '4f50bff4280589d5c60a8fc22d21065b30c1c6d1';
   // O manifesto registra a revisão efetivamente publicada para chamada e controle.
   // Mudanças em outros arquivos de functions-autodraw (por exemplo, um vendor usado
   // no sorteio) não alteram a imagem desses dois serviços na malha regional.
@@ -88,8 +91,8 @@ function validateRows(rows, version, options) {
       throw new Error(`endMatchOnCourt exigido pelo manifesto não está na malha regional no commit ${endCourtCommit}`);
     }
     if (rows.some(row => row.name !== endCourtName && row.commit !==
-        (row.name === `sp-op-score-${version}` ? scoreRefreshCommit :
-          [`sp-op-court-${version}`, `sp-op-control-${version}`].includes(row.name) ? courtControlRefreshCommit : releaseCommit))) {
+        ([`sp-op-score-${version}`, `sp-op-court-${version}`].includes(row.name) ? latestScoreCourtCommit :
+          row.name === `sp-op-control-${version}` ? courtControlRefreshCommit : releaseCommit))) {
       throw new Error('malha regional diverge do corte dirigido de chamada e controle');
     }
   }
