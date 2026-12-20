@@ -57,6 +57,9 @@ const SUITES = [
   // Executa o build reproduzível antes de qualquer emulador ou suíte pesada: ele monta
   // `www/` três vezes e pode demorar quando o host já está sob carga.
   'tests/build-www-deterministico.test.js',
+  // Este teste de concorrência passou isolado, mas excedeu o prazo após a
+  // sequência de emuladores E13–E15. Rode-o com o hub limpo, antes dos demais.
+  'tests/e16-contrato-transversal-emulator.test.js',
   'tests/effective-schedule-slot.test.js',
   'tests/configurar-criterios-torneio.test.js',
   'tests/criteria-signature-update-emulator.test.js',
@@ -78,7 +81,6 @@ const SUITES = [
   'tests/e15-late-emulator.test.js',
   'tests/e15-late-ui.test.js',
   'tests/e15-late-rules.test.js',
-  'tests/e16-contrato-transversal-emulator.test.js',
   'tests/e17-perfil-uid-ui.test.js',
   'tests/e18-identity-ui.test.js',
   'tests/modal-overlay-header-mask.test.js',
@@ -2649,7 +2651,10 @@ const PRENDEM_PORTA = [
 // de Chromium concorrentes, já retornou scrollY=0 e deixou a trava pendente;
 // isolada, a mesma suíte passou. Execute-a sem disputa de navegador.
 const EXCLUSIVAS = new Set(MEXEM_NO_REPO.concat(PRENDEM_PORTA, [
-  'tests/inscritos-em-fatias.test.js'
+  'tests/inscritos-em-fatias.test.js',
+  // Geometria/ação em Chromium: passaram isoladas e oscilaram sob o pool paralelo.
+  'tests/ancora-entrada-jogo.test.js',
+  'tests/custom-scoring-options-browser.test.js'
 ]));
 
 // (2) sobem Chromium — pool curto para as medições de layout não ficarem ruidosas.

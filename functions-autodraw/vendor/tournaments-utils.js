@@ -1877,7 +1877,7 @@ window._progBarPct = function(pct, color, h, radius, trackBg, outColor) {
     '<div style="width:' + p + '%;height:100%;background:' + window._spCor(color, 'background') + ';transition:width 0.5s ease,background 0.5s ease;"></div>' + lbl +
   '</div>';
 };
-window._tProgByDay = function(t) {
+window._tProgByDay = function(t, nowMs) {
   var days = t && t.scheduleWindow && t.scheduleWindow.days;
   if (!Array.isArray(days) || days.length < 2 || !window.ScoreplaceMatchDay) return null;
   var all = typeof window._collectAllMatches === 'function' ? window._collectAllMatches(t) : (t.matches || []);
@@ -1920,6 +1920,11 @@ window._tProgByDay = function(t) {
   });
   var activeIndex = 0;
   daySummaries.forEach(function(d, i) { if (d.firstAt) activeIndex = i; });
+  // A etapa de hoje começa à meia-noite no fuso do torneio, mesmo antes da
+  // primeira chamada. Caso contrário o painel mantém os 100% de ontem.
+  var today = window.ScoreplaceMatchDay.localDay(Number.isFinite(nowMs) ? nowMs : Date.now(), zone);
+  var todayIndex = daySummaries.findIndex(function(d) { return d.day === today; });
+  if (todayIndex > activeIndex) activeIndex = todayIndex;
   var plan = typeof window._tournamentGamesPlan === 'function' ? window._tournamentGamesPlan(t) : null;
   return { days: daySummaries, activeIndex: activeIndex,
     total: plan && plan.totalPlanned > 0 ? plan.totalPlanned : prog.total,
@@ -1948,9 +1953,9 @@ window._openingPhaseDisplayName = function(t, index, fallback) {
     ? 'Classificatória Rei/Rainha' : name;
 };
 
-window._buildProgressInner = function(t, barsOnly) {
+window._buildProgressInner = function(t, barsOnly, nowMs) {
   var prog = window._getTournamentProgress(t);
-  var dayStages = window._tProgByDay(t);
+  var dayStages = window._tProgByDay(t, nowMs);
   var _continuous = !!(window._isContinuousClassificationTournament && window._isContinuousClassificationTournament(t));
   if (_continuous) dayStages = null;
   var _continuousPlan = _continuous && window._tournamentGamesPlan ? window._tournamentGamesPlan(t) : null;
@@ -1975,7 +1980,7 @@ window._buildProgressInner = function(t, barsOnly) {
   // fato. Fechar um dia/etapa ou completar provisoriamente todos os placares não
   // encerra essa corrida; uma reabertura administrativa deve voltar a contá-la.
   var _opDone = t.status === 'finished' || !!t.finishedAt;
-  var now = Date.now();
+  var now = Number.isFinite(nowMs) ? nowMs : Date.now();
   // INÍCIO EFETIVO = tournamentStarted OU, na falta dele, o PRIMEIRO jogo jogado (menor
   // startedAt/resultAt). Lançar resultado É iniciar → a barra não pode ficar em "aguardando
   // início" quando já há placar na mesa. FIM EFETIVO = último jogo (maior resultAt); vira o

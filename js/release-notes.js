@@ -1,3 +1,4 @@
+// 2.7.261 — Em torneios com agenda de vários dias, o progresso mostra o dia atual desde a virada do dia, inclusive antes da primeira chamada à quadra.
 // 2.7.260 — O organizador pode abrir Aplicar W.O. no card de qualquer inscrito, inclusive quem já marcou presença; quem já levou W.O. mantém a ação Reverter.
 // 2.7.259 — O chaveamento exibe a final e o resultado da disputa de terceiro lugar de cada categoria na própria seção, sem misturar categorias ou ocultar as demais partidas.
 // 2.7.258 — A chave mostra finais e disputas de terceiro lugar das categorias ainda pendentes, com a origem de cada vaga. Categorias já em operação continuam nos cards dos jogos reais.

@@ -35,6 +35,13 @@ assert.match(W._buildProgressInner(first), /Etapa 1 · 22\/10/);
 assert.doesNotMatch(W._buildProgressInner(first), /Etapa 2 · 23\/10/);
 assert.match(W._buildProgressInner(first), /22:40/);
 assert.match(W._buildProgressInner(first), /48\/96 jogos \(50%\)/);
+const morningOfSecondDay = Date.parse('2026-10-23T09:39:00Z'); // 06h39 em São Paulo
+assert.equal(W._tProgByDay(first, morningOfSecondDay).activeIndex, 1,
+  'o dia atual deve abrir mesmo sem chamada ou placar');
+const todayProgress = W._buildProgressInner(first, true, morningOfSecondDay);
+assert.match(W._buildProgressInner(first, false, morningOfSecondDay), /Etapa 2 · 23\/10/);
+assert.equal((todayProgress.match(/>0%<\/span>/g) || []).length, 2,
+  'realizado e tempo programado começam em 0% no dia de hoje');
 const secondStarted = { ...first, matches: first.matches.map(m => m.requiredDay === '2026-10-23' && m.id === first.matches.find(x => x.requiredDay === '2026-10-23').id
   ? { ...m, startedAt: '2026-10-23T21:00:00Z' } : m) };
 assert.equal(W._tProgByDay(secondStarted).activeIndex, 1, 'a primeira chamada registrada troca a etapa antes do placar');
