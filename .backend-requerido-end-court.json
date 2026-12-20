@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "backendCommit": "b032098bcc420791318271c175af529bce2311c6",
+  "backendCommit": "4f50bff4280589d5c60a8fc22d21065b30c1c6d1",
   "scopeNote": "Corte direcionado para atualizar as portas regionais de endMatchOnCourt.",
   "functions": [
     "endMatchOnCourt"
