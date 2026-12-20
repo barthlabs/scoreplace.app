@@ -68,6 +68,8 @@ fs.writeFileSync(process.env.SP_FILE,JSON.stringify(m,null,2)+'\n');
 NODE
 }
 
+targets=(assignMatchCourt tournamentOperationControl)
+if [[ "${SP_COURT_ONLY:-}" == 1 ]]; then targets=(assignMatchCourt); fi
 for version in v3 v2; do
   manifest=".claude/tmp/operation-regions-manifest-$version.json"
   candidate=".claude/tmp/operation-regions-manifest-$version.court-control-candidate.json"
@@ -77,7 +79,7 @@ for version in v3 v2; do
     regions=(us-east1 us-east4 us-south1)
   fi
   if [[ "$mode" == --deploy && ! -e "$candidate" ]]; then cp "$manifest" "$candidate"; fi
-  for target in assignMatchCourt tournamentOperationControl; do
+  for target in "${targets[@]}"; do
     if [[ "$target" == assignMatchCourt ]]; then service=court; else service=control; fi
     name="sp-op-$service-$version"
     digest="$(node scripts/operation-source-digest.js functions-autodraw "$target" "$source_commit")"
