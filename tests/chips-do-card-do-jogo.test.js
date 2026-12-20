@@ -132,6 +132,16 @@ ok(!/Criar grupo/.test(cardConcentrado),
 W._isUserAuthority = function () { return true; };
 mConcentrado.court = 'Quadra 4';
 mConcentrado.courtCalledAt = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+const activeCourtCard = W.renderMatchCard(mConcentrado, true, tConcentrado.id, 1);
+ok(/data-active-court-change="m1"/.test(activeCourtCard) && /_changeActiveMatchCourt/.test(activeCourtCard) &&
+  /Quadra 4/.test(activeCourtCard) && /Quadra 5/.test(activeCourtCard),
+  'jogo chamado oferece troca de quadra no próprio card');
+ok(/data-active-court-change="m1"/.test(W.renderMatchCard({ ...mConcentrado, startedAt: new Date().toISOString(), scoreP1: 1 }, true, tConcentrado.id, 1)),
+  'jogo em andamento mantém a troca disponível mesmo após começar o placar');
+ok(!/data-active-court-change/.test(W.renderMatchCard({ ...mConcentrado, winner: 'J1', resultAt: new Date().toISOString() }, true, tConcentrado.id, 1)),
+  'jogo concluído não oferece transferência');
+ok(!/data-active-court-change/.test(W.renderMatchCard(mConcentrado, false, tConcentrado.id, 1, false, null, { readOnly: true })),
+  'card de leitura não oferece transferência');
 ok(/data-cancel-court-action/.test(W.renderMatchCard(mConcentrado, true, tConcentrado.id, 1)),
   'Cancelar aparece para a chamada sem placar');
 ok(/data-cancel-court-action/.test(W.renderMatchCard({ ...mConcentrado, startedAt: new Date(Date.now() - 60 * 1000).toISOString() }, true, tConcentrado.id, 1)),

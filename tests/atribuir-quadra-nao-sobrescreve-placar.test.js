@@ -16,7 +16,7 @@ ok(cf.includes("const m = drawWindow._findMatch(t, matchId)") && cf.includes('_g
 ok(cf.includes('const activeMove =') && cf.includes('swapWithMatchId'), 'Function permite mover ou inverter jogo em quadra');
 ok(src.includes('data-active-court-change') && src.includes('sp-match-court'), 'operação oferece troca de quadra em jogo ativo');
 ok(src.includes("typeof m.scoreP1 === 'number' && m.scoreP1 > 0") && src.includes("typeof m.scoreP2 === 'number' && m.scoreP2 > 0"),
-  'cliente também bloqueia seletor quando já existe placar numérico — mesma régua da Function');
+  'placar numérico desativa o seletor de pré-chamada sem impedir a transferência do jogo ativo');
 ok(body.includes("confirmCall: true") && body.includes('select.value'), 'OK envia a quadra escolhida e a intenção de chamada na mesma operação');
 ok(cf.includes('if (confirmCall && !court)') && /if \(confirmCall && !m\.courtCalledAt\)\s*\{\s*m\.courtCalledAt = agoraIso;/.test(cf),
   'servidor exige quadra e registra o instante da chamada');

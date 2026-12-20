@@ -7656,6 +7656,12 @@ window._changeActiveMatchCourt = function (tId, matchId, destination, select) {
         if (typeof showNotification === 'function') showNotification(
           other ? 'Jogos invertidos' : 'Quadra alterada',
           other ? original + ' ↔ ' + destination : destination, 'success');
+        // O seletor do card principal não passa pelo refresh da faixa operacional.
+        if (select && typeof select.closest === 'function' && !select.closest('.sp-operations-replica') &&
+            typeof window._rerenderBracket === 'function') {
+          try { window._rerenderBracket(tId, matchId); }
+          catch (error) { if (typeof window._warn === 'function') window._warn('[troca de quadra] atualização visual', error); }
+        }
       }
       return result;
     }).catch(function (error) {
@@ -12408,8 +12414,8 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   var _p1PromotedBadge = m.p1PromotedFromLower ? _promotedTag : '';
   var _p2PromotedBadge = m.p2PromotedFromLower ? _promotedTag : '';
 
-  // A quadra é parte da agenda operacional. Resultado, placar ao vivo ou início
-  // real congelam o jogo: não há seletor nem alteração possível depois disso.
+  // A quadra é parte da agenda operacional. O seletor de pré-chamada segue a
+  // janela de chamada; jogos em quadra usam a transferência ativa abaixo.
   // `_matchHasRealPlay` é definido em js/store.js, carregado antes das views; o
   // fallback abaixo replica integralmente a regra caso este card seja isolado.
   // [[regression_played_match_court_is_immutable]]
@@ -12442,6 +12448,10 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
     (!(t && (t.isSandbox === true || String(tId).indexOf('sb_') === 0)) ||
       !!(window._isUserOrgOrCoHost && window._isUserOrgOrCoHost(t, window.AppStore && window.AppStore.currentUser)));
   var _canChangeCardCourt = !!(_isConcentratedEvent && t && _canOperateCourt && !(opts && opts.suppressCourtActions) && !_releasedForCard[String(m.id)] && !_matchAlreadyInPlay && !isByeMatch && !m.isSitOut && _withinCallWindow);
+  var _canMoveActiveCardCourt = !!(_isConcentratedEvent && t && _canOperateCourt && !_readOnly &&
+    !(opts && opts.suppressCourtActions) && !_releasedForCard[String(m.id)] &&
+    !isByeMatch && !m.isSitOut && m.court && window.ScoreplaceCourtOccupancy &&
+    window.ScoreplaceCourtOccupancy.occupiesCourt(m));
   var _playerInAnotherCourt = false;
   if (_isConcentratedEvent && t && !m.winner && window.ScoreplaceCourtOccupancy && window.ScoreplaceNextMatch &&
       typeof window._collectAllMatches === 'function') {
@@ -12476,7 +12486,22 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
     ? '<span class="sp-match-estimated-time" title="' + (_playedMs ? 'Horário jogado' : 'Horário estimado do jogo') + '" style="margin-left:auto;white-space:nowrap;text-align:right;font-size:.78rem;font-weight:800;color:' + (_playedMs ? 'var(--sp-c-4ade80,#4ade80)' : 'var(--sp-c-7dd3fc,#7dd3fc)') + ';">🕒 ' + (_playedMs ? '' : '≈ ') + window._safeHtml(_matchCardVisibleDateTime(_matchTimeMs, t, _isConcentratedEvent)) + '</span>'
     : '';
   if (_fast8CardGate && !_calledMs && !_playedMs) _estimatedTimeHtml = '';
-  if (_canChangeCardCourt && _cardCourts.length) {
+  if (_canMoveActiveCardCourt && _cardCourts.length) {
+    var _activeCourtNames = _cardCourts.slice();
+    if (_activeCourtNames.indexOf(String(m.court)) < 0) _activeCourtNames.unshift(String(m.court));
+    var _activeCourtMatches = typeof window._collectAllMatches === 'function'
+      ? window.ScoreplaceCourtOccupancy.activeMatches(window._collectAllMatches(t), _releasedForCard, t) : [];
+    var _activeCourtOptions = _activeCourtNames.map(function (court) {
+      var occupied = window.ScoreplaceCourtOccupancy.occupant(_activeCourtMatches, court, m.id);
+      return '<option value="' + window._safeHtml(court) + '"' + (String(m.court) === court ? ' selected' : '') + '>' +
+        window._safeHtml(court) + (occupied ? ' · inverter jogos' : '') + '</option>';
+    }).join('');
+    _courtCardHtml = '<div class="sp-match-operational" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+      '<label class="sp-match-court"><select aria-label="Trocar quadra do jogo em andamento" data-active-court-change="' +
+      window._safeHtml(String(m.id)) + '" onclick="event.stopPropagation()" onchange="event.stopPropagation();window._changeActiveMatchCourt(\'' +
+      _esc(tId) + '\',\'' + _esc(m.id) + '\',this.value,this).catch(function(){})">' +
+      _activeCourtOptions + '</select></label>' + _estimatedTimeHtml + '</div>';
+  } else if (_canChangeCardCourt && _cardCourts.length) {
     var _suggestedCourt = (typeof window._suggestFreedCourtForMatch === 'function') ? window._suggestFreedCourtForMatch(t, m) : '';
     var _occupancy = window.ScoreplaceCourtOccupancy;
     var _allForCourts = _occupancy && typeof window._collectAllMatches === 'function'
