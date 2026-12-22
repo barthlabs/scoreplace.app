@@ -6,7 +6,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const cp = require('node:child_process');
-const { GoogleAuth } = require('../functions/node_modules/google-auth-library');
 const { checkRecovery } = require('./check-operation-recovery-row');
 const core = require('./operation-recovery-targeted-core');
 
@@ -16,6 +15,7 @@ const manifestFile = path.join(root, '.claude/tmp/operation-regions-manifest-v2.
 const gateFile = path.join(root, '.claude/tmp/operation-legacy-gate-manifest-v2.json');
 const stateFile = path.join(root, '.claude/tmp/operation-recovery-v2-refresh-state.json');
 const candidateFile = path.join(root, '.claude/tmp/operation-legacy-gate-manifest-v2.recovery-candidate.json');
+const lockFile = path.join(root, '.claude/tmp/operation-recovery-v2-refresh.lock');
 const deploymentEnv = {
   GOOGLE_APPLICATION_CREDENTIALS: process.env.GOOGLE_APPLICATION_CREDENTIALS || path.join(process.env.HOME, '.config/scoreplace/deploy-sa.json'),
 };
@@ -123,6 +123,9 @@ function logsFor(serviceName, filterTail, freshness = '10m') {
   return JSON.parse(output || '[]');
 }
 async function metricRequestCount(serviceName, start, end) {
+  // Lazy: unit tests and the Hosting archive resolve from the root node_modules;
+  // the durable service-account package is needed only by the operational deploy.
+  const { GoogleAuth } = require('../functions/node_modules/google-auth-library');
   const auth = new GoogleAuth({ keyFilename: deploymentEnv.GOOGLE_APPLICATION_CREDENTIALS,
     scopes: ['https://www.googleapis.com/auth/monitoring.read'] });
   const token = (await (await auth.getClient()).getAccessToken()).token;
@@ -176,6 +179,8 @@ function verifyRollback(name, snap, deps = { service, revision, iamPolicy }) {
       canonical(iamComparable(iam)) !== canonical(snap.iam)) throw new Error(`rollback incompleto: ${name}`);
 }
 function routeToRevision(name, rev) {
+  // Cloud Run revisions are immutable. Rollback restores traffic to the captured
+  // revision; the newer Ready revision remains available for an explicit resume.
   run(['run', 'services', 'update-traffic', name, '--project', project, '--region', core.REGION,
     '--to-revisions', `${rev}=100`, '--quiet']);
 }
@@ -194,11 +199,23 @@ function verifyNew(target, snap, live) {
   if (!invoker) throw new Error(`allUsers invoker ausente em ${target.name}; não vou mudar IAM`);
   const startedAt = new Date(Date.now() - 3 * 60 * 1000).toISOString();
   checkRevisionErrors(target.name, live.status.latestReadyRevisionName, startedAt);
+  // GET carries no callable payload and cannot enter either write handler.
   const response = cp.spawnSync('curl', ['-sS', '--retry', '2', '--retry-delay', '1', '--max-time', '20',
-    '-H', 'content-type: application/json', '-d', '{"data":{"probe":true}}', '-o', '/dev/null', '-w', '%{http_code}', live.status.url],
+    '--request', 'GET', '-o', '/dev/null', '-w', '%{http_code}', live.status.url],
   { cwd: root, encoding: 'utf8', timeout: 70000 });
-  if (response.status !== 0 || !['401', '403'].includes(String(response.stdout).trim()))
-    throw new Error(`probe sem Auth divergente em ${target.name}: HTTP ${String(response.stdout).trim()}`);
+  if (response.status !== 0 || !['400', '401', '403', '405'].includes(String(response.stdout).trim()))
+    throw new Error(`sonda GET sem payload divergente em ${target.name}: HTTP ${String(response.stdout).trim()}`);
+}
+function acquireLock(file = lockFile) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  let fd;
+  try { fd = fs.openSync(file, 'wx', 0o600); }
+  catch (error) {
+    if (error.code === 'EEXIST') throw new Error(`publicador já está em execução (lock ${file}); confirme o processo antes de remover um lock abandonado`);
+    throw error;
+  }
+  fs.writeSync(fd, `${JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() })}\n`);
+  return () => { try { fs.closeSync(fd); } catch {} try { fs.unlinkSync(file); } catch {} };
 }
 async function main() {
   if (process.argv[2] !== '--deploy') throw new Error('uso: node scripts/refresh-operation-recovery-targeted.js --deploy');
@@ -278,5 +295,10 @@ async function main() {
   }
 }
 
-if (require.main === module) main().catch(error => { console.error(`✗ ${error.message}`); process.exitCode = 1; });
-module.exports = { snapshot, preflight, assertIdle, metricRequestCount, verifyNew, verifyRollback };
+if (require.main === module) {
+  let release;
+  try { release = acquireLock(); }
+  catch (error) { console.error(`✗ ${error.message}`); process.exitCode = 1; }
+  if (release) main().catch(error => { console.error(`✗ ${error.message}`); process.exitCode = 1; }).finally(release);
+}
+module.exports = { snapshot, preflight, assertIdle, metricRequestCount, verifyNew, verifyRollback, acquireLock };

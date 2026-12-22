@@ -1,8 +1,11 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const core = require('../scripts/operation-recovery-targeted-core');
-const { verifyRollback } = require('../scripts/refresh-operation-recovery-targeted');
+const { verifyRollback, acquireLock } = require('../scripts/refresh-operation-recovery-targeted');
 
 const image = 'us-east1-docker.pkg.dev/scoreplace-app/cloud-run-source-deploy/sp-op-court-v2@sha256:' + 'a'.repeat(64);
 const digest = 'b'.repeat(64);
@@ -63,6 +66,17 @@ test('verificação real do rollback não depende de estado mutável e valida a 
   assert.throws(() => verifyRollback(t.name, { ...snap, url: 'https://wrong.invalid' }, {
     service: () => live, revision: () => rev, iamPolicy: () => iam,
   }), /rollback incompleto/);
+});
+
+test('lock impede publicadores concorrentes e libera a execução ao encerrar', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scoreplace-recovery-lock-'));
+  const lock = path.join(dir, 'refresh.lock');
+  try {
+    const release = acquireLock(lock);
+    assert.throws(() => acquireLock(lock), /já está em execução/);
+    release();
+    assert.doesNotThrow(() => acquireLock(lock)());
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('falha no segundo serviço reverte os dois por revisão nomeada e em ordem inversa', async () => {
