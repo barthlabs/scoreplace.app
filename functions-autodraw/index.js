@@ -2581,8 +2581,8 @@ exports.addTournamentPlaceholders = onCall(async request => {
     const out = drawWindow._addPlaceholdersCore(tId, addedCount, null, {
       tournament:t, server:true, skipPersist:true, silent:true, manualIdNonces:manualIdNonces.slice(0,addedCount)
     });
-    if (!out || !out.changed || (fillToCapacity && (out.added !== addedCount ||
-      !Array.isArray(out.placeholders) || out.placeholders.length !== addedCount)))
+    if (!out || !out.changed || !Array.isArray(out.placeholders) ||
+        out.placeholders.length !== addedCount || (fillToCapacity && out.added !== addedCount))
       throw new HttpsError('failed-precondition', 'Não foi possível adicionar placeholders.');
     const templateId = t.creationTemplate && t.creationTemplate.version === 1 && t.creationTemplate.id;
     if (['super8_individual','super8_doubles','super8_individual_elimination','super8_doubles_elimination'].includes(templateId)) {
