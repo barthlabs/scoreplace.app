@@ -1,8 +1,10 @@
 {
   "schema": 1,
-  "backendCommit": "6e2f5b4d91660ed918e5de1fa3b1271810842f93",
-  "scopeNote": "A cópia compartilhada de phase-call-order foi sincronizada após ajustar somente o título visível da categoria; updateTournamentConfiguration é a função que importa esse módulo.",
+  "backendCommit": "a44c4b6da18d591ac3bab76b3f2ba9e5456db77f",
+  "scopeNote": "Publicação direcionada do corte Super 8: placeholders/create/config e módulo compartilhado phase-call-order.",
   "functions": [
+    "createTournament",
+    "addTournamentPlaceholders",
     "updateTournamentConfiguration"
   ]
 }
