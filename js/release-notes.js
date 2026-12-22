@@ -1,3 +1,4 @@
+// 2.8.5 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.4 — Jogos em quadra podem ser transferidos ou invertidos pelo card, preservando placar e cronômetro.
 // 2.8.3 — Placar: jogos já chamados após correção da chave não bloqueiam o lançamento; a edição conserva os números até o servidor confirmar.
 // 2.8.2 — Atualização consolidada de produção com as correções validadas desde a última publicação.
