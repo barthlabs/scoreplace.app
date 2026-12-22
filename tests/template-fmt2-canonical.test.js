@@ -214,6 +214,24 @@ async function integration() {
   loadWindow._prefillFromTemplate({format:'Liga',tvResultVisibility:chosenTvResults});
   assert.deepStrictEqual(loadWindow.loadedTvResults,chosenTvResults,'template restaura a escolha da TV');
 
+  // O modelo de inscrição de duplas precisa chegar ao controle real antes do save.
+  const enrollmentSelect = { value:'individual' };
+  const enrollmentCalls = [];
+  const enrollmentWindow = {
+    _f2TemplateCopy:copy,
+    _blankTournamentDates:() => {},
+    _selectEnrollMode:value => enrollmentCalls.push(value)
+  };
+  const enrollmentContext = { window:enrollmentWindow, document:{
+    getElementById:id => id === 'select-inscricao' ? enrollmentSelect : null,
+    querySelectorAll:() => []
+  }, Array, Object, JSON };
+  vm.runInNewContext(functionBlock(create, 'window._prefillFromTemplate = function(tpl)',
+    '// ─── Discard create/edit tournament'), enrollmentContext);
+  enrollmentWindow._prefillFromTemplate({format:'Liga',enrollmentMode:'teams'});
+  assert.strictEqual(enrollmentSelect.value,'teams','template Super 8 Duplas grava o modo no controle do formulário');
+  assert.deepStrictEqual(enrollmentCalls,['teams'],'template atualiza também a UI derivada do modo de inscrição');
+
   // Producer real do organizer: nem legados nem templates canônicos gravam torneios.
   const saved = [];
   const orgWindow = {

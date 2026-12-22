@@ -49,8 +49,14 @@ sec(function () {
   const win = W.window;
   const uid = 'uid_roberta_cadastrada';
   const nome = 'Roberta Lima';
-  const t = { id: 'misto', participants: [{ uid: uid, displayName: nome, name: nome }] };
-  win._buildNameToUid = () => ({ [nome]: uid });
+  const uidHomônima = 'uid_roberta_terceira';
+  const t = { id: 'misto', participants: [
+    { uid: uid, displayName: nome, name: nome },
+    { uid: uidHomônima, displayName: nome, name: nome }
+  ] };
+  // Mesmo que a recuperação por rótulo aponte para outra conta homônima,
+  // posições declaradas por UID/manual têm precedência e não se deslocam.
+  win._buildNameToUid = () => ({ [nome]: uidHomônima });
   win._nameForUid = (u) => u === uid ? nome : '';
   win._displayNameForUid = (u, fallback) => u === uid ? nome : fallback;
   const slots = (m, side) => win._slotUidsPositional(m, side, t);
@@ -61,11 +67,12 @@ sec(function () {
     team1Obj: { p1Name: nome, p1Uid: uid, p2Name: nome, p2ManualId: 'manual-digitada' }
   };
   const idsReal = slots(pairReal, 'p1');
-  ok(idsReal[0] === uid && idsReal[1] === '', 'pair-core mantém UID e identidade manual em posições distintas: ' + JSON.stringify(idsReal));
+  ok(idsReal[0] === uid && idsReal[1] === '', 'par cadastrado + digitado conserva UID explícito e não cola a conta homônima na vaga manual: ' + JSON.stringify(idsReal));
   const htmlReal = String(win._teamAvatarHtml(pairReal.p1, null, t, idsReal, pairReal, 'p1') || '');
   ok((htmlReal.match(/data-uid-photo="uid_roberta_cadastrada"/g) || []).length === 1 &&
+      !htmlReal.includes(uidHomônima) &&
       (htmlReal.match(/data-player-name="Roberta Lima"/g) || []).length === 2,
-    'HTML do card hidrata só o membro cadastrado e mantém duas pessoas no lado da dupla');
+    'HTML do card hidrata só o membro cadastrado e mantém duas pessoas, sem usar UID de terceira homônima');
 
   // Mesma dupla invertida: o participante digitado pode ocupar p1.
   const invertida = { p1: nome + ' / ' + nome, team1: [nome, nome],

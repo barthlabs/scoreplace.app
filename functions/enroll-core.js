@@ -313,8 +313,13 @@ function computeEnroll(data, participantObj, extraUpdates, nowMs, options) {
   // participante não escolheu uma categoria, use a definição atual do torneio;
   // não deduza nem reclassifique inscrições de torneios sem o marcador.
   var templateId = data.creationTemplate && data.creationTemplate.version === 1 && data.creationTemplate.id;
-  if (['super8_individual','super8_doubles','super8_individual_elimination','super8_doubles_elimination'].indexOf(templateId) >= 0 &&
-      !participantObj.categoryId && !participantObj.categoryIds && !participantObj.category && !participantObj.categories) {
+  var hasSelectedCategory = !!(
+    String(participantObj.categoryId || '').trim() ||
+    (Array.isArray(participantObj.categoryIds) && participantObj.categoryIds.length > 0) ||
+    String(participantObj.category || '').trim() ||
+    (Array.isArray(participantObj.categories) && participantObj.categories.length > 0)
+  );
+  if (['super8_individual','super8_doubles','super8_individual_elimination','super8_doubles_elimination'].indexOf(templateId) >= 0 && !hasSelectedCategory) {
     var templateCategories = Array.isArray(data.categoryDefinitions) ? data.categoryDefinitions.filter(function(def) { return def && def.id && def.label; }) : [];
     if (templateCategories.length === 1) {
       participantObj.categoryIds = [String(templateCategories[0].id)];

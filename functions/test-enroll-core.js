@@ -29,6 +29,10 @@ function eq(name, a, b) { ok(name + ' (' + JSON.stringify(a) + ' === ' + JSON.st
   const r = C.computeEnroll(data,{uid:'super8-athlete',displayName:'Atleta'},null,NOW);
   eq('template Super 8 atribui a categoria única canônica',r.participants[0].categoryIds,['legacy-general']);
   eq('template Super 8 preserva o rótulo de exibição',r.participants[0].categories,['Geral']);
+  const emptyFields = C.computeEnroll(data,{uid:'super8-empty-fields',displayName:'Atleta',
+    categoryId:'',categoryIds:[],category:'',categories:[]},null,NOW);
+  eq('template Super 8 preenche categoria quando campos vazios chegam do cliente',
+    emptyFields.participants[0].categoryIds,['legacy-general']);
   const old = C.computeEnroll({...data,creationTemplate:undefined,participants:[]},
     {uid:'legacy-athlete',displayName:'Atleta'},null,NOW);
   ok('torneio sem marcador não recebe categoria por inferência',!old.participants[0].categoryIds);
