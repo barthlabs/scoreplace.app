@@ -19,8 +19,8 @@ const x = fn.indexOf('exports.addTournamentPlaceholders');
 const y = fn.indexOf('// ─── Reset para inscrições', x);
 const server = fn.slice(x, y);
 ok(/_isTournamentAdmin/.test(server) && /runTransaction/.test(server) && /_gravaTorneio/.test(server), 'CF valida organizador e grava o elenco transacionalmente');
-ok(/!Array\.isArray\(out\.placeholders\)/.test(server) && /out\.placeholders\.length !== addedCount/.test(server),
-  'CF valida formato e quantidade do retorno antes de iterar reservas Super 8');
+ok(/!Array\.isArray\(out\.placeholders\)/.test(server) && /fillToCapacity &&\s*\(out\.added !== addedCount \|\| out\.placeholders\.length !== addedCount\)/.test(server),
+  'CF valida array em todos os modos e só exige quantidade exata ao preencher capacidade');
 ok(/placeholderReservations/.test(server) && /_appendPlaceholderReservations/.test(server), 'CF persiste placeholder canônico como reserva genérica, sem inscrição sem categoria');
 ok(/t\.competitorsCount = fillToCapacity \? _placeholderFill\.countConfirmed\(t\)\.total : _projectedPeopleCount\(t\.participants\)/.test(server) &&
   /clean\.competitorsCount = fillToCapacity \? t\.competitorsCount : _projectedPeopleCount\(clean\.participants\)/.test(server),
