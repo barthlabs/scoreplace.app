@@ -1528,6 +1528,7 @@ const SUITES = [
   'tests/operation-regions-mixed.test.js',
   'tests/operation-regional-sync.test.js',
   'tests/operation-recovery-gate.test.js',
+  'tests/operation-recovery-targeted.test.js',
   'tests/operation-gate-sync.test.js',
   'tests/operation-gate-check-live.test.js',
   'tests/sync-operation-legacy-gate-targeted.test.js',

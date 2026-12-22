@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:---check}"
-[[ "$mode" == '--deploy' || "$mode" == '--check' || "$mode" == '--refresh' || "$mode" == '--check-live' ]] || exit 2
+[[ "$mode" == '--deploy' || "$mode" == '--check' || "$mode" == '--refresh' || "$mode" == '--refresh-recovery-only' || "$mode" == '--check-live' ]] || exit 2
 project=scoreplace-app
 region=us-east1
 source_manifest=.claude/tmp/operation-regions-manifest-v2.json
@@ -12,6 +12,13 @@ recovery=(assignmatchcourt-run-recovery applymatchresult-run-recovery settournam
 regional=(sp-op-court-v2 sp-op-score-v2 sp-op-presence-v2 sp-op-presence-wo-v2)
 targets=(assignMatchCourt applyMatchResult setTournamentPresence setTournamentPresenceWithWOSubstitution)
 normal=(setTournamentPresence applyMatchResult applyQueuedResult assignMatchCourt setTournamentPresenceWithWOSubstitution endMatchOnCourt)
+
+# Publicação direcionada das recovery V2. Este caminho não publica as seis
+# callables normais; o núcleo próprio guarda snapshots, valida métricas/logs,
+# promove o manifesto privado e reverte as duas revisões juntas em caso de erro.
+if [[ "$mode" == '--refresh-recovery-only' ]]; then
+  exec node scripts/refresh-operation-recovery-targeted.js --deploy
+fi
 
 [[ -z "$(git status --porcelain)" ]] || { echo 'árvore suja' >&2; exit 1; }
 if [[ "$mode" == '--check-live' ]]; then
