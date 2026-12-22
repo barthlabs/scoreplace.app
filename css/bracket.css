@@ -147,9 +147,9 @@
 .sp-operations-replica .sp-mc-head [data-match-time-status] { white-space:normal;overflow-wrap:anywhere; }
 /* Na faixa operacional do celular, os nomes precisam continuar legíveis mesmo
    quando o ajuste automático tenta comprimir uma dupla na caixa de altura fixa. */
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .sp-operations-replica .sp-mc-box { height:auto;min-height:24px;overflow:visible;line-height:1.25; }
-  .sp-operations-replica .sp-mc-box .sp-name-fit { font-size:15px!important;line-height:1.25;white-space:normal!important;text-wrap:wrap!important;overflow-wrap:anywhere; }
+  .sp-operations-replica .sp-mc-box .sp-name-fit { line-height:1.25;white-space:normal;text-wrap:wrap;overflow-wrap:anywhere; }
 }
 mark[data-bracket-search-highlight] { background:rgba(34,197,94,.25);color:#86efac;border-radius:3px;font-weight:900; }
 [data-theme="light"] mark[data-bracket-search-highlight] { background:rgba(34,197,94,.22);color:#14532d; }
@@ -676,20 +676,35 @@ summary::-webkit-details-marker { display: none; }
 .bracket-geral-quarteto .sp-mc-head > div:first-of-type { grid-column:1;grid-row:2;min-width:0;width:auto;gap:0!important; }
 .bracket-geral-quarteto .sp-mc-head > .sp-mc-acts { grid-column:2;grid-row:1 / 3;margin-left:auto;align-self:start; }
 .bracket-geral-quarteto .sp-mc-vs { padding:1px 0; }
-.bracket-general-rounds-track .sp-mc-box,
-[data-sp-operational-card-lane="1"] .sp-match-card .sp-mc-box {
-  height:auto;
-  min-height:24px;
-  overflow:visible;
-  line-height:1.25;
+@media (min-width: 768px) {
+  .bracket-general-rounds-track .sp-mc-box,
+  [data-sp-operational-card-lane="1"] .sp-match-card .sp-mc-box {
+    height:auto;
+    min-height:24px;
+    overflow:visible;
+    line-height:1.25;
+  }
+  .bracket-general-rounds-track .sp-mc-box .sp-name-fit,
+  [data-sp-operational-card-lane="1"] .sp-match-card .sp-mc-box .sp-name-fit {
+    font-size:15px!important;
+    line-height:1.25;
+    white-space:normal!important;
+    text-wrap:wrap!important;
+    overflow-wrap:anywhere;
+  }
 }
-.bracket-general-rounds-track .sp-mc-box .sp-name-fit,
-[data-sp-operational-card-lane="1"] .sp-match-card .sp-mc-box .sp-name-fit {
-  font-size:15px!important;
-  line-height:1.25;
-  white-space:normal!important;
-  text-wrap:wrap!important;
-  overflow-wrap:anywhere;
+@media (max-width: 767px) {
+  .bracket-general-rounds-track .sp-mc-box .sp-name-fit,
+  [data-sp-operational-card-lane="1"] .sp-match-card .sp-mc-box .sp-name-fit,
+  .sp-mc-box .sp-name-fit.sp-mc-nm {
+    white-space:normal;
+    text-wrap:wrap;
+    overflow-wrap:anywhere;
+  }
+  .sp-mc-pending-nm { white-space:normal; text-wrap:wrap; overflow-wrap:anywhere; }
+}
+@media (min-width: 768px) {
+  .sp-mc-pending-nm { white-space:nowrap; }
 }
 .bracket-geral-quarteto .sp-match-card.sp-geral-jogo-inativo { display:none!important; }
 .bracket-geral-quarteto-title {

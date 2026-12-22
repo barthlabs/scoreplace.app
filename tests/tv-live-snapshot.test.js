@@ -1751,7 +1751,7 @@ if (process.env.SP_TV_CAPTURE_CAMIS) fs.writeFileSync(process.env.SP_TV_CAPTURE_
 assert.equal(require('node:crypto').createHash('sha256').update(window._tvLiveBodyHtml(snapshot)).digest('hex'),
   'cb55d41e655674c8bd9910bd7ffe45da060fdc004e0f464805a22fdf6b40a93c','Neon HTML includes the approved empty-court header without fullscreen control');
 assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).digest('hex'),
-  '2407b5455e3065457191d6449d0a75e2f85939c5fc3e5aa38db8e33516a1eabd','Rei/Rainha HTML includes the approved empty-court header without fullscreen control');
+  '80d0420c6ae3168f87dc9c88f6186c2edeb0f3265714681d5a071c48d0ba103c','Rei/Rainha HTML includes the approved empty-court header without fullscreen control');
 {
   const real=require('./render-harness').window;
   window._super8StandingsGroups=real._super8StandingsGroups;

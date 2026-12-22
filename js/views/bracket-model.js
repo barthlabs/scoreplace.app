@@ -1396,7 +1396,12 @@ window._rotaMostraAChaveDeste = function (hash, id) {
        * mesmo nome cabe inteiro numa linha só.
        * ⛔ O piso existe pra o nome não virar textura, e continua existindo — só desceu o
        * bastante pra caber o nome duplo mais longo do Confra com o balãozinho junto. */
-      minRem: dupla ? 0.44 : 0.50
+      minRem: dupla ? 0.44 : 0.50,
+      // Piso móvel decidido pelo proprietário em 22/dez/2026. A caixa cresce e
+      // quebra; o motor converte 12px para rem em função do root vigente.
+      mobileMaxRem: 1,
+      mobileMinPx: 12,
+      mobileTwoLineMaxRem: 1
     };
   };
 

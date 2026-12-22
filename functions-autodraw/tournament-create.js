@@ -5,7 +5,8 @@ const Split = require('./vendor/tournament-split-core.js');
 const LegacyCategories = require('./vendor/legacy-category-definition-core.js');
 const { DEFAULT_SERVICE_FEE_CENTS } = require('./tournament-fee-simulator.js');
 const WINDOW_MS = 24 * 60 * 60 * 1000;
-const INTERNAL = new Set(['__proto__', 'prototype', 'constructor', 'matches', 'rounds', 'participants',
+const SUPER8_TEMPLATE_IDS = new Set(['super8_individual', 'super8_doubles', 'super8_individual_elimination', 'super8_doubles_elimination']);
+const INTERNAL = new Set(['__proto__', 'prototype', 'constructor', 'matches', 'rounds', 'participants', 'creationTemplate',
   'standbyParticipants', 'waitlist', 'memberUids', 'adminUids', 'coHosts', 'creatorUid', 'organizerUid',
   'isSandbox', '_semPesados', 'pendingDraw', 'results', 'history', 'winner', 'playerUids']);
 ['billingContract', 'billingQuote', 'billingSettlement', 'billingTermsAcceptance'].forEach(key => INTERNAL.add(key));
@@ -51,12 +52,18 @@ function withoutRuntimeState(value) {
   }, {});
 }
 // Dependências injetadas: este é o handler real, também executado pelos testes.
-function makeCreateTournament({ db, HttpsError, FieldValue, fields, cloneConfig, validateCapacity, validatePolicy, validateIntent, validateTvLayout, isAdmin, artBucket, compile, boundary, readTournament, summaryCore, summaryHelpers, now = Date.now }) {
+function makeCreateTournament({ db, HttpsError, FieldValue, fields, cloneConfig, validateCapacity, validatePolicy, validateIntent, validateTvLayout, isAdmin, artBucket, compile, boundary, readTournament, summaryCore, summaryHelpers, super8TemplatesEnabled = true, paidSuper8TemplatesEnabled = false, now = Date.now }) {
   const fail = (code, message) => { throw new HttpsError(code, message); };
   return async function createTournament(request) {
     const uid = request.auth && request.auth.uid;
     if (!uid) fail('unauthenticated', 'Entre na sua conta para criar um torneio.');
     const input = request.data || {}, id = input.tournamentId;
+    const templatePresetId = input.templatePresetId;
+    if (templatePresetId !== undefined) {
+      if (typeof templatePresetId !== 'string' || !SUPER8_TEMPLATE_IDS.has(templatePresetId)) fail('invalid-argument', 'Modelo de torneio desconhecido.');
+      if (!super8TemplatesEnabled) fail('failed-precondition', 'Os modelos Super 8 ainda não estão disponíveis. Atualize o aplicativo e tente novamente.');
+      if (templatePresetId.endsWith('_elimination') && !paidSuper8TemplatesEnabled) fail('failed-precondition', 'Este modelo exige a cobrança do torneio, ainda indisponível.');
+    }
     const match = typeof id === 'string' && /^tour_(\d{13})_([a-f0-9]{32})$/.exec(id);
     const clock = now(), iso = new Date(clock).toISOString();
     // O instante faz parte do ID: renovar a validade exige UMA NOVA intenção/ID.
@@ -135,7 +142,12 @@ function makeCreateTournament({ db, HttpsError, FieldValue, fields, cloneConfig,
     const sourceId = input.tvRotationSourceId;
     if (sourceId !== undefined && (typeof sourceId !== 'string' || !/^[A-Za-z0-9_-]{1,240}$/.test(sourceId) ||
         sourceId.startsWith('sb_') || tvRotation !== undefined)) fail('invalid-argument', 'Origem das telas inválida.');
-    const intent = sourceId ? { config, tvRotationSourceId:sourceId } : config;
+    // Preservar o hash histórico de criações comuns: recibos já gravados antes
+    // desta versão precisam continuar aceitando o retry do mesmo pedido/ID.
+    // Campos novos só entram no envelope quando mudam de fato a intenção.
+    const intent = templatePresetId
+      ? { config, ...(sourceId ? { tvRotationSourceId:sourceId } : {}), templatePresetId }
+      : (sourceId ? { config, tvRotationSourceId:sourceId } : config);
     const hash = createHash('sha256').update(JSON.stringify(canonical(intent))).digest('hex');
     const ref = db.collection('tournaments').doc(id);
     const summaryRef = db.collection('tournaments_summary').doc(id);
@@ -154,6 +166,7 @@ function makeCreateTournament({ db, HttpsError, FieldValue, fields, cloneConfig,
       }
       if (snap.exists) fail('already-exists', 'Este identificador já pertence a outro torneio.');
       const t = Object.assign({}, config);
+      if (templatePresetId) t.creationTemplate = { id: templatePresetId, version: 1 };
       if (sourceId) {
         const source = await tx.get(db.collection('tournaments').doc(sourceId));
         if (!source.exists || !isAdmin(source.data(), uid)) fail('permission-denied', 'Só a organização pode copiar telas de patrocinadores.');
@@ -286,4 +299,4 @@ function makeCreateTournament({ db, HttpsError, FieldValue, fields, cloneConfig,
     });
   };
 }
-module.exports = { makeCreateTournament, WINDOW_MS };
+module.exports = { makeCreateTournament, WINDOW_MS, SUPER8_TEMPLATE_IDS };

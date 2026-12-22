@@ -14,6 +14,12 @@ Leitura estática em 07/12/2026, sem acessar dados de torneios reais. Um modelo 
 
 ## Contrato desejado e provas necessárias
 
+### Modelos oficiais Super 8 (decisão do proprietário, 22/12/2026)
+
+São quatro atalhos configuráveis e reutilizáveis, aplicados sem depender de nome ou ID do torneio: `super8_individual` (8 atletas; cada atleta nunca repete parceiro e enfrenta cada adversário no máximo duas vezes), `super8_doubles` (8 duplas fixas; sete rodadas, cada dupla adversária uma vez), e as mesmas duas classificatórias seguidas de eliminatória. A formação padrão da eliminatória individual junta as posições 1+2, 3+4, 5+6 e 7+8; em duplas, pareia 1×8, 2×7, 3×6 e 4×5. O organizador pode personalizar opções avançadas antes de salvar. Os modelos puros não têm eliminatória e são gratuitos; os dois modelos com eliminatória são pagos. A isenção não pode ser inferida somente pelo marcador de origem. O padrão de visibilidade dos modelos puros é não listado/por link.
+
+**Estado de implementação nesta revisão:** a worktree adiciona os dois atalhos puros ao formulário e o marcador server-owned, vincula o marcador às reservas e inscrições novas e mostra capacidade/inscritos separadamente para Super 8 individual. O gate server-side dos dois modelos puros está aberto no código; o gate separado dos dois modelos pagos continua fechado até existir cobrança. A publicação ainda não foi executada. O modo por link atual não é ACL forte por convite: qualquer usuário autenticado que conheça o ID pode ler o documento segundo as Rules atuais. Não há migração ou escrita em torneio existente.
+
 A [auditoria dos campos de topo](auditoria-modelos-projecao-configuracao.md) executou o escritor da lista com um torneio sintético restrito. O modelo preservou idade e categoria personalizada, mas não carregou nenhuma das três flags de visibilidade nem política de regulamento, layout/telas da TV ou permissão de resultado. O formulário novo começa em “Geral”; a restauração só altera visibilidade se o modelo tiver `isPublic`. Isso exige revisão explícita antes de criar a nova instância.
 
 A [auditoria da política de inscrição](auditoria-modelo-politica-inscricao.md) encontrou outra perda nos **dois** escritores e no leitor do modelo: nenhum atravessa `registrationSettings`. A ficha nova parte de inscrição gratuita pelo Scoreplace, mesmo se a origem cobrava ou recebia inscrições externas. Valores e repasse são decisões reutilizáveis sujeitas a revisão; chave Pix, URL, aceite e obrigações exigem fronteiras próprias e nunca devem ser transplantados como fatos.

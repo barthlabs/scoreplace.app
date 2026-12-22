@@ -95,7 +95,7 @@ ok(/_tentaDuasLinhasEmLote\(_pQuebrar\)/.test(lote),
 const iQ = src.indexOf('function _tentaDuasLinhasEmLote(itens) {');
 ok(iQ > 0, 'existe o helper das duas linhas (_tentaDuasLinhasEmLote)');
 const q = src.slice(iQ, src.indexOf('\n  }', iQ) + 4);
-ok(/\(a\) só ESCRITA[\s\S]{0,600}\(b\) só LEITURA/.test(q),
+ok(/\(a\) só ESCRITA[\s\S]{0,900}\(b\) só LEITURA/.test(q),
    'escrita e leitura em fases separadas (um reflow por LOTE, não por elemento)');
 ok(/d\.bw2 = d\.box\.clientWidth; d\.bh2 = d\.box\.clientHeight;/.test(q),
    'mede as caixas numa varredura só');

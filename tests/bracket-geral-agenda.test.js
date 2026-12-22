@@ -11,6 +11,7 @@ const { chromium } = require('@playwright/test');
 
 const ROOT = path.join(__dirname, '..');
 const src = fs.readFileSync(path.join(ROOT, 'js/views/bracket.js'), 'utf8');
+const store = fs.readFileSync(path.join(ROOT, 'js/store.js'), 'utf8');
 let pass = 0, fail = 0;
 function ok(condition, message) {
   if (condition) { pass++; console.log('  ✓ ' + message); }
@@ -880,23 +881,28 @@ function trecho(inicio, fim) {
 
   await page.addStyleTag({path:path.join(ROOT,'css/components.css')});
   await page.addStyleTag({path:path.join(ROOT,'css/bracket.css')});
+  const fitAnchor = store.indexOf('var _PISO_QUEBRA =');
+  const fitStart = store.lastIndexOf('(function() {', fitAnchor);
+  const fitEnd = store.indexOf('})();', fitAnchor) + 4;
+  await page.addScriptTag({content:store.slice(fitStart, fitEnd)});
   const nameSizes=[];
   for (const width of [500,1440]) {
     await page.setViewportSize({width,height:900});
     for (const theme of ['dark','light']) for (const lane of ['geral','categoria','rei']) {
-      nameSizes.push(await page.evaluate(({theme,lane}) => {
+      nameSizes.push(await page.evaluate(({theme,lane,width}) => {
         document.documentElement.setAttribute('data-theme',theme);
         document.body.innerHTML='<div class="'+(lane==='geral'?'bracket-general-rounds-track':lane==='rei'?'monarch-group':'bracket-scroll-container')+'" '+
-          (lane==='geral'?'':'data-sp-operational-card-lane="1"')+' style="width:min(100%,480px)"><article class="sp-match-card"><div class="sp-mc-box"><span class="sp-name-fit" data-fitted="1" style="font-size:8px">FERNANDA ROTELLA DE ALBUQUERQUE</span></div></article></div>';
+          (lane==='geral'?'':'data-sp-operational-card-lane="1"')+' style="width:min(100%,480px)"><article class="sp-match-card"><div class="sp-mc-box sp-mc-mobile-grow" data-sp-card-name-box data-sp-one-line-h="1rem" data-sp-two-line-h="1.89rem" style="--sp-box-h:1.89rem"><span class="sp-name-fit sp-mc-nm" data-maxrem="0.86" data-minrem="0.44" data-two-line-maxrem="0.71" data-mobile-maxrem="1" data-mobile-minpx="12" data-mobile-two-line-maxrem="1">FERNANDA ROTELLA DE ALBUQUERQUE</span></div></article></div>';
+        window._fitNames(document, 0);
         const box=document.querySelector('.sp-mc-box');
         const name=document.querySelector('.sp-name-fit');
-        return {theme,lane,size:getComputedStyle(name).fontSize,boxHeight:box.getBoundingClientRect().height,
+        return {theme,lane,width,size:getComputedStyle(name).fontSize,boxHeight:box.getBoundingClientRect().height,
           nameHeight:name.getBoundingClientRect().height,overflow:box.scrollWidth>box.clientWidth};
-      },{theme,lane}));
+      },{theme,lane,width}));
     }
   }
-  ok(nameSizes.every(item=>item.size==='15px'&&item.boxHeight>=item.nameHeight&&!item.overflow),
-    'nomes da Geral, categoria e Rei/Rainha usam 15px e cabem a 500px e 1440px nos dois temas');
+  ok(nameSizes.every(item=>(item.width<=767 ? parseFloat(item.size)>=12 : item.size==='15px')&&item.boxHeight>=item.nameHeight&&!item.overflow),
+    'nomes da Geral, categoria e Rei/Rainha mantêm 12px no mobile e 15px nos caminhos desktop: '+JSON.stringify(nameSizes.map(x=>[x.lane,x.theme,x.size,x.boxHeight,x.nameHeight])));
 
   await browser.close();
   console.log('\n' + (fail ? '❌' : '✅') + ' bracket-geral-agenda: ' + pass + ' ok, ' + fail + ' falharam');

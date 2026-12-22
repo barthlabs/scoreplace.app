@@ -1847,11 +1847,11 @@ function _nameToUidCached(t) {
   return _n2uMemoMap;
 }
 window._nameToUidCached = _nameToUidCached;
-function _completaUidsPorNome(uids, nomes, t) {
+function _completaUidsPorNome(uids, nomes, t, bloqueadas) {
   if (!t || !Array.isArray(uids)) return uids;
   var map = null;
   for (var i = 0; i < uids.length; i++) {
-    if (uids[i]) continue;
+    if (uids[i] || (Array.isArray(bloqueadas) && bloqueadas[i])) continue;
     var nm = String((nomes && nomes[i]) || '').trim();
     if (!nm || nm === 'TBD' || nm === 'BYE') continue;
     map = map || _nameToUidCached(t);
@@ -1862,6 +1862,18 @@ function _completaUidsPorNome(uids, nomes, t) {
 function _slotUidsPositional(m, side, t) {
   if (!m) return [];
   var obj = side === 'p1' ? m.team1Obj : m.team2Obj;
+  var slotIds = side === 'p1' ? m.team1SlotIds : m.team2SlotIds;
+  var bloqueadas = function (length) {
+    var mask = Array.from({ length: length }, function () { return false; });
+    if (obj && typeof obj === 'object') {
+      if (!obj.p1Uid && obj.p1ManualId && length > 0) mask[0] = true;
+      if (!obj.p2Uid && obj.p2ManualId && length > 1) mask[1] = true;
+    }
+    if (Array.isArray(slotIds)) slotIds.forEach(function (id, i) {
+      if (i < length && String(id || '').indexOf('manual:') === 0) mask[i] = true;
+    });
+    return mask;
+  };
   // ── O CAMINHO DE SEMPRE, byte a byte ──────────────────────────────────────────────
   // ⛔ SEM `t` NADA MUDA. A cura precisa do torneio (é dele que sai o mapa nome→uid); sem
   // ele não há o que recuperar, e QUALQUER diferença aqui vaza pro motor. Eu já quebrei o
@@ -1872,13 +1884,14 @@ function _slotUidsPositional(m, side, t) {
     antes = [obj.p1Uid || '', obj.p2Uid || ''];
     if (!t) return antes;
     var rotObj = String((side === 'p1' ? m.p1 : m.p2) || '').split(' / ').map(function (x) { return x.trim(); });
-    return _completaUidsPorNome(antes, [obj.p1Name || rotObj[0] || '', obj.p2Name || rotObj[1] || ''], t);
+    return _completaUidsPorNome(antes, [obj.p1Name || rotObj[0] || '', obj.p2Name || rotObj[1] || ''], t, bloqueadas(2));
   }
   if (obj && typeof obj === 'object' && Array.isArray(obj.participants) && obj.participants.length > 1) {
     antes = obj.participants.map(function (s) { return (s && typeof s === 'object' && s.uid) || ''; });
     if (!t) return antes;
     return _completaUidsPorNome(antes,
-      obj.participants.map(function (s) { return (s && typeof s === 'object' && (s.displayName || s.name)) || ''; }), t);
+      obj.participants.map(function (s) { return (s && typeof s === 'object' && (s.displayName || s.name)) || ''; }), t,
+      bloqueadas(obj.participants.length));
   }
   antes = _slotUids(m, side); // 1v1 / solo / legado sem obj
   if (!t) return antes;
@@ -1898,10 +1911,19 @@ function _slotUidsPositional(m, side, t) {
     var _posU = Array.isArray(_arrU)
       ? arr.map(function (nm, i) { return _arrU[i] || ''; })
       : arr.map(function (nm, i) { return antes[i] || ''; });
-    return _completaUidsPorNome(_posU, arr, t);
+    return _completaUidsPorNome(_posU, arr, t, bloqueadas(arr.length));
   }
-  return _completaUidsPorNome(antes.slice(),
-    String((side === 'p1' ? m.p1 : m.p2) || '').split(' / ').map(function (x) { return x.trim(); }), t);
+  var rotulos = String((side === 'p1' ? m.p1 : m.p2) || '').split(' / ').map(function (x) { return x.trim(); });
+  var _fallbackUids = antes.slice();
+  if (Array.isArray(slotIds) && slotIds.length) {
+    _fallbackUids = rotulos.map(function (_, i) {
+      var id = String(slotIds[i] || '');
+      if (id.indexOf('manual:') === 0) return '';
+      if (id.indexOf('uid:') === 0) return id.slice(4);
+      return antes[i] || '';
+    });
+  }
+  return _completaUidsPorNome(_fallbackUids, rotulos, t, bloqueadas(rotulos.length));
 }
 window._slotUidsPositional = _slotUidsPositional;
 // Escreve a identidade num slot de destino: team*Uids sempre (forma geral),

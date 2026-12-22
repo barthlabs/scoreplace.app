@@ -32,8 +32,23 @@ const payload={tournamentId:id,config:{name:'Copa',sport:'Tênis',format:'Elimin
 const auth={uid:'owner',token:{email:'org@example.com',email_verified:true}};
 const read=async(tx,ref,id)=>{const snap=await tx.get(ref);if(!snap.exists)return null;await tx.get(ref.collection('resultVisibilityFence').doc('state'));return {...snap.data(),id};};
 const summaryCore=require('../functions-autodraw/tournament-summary-core');
-function creator(db,time=clock,helpers=()=>summaryCore.helpersDe(win)){return makeCreateTournament({db,HttpsError,FieldValue:{serverTimestamp:()=> 'server-time'},...config,validatePolicy:require('../functions-autodraw/elimination-policy-config-core').validateAndCanonicalizeExplicitPolicy,validateIntent:require('../functions-autodraw/format-intent-validation-core').validateNewFormatIntent,compile:(c,x)=>win.FORMAT2.compileToPhases(c,x),boundary,readTournament:read,summaryCore,summaryHelpers:helpers,now:()=>time});}
+function creator(db,time=clock,helpers=()=>summaryCore.helpersDe(win),gates={}){return makeCreateTournament({db,HttpsError,FieldValue:{serverTimestamp:()=> 'server-time'},...config,...gates,validatePolicy:require('../functions-autodraw/elimination-policy-config-core').validateAndCanonicalizeExplicitPolicy,validateIntent:require('../functions-autodraw/format-intent-validation-core').validateNewFormatIntent,compile:(c,x)=>win.FORMAT2.compileToPhases(c,x),boundary,readTournament:read,summaryCore,summaryHelpers:helpers,now:()=>time});}
 (async()=>{
+ await test('templates Super 8 passam por whitelist e gates antes de qualquer gravação',async()=>{
+  const req=(preset,offset)=>({auth,data:{tournamentId:'tour_'+(clock+offset)+'_'+'f'.repeat(32),config:{...payload.config},templatePresetId:preset}});
+  const closed=fakeDB(),closedFn=creator(closed,clock,undefined,{super8TemplatesEnabled:false});
+  await assert.rejects(closedFn(req('super8_individual',101)),{code:'failed-precondition'});
+  await assert.rejects(closedFn(req('unknown',102)),{code:'invalid-argument'});
+  assert.equal(closed.writes,0);
+  const paid=fakeDB(),paidFn=creator(paid,clock,undefined,{super8TemplatesEnabled:true});
+  await assert.rejects(paidFn(req('super8_individual_elimination',103)),{code:'failed-precondition'});
+  assert.equal(paid.writes,0);
+  const free=fakeDB(),freeFn=creator(free,clock,undefined,{super8TemplatesEnabled:true});
+  const freeReq=req('super8_individual',104); await freeFn(freeReq);
+  const saved=free.docs.get('tournaments/'+freeReq.data.tournamentId);
+  assert.deepEqual(saved.creationTemplate,{id:'super8_individual',version:1});
+  await assert.rejects(freeFn({auth,data:{...req('super8_individual',105).data,config:{...payload.config,creationTemplate:{id:'super8_individual',version:1}}}}),{code:'invalid-argument'});
+ });
  await test('política explícita inválida falha antes de criar recibo ou torneio',async()=>{
   const db=fakeDB(),fn=creator(db);
   for (const configPatch of [{politicaDaChave:'lixo'},{fmt2:{eliminatoria:{politicaDaChave:'lixo'}}}]) {

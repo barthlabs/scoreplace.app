@@ -1067,14 +1067,17 @@ assert.match(confirmText,/Jogo previsto para amanhã.*amanhã.*Tem certeza que q
       assert.deepEqual(courtState.saved, [['Quadra 5', 'Quadra 5'], ['Quadra 5', 'Quadra 5']]);
       assert.equal(courtState.modelCourt, 'Quadra 5');
       const calledCourt = await real.evaluate(() => {
+        window._isConcentratedTournament = () => true;
+        window._isUserAuthority = () => true;
         const match = { id:'called-five', p1:'A / B', p2:'C / D', category:'Fem Light',
           court:'Quadra 5', courtCalledAt:new Date().toISOString() };
         const tournament = { id:'sb_called_five', matches:[match], courtNames:Array.from({length:6},(_,i)=>'Quadra '+(i+1)), callTime:5,
+          scheduleWindow:{days:[{day:'2026-12-22',startTime:'09:00',endTime:'18:00'}]},
           format:'Liga', scoring:{type:'simple'} };
         window._findTournamentById = () => tournament;
         document.body.innerHTML = window.renderMatchCard(match, true, tournament.id, 11, false, null,
           { preferredCourt:'Quadra 1' });
-        const select = document.querySelector('select[data-match-id="called-five"]');
+        const select = document.querySelector('select[data-active-court-change="called-five"]');
         const rendered = select.value;
         _syncMatchCourtCopies(tournament.id, match.id, 'Quadra 1');
         const refreshed = select.value;

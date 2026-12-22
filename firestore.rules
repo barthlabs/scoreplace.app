@@ -815,7 +815,7 @@ service cloud.firestore {
         // falsificação, evita exceder o teto de expressões no reset completo.
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'billingContract', 'billingQuote', 'billingSettlement', 'billingPixReport',
-          'billingTermsAcceptance', '_phaseReadCertificate', 'refereeUids', 'coHosts', 'adminUids',
+          'billingTermsAcceptance', '_phaseReadCertificate', 'refereeUids', 'coHosts', 'adminUids', 'creationTemplate',
           // A tela No ar é editada pela Function autenticada. Saves genéricos
           // de jogos vindos de abas antigas nunca podem sobrescrevê-la.
           'participantSlotReplacements', 'tvLayout', 'tvScreens', 'tvActiveScreen', 'tvRotation', 'testModeEnabled', 'testModeVisibilityBefore', 'testAudiencePreviewUid',

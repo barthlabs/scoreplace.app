@@ -22,6 +22,18 @@ function eq(name, a, b) { ok(name + ' (' + JSON.stringify(a) + ' === ' + JSON.st
     r.updateData.memberUids.indexOf('nelson-uid-0001') !== -1 && r.updateData.memberUids.indexOf('org-uid-0001') !== -1);
 })();
 
+(() => {
+  const data = { format:'Liga', status:'open', participants:[], combinedCategories:['Geral'],
+    categoryDefinitions:[{id:'legacy-general',label:'Geral'}],
+    creationTemplate:{id:'super8_individual',version:1} };
+  const r = C.computeEnroll(data,{uid:'super8-athlete',displayName:'Atleta'},null,NOW);
+  eq('template Super 8 atribui a categoria única canônica',r.participants[0].categoryIds,['legacy-general']);
+  eq('template Super 8 preserva o rótulo de exibição',r.participants[0].categories,['Geral']);
+  const old = C.computeEnroll({...data,creationTemplate:undefined,participants:[]},
+    {uid:'legacy-athlete',displayName:'Atleta'},null,NOW);
+  ok('torneio sem marcador não recebe categoria por inferência',!old.participants[0].categoryIds);
+})();
+
 ok('extraUpdates aceita somente teamOrigins', JSON.stringify(C.normalizeExtraUpdates({ teamOrigins: { 'Ana / Bia': 'formada' } })) === JSON.stringify({ teamOrigins: { 'Ana / Bia': 'formada' } }));
 try { C.normalizeExtraUpdates({ status: 'finished' }); ok('extraUpdates recusa patch arbitrário', false); } catch (_) { ok('extraUpdates recusa patch arbitrário', true); }
 

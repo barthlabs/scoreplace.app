@@ -11456,7 +11456,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
       html += `<div style="display:flex;align-items:center;gap:5px;overflow:hidden;flex-wrap:wrap;">` +
         _presenceDot +
         `<img src="${photoSrc}"${_avatarUid} ${onerror} data-player-name="${window._safeHtml(dispName)}" class="sp-av sp-av-p" style="--sp-av:${size}">` +
-        `<div class="sp-mc-box"${_boxNomeAttrs} style="${_boxNome}"><span class="sp-name-fit" data-maxrem="${_nomeMaxRem}" data-minrem="${_nomeMinRem}" data-two-line-maxrem="${_geo.twoLineMaxRem}" style="font-weight:700;color:var(--sp-c-fbbf24,#fbbf24);white-space:nowrap;">${window._safeHtml(dispName)}</span></div>` +
+        `<div class="sp-mc-box sp-mc-mobile-grow"${_boxNomeAttrs} style="${_boxNome}"><span class="sp-name-fit sp-mc-pending-nm" data-maxrem="${_nomeMaxRem}" data-minrem="${_nomeMinRem}" data-two-line-maxrem="${_geo.twoLineMaxRem}" data-mobile-maxrem="${_geo.mobileMaxRem}" data-mobile-minpx="${_geo.mobileMinPx}" data-mobile-two-line-maxrem="${_geo.mobileTwoLineMaxRem}" style="font-weight:700;color:var(--sp-c-fbbf24,#fbbf24);">${window._safeHtml(dispName)}</span></div>` +
         `<span style="font-size:0.52rem;font-weight:800;color:var(--sp-c-fbbf24,#fbbf24);background:rgba(251,191,36,0.15);border:1px solid rgba(251,191,36,0.4);padding:1px 5px;border-radius:5px;letter-spacing:0.3px;text-transform:uppercase;white-space:nowrap;flex-shrink:0;">aguardando resposta</span>` +
       `</div>`;
       return _timeHtml
@@ -11496,7 +11496,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
       /* A faixa interna delimita somente o nome dentro do conteúdo que o auto-fit mede.
        * O 💬 continua irmão dela dentro de .sp-name-fit: assim o toque no nome abre a
        * ficha, o toque no 💬 abre contato, e os dois seguem cabendo na mesma caixa. */
-      `<div class="sp-mc-box"${_boxNomeAttrs} style="${_boxNome}"><span class="sp-name-fit sp-mc-nm" data-maxrem="${_nomeMaxRem}" data-minrem="${_nomeMinRem}" data-two-line-maxrem="${_geo.twoLineMaxRem}"><span class="sp-person-name-content"${_swapAttrs}>${_nameActionContents}</span>` +
+      `<div class="sp-mc-box sp-mc-mobile-grow"${_boxNomeAttrs} style="${_boxNome}"><span class="sp-name-fit sp-mc-nm" data-maxrem="${_nomeMaxRem}" data-minrem="${_nomeMinRem}" data-two-line-maxrem="${_geo.twoLineMaxRem}" data-mobile-maxrem="${_geo.mobileMaxRem}" data-mobile-minpx="${_geo.mobileMinPx}" data-mobile-two-line-maxrem="${_geo.mobileTwoLineMaxRem}"><span class="sp-person-name-content"${_swapAttrs}>${_nameActionContents}</span>` +
       /* ⭐ DENTRO DA CAIXA **E DENTRO DA MEDIÇÃO**. Ordem do dono (02/set/2026): _"os
        * balõezinhos devem ficar junto do nome de cada atleta e não colado no placar"_ — o que
        * o trouxe pra dentro da caixa. E relato dele em 12/set/2026, olhando a tela inicial:

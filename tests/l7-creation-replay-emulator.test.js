@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('assert/strict'),path=require('path');
+const assert=require('assert/strict'),path=require('path'),{createHash}=require('crypto');
 const ROOT=path.join(__dirname,'..');
 if(!process.env.FIRESTORE_EMULATOR_HOST){
  const {spawnSync,execFileSync}=require('child_process');
@@ -43,6 +43,15 @@ const {getFirestore}=require('module').createRequire(path.join(ROOT,'functions-a
  const responses=await Promise.all([functions.createTournament.run(request),functions.createTournament.run(request)]);
  assert.equal(responses.filter(r=>r.changed).length,1);
  const doc=db.doc('tournaments/'+id),created=(await doc.get()).data();
+ const legacyCanonical=value=>Array.isArray(value)?value.map(legacyCanonical):value&&typeof value==='object'
+  ?Object.keys(value).sort().reduce((out,key)=>(out[key]=legacyCanonical(value[key]),out),{}):value;
+ const normalizedLegacyConfig={...request.data.config,tvResultVisibility:{version:1,hidden:[]}};
+ const legacyHash=createHash('sha256').update(JSON.stringify(legacyCanonical(normalizedLegacyConfig))).digest('hex');
+ const receipt=db.doc('tournamentCreationRequests/'+id);
+ assert.equal((await receipt.get()).data().hash,legacyHash,'criação sem template conserva exatamente o hash de recibo legado');
+ await receipt.update({hash:legacyHash});
+ const legacyRetry=await functions.createTournament.run(request);
+ assert.equal(legacyRetry.changed,false,'recibo com hash legado permite retry depois da nova versão');
  assert.equal(created.creatorUid,uid);assert(created._nascidoEm.toMillis()>0);assert.deepEqual(created.matches,[]);
  assert.equal(Object.hasOwn(created,'regulationUploadPolicy'),false,'criação não grava permissão configurável');
  assert.deepEqual(created.tvResultVisibility,{version:1,hidden:[]},'criação antiga mostra todos os resultados na TV');

@@ -748,7 +748,8 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   function _groupInfo(cfg) {
     var t = S && S.t;
     var people = _peopleCount(t);
-    var isDupla = cfg.disputa === 'dupla';
+    var isSuperEightIndividual = cfg.parceria === 'super_eight';
+    var isDupla = cfg.disputa === 'dupla' && !isSuperEightIndividual;
     var units = isDupla && !window.FORMAT2.isGroupRotation(cfg.parceria) ? Math.floor(people / 2) : people;
     if (cfg.teamCompetition && cfg.teamCompetition.enabled && t && typeof window._diagnoseAll === 'function') {
       var diagnosis = window._diagnoseAll(t);
@@ -804,8 +805,18 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   // Linha de estimativa (inscritos + tempo de jogos).
   function _estimateLine(cfg) {
     var gi = _groupInfo(cfg);
-    if (!gi.people) return '<div style="margin-top:8px;font-size:0.72rem;color:var(--text-muted);">Sem inscritos ainda — a divisão dos grupos e o tempo aparecem quando houver gente inscrita.</div>';
-    if (cfg.parceria === 'super_eight' && gi.people !== 8) return '<div role="status" style="margin-top:8px;font-size:0.72rem;color:var(--sp-c-fbbf24,#fbbf24);">Super 8 individual exige exatamente oito atletas ativos; inscritos agora: ' + gi.people + '.</div>';
+    var _tEstimate = typeof window !== 'undefined' && typeof window._t === 'function' ? window._t : function(key, vars) {
+      return key === 'create.templateSuper8DoublesProgress'
+        ? 'Super 8 Duplas · 8 duplas · ' + vars.current + '/16 atletas inscritos · ' + vars.remaining + ' vagas restantes.'
+        : 'Super 8 · ' + vars.capacity + ' vagas · ' + vars.current + '/8 inscritos · ' + vars.remaining + ' vagas restantes.';
+    };
+    var capacity = Number((document.getElementById('tourn-max-per-category') || {}).value) ||
+      Number((document.getElementById('tourn-max-participants') || {}).value) || 0;
+    var form = document.getElementById('form-create-tournament');
+    var templateId = (form && form.getAttribute('data-template-id')) || (gi.t && gi.t.creationTemplate && gi.t.creationTemplate.id) || '';
+    if (templateId === 'super8_doubles' && gi.people !== 16) return '<div role="status" style="margin-top:8px;font-size:0.78rem;color:var(--sp-c-fbbf24,#fbbf24);">' + _tEstimate('create.templateSuper8DoublesProgress',{current:gi.people,remaining:Math.max(0,16-gi.people)}) + '</div>';
+    if (cfg.parceria === 'super_eight' && gi.people !== 8) return '<div role="status" style="margin-top:8px;font-size:0.78rem;color:var(--sp-c-fbbf24,#fbbf24);">' + _tEstimate('create.templateSuper8Progress',{capacity:capacity||8,current:gi.people,remaining:Math.max(0,8-gi.people)}) + '</div>';
+    if (!gi.people) return '<div style="margin-top:8px;font-size:0.72rem;color:var(--text-muted);">' + (capacity ? capacity + ' vagas configuradas; ' : '') + 'sem inscritos ainda — a agenda será calculada quando houver participantes.</div>';
     var groupGames = cfg.parceria === 'super_eight' ? 14 : cfg.parceria === 'rotation_groups_8'
       ? _effectiveGroupCount(cfg, gi) * Math.max(1, parseInt(cfg.rodadas.n, 10) || 5) * 2 : gi.assessment.matches;
     var elimGames = 0;

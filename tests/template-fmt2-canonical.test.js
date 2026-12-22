@@ -6,6 +6,7 @@ const assert = require('assert');
 
 const root = path.join(__dirname, '..');
 const create = fs.readFileSync(path.join(root, 'js/views/create-tournament.js'), 'utf8');
+const main = fs.readFileSync(path.join(root, 'js/main.js'), 'utf8');
 const organizer = fs.readFileSync(path.join(root, 'js/views/tournaments-organizer.js'), 'utf8');
 const tvResultPolicy = require('../js/domain/tv-result-visibility.js');
 const start = create.indexOf('window._f2TemplateCopy = function(');
@@ -328,6 +329,7 @@ assert(nameField >= 0 && nameField < shortcutHost && shortcutHost < testModeRow 
 const host = { style: {}, innerHTML: '' };
 const shortcutWindow = {
   _templateCache: [{ name: 'Super 8' }, { name: '<Outro>' }],
+  _t: key => key,
   _getTemplates() { return this._templateCache; },
   _safeHtml(s) { return String(s).replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 };
@@ -341,6 +343,36 @@ assert.strictEqual(host.style.display, 'flex');
 assert(host.innerHTML.includes('_applyTemplateInCreate(0)') && host.innerHTML.includes('_applyTemplateInCreate(1)'),
   'cada botão aplica seu modelo existente');
 assert(host.innerHTML.includes('&lt;Outro&gt;'), 'nomes dos modelos são escapados');
+
+const selectionForm = { attributes:{}, reset(){}, setAttribute(k,v){this.attributes[k]=v;},
+  removeAttribute(k){delete this.attributes[k];}, getAttribute(k){return this.attributes[k] || null;},
+  querySelector(){return {value:''};} };
+const selectionWindow = { _prefillFromTemplate(){}, _setVisibility(){}, _refreshCoverPreview(){} };
+vm.runInNewContext(functionBlock(create, 'window._clearCreateTemplateSelection = function(form)',
+  'window._applySuper8Template = function(id)'), {window:selectionWindow});
+vm.runInNewContext(functionBlock(create, 'window._applyBuiltInTemplateInCreate = function(template)',
+  'window._showTemplatePickerInCreate = function()'), {
+  window:selectionWindow,
+  document:{getElementById:id=>id==='form-create-tournament'?selectionForm:null}
+});
+selectionWindow._applyBuiltInTemplateInCreate({name:'Super 8',creationTemplateId:'super8_individual',fmt2:{parceria:'super_eight'},maxParticipants:8,maxParticipantsPerCategory:8});
+assert.strictEqual(selectionForm.getAttribute('data-template-id'),'super8_individual','seleção pertence ao formulário atual');
+selectionWindow._clearCreateTemplateSelection(selectionForm);
+assert.strictEqual(selectionForm.getAttribute('data-template-id'),null,'cancelamento/novo torneio comum remove a seleção anterior');
+assert(!create.includes('window._selectedBuiltInTemplateId'),'template não fica em estado global entre formulários');
+assert(main.includes('_clearCreateTemplateSelection(form)'), 'atalhos de criação rápida limpam seleção ao abrir torneio comum ou modelo salvo');
+assert(create.includes("_clearCreateTemplateSelection(createForm)"), 'descartar criação limpa o template aplicado');
+let madePreset;
+const presetWindow={FORMAT2:{defaultConfig:()=>({rodadas:{n:5},eliminatoria:{ativa:true}})},
+  _currentSportName:()=> 'Beach Tennis',_applyBuiltInTemplateInCreate:tpl=>{madePreset=tpl;}};
+vm.runInNewContext(functionBlock(create,'window._applySuper8Template = function(id)',
+  'window._applyBuiltInTemplateInCreate = function(template)'),{window:presetWindow});
+presetWindow._applySuper8Template('super8_individual');
+assert.equal(madePreset.maxParticipants,8); assert.equal(madePreset.fmt2.parceria,'super_eight');
+assert.equal(madePreset.fmt2.rodadas.n,7); assert.equal(madePreset.fmt2.eliminatoria.ativa,false);
+presetWindow._applySuper8Template('super8_doubles');
+assert.equal(madePreset.maxParticipants,16); assert.equal(madePreset.fmt2.parceria,'fixa');
+assert.equal(madePreset.fmt2.formacaoDupla,'manual'); assert.equal(madePreset.enrollmentMode,'teams');
 
 const groupedTemplate = JSON.parse(JSON.stringify(copy({
   groupFormation:{mode:'size',value:8,matches:['discard']},

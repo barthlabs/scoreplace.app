@@ -1108,13 +1108,14 @@ function setupCreateTournamentModal() {
               <div id="tv-layout-editor"></div>
               </details>
 
-              <!-- Acesso explícito: geral, somente inscritos ou somente organização. -->
+              <!-- Acesso: público, convidados por link, membros ou organização. -->
               <div class="form-group mb-2" style="background:rgba(96,165,250,0.06);border:1px solid rgba(96,165,250,0.18);border-radius:12px;padding:1rem;">
                 <p style="margin:0 0 0.75rem;font-size:0.8rem;color:var(--sp-c-60a5fa,#60a5fa);font-weight:600;text-transform:uppercase;letter-spacing:1px;">🌐 ${_t('create.visibilitySection')}</p>
                 <input type="hidden" id="tourn-public" value="true">
                 <input type="hidden" id="tourn-visibility" value="public">
                 <div id="tournament-visibility-mode" role="group" aria-label="${_t('create.visibilitySection')}" style="display:flex;gap:6px;flex-wrap:wrap;">
                   <button type="button" class="btn" data-visibility="public" aria-pressed="true" onclick="window._setVisibility('public')">${_t('create.visibilityGeneral')}</button>
+                  <button type="button" class="btn" data-visibility="invite" aria-pressed="false" onclick="window._setVisibility('invite')">${_t('create.visibilityInvite')}</button>
                   <button type="button" class="btn" data-visibility="members" aria-pressed="false" onclick="window._setVisibility('members')">${_t('create.visibilityMembers')}</button>
                   <button type="button" class="btn" data-visibility="organizers" aria-pressed="false" onclick="window._setVisibility('organizers')">${_t('create.visibilityOrganizers')}</button>
                 </div>
@@ -3785,10 +3786,10 @@ function setupCreateTournamentModal() {
     var desc = document.getElementById('vis-desc');
     var testInput = document.getElementById('tourn-test-mode');
     var chosen = testInput && testInput.checked ? 'organizers' :
-      (vis === 'organizers' ? 'organizers' : (vis === 'members' || vis === 'private' ? 'members' : 'public'));
+      (vis === 'organizers' ? 'organizers' : (vis === 'members' ? 'members' : (vis === 'invite' || vis === 'private' ? 'invite' : 'public')));
     if (hidden) hidden.value = chosen === 'public' ? 'true' : 'false';
     if (scope) scope.value = chosen;
-    if (desc) desc.textContent = _t(chosen === 'public' ? 'create.publicDesc' : chosen === 'members' ? 'create.visibilityMembersDesc' : 'create.visibilityOrganizersDesc');
+    if (desc) desc.textContent = _t(chosen === 'invite' ? 'create.visibilityInviteDesc' : chosen === 'public' ? 'create.publicDesc' : chosen === 'members' ? 'create.visibilityMembersDesc' : 'create.visibilityOrganizersDesc');
     var row = document.getElementById('tournament-visibility-mode');
     if (row) row.querySelectorAll('[data-visibility]').forEach(function(btn) {
       var selected = btn.getAttribute('data-visibility') === chosen;
@@ -6650,7 +6651,7 @@ function setupCreateTournamentModal() {
     if (_cpLock) _cpLock.checked = _cpEdit === 'locked';
     if (typeof window._syncCallPolicy === 'function') window._syncCallPolicy();
     if (typeof window._syncEnrollLimitMode === 'function') window._syncEnrollLimitMode();
-    window._setVisibility(t.organizerOnly === true ? 'organizers' : t.membersOnly === true ? 'members' : t.isPublic !== false ? 'public' : 'members');
+    window._setVisibility(t.organizerOnly === true ? 'organizers' : t.membersOnly === true ? 'members' : t.isPublic !== false ? 'public' : t.creationTemplate ? 'invite' : 'members');
     window._syncTournamentTestMode();
     window._registrationSettingsTouched = false;
     var _regSettingsEdit = t.registrationSettings;
@@ -7851,6 +7852,8 @@ window._saveTournamentClickHandler = async function(event) {
         }
 
         const tourData = {
+          ...(!editId && document.getElementById('form-create-tournament')?.getAttribute('data-template-id')
+            ? { _templatePresetId:document.getElementById('form-create-tournament').getAttribute('data-template-id') } : {}),
           // ⚠️ STORAGE CANÔNICO — ver o comentário gêmeo em js/main.js e
           // `_appendCanonicalColumn`. Torneio novo grava a fase classificatória em
           // `t.matches` taggeado; doc sem a marca é legado e não muda de lugar.
@@ -9806,7 +9809,7 @@ window._prefillFromTemplate = function(tpl) {
   if (tpl.isPublic !== undefined) {
     // Template, edição e toque manual devem passar pelo mesmo sincronizador;
     // gravar apenas o hidden regressa o texto/posição visual para “Público”.
-    if (typeof window._setVisibility === 'function') window._setVisibility(tpl.organizerOnly ? 'organizers' : tpl.membersOnly ? 'members' : tpl.isPublic ? 'public' : 'members');
+    if (typeof window._setVisibility === 'function') window._setVisibility(tpl.organizerOnly ? 'organizers' : tpl.membersOnly ? 'members' : tpl.isPublic ? 'public' : (tpl.visibility === 'invite' ? 'invite' : 'members'));
   }
   if (tpl.tvLayout && typeof window._tvEditorSetLayout === 'function') window._tvEditorSetLayout(tpl.tvLayout, 'user');
   if (tpl.tvScreens && typeof window._tvEditorSetScreens === 'function') window._tvEditorSetScreens(tpl.tvScreens, 'user');
@@ -9949,6 +9952,9 @@ window._prefillFromTemplate = function(tpl) {
 // v1.6.5-beta: se estiver editando, volta ao card do torneio com toast
 // "Alterações descartadas". Se for criação nova, vai pro dashboard.
 window._discardCreateTournament = function() {
+  var createForm = document.getElementById('form-create-tournament');
+  if (typeof window._clearCreateTemplateSelection === 'function') window._clearCreateTemplateSelection(createForm);
+  else if (createForm) createForm.removeAttribute('data-template-id');
   window._logoRemovalRequested = false;
   window._coverModeChosenByUser = false;
   window._coverRemovalRequested = false;
@@ -10548,15 +10554,59 @@ window._renderTemplateShortcuts = function() {
     return;
   }
   var templates = typeof window._getTemplates === 'function' ? window._getTemplates() : [];
-  host.style.display = templates.length ? 'flex' : 'none';
-  host.innerHTML = templates.length
-    ? '<span style="flex-basis:100%;font-size:0.72rem;color:var(--text-muted);">Usar modelo salvo</span>' +
+  var builtins = '<span style="flex-basis:100%;font-size:.78rem;font-weight:700;color:var(--text-bright);">' + window._t('create.templateQuickHeading') + '</span>' +
+    '<button type="button" class="btn btn-sm" onclick="window._applySuper8Template(\'super8_individual\')">' + window._t('create.templateSuper8Individual') + '</button>' +
+    '<button type="button" class="btn btn-sm" onclick="window._applySuper8Template(\'super8_doubles\')">' + window._t('create.templateSuper8Doubles') + '</button>';
+  host.style.display = 'flex';
+  host.innerHTML = builtins + (templates.length
+    ? '<span style="flex-basis:100%;font-size:0.72rem;color:var(--text-muted);">Modelos salvos</span>' +
       templates.map(function(tpl, index) {
         return '<button type="button" class="btn btn-sm" onclick="window._applyTemplateInCreate(' + index + ')" ' +
           'title="Aplicar modelo ' + window._safeHtml(tpl.name || '') + '" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid rgba(99,102,241,0.45);background:rgba(99,102,241,0.12);color:var(--text-bright);">' +
           '⭐ ' + window._safeHtml(tpl.name || 'Modelo') + '</button>';
       }).join('')
-    : '';
+    : '');
+};
+
+// Os modelos pagos ficam fora da interface até o fluxo de cobrança estar habilitado.
+window._clearCreateTemplateSelection = function(form) {
+  if (form && typeof form.removeAttribute === 'function') form.removeAttribute('data-template-id');
+};
+
+window._applySuper8Template = function(id) {
+  if (id !== 'super8_individual' && id !== 'super8_doubles') return;
+  if (!window.FORMAT2 || typeof window.FORMAT2.defaultConfig !== 'function') return;
+  var sport = (typeof window._currentSportName === 'function' && window._currentSportName()) || 'Beach Tennis';
+  var cfg = window.FORMAT2.defaultConfig(sport);
+  cfg.disputa = 'dupla';
+  cfg.parceria = id === 'super8_individual' ? 'super_eight' : 'fixa';
+  cfg.formacaoDupla = id === 'super8_doubles' ? 'manual' : 'sorteio';
+  cfg.grupos = 1;
+  cfg.rodadas = Object.assign({}, cfg.rodadas, { modo:'fixo', turnos:'ida', n:7 });
+  cfg.classifAtiva = true;
+  cfg.eliminatoria = Object.assign({}, cfg.eliminatoria, { ativa:false });
+  cfg.rotationAllowRepeatPartners = false;
+  var isDoubles = id === 'super8_doubles';
+  var template = { name:isDoubles ? 'Super 8 Duplas' : 'Super 8', sport:sport, format:'liga', fmt2:cfg,
+    maxParticipants:isDoubles ? 16 : 8, maxParticipantsPerCategory:isDoubles ? 16 : 8,
+    combinedCategories:['Geral'], customCategories:['Geral'], visibility:'invite', isPublic:false, creationTemplateId:id,
+    membersOnly:false, organizerOnly:false, enrollmentMode:isDoubles ? 'teams' : 'individual' };
+  window._applyBuiltInTemplateInCreate(template);
+};
+
+window._applyBuiltInTemplateInCreate = function(template) {
+  var form = document.getElementById('form-create-tournament');
+  var nameField = form && form.querySelector('#tourn-name');
+  var typedName = nameField ? nameField.value : '';
+  if (form) form.reset();
+  if (form) form.setAttribute('data-template-id', template.creationTemplateId);
+  if (typeof window._prefillFromTemplate === 'function') window._prefillFromTemplate(template);
+  if (nameField) nameField.value = typedName || template.name;
+  var cap = document.getElementById('tourn-max-participants'); if (cap) cap.value = String(template.maxParticipants);
+  var per = document.getElementById('tourn-max-per-category'); if (per) per.value = String(template.maxParticipantsPerCategory);
+  if (typeof window._syncCategoryCapacity === 'function') window._syncCategoryCapacity({userChanged:true});
+  if (typeof window._setVisibility === 'function') window._setVisibility('invite');
+  if (typeof window._refreshCoverPreview === 'function') window._refreshCoverPreview();
 };
 
 window._showTemplatePickerInCreate = function() {
@@ -10631,6 +10681,7 @@ window._applyTemplateInCreate = function(index) {
     return;
   }
   if (form) form.reset();
+  window._clearCreateTemplateSelection(form);
   if (nameField) nameField.value = typedName;
   try {
     if (typeof window._prefillFromTemplate === 'function') window._prefillFromTemplate(tpl);

@@ -100,7 +100,7 @@ console.log('\n3. A caixa tem dimensão própria (senão o fit não tem contra o
   const box = (src.match(/const _boxNome\s*=\s*`([^`]*)`/) || [])[1] || '';
   ok(/--sp-box-h\s*:/.test(box) && /rem/.test(box),
      'a ALTURA da caixa é em rem — herda a escala por área, não px cravado');
-  ok(/class="sp-mc-box"/.test(src), 'quem desenha o nome usa a caixa (.sp-mc-box)');
+  ok(/class="sp-mc-box(?: sp-mc-mobile-grow)?"/.test(src), 'quem desenha o nome usa a caixa (.sp-mc-box)');
   const css = ler('css/components.css');
   const regra = (css.match(/\.sp-mc-box\s*\{([^}]*)\}/) || [])[1] || '';
   ok(/overflow\s*:\s*hidden/.test(regra), 'a caixa contém o conteúdo (overflow:hidden)');

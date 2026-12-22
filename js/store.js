@@ -6913,6 +6913,22 @@ window._firstNameOnly = function(name) {
   // fixa paga. Nenhum `if` de classe aqui, de propósito.
   var _PISO_QUEBRA = 0.34;   // piso ABSOLUTO da quebra: abaixo disto o nome não é mais
                              // texto, é textura. O laço precisa de fundo.
+  var _PISO_QUEBRA_MOBILE = 12; // piso visível: 12px convertidos pelo root atual
+  function _nameFitMobile() {
+    return !!(window.matchMedia && window.matchMedia('(max-width: 767px)').matches);
+  }
+  function _nameFitLimits(el, maxR, minR) {
+    if (!_nameFitMobile()) return { maxR: maxR, minR: minR, mobile: false };
+    var mobileMax = parseFloat(el.getAttribute('data-mobile-maxrem'));
+    var mobileMinPx = parseFloat(el.getAttribute('data-mobile-minpx'));
+    var rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    var floor = mobileMinPx > 0 ? mobileMinPx / rootPx : minR;
+    return {
+      maxR: mobileMax > 0 ? Math.min(maxR, mobileMax) : maxR,
+      minR: Math.min(mobileMax > 0 ? Math.min(maxR, mobileMax) : maxR, Math.max(minR, floor)),
+      mobile: true
+    };
+  }
 
   // "coube" na forma de duas linhas: dentro da caixa E, em caixa de altura fixa, em no
   // máximo DUAS linhas. Duas linhas são DUAS: com a fonte lá embaixo, três e até onze
@@ -6941,6 +6957,7 @@ window._firstNameOnly = function(name) {
   // travadas de ~1s que o dono mediu nas builds 78-81.
   function _tentaDuasLinhasEmLote(itens) {
     if (!itens.length) return;
+    var mobileFit = _nameFitMobile();
     // ⚠️ TENTADO E REVERTIDO (24/ago/2026): rodar a busca SEM `balance` e aplicá-lo só
     // na escrita final. Em tese o resultado seria idêntico (balance não muda o número
     // de linhas); MEDIDO no Chromium (teste do card): no span `display:flex` (.sp-mc-nm)
@@ -6950,8 +6967,11 @@ window._firstNameOnly = function(name) {
     // (a) só ESCRITA — veste a forma de duas linhas e volta ao TETO da fonte: duas linhas
     //     podem sustentar uma fonte MAIOR que a linha única, então a busca recomeça do alto.
     itens.forEach(function (d) {
-      var limiteDuas = parseFloat(d.el.getAttribute('data-two-line-maxrem'));
+      var mobileTwoLine = mobileFit ? parseFloat(d.el.getAttribute('data-mobile-two-line-maxrem')) : 0;
+      var limiteDuas = mobileTwoLine > 0 ? mobileTwoLine : parseFloat(d.el.getAttribute('data-two-line-maxrem'));
       d.max2R = (limiteDuas > 0) ? Math.min(d.maxR, limiteDuas) : d.maxR;
+      var rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      d.min2R = mobileFit ? Math.min(d.max2R, Math.max(d.minR, _PISO_QUEBRA_MOBILE / rootPx)) : _PISO_QUEBRA;
       d.el.style.whiteSpace = 'normal';
       d.el.style.wordBreak = '';
       d.el.style.textWrap = 'balance';
@@ -6964,20 +6984,20 @@ window._firstNameOnly = function(name) {
       if (!d.bw2 || !d.bh2) { d.best2 = null; return; }
       d.fixa = !(d.bh2 > d.bh0 + 1);
       if (_cabe(d)) { d.best2 = d.max2R; return; }
-      d.lo = _PISO_QUEBRA; d.hi = d.max2R; d.best2 = null;
+      d.lo = d.min2R; d.hi = d.max2R; d.best2 = null;
       vivos.push(d);
     });
     // (c) busca binária EM LOTE, igual à fase 3: um par escrita+leitura por iteração para
     //     o lote inteiro. O alvo é caber nas DUAS dimensões, já quebrado.
     for (var it = 0; it < 7 && vivos.length; it++) {
       vivos.forEach(function (d) {
-        d.mid = Math.max(_PISO_QUEBRA, Math.floor(((d.lo + d.hi) / 2) / 0.03) * 0.03);
+        d.mid = Math.max(d.min2R, Math.floor(((d.lo + d.hi) / 2) / 0.03) * 0.03);
         d.el.style.fontSize = d.mid + 'rem';
       });
       var restam = [];
       vivos.forEach(function (d) {
         if (_cabe(d)) { d.best2 = d.mid; d.lo = d.mid; } else { d.hi = d.mid; }
-        if (d.hi - d.lo > 0.03 && d.mid > _PISO_QUEBRA) restam.push(d);
+        if (d.hi - d.lo > 0.03 && d.mid > d.min2R) restam.push(d);
       });
       vivos = restam;
     }
@@ -7024,7 +7044,7 @@ window._firstNameOnly = function(name) {
         return;
       }
       if (!d.coube) {
-        d.el.style.fontSize = _PISO_QUEBRA + 'rem';
+        d.el.style.fontSize = (mobileFit ? (d.min2R || d.minR) : _PISO_QUEBRA) + 'rem';
         d.el.style.wordBreak = 'break-word';
         return;
       }
@@ -7186,7 +7206,9 @@ window._firstNameOnly = function(name) {
     return (el.textContent || '') + '|' + el.childElementCount + '|' + (el.className || '') + '|' +
       bw + 'x' + bh + '|' +
       (el.getAttribute('data-maxrem') || '') + '|' + (el.getAttribute('data-minrem') || '') + '|' +
-      (el.getAttribute('data-two-line-maxrem') || '');
+      (el.getAttribute('data-two-line-maxrem') || '') + '|' + (_nameFitMobile() ? 'm' : 'd') + '|' +
+      (el.getAttribute('data-mobile-maxrem') || '') + '|' + (el.getAttribute('data-mobile-minpx') || '') + '|' +
+      (el.getAttribute('data-mobile-two-line-maxrem') || '');
   }
   // Todos os slots de nome de card reservam DUAS linhas, mesmo quando o texto cabe em
   // uma. Isto mantém a altura das duplas e dos cards irmãos estável: nome longo escolhe
@@ -7246,6 +7268,8 @@ window._firstNameOnly = function(name) {
     if (!bw || !bh) return false; // layout pendente
     var maxR = parseFloat(el.getAttribute('data-maxrem')) || 1.5;
     var minR = parseFloat(el.getAttribute('data-minrem')) || 0.7;
+    var limits = _nameFitLimits(el, maxR, minR);
+    maxR = limits.maxR; minR = limits.minR;
     if (minR > maxR) minR = maxR;
     // ⚡ cache primeiro: mesma resposta sem nenhuma busca (24/ago/2026)
     var _hitOne = _fitCache[_fitKey(el, bw, bh)];
@@ -7356,6 +7380,8 @@ window._firstNameOnly = function(name) {
           if (!box) return;
           var maxR = parseFloat(el.getAttribute('data-maxrem')) || 1.5;
           var minR = parseFloat(el.getAttribute('data-minrem')) || 0.7;
+          var limits = _nameFitLimits(el, maxR, minR);
+          maxR = limits.maxR; minR = limits.minR;
           if (minR > maxR) minR = maxR;
           if (el.style.whiteSpace === 'normal') { el.style.whiteSpace = ''; el.style.wordBreak = ''; }
           el.style.fontSize = maxR + 'rem';
@@ -15291,6 +15317,7 @@ window.AppStore = {
     var task = Promise.resolve().then(function () {
       if (!store.currentUser || store.currentUser.uid !== actorUid) throw new Error('A conta mudou durante a criação.');
       var request = { tournamentId:id, config:config };
+      if (data._templatePresetId) request.templatePresetId = data._templatePresetId;
       if (data._tvRotationSourceId) request.tvRotationSourceId = data._tvRotationSourceId;
       return window.FirestoreDB._callFn('createTournament', request);
     }).then(function (out) {

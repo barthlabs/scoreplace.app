@@ -33,7 +33,7 @@ ok(/\[data-theme="light"\] \.sp-person-name-link,[\s\S]{0,180}text-decoration-co
   'no tema claro o sublinhado usa a tinta primária com contraste');
 ok(/window\._personProfileLinkHtml\(s\.uid, s\.name, _txt/.test(bracket), 'a classificação de cada grupo usa o wrapper canônico');
 ok(/window\._personNameHtml\(_slotUid, name\)/.test(bracket), 'os nomes dos cards de jogo também usam o helper');
-ok(/A faixa interna delimita somente o nome[\s\S]{0,480}sp-person-name-content/.test(bracket), 'o card documenta a faixa do nome separada do balão de contato');
+ok(/A faixa interna delimita somente o nome[\s\S]{0,800}sp-person-name-content/.test(bracket), 'o card documenta a faixa do nome separada do balão de contato');
 const recentIni = dashboard.indexOf('// ── Últimos resultados confirmados');
 const recentFim = dashboard.indexOf('// Agrupa por (grupo + torneio)', recentIni);
 const recent = dashboard.slice(recentIni, recentFim);

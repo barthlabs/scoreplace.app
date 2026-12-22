@@ -138,8 +138,8 @@ const individualEightEstimate = new Function('_groupInfo', '_minPartidaForm', '_
   () => null, { getElementById: () => null });
 ok(individualEightEstimate({ people: 8, parceria: 'super_eight', eliminatoria: { ativa: false } }).includes('(14 jogos'),
   'prévia: Super 8 individual mostra os 14 jogos do ciclo real');
-ok(individualEightEstimate({ people: 7, parceria: 'super_eight', eliminatoria: { ativa: false } }).includes('exatamente oito atletas'),
-  'prévia: Super 8 individual incompleto não anuncia jogos impossíveis');
+ok(individualEightEstimate({ people: 7, parceria: 'super_eight', eliminatoria: { ativa: false } }).includes('7/8 inscritos'),
+  'prévia: Super 8 individual mostra capacidade e vagas restantes sem anunciar jogos impossíveis');
 
 // O compilador é a fronteira que decide se o pedido de volta chega ao gerador.
 // Testar só genGroupsFromPool com turnos forçados aprovaria uma configuração

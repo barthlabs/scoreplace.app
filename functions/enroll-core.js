@@ -309,6 +309,19 @@ function computeEnroll(data, participantObj, extraUpdates, nowMs, options) {
   // organização autenticada. O core continua puro para os demais fluxos.
   var organizerManual = options.organizerManual === true && data.status !== 'finished';
   participantObj = sanitizeAccountParticipant(participantObj);
+  // Os templates oficiais de Super 8 nascem com uma categoria única. Se o
+  // participante não escolheu uma categoria, use a definição atual do torneio;
+  // não deduza nem reclassifique inscrições de torneios sem o marcador.
+  var templateId = data.creationTemplate && data.creationTemplate.version === 1 && data.creationTemplate.id;
+  if (['super8_individual','super8_doubles','super8_individual_elimination','super8_doubles_elimination'].indexOf(templateId) >= 0 &&
+      !participantObj.categoryId && !participantObj.categoryIds && !participantObj.category && !participantObj.categories) {
+    var templateCategories = Array.isArray(data.categoryDefinitions) ? data.categoryDefinitions.filter(function(def) { return def && def.id && def.label; }) : [];
+    if (templateCategories.length === 1) {
+      participantObj.categoryIds = [String(templateCategories[0].id)];
+      participantObj.category = String(templateCategories[0].label);
+      participantObj.categories = [String(templateCategories[0].label)];
+    }
+  }
   var participants = asParticipantsArray(data);
   var openState = enrollmentOpen(data, nowMs);
   if (!openState.open && !organizerManual) {

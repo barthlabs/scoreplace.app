@@ -1725,7 +1725,7 @@ window.FirestoreDB = {
       var _adminUidsFresh = _hasAdminUidsFresh ? JSON.parse(JSON.stringify(data.adminUids)) : undefined;
       var _hasEditorDraftFresh = Object.prototype.hasOwnProperty.call(data, 'editorDraftV1');
       var _editorDraftFresh = _hasEditorDraftFresh ? JSON.parse(JSON.stringify(data.editorDraftV1)) : undefined;
-      var _officialFields=['officialGroupsByCategory','camisOfficialGroups','officialGroupNamesByCategory'];
+      var _officialFields=['officialGroupsByCategory','camisOfficialGroups','officialGroupNamesByCategory','creationTemplate'];
       var _officialFresh={};
       _officialFields.forEach(function(field){
         if(Object.prototype.hasOwnProperty.call(data,field))_officialFresh[field]=JSON.parse(JSON.stringify(data[field]));

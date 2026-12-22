@@ -12,6 +12,7 @@ const bracketCss = fs.readFileSync(path.join(root, 'css/bracket.css'), 'utf8');
 const model = fs.readFileSync(path.join(root, 'js/views/bracket-model.js'), 'utf8');
 const dashboard = fs.readFileSync(path.join(root, 'js/views/dashboard.js'), 'utf8');
 const bracket = fs.readFileSync(path.join(root, 'js/views/bracket.js'), 'utf8');
+const store = fs.readFileSync(path.join(root, 'js/store.js'), 'utf8');
 let ok = 0;
 function must(value, label) { assert.ok(value, label); ok++; console.log('  ✓ ' + label); }
 
@@ -56,15 +57,40 @@ must(/\['team1Uids', 'p1', 'p1Uid'\][\s\S]{0,450}!uids\.length && m && m\[lado\[
   must(r.wide.slice(0, 3).every((x) => x.col >= 361 && x.col <= 364 && x.card >= x.col - 1),
     'em painel largo três rodadas dividem a largura útil (' + r.wide[0].col.toFixed(0) + 'px cada)');
   const mobile = await browser.newPage({ viewport: { width:390, height:844 } });
-  await mobile.setContent('<style>' + css + bracketCss + '</style><div class="sp-operations-replica" style="width:340px"><div class="sp-match-card"><div class="sp-mc-side" style="width:155px"><div class="sp-mc-box" style="--sp-box-h:1.89rem"><span class="sp-name-fit sp-mc-nm" data-fitted="1" style="font-size:8px">Anna Christina Jimenez Pereira</span></div></div></div></div><div id="highlight"><div class="sp-match-card">José e Ana</div><div class="sp-match-card" style="display:none">José oculto</div></div>');
+  const fitAnchor = store.indexOf('var _PISO_QUEBRA =');
+  const fitStart = store.lastIndexOf('(function() {', fitAnchor);
+  const fitEnd = store.indexOf('})();', fitAnchor) + 4;
+  assert.ok(fitStart >= 0 && fitEnd > fitStart, 'encontra a IIFE real do motor de ajuste');
+  const fitSource = store.slice(fitStart, fitEnd);
+  const cases = [
+    ['dash', 'sp-mc-nm', 'Lucia Helena Silva Cerri 💬', 'data-mobile-two-line-maxrem="1"'],
+    ['oper', 'sp-mc-nm', 'ANDREYA NOVAZZI 💬', 'data-mobile-two-line-maxrem="1"'],
+    ['bracket', 'sp-mc-nm', 'Lucia Helena Silva Cerri 💬', 'data-mobile-two-line-maxrem="1"'],
+    ['pending', 'sp-mc-pending-nm', 'Lucia Helena Silva Cerri', 'data-mobile-two-line-maxrem="1"']
+  ];
+  const nameMarkup = cases.map(([kind, cls, name, extra]) => {
+    const context = kind === 'oper' ? 'sp-operations-replica' : kind === 'bracket' ? 'bracket-general-rounds-track' : '';
+    const wrapperStart = context ? '<div class="' + context + '">' : '';
+    const wrapperEnd = context ? '</div>' : '';
+    return wrapperStart + '<div class="fit-case ' + kind + '"><div class="sp-mc-box sp-mc-mobile-grow" data-sp-card-name-box data-sp-one-line-h="1rem" data-sp-two-line-h="1.89rem" style="width:73px;--sp-box-h:1.89rem">' +
+      '<span class="sp-name-fit ' + cls + '" data-maxrem="0.86" data-minrem="0.44" data-two-line-maxrem="0.71" data-mobile-maxrem="1" data-mobile-minpx="12" ' + extra + '>' + name + '</span></div></div>' + wrapperEnd;
+  }).join('');
+  await mobile.setContent('<style>' + css + bracketCss + '.fit-case{width:100px;margin:8px}.fit-case .sp-mc-box{width:73px}.fit-case .sp-name-fit{display:inline-flex;font-weight:600;line-height:1.2}</style>' + nameMarkup + '<div id="highlight"><div class="sp-match-card">José e Ana</div><div class="sp-match-card" style="display:none">José oculto</div></div>');
+  await mobile.addScriptTag({ content: fitSource });
   const nameMetrics = await mobile.evaluate(() => {
-    const box = document.querySelector('.sp-operations-replica .sp-mc-box');
-    const name = box.querySelector('.sp-name-fit');
-    return { font:parseFloat(getComputedStyle(name).fontSize), boxHeight:box.getBoundingClientRect().height,
-      nameHeight:name.getBoundingClientRect().height, boxWidth:box.getBoundingClientRect().width };
+    window._fitNames(document, 0);
+    const names = Array.from(document.querySelectorAll('.fit-case .sp-name-fit'));
+    return names.map(name => {
+      const box = name.parentElement;
+      return { kind:name.parentElement.parentElement.className, font:parseFloat(getComputedStyle(name).fontSize),
+        whiteSpace:getComputedStyle(name).whiteSpace, boxHeight:box.getBoundingClientRect().height,
+        nameHeight:name.getBoundingClientRect().height, boxWidth:box.getBoundingClientRect().width,
+        scrollWidth:name.scrollWidth, clientWidth:name.clientWidth, text:name.textContent };
+    });
   });
-  must(nameMetrics.font >= 15 && nameMetrics.boxHeight >= nameMetrics.nameHeight && nameMetrics.boxWidth <= 155,
-    'na faixa operacional móvel o nome longo usa 15px e cabe na caixa que cresce: ' + JSON.stringify(nameMetrics));
+  must(nameMetrics.length === 4 && nameMetrics.every(m => m.font >= 12 && m.whiteSpace !== 'nowrap' &&
+    m.boxHeight >= m.nameHeight && m.boxWidth === 73 && m.scrollWidth <= m.clientWidth + 1),
+    'dashboard, operação, chave geral e vaga pendente usam o motor real, quebram e ficam legíveis acima de 12px: ' + JSON.stringify(nameMetrics));
   const highlightSource = bracket.slice(bracket.indexOf('window._bracketNorm = function'), bracket.indexOf('/* ── ABRIR/FECHAR O <details>'));
   await mobile.addScriptTag({ content:highlightSource });
   const highlights = await mobile.evaluate(() => {
@@ -76,6 +102,19 @@ must(/\['team1Uids', 'p1', 'p1Uid'\][\s\S]{0,450}!uids\.length && m && m\[lado\[
   });
   must(highlights.found.length === 1 && highlights.found[0] === 'José' && highlights.restored,
     'busca destaca o nome com acento apenas nos jogos visíveis e limpa o destaque');
+  const desktop = await browser.newPage({ viewport: { width:1200, height:844 } });
+  await desktop.setContent('<style>' + css + bracketCss + '</style><div class="bracket-general-rounds-track"><div class="sp-mc-box"><span class="sp-name-fit sp-mc-nm">Nome longo</span></div></div><div class="sp-mc-box" style="width:73px;--sp-box-h:1.89rem"><span id="compact-desktop" class="sp-name-fit sp-mc-nm" data-maxrem="0.86" data-minrem="0.44" data-two-line-maxrem="0.71" data-mobile-maxrem="1" data-mobile-minpx="12" data-mobile-two-line-maxrem="1">ANDREYA NOVAZZI 💬</span></div>');
+  const desktopMetrics = await desktop.evaluate(() => ({
+    forced:parseFloat(getComputedStyle(document.querySelector('.bracket-general-rounds-track .sp-name-fit')).fontSize),
+    compact:parseFloat(getComputedStyle(document.getElementById('compact-desktop')).fontSize)
+  }));
+  must(desktopMetrics.forced === 15,
+    'chave geral e operação preservam a fonte fixa desktop de 15px: ' + JSON.stringify(desktopMetrics));
+  await desktop.addScriptTag({ content: fitSource });
+  const compact = await desktop.evaluate(() => { window._fitNames(document, 0); return parseFloat(getComputedStyle(document.getElementById('compact-desktop')).fontSize); });
+  must(compact >= 11 && compact <= 12,
+    'o dashboard em desktop preserva o ajuste compacto da caixa estreita, sem ativar o piso mobile: ' + compact);
+  await desktop.close();
   await browser.close();
   console.log('\n✓ ' + ok + '/' + ok + ' passaram');
 })().catch((e) => { console.error(e.stack || e); process.exit(1); });

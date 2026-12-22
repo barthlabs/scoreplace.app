@@ -1491,6 +1491,7 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
     // Reset formulário completo
     const form = document.getElementById('form-create-tournament');
     if (form) form.reset();
+    if (typeof window._clearCreateTemplateSelection === 'function') window._clearCreateTemplateSelection(form);
     // v2.1.33: datas/horários sempre em branco num torneio novo (sem sugestão).
     if (typeof window._blankTournamentDates === 'function') window._blankTournamentDates();
     const editId = document.getElementById('edit-tournament-id');
@@ -1611,6 +1612,7 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
     // Open advanced form and pre-fill
     var form = document.getElementById('form-create-tournament');
     if (form) form.reset();
+    if (typeof window._clearCreateTemplateSelection === 'function') window._clearCreateTemplateSelection(form);
     var editId = document.getElementById('edit-tournament-id');
     if (editId) editId.value = '';
     var title = document.getElementById('create-modal-title');

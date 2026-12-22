@@ -2669,9 +2669,10 @@ function renderDashboard(container) {
           return '<div style="display:flex;align-items:center;gap:6px;min-width:0;">' + avatarEl +
             '<span style="font-size:0.8rem;font-weight:' + _peso + ';color:' + window._spCor(_cor, 'color') + ';">' + _interno + _contato + '</span></div>';
         }
-        var nameEl = '<div class="sp-mc-box" data-sp-card-name-box data-sp-one-line-h="' + _geoMini.oneLineBoxH + 'rem" data-sp-two-line-h="' + _geoMini.twoLineBoxH + 'rem" style="--sp-box-h:' + _geoMini.twoLineBoxH + 'rem">' +
+        var nameEl = '<div class="sp-mc-box sp-mc-mobile-grow" data-sp-card-name-box data-sp-one-line-h="' + _geoMini.oneLineBoxH + 'rem" data-sp-two-line-h="' + _geoMini.twoLineBoxH + 'rem" style="--sp-box-h:' + _geoMini.twoLineBoxH + 'rem">' +
           '<span class="sp-name-fit sp-mc-nm"' +
           ' data-maxrem="' + _geoMini.maxRem + '" data-minrem="' + _geoMini.minRem + '" data-two-line-maxrem="' + _geoMini.twoLineMaxRem + '"' +
+          ' data-mobile-maxrem="' + _geoMini.mobileMaxRem + '" data-mobile-minpx="' + _geoMini.mobileMinPx + '" data-mobile-two-line-maxrem="' + _geoMini.mobileTwoLineMaxRem + '"' +
           ' style="font-weight:' + _peso + ';color:' + window._spCor(_cor, 'color') + ';">' + _interno + _contato + '</span></div>';
         return '<div style="display:flex;align-items:center;gap:6px;min-width:0;">' + avatarEl + nameEl + '</div>';
       }

@@ -117,15 +117,15 @@ function slot(nomes, opts) {
   const maxR = multi ? 0.78 : 0.85, minR = multi ? 0.52 : 0.58;
   const av = multi ? '20px' : '24px';
   const clsAttr = opts.quebrado
-    ? 'class="sp-name-fit" data-maxrem="' + maxR + '" data-minrem="' + minR + '" class="sp-mc-nm"'
-    : 'class="sp-name-fit sp-mc-nm" data-maxrem="' + maxR + '" data-minrem="' + minR + '"';
+    ? 'class="sp-name-fit" data-maxrem="' + maxR + '" data-minrem="' + minR + '" data-mobile-maxrem="1" data-mobile-minpx="12" data-mobile-two-line-maxrem="1" class="sp-mc-nm"'
+    : 'class="sp-name-fit sp-mc-nm" data-maxrem="' + maxR + '" data-minrem="' + minR + '" data-mobile-maxrem="1" data-mobile-minpx="12" data-mobile-two-line-maxrem="1"';
   let html = multi ? '<div class="sp-mc-col">' : '';
   nomes.forEach(function (n, i) {
     const inner = '<span data-uid-name="u' + i + '">' + n + '</span>' +
       (opts.coroa && i === 0 ? ' ' + CROWN : '');
     html += '<div class="sp-mc-side">' +
       '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" class="sp-av" style="--sp-av:' + av + '">' +
-      '<div class="sp-mc-box" style="--sp-box-h:' + (maxR * 1.35).toFixed(2) + 'rem">' +
+      '<div class="sp-mc-box sp-mc-mobile-grow" style="--sp-box-h:' + (maxR * 1.35).toFixed(2) + 'rem">' +
         '<span ' + clsAttr + '>' + inner + '</span></div>' +
     '</div>';
   });
@@ -197,6 +197,8 @@ async function medir() {
               fsRem: +(parseFloat(cs.fontSize) / raiz).toFixed(3),
               maxRem: parseFloat(el.getAttribute('data-maxrem')),
               minRem: parseFloat(el.getAttribute('data-minrem')),
+              mobileMinPx: parseFloat(el.getAttribute('data-mobile-minpx')),
+              rootPx: raiz,
               peso: cs.fontWeight,
               display: cs.display,
               ws: cs.whiteSpace,
@@ -247,7 +249,8 @@ async function medir() {
      * passaram nos 52 casos com esta mudança. */
     ok(c.display === 'block', ctx + ' · curado: conteúdo em fluxo inline (block, blocado do inline-block) (obtido: ' + c.display + ')');
     ok(q.display === 'block', ctx + ' · quebrado: display block (obtido: ' + q.display + ')');
-    ok(c.ws === 'nowrap', ctx + ' · curado: white-space nowrap (obtido: ' + c.ws + ')');
+    const mobileViewport = Number(ctx.match(/@(\d+)/)?.[1]) <= 767;
+    ok(c.ws === (mobileViewport ? 'normal' : 'nowrap'), ctx + ' · curado: white-space ' + (mobileViewport ? 'normal mobile' : 'nowrap desktop') + ' (obtido: ' + c.ws + ')');
     ok(q.ws === 'normal', ctx + ' · quebrado: white-space normal — o fit media texto que podia quebrar');
 
     // b) a fonte fica DENTRO do envelope. ⚠️ O PISO NÃO É MAIS `data-minrem`: a 2.0.30
@@ -259,12 +262,13 @@ async function medir() {
     for (const cs of CASOS) {
       const x = m[cs.id + '/curado'];
       if (!x) continue;
-      if (x.fsRem > x.maxRem + 0.001 || x.fsRem < PISO_QUEBRA - 0.001) {
+      const piso = Number(ctx.match(/@(\d+)/)?.[1]) <= 767 ? Math.min(x.maxRem, x.mobileMinPx / x.rootPx) : PISO_QUEBRA;
+      if (x.fsRem > x.maxRem + 0.001 || x.fsRem < piso - 0.01) {
         foraDoEnvelope.push(cs.id + '=' + x.fsRem + 'rem');
       }
     }
     ok(foraDoEnvelope.length === 0,
-      ctx + ' · toda fonte final dentro de [' + PISO_QUEBRA + ', maxrem]' +
+      ctx + ' · toda fonte final acima do piso responsivo e abaixo do teto' +
       (foraDoEnvelope.length ? ' — ' + foraDoEnvelope.join(', ') : ''));
 
     // c) O QUE MAIS IMPORTA: a fronteira do corte NÃO se move. Peso 600 é mais largo,

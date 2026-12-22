@@ -43,6 +43,56 @@ sec(function () {
   ok(JSON.stringify(u2) === JSON.stringify(['uid_paula', 'uid_and']), 'p2 (sem buraco) não podia mudar: ' + JSON.stringify(u2));
 });
 
+// ── 1b. identidade manual explícita bloqueia recuperação pelo nome ─────────
+sec(function () {
+  const W = require(path.join(ROOT, 'tests', 'render-harness')).sandbox;
+  const win = W.window;
+  const uid = 'uid_roberta_cadastrada';
+  const nome = 'Roberta Lima';
+  const t = { id: 'misto', participants: [{ uid: uid, displayName: nome, name: nome }] };
+  win._buildNameToUid = () => ({ [nome]: uid });
+  win._nameForUid = (u) => u === uid ? nome : '';
+  win._displayNameForUid = (u, fallback) => u === uid ? nome : fallback;
+  const slots = (m, side) => win._slotUidsPositional(m, side, t);
+
+  // Estrutura real de pair-core: manual ID impede que o nome colidente seja usado como UID.
+  const pairReal = {
+    p1: nome + ' / ' + nome, team1: [nome, nome],
+    team1Obj: { p1Name: nome, p1Uid: uid, p2Name: nome, p2ManualId: 'manual-digitada' }
+  };
+  const idsReal = slots(pairReal, 'p1');
+  ok(idsReal[0] === uid && idsReal[1] === '', 'pair-core mantém UID e identidade manual em posições distintas: ' + JSON.stringify(idsReal));
+  const htmlReal = String(win._teamAvatarHtml(pairReal.p1, null, t, idsReal, pairReal, 'p1') || '');
+  ok((htmlReal.match(/data-uid-photo="uid_roberta_cadastrada"/g) || []).length === 1 &&
+      (htmlReal.match(/data-player-name="Roberta Lima"/g) || []).length === 2,
+    'HTML do card hidrata só o membro cadastrado e mantém duas pessoas no lado da dupla');
+
+  // Mesma dupla invertida: o participante digitado pode ocupar p1.
+  const invertida = { p1: nome + ' / ' + nome, team1: [nome, nome],
+    team1Obj: { p1Name: nome, p1ManualId: 'manual-p1', p2Name: nome, p2Uid: uid } };
+  const idsInvertida = slots(invertida, 'p1');
+  ok(idsInvertida[0] === '' && idsInvertida[1] === uid, 'inverter a ordem não move o UID para a vaga digitada: ' + JSON.stringify(idsInvertida));
+
+  // Slot ID manual sem p*ManualId: a chave posicional também bloqueia a cura.
+  const porSlotId = { p1: nome + ' / ' + nome, team1: [nome, nome], team1Uids: [uid, ''],
+    team1SlotIds: ['uid:' + uid, 'manual:manual-slot'] };
+  const idsSlotId = slots(porSlotId, 'p1');
+  ok(idsSlotId[0] === uid && idsSlotId[1] === '', 'manual:<id> impede inferência no array paralelo: ' + JSON.stringify(idsSlotId));
+
+  // A variante com obj.participants usa as mesmas posições do slot ID.
+  const participantsObj = { p1: nome + ' / ' + nome,
+    team1Obj: { participants: [{ uid: uid, displayName: nome }, { displayName: nome }] },
+    team1SlotIds: ['uid:' + uid, 'manual:manual-participant'] };
+  const idsParticipants = slots(participantsObj, 'p1');
+  ok(idsParticipants[0] === uid && idsParticipants[1] === '', 'obj.participants respeita manual:<id>: ' + JSON.stringify(idsParticipants));
+
+  // Fallback sem team*Obj: a máscara segue o índice do split, sem compactar.
+  const fallback = { p1: nome + ' / ' + nome, p1Uid: uid,
+    team1SlotIds: ['uid:' + uid, 'manual:manual-fallback'] };
+  const idsFallback = slots(fallback, 'p1');
+  ok(idsFallback[0] === uid && idsFallback[1] === '', 'fallback por rótulo não cola os dois nomes na mesma conta: ' + JSON.stringify(idsFallback));
+});
+
 // ── 2. substituição: slot com RÓTULO VELHO troca pelo UID ───────────────────
 sec(function () {
   require(path.join(ROOT, 'functions-autodraw', 'draw-core.js'));

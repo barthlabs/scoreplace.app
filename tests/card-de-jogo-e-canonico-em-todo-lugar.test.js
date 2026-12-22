@@ -61,7 +61,7 @@ t(!/width:28px;height:28px;border-radius:50%;object-fit:cover/.test(DB),
   '⛔ a dashboard não tem mais a foto de 28px cravada');
 
 console.log('\n③ A caixa invisível e o ajuste de nome valem nos DOIS');
-t(/class="sp-mc-box"/.test(BR) && RECENT.includes('window.renderMatchCard(m2'),
+t(/class="sp-mc-box(?: sp-mc-mobile-grow)?"/.test(BR) && RECENT.includes('window.renderMatchCard(m2'),
   'Últimos Resultados recebe a caixa de tamanho fixo do card canônico (.sp-mc-box)');
 t(/sp-name-fit/.test(BR) && RECENT.includes('window.renderMatchCard(m2'),
   'Últimos Resultados recebe .sp-name-fit do card canônico — a fonte cede em vez de cortar');
