@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const core = require('../scripts/operation-recovery-targeted-core');
-const { verifyRollback, acquireLock } = require('../scripts/refresh-operation-recovery-targeted');
+const { verifyRollback, acquireLock, runShell } = require('../scripts/refresh-operation-recovery-targeted');
 
 const image = 'us-east1-docker.pkg.dev/scoreplace-app/cloud-run-source-deploy/sp-op-court-v2@sha256:' + 'a'.repeat(64);
 const digest = 'b'.repeat(64);
@@ -77,6 +77,18 @@ test('lock impede publicadores concorrentes e libera a execução ao encerrar', 
     release();
     assert.doesNotThrow(() => acquireLock(lock)());
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('scripts de validação são executados por bash, nunca pelo binário gcloud', () => {
+  let call;
+  const result = runShell(['scripts/deploy-operation-regions.sh', '--check-v2-live'], { env: { TEST: 'yes' } }, (...args) => {
+    call = args;
+    return 'ok';
+  });
+  assert.equal(result, 'ok');
+  assert.equal(call[0], 'bash');
+  assert.deepEqual(call[1], ['scripts/deploy-operation-regions.sh', '--check-v2-live']);
+  assert.equal(call[2].env.TEST, 'yes');
 });
 
 test('falha no segundo serviço reverte os dois por revisão nomeada e em ordem inversa', async () => {

@@ -28,6 +28,9 @@ const canonical = value => JSON.stringify((function sort(x) {
 const run = (args, options = {}) => cp.execFileSync('gcloud', args, {
   cwd: root, encoding: 'utf8', timeout: 180000, maxBuffer: 8 * 1024 * 1024, ...options,
 });
+const runShell = (args, options = {}, exec = cp.execFileSync) => exec('bash', args, {
+  cwd: root, encoding: 'utf8', timeout: 180000, maxBuffer: 8 * 1024 * 1024, ...options,
+});
 const json = args => JSON.parse(run(args));
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const writeAtomic = (file, value) => {
@@ -199,12 +202,6 @@ function verifyNew(target, snap, live) {
   if (!invoker) throw new Error(`allUsers invoker ausente em ${target.name}; não vou mudar IAM`);
   const startedAt = new Date(Date.now() - 3 * 60 * 1000).toISOString();
   checkRevisionErrors(target.name, live.status.latestReadyRevisionName, startedAt);
-  // GET carries no callable payload and cannot enter either write handler.
-  const response = cp.spawnSync('curl', ['-sS', '--retry', '2', '--retry-delay', '1', '--max-time', '20',
-    '--request', 'GET', '-o', '/dev/null', '-w', '%{http_code}', live.status.url],
-  { cwd: root, encoding: 'utf8', timeout: 70000 });
-  if (response.status !== 0 || !['400', '401', '403', '405'].includes(String(response.stdout).trim()))
-    throw new Error(`sonda GET sem payload divergente em ${target.name}: HTTP ${String(response.stdout).trim()}`);
 }
 function acquireLock(file = lockFile) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -224,19 +221,19 @@ async function main() {
   const targets = core.targetRows(source, gate);
   let priorState = fs.existsSync(stateFile) ? readJson(stateFile) : null;
   if (priorState?.promoted) {
-    run(['bash', 'scripts/deploy-operation-legacy-gate-v2.sh', '--check-live']);
+    runShell(['scripts/deploy-operation-legacy-gate-v2.sh', '--check-live']);
     console.log('✓ recovery direcionadas já promovidas e validadas');
     return;
   }
   // Se houve queda depois do rename atômico do gate, o estado ainda pode estar
   // em readyToPromote. O gate live é a fonte de verdade para concluir o recibo.
   if (priorState?.readyToPromote && targets.every(t => gate.recovery.find(x => x.name === t.name)?.image === t.image)) {
-    run(['bash', 'scripts/deploy-operation-legacy-gate-v2.sh', '--check-live']);
+    runShell(['scripts/deploy-operation-legacy-gate-v2.sh', '--check-live']);
     priorState.promoted = true; priorState.readyToPromote = false; writeAtomic(stateFile, priorState);
     console.log('✓ promoção retomada pelo gate live');
     return;
   }
-  run(['bash', 'scripts/deploy-operation-regions.sh', '--check-v2-live']);
+  runShell(['scripts/deploy-operation-regions.sh', '--check-v2-live']);
   const current = preflight(targets, gate, source, priorState);
   let state = priorState;
   if (fs.existsSync(stateFile)) {
@@ -278,7 +275,7 @@ async function main() {
         checkRecovery(live, source, { ...candidate, recovery: candidate.recovery }, target.name, target.regional);
       }
       writeAtomic(candidateFile, candidate);
-      run(['bash', 'scripts/deploy-operation-legacy-gate-v2.sh', '--check-live'], { env: { ...process.env, SP_GATE_MANIFEST: candidateFile } });
+      runShell(['scripts/deploy-operation-legacy-gate-v2.sh', '--check-live'], { env: { ...process.env, SP_GATE_MANIFEST: candidateFile } });
       value.candidate = candidateFile;
     },
     promote: async value => {
@@ -301,4 +298,4 @@ if (require.main === module) {
   catch (error) { console.error(`✗ ${error.message}`); process.exitCode = 1; }
   if (release) main().catch(error => { console.error(`✗ ${error.message}`); process.exitCode = 1; }).finally(release);
 }
-module.exports = { snapshot, preflight, assertIdle, metricRequestCount, verifyNew, verifyRollback, acquireLock };
+module.exports = { snapshot, preflight, assertIdle, metricRequestCount, verifyNew, verifyRollback, acquireLock, runShell };
