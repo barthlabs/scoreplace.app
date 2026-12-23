@@ -45,6 +45,9 @@ function templateSpec(service) {
   const annotations = template.metadata?.annotations || {};
   if (template.metadata) template.metadata.annotations = Object.fromEntries(Object.entries(annotations).filter(([key]) =>
     !key.startsWith('client.') && !key.startsWith('run.googleapis.com/client-')));
+  const labels = template.metadata?.labels || {};
+  if (template.metadata) template.metadata.labels = Object.fromEntries(Object.entries(labels).filter(([key]) =>
+    !key.startsWith('client.') && !key.startsWith('run.googleapis.com/client-')));
   return stable(spec);
 }
 function templateAnnotations(service) {
@@ -52,7 +55,8 @@ function templateAnnotations(service) {
   return stable({
     annotations: Object.fromEntries(Object.entries(annotations).filter(([key]) =>
       !key.startsWith('client.') && !key.startsWith('run.googleapis.com/client-'))),
-    labels: service?.spec?.template?.metadata?.labels || {},
+    labels: Object.fromEntries(Object.entries(service?.spec?.template?.metadata?.labels || {}).filter(([key]) =>
+      !key.startsWith('client.') && !key.startsWith('run.googleapis.com/client-'))),
   });
 }
 function servedRevision(service) {
