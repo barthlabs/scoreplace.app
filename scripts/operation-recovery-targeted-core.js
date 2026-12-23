@@ -102,6 +102,7 @@ async function rollbackPair(targets, state, ops) {
 }
 async function applyPair(targets, state, ops) {
   const touched = [];
+  let gatePromoted = false;
   try {
     for (const target of targets) {
       await ops.assertIdle(target.name, state);
@@ -155,12 +156,19 @@ async function applyPair(targets, state, ops) {
     state.readyToPromote = true;
     await ops.saveState(state);
     await ops.promote(state);
+    gatePromoted = true;
     state.promoted = true;
     state.readyToPromote = false;
     await ops.saveState(state);
   } catch (error) {
     state.failure = error.message;
-    await ops.saveState(state);
+    try { await ops.saveState(state); } catch (saveError) {
+      if (!gatePromoted) throw new Error(`${error.message}; não foi possível salvar estado: ${saveError.message}`);
+    }
+    // Once the private gate has been atomically replaced, traffic must stay on
+    // the candidate revisions. A receipt-write failure is resumable from the
+    // gate itself; rolling traffic back here would invalidate the promoted gate.
+    if (gatePromoted) throw new Error(`${error.message}; gate promovido, retomar pela validação do gate sem rollback`);
     try { await rollbackPair(targets, state, ops); }
     catch (rollbackError) { throw new Error(`${error.message}; ${rollbackError.message}`); }
     throw error;

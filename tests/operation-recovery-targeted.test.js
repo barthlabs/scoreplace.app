@@ -122,6 +122,25 @@ test('falha no check-live reverte as duas e não promove gate', async () => {
   assert.equal(Boolean(state.promoted), false);
 });
 
+test('falha ao gravar recibo depois da promoção não reverte tráfego', async () => {
+  const state = stateFor(), routes = [];
+  const current = [targetLive(targets[0], 0), targetLive(targets[1], 1)];
+  let promoted = false, readyReceiptSaved = false;
+  const ops = {
+    assertIdle: async () => {}, describe: async n => current[targets.findIndex(t => t.name === n)],
+    verifyNew: async () => {}, deploy: async () => {}, routeToRevision: async (n, r) => routes.push([n, r]),
+    verifyRollback: async () => {}, checkCandidate: async () => {},
+    promote: async () => { promoted = true; },
+    saveState: async value => {
+      if (value.readyToPromote && !value.promoted) readyReceiptSaved = true;
+      if (promoted && readyReceiptSaved && value.promoted) throw new Error('disco indisponível');
+    },
+  };
+  await assert.rejects(core.applyPair(targets, state, ops), /gate promovido, retomar pela validação do gate/);
+  assert.equal(promoted, true);
+  assert.deepEqual(routes, []);
+});
+
 test('falha de rollback bloqueia a transação; retomada reconhece primeira recovery já pronta', async () => {
   const state = stateFor(), routes = [], seen = [];
   const current = [targetLive(targets[0], 0), makeService(targets[1].name, 'old-2', targets[1].old.image)];
