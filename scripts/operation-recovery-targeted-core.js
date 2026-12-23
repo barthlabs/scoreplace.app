@@ -140,7 +140,8 @@ async function applyPair(targets, state, ops) {
         await ops.saveState(state);
         continue;
       }
-      if (before.status?.latestReadyRevisionName !== snap.servedRevision || servedRevision(before) !== snap.servedRevision)
+      if (![snap.servedRevision, snap.newRevision].filter(Boolean).includes(before.status?.latestReadyRevisionName) ||
+          servedRevision(before) !== snap.servedRevision)
         throw new Error(`revision live mudou sem recibo em ${target.name}`);
       await ops.deploy(target);
       const after = await ops.describe(target.name);
@@ -162,15 +163,15 @@ async function applyPair(targets, state, ops) {
     await ops.saveState(state);
   } catch (error) {
     state.failure = error.message;
-    try { await ops.saveState(state); } catch (saveError) {
-      if (!gatePromoted) throw new Error(`${error.message}; não foi possível salvar estado: ${saveError.message}`);
-    }
+    let saveFailure = '';
+    try { await ops.saveState(state); } catch (saveError) { saveFailure = `; não foi possível salvar estado: ${saveError.message}`; }
     // Once the private gate has been atomically replaced, traffic must stay on
     // the candidate revisions. A receipt-write failure is resumable from the
     // gate itself; rolling traffic back here would invalidate the promoted gate.
-    if (gatePromoted) throw new Error(`${error.message}; gate promovido, retomar pela validação do gate sem rollback`);
+    if (gatePromoted) throw new Error(`${error.message}${saveFailure}; gate promovido, retomar pela validação do gate sem rollback`);
     try { await rollbackPair(targets, state, ops); }
-    catch (rollbackError) { throw new Error(`${error.message}; ${rollbackError.message}`); }
+    catch (rollbackError) { throw new Error(`${error.message}${saveFailure}; ${rollbackError.message}`); }
+    if (saveFailure) throw new Error(`${error.message}${saveFailure}`);
     throw error;
   }
 }

@@ -116,6 +116,7 @@ test('preflight aceita estado retomado com uma recovery candidata e outra em rol
   for (const target of targets) {
     const snap = state.services[target.name];
     snap.serviceTemplate = (target.name === targets[0].name ? oldOne : rolledBackTwo).spec.template;
+    snap.newRevision = `new-${targets.indexOf(target) + 1}`;
     snap.iam = { bindings: [{ role: 'roles/run.invoker', members: ['allUsers'], condition: null }] };
   }
   const functions = gate.normal.map(row => ({ name: row.name, state: 'ACTIVE', buildConfig: { entryPoint: row.name }, updateTime: row.updateTime }));
@@ -128,6 +129,13 @@ test('preflight aceita estado retomado com uma recovery candidata e outra em rol
   assert.doesNotThrow(() => preflight(targets, gate, source, state, {
     listFunctions: () => functions, describe: name => services.get(name), iamPolicy: () => iam,
   }), 'retomada com ambas as revisions candidatas prontas');
+  const oldImageWithNewReady = makeService(targets[0].name, state.services[targets[0].name].newRevision, targets[0].old.image);
+  oldImageWithNewReady.status.traffic = [{ revisionName: targets[0].old.revision, percent: 100 }];
+  services.set(targets[0].name, oldImageWithNewReady);
+  services.set(targets[1].name, rolledBackTwo);
+  assert.doesNotThrow(() => preflight(targets, gate, source, state, {
+    listFunctions: () => functions, describe: name => services.get(name), iamPolicy: () => iam,
+  }), 'retomada após rollback com latestReady novo e tráfego antigo');
   services.set(targets[0].name, oldOne);
   services.set(targets[1].name, rolledBackTwo);
   assert.doesNotThrow(() => preflight(targets, gate, source, state, {
@@ -150,6 +158,51 @@ test('falha no segundo serviço reverte os dois por revisão nomeada e em ordem 
   await assert.rejects(core.applyPair(targets, state, ops), /falha do serviço 2/);
   assert.deepEqual(routes, [[targets[1].name, 'old-2'], [targets[0].name, 'old-1']]);
   assert.deepEqual(calls.slice(-2), [`rollback:${targets[1].name}`, `rollback:${targets[0].name}`]);
+});
+
+test('falha de persistência pré-promoção ainda executa rollback dos serviços tocados', async () => {
+  const state = stateFor(), routes = [];
+  let current = [makeService(targets[0].name, 'old-1', targets[0].old.image), makeService(targets[1].name, 'old-2', targets[1].old.image)];
+  let failedFailureSave = false;
+  const ops = {
+    assertIdle: async () => {}, describe: async n => current[targets.findIndex(t => t.name === n)],
+    verifyNew: async () => {},
+    deploy: async t => {
+      if (t.name === targets[1].name) throw new Error('deploy serviço 2 falhou');
+      current[0] = targetLive(t, 0);
+    },
+    routeToRevision: async (n, r) => routes.push([n, r]), verifyRollback: async () => {},
+    checkCandidate: async () => {}, promote: async () => {},
+    saveState: async value => {
+      if (value.failure && !failedFailureSave) { failedFailureSave = true; throw new Error('disco indisponível'); }
+    },
+  };
+  await assert.rejects(core.applyPair(targets, state, ops), /deploy serviço 2 falhou.*não foi possível salvar estado/);
+  assert.deepEqual(routes, [[targets[1].name, 'old-2'], [targets[0].name, 'old-1']]);
+});
+
+test('retomada após rollback aceita latestReady candidata com tráfego na revisão capturada', async () => {
+  const state = stateFor(), deployed = [];
+  for (const [i, target] of targets.entries()) state.services[target.name].newRevision = `new-${i + 1}`;
+  const afterRollback = targets.map((target, i) => {
+    const live = makeService(target.name, `new-${i + 1}`, target.old.image);
+    live.status.traffic = [{ revisionName: target.old.revision, percent: 100 }];
+    return live;
+  });
+  const ops = {
+    assertIdle: async () => {}, describe: async n => afterRollback[targets.findIndex(t => t.name === n)],
+    verifyNew: async () => {},
+    deploy: async t => {
+      deployed.push(t.name);
+      const i = targets.findIndex(row => row.name === t.name);
+      afterRollback[i] = targetLive(t, i);
+    },
+    routeToRevision: async () => assert.fail('novo deploy já serve a revisão candidata'),
+    verifyRollback: async () => {}, checkCandidate: async () => {}, promote: async () => {}, saveState: async () => {},
+  };
+  await core.applyPair(targets, state, ops);
+  assert.deepEqual(deployed, targets.map(t => t.name));
+  assert.equal(state.promoted, true);
 });
 
 test('falha no check-live reverte as duas e não promove gate', async () => {

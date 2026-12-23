@@ -101,7 +101,8 @@ function preflight(targets, gate, source, state = null, deps = {
           const served = core.servedRevision(live);
           if (![snap.servedRevision, live.status?.latestReadyRevisionName].includes(served))
             throw new Error(`revisão servida recovery desconhecida: ${saved.name}`);
-        } else if (live.status?.latestReadyRevisionName !== snap.servedRevision || core.servedRevision(live) !== snap.servedRevision) {
+        } else if (![snap.servedRevision, snap.newRevision].filter(Boolean).includes(live.status?.latestReadyRevisionName) ||
+            core.servedRevision(live) !== snap.servedRevision) {
           throw new Error(`revision live mudou sem recibo: ${saved.name}`);
         }
       } else if (liveImage !== saved.image) {
