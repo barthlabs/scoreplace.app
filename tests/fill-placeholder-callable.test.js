@@ -13,7 +13,8 @@ const clone = value => structuredClone(value);
 let live, writes, reads, nonceCalls, retry;
 class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } }
 const context = {
-  exports: {}, onCall: fn => fn, HttpsError, _placeholderFill: { planFill, countConfirmed },
+  exports: {}, onCall: fn => fn, HttpsError,
+  _placeholderFill: require('../functions-autodraw/placeholder-fill-core'),
   drawWindow, randomUUID: () => (++nonceCalls).toString(16).padStart(32, '0'),
   Date, Array, Object, String, Number, Map, Set,
   db: {
@@ -86,6 +87,15 @@ const base = { id, canonicalRegistrationMigration:{fingerprint:'valid'}, partici
   assert.equal(super8Fill.added,7,'Super 8 com uma inscrição completa sete vagas restantes');
   assert(live.placeholderReservations.every(entry => entry.categoryId === 'super8-current'),
     'vagas recebem a única categoria vigente, não o ID legado');
+
+  reset({...base, creationTemplate:undefined, fmt2:{disputa:'dupla',parceria:'super_eight'},
+    categoryDefinitions:[{id:'super8-current',label:'Geral'}], maxParticipants:8,
+    maxParticipantsPerCategory:8, maxParticipantsByCategory:{}, participants:[{uid:'organizer-uid',displayName:'Organizador',
+      categoryId:'stale-category'}]});
+  const legacySuper8Fill = await call({fillToCapacity:true});
+  assert.equal(legacySuper8Fill.added,7,'Super 8 legado sem creationTemplate completa as sete vagas pelo fmt2 salvo');
+  assert(live.placeholderReservations.every(entry => entry.categoryId === 'super8-current'),
+    'vagas legadas usam a única categoria vigente');
 
   reset({...base, groups:[{id:'legacy'}]});
   await assert.rejects(call({fillToCapacity:true}), /antes do primeiro sorteio/);

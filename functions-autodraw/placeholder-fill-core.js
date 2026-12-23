@@ -23,6 +23,13 @@ function identities(entry) {
   if (entry.manualParticipantId) return ['manual:' + String(entry.manualParticipantId)];
   fail('Elenco confirmado sem identidade estável.');
 }
+function isSingleCategorySuper8(t) {
+  const templateId = t && t.creationTemplate && t.creationTemplate.version === 1 && t.creationTemplate.id;
+  if (['super8_individual','super8_doubles','super8_individual_elimination','super8_doubles_elimination'].includes(templateId)) return true;
+  // Torneios Super 8 criados antes da marca versionada de template não carregam
+  // creationTemplate, mas preservam a intenção esportiva canônica em fmt2.
+  return !!(t && t.fmt2 && t.fmt2.parceria === 'super_eight');
+}
 function countConfirmed(t) {
   const entries = (Array.isArray(t.participants) ? t.participants : []).concat(
     Array.isArray(t.placeholderReservations) ? t.placeholderReservations.filter(item => item && item.isPlaceholder === true) : []);
@@ -33,9 +40,8 @@ function countConfirmed(t) {
   entries.forEach(entry => {
     const storedId = String(entry.categoryId || '').trim();
     const labelId = labels.get(String(entry.category || '').trim()) || '';
-    const templateId = t.creationTemplate && t.creationTemplate.version === 1 && t.creationTemplate.id;
-    const singleCategoryTemplate = ['super8_individual','super8_doubles','super8_individual_elimination','super8_doubles_elimination'].includes(templateId)
-      && definitions.size === 1 ? definitions.keys().next().value : '';
+    const singleCategoryTemplate = isSingleCategorySuper8(t) && definitions.size === 1
+      ? definitions.keys().next().value : '';
     // IDs de categoria podem ter sido recriados pelo fluxo do template enquanto
     // a inscrição ainda conserva o ID anterior. Para templates de categoria
     // única, a categoria vigente é inequívoca; rótulo válido tem precedência e,
@@ -91,4 +97,4 @@ function planFill(t) {
   return { allocations, remaining:remaining-allocations.length, occupied:occupied.total };
 }
 
-module.exports = { planFill, countConfirmed };
+module.exports = { planFill, countConfirmed, isSingleCategorySuper8 };

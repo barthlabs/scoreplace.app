@@ -40,6 +40,9 @@ const super8={creationTemplate:{id:'super8_individual',version:1},maxParticipant
   placeholderReservations:[]};
 assert.equal(planFill(super8).allocations.length,7,
   'Super 8 de categoria única remapeia categoria antiga pelo rótulo atual e completa as sete vagas restantes');
+const legacySuper8={...super8,creationTemplate:undefined,fmt2:{disputa:'dupla',parceria:'super_eight'},participants:[{uid:'organizer-uid',displayName:'Organizador',categoryId:'stale-category'}]};
+assert.equal(planFill(legacySuper8).allocations.length,7,
+  'Super 8 legado sem creationTemplate reconhece o contrato fmt2 e completa as sete vagas');
 super8.participants[0].category='';
 assert.equal(planFill(super8).allocations.length,7,
   'Super 8 de categoria única resolve inscrição com ID legado e sem rótulo para a única categoria vigente');

@@ -1,4 +1,4 @@
-// 2.8.7 — O preenchimento de vagas dos templates Super 8 completa a categoria única mesmo quando a inscrição existente conserva um identificador antigo. O sorteio bloqueia a mesma pessoa em mais de uma posição do confronto, e os cards carregam nomes de atletas presentes nos jogos mesmo quando eles não aparecem mais no elenco atual.
+// 2.8.7 — O preenchimento de vagas dos templates Super 8 completa a categoria única mesmo quando a inscrição existente conserva um identificador antigo; a identificação também cobre torneios Super 8 antigos sem a marca de template, usando o formato esportivo salvo. O sorteio bloqueia a mesma pessoa em mais de uma posição do confronto, e os cards carregam nomes de atletas presentes nos jogos mesmo quando eles não aparecem mais no elenco atual.
 // 2.8.6 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.5 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.4 — Jogos em quadra podem ser transferidos ou invertidos pelo card, preservando placar e cronômetro.

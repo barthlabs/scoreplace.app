@@ -2606,8 +2606,7 @@ exports.addTournamentPlaceholders = onCall(async request => {
     if (!out || !out.changed || !Array.isArray(out.placeholders) || (fillToCapacity &&
         (out.added !== addedCount || out.placeholders.length !== addedCount)))
       throw new HttpsError('failed-precondition', 'Não foi possível adicionar placeholders.');
-    const templateId = t.creationTemplate && t.creationTemplate.version === 1 && t.creationTemplate.id;
-    if (['super8_individual','super8_doubles','super8_individual_elimination','super8_doubles_elimination'].includes(templateId)) {
+    if (_placeholderFill.isSingleCategorySuper8(t)) {
       const defs = (Array.isArray(t.categoryDefinitions) ? t.categoryDefinitions : []).filter(def => def && def.id && def.label);
       if (defs.length !== 1) throw new HttpsError('failed-precondition', 'O template Super 8 precisa ter uma única categoria válida antes de reservar vagas.');
       out.placeholders.forEach(entry => Object.assign(entry, { categoryId:String(defs[0].id), category:String(defs[0].label), categories:[String(defs[0].label)], genericPlaceholderReservation:false }));
