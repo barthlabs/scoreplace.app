@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { servedRevisionName } = require('./check-served-operation-revision');
+const { ultimoAutodrawImplantavel } = require('./autodraw-publication-git');
 
 const root = path.join(__dirname, '..');
 const manifestPath = path.join(root, '.claude/tmp/operation-legacy-gate-manifest-v2.json');
@@ -53,8 +54,8 @@ if (require.main === module) {
     if (!fs.existsSync(manifestPath)) throw Error('manifesto da trava ausente');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     const receipt = JSON.parse(fs.readFileSync(receiptPath, 'utf8'));
-    const backendCommit = execFileSync('git', ['log', '-1', '--format=%H', '--', 'functions-autodraw'],
-      { cwd: root, encoding: 'utf8' }).trim();
+    const backendCommit = ultimoAutodrawImplantavel(root);
+    if (!backendCommit) throw Error('commit implantável do autodraw ausente');
     const live = run(['functions', 'list', '--project', 'scoreplace-app', '--regions', 'us-central1', '--v2', '--format=json']);
     const next = sync(manifest, receipt, live, names, backendCommit);
     for (const row of manifest.recovery) {
