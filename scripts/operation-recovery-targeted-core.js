@@ -71,7 +71,7 @@ function servedRevision(service) {
 }
 function assertReady(service, expectedRevision) {
   if (service?.status?.conditions?.find(row => row.type === 'Ready')?.status !== 'True' ||
-      service?.status?.latestReadyRevisionName !== expectedRevision || servedRevision(service) !== expectedRevision ||
+      !expectedRevision || servedRevision(service) !== expectedRevision ||
       !service?.status?.url) throw new Error(`revisão não está Ready/100%: ${service?.metadata?.name || 'serviço'}`);
 }
 function assertPreserved(before, after, previousIam, currentIam, expected) {
@@ -121,15 +121,16 @@ async function applyPair(targets, state, ops) {
       if (before.spec?.template?.spec?.containers?.[0]?.image === target.image &&
           same(envRows(before), replaceEnv(snap.env, { SP_SOURCE_DIGEST: target.sourceDigest, SP_OPERATION_REGION: REGION }))) {
         markTouched(target);
-        let current = before;
-        const ready = current.status?.latestReadyRevisionName;
-        if (servedRevision(current) !== ready) {
-          await ops.routeToRevision(target.name, ready);
-          current = await ops.describe(target.name);
+        const candidate = before.status?.latestCreatedRevisionName;
+        if (!candidate || candidate === snap.servedRevision || (snap.newRevision && snap.newRevision !== candidate))
+          throw new Error(`revisão candidata não corresponde ao recibo em ${target.name}`);
+        if (servedRevision(before) !== candidate) {
+          await ops.routeToRevision(target.name, candidate);
         }
-        assertReady(current, ready);
-        await ops.verifyNew(target, snap, current);
-        state.services[target.name].newRevision = ready;
+        const current = await ops.describe(target.name);
+        assertReady(current, candidate);
+        await ops.verifyNew(target, snap, current, candidate);
+        state.services[target.name].newRevision = candidate;
         state.services[target.name].status = 'ready';
         await ops.saveState(state);
         continue;
@@ -138,27 +139,29 @@ async function applyPair(targets, state, ops) {
           before.spec?.template?.spec?.containers?.[0]?.image !== target.image)
         throw new Error(`imagem inesperada em ${target.name}; estado não retoma automaticamente`);
       if (before.spec?.template?.spec?.containers?.[0]?.image === target.image) {
-        const latest = before.status?.latestReadyRevisionName;
-        if (!latest) throw new Error(`revisão pronta ausente em ${target.name}`);
+        const latest = before.status?.latestCreatedRevisionName;
+        if (!latest || latest === snap.servedRevision || (snap.newRevision && snap.newRevision !== latest))
+          throw new Error(`revisão candidata ausente/divergente em ${target.name}`);
         markTouched(target);
-        await ops.routeToRevision(target.name, latest);
+        if (servedRevision(before) !== latest) await ops.routeToRevision(target.name, latest);
         const routed = await ops.describe(target.name);
         assertReady(routed, latest);
-        await ops.verifyNew(target, snap, routed);
+        await ops.verifyNew(target, snap, routed, latest);
         state.services[target.name].newRevision = latest;
         state.services[target.name].status = 'ready';
         await ops.saveState(state);
         continue;
       }
-      if (![snap.servedRevision, snap.newRevision].filter(Boolean).includes(before.status?.latestReadyRevisionName) ||
-          servedRevision(before) !== snap.servedRevision)
+      if (servedRevision(before) !== snap.servedRevision ||
+          (snap.newRevision && before.status?.latestCreatedRevisionName !== snap.newRevision))
         throw new Error(`revision live mudou sem recibo em ${target.name}`);
       markTouched(target);
       await ops.deploy(target);
       const after = await ops.describe(target.name);
-      const revision = after.status?.latestReadyRevisionName;
+      const revision = after.status?.latestCreatedRevisionName;
+      if (!revision || revision === snap.servedRevision) throw new Error(`revisão candidata ausente em ${target.name}`);
       assertReady(after, revision);
-      await ops.verifyNew(target, snap, after);
+      await ops.verifyNew(target, snap, after, revision);
       state.services[target.name].newRevision = revision;
       state.services[target.name].status = 'ready';
       await ops.saveState(state);

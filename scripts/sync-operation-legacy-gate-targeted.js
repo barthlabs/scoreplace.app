@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { servedRevisionName } = require('./check-served-operation-revision');
 
 const root = path.join(__dirname, '..');
 const manifestPath = path.join(root, '.claude/tmp/operation-legacy-gate-manifest-v2.json');
@@ -59,7 +60,7 @@ if (require.main === module) {
     for (const row of manifest.recovery) {
       const service = run(['run', 'services', 'describe', row.name, '--project', 'scoreplace-app',
         '--region', 'us-east1', '--format=json']);
-      if (service.status?.latestReadyRevisionName !== row.revision ||
+      if (servedRevisionName(service) !== row.revision ||
           service.status?.url !== row.url ||
           service.spec?.template?.spec?.containers?.[0]?.image !== row.image)
         throw Error('recuperação mudou: ' + row.name);

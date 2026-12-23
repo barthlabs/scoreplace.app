@@ -49,7 +49,9 @@ validate_before() {
     SP_JSON="$(describe_run "${recovery[$i]}")" SP_TARGET="${targets[$i]}" node - <<'NODE'
 const s=JSON.parse(process.env.SP_JSON);
 if(s.metadata?.annotations?.['run.googleapis.com/build-function-target']!==process.env.SP_TARGET ||
-   !s.status?.latestReadyRevisionName || !s.status?.url) process.exit(1);
+   !s.status?.url) process.exit(1);
+const traffic=s.status?.traffic||[];
+if(traffic.length!==1||Number(traffic[0].percent)!==100||!traffic[0].revisionName)process.exit(1);
 NODE
   done
   for name in "${normal[@]}"; do
@@ -92,7 +94,7 @@ NODE
   SP_OUT="$gate_manifest" SP_RECOVERY="${recovery[*]}" SP_NORMAL="${normal[*]}" SP_PROJECT="$project" node - <<'NODE'
 const fs=require('fs'),cp=require('child_process'),m=JSON.parse(fs.readFileSync(process.env.SP_OUT));
 const run=(a)=>JSON.parse(cp.execFileSync('gcloud',a,{encoding:'utf8'}));
-m.recovery=process.env.SP_RECOVERY.split(' ').map(name=>{const s=run(['run','services','describe',name,'--project',process.env.SP_PROJECT,'--region','us-east1','--format=json']);return {name,image:s.spec?.template?.spec?.containers?.[0]?.image,revision:s.status?.latestReadyRevisionName,url:s.status?.url};});
+m.recovery=process.env.SP_RECOVERY.split(' ').map(name=>{const s=run(['run','services','describe',name,'--project',process.env.SP_PROJECT,'--region','us-east1','--format=json']);const t=s.status?.traffic||[];if(t.length!==1||Number(t[0].percent)!==100||!t[0].revisionName)throw Error('tráfego recovery não fixado: '+name);return {name,image:s.spec?.template?.spec?.containers?.[0]?.image,revision:t[0].revisionName,url:s.status?.url};});
 m.normal=process.env.SP_NORMAL.split(' ').map(name=>{const f=run(['functions','describe',name,'--project',process.env.SP_PROJECT,'--region','us-central1','--gen2','--format=json']);return {name,updateTime:f.updateTime,state:f.state};});
 fs.writeFileSync(process.env.SP_OUT,JSON.stringify(m,null,2)+'\n');
 NODE
@@ -117,7 +119,7 @@ NODE
       SP_JSON="$(describe_run "${recovery[$i]}")" SP_OLD="$backup" SP_NAME="${recovery[$i]}" node - <<'NODE'
 const fs=require('fs'),s=JSON.parse(process.env.SP_JSON),m=JSON.parse(fs.readFileSync(process.env.SP_OLD));
 const r=m.recovery.find(x=>x.name===process.env.SP_NAME);
-if(s.status?.latestReadyRevisionName!==r.revision||s.status?.url!==r.url||s.spec?.template?.spec?.containers?.[0]?.image!==r.image||s.spec?.template?.metadata?.annotations?.['run.googleapis.com/base-images'])throw Error('recuperação mudou antes do refresh: '+r.name);
+const t=s.status?.traffic||[];if(t.length!==1||Number(t[0].percent)!==100||t[0].revisionName!==r.revision||s.status?.url!==r.url||s.spec?.template?.spec?.containers?.[0]?.image!==r.image||s.spec?.template?.metadata?.annotations?.['run.googleapis.com/base-images'])throw Error('recuperação mudou antes do refresh: '+r.name);
 NODE
     done
     pre_file="$(mktemp .claude/tmp/legacy-pre.XXXXXX)"
@@ -182,8 +184,8 @@ NODE
     SP_JSON="$after" SP_IMAGE="$image" SP_DIGEST="$digest" SP_NAME="$name" SP_NEXT="$candidate" node - <<'NODE'
 const fs=require('fs'),s=JSON.parse(process.env.SP_JSON),p=process.env.SP_NEXT,m=JSON.parse(fs.readFileSync(p));
 const env=Object.fromEntries((s.spec?.template?.spec?.containers?.[0]?.env||[]).map(x=>[x.name,x.value]));
-if(s.spec?.template?.spec?.containers?.[0]?.image!==process.env.SP_IMAGE||env.SP_SOURCE_DIGEST!==process.env.SP_DIGEST||env.SP_OPERATION_REGION!=='us-east1'||!s.status?.latestReadyRevisionName||!s.status?.url||s.spec?.template?.metadata?.annotations?.['run.googleapis.com/base-images'])throw Error('recuperação divergente: '+process.env.SP_NAME);
-const row={name:process.env.SP_NAME,image:process.env.SP_IMAGE,revision:s.status.latestReadyRevisionName,url:s.status.url};
+const t=s.status?.traffic||[];if(s.spec?.template?.spec?.containers?.[0]?.image!==process.env.SP_IMAGE||env.SP_SOURCE_DIGEST!==process.env.SP_DIGEST||env.SP_OPERATION_REGION!=='us-east1'||t.length!==1||Number(t[0].percent)!==100||!t[0].revisionName||!s.status?.url||s.spec?.template?.metadata?.annotations?.['run.googleapis.com/base-images'])throw Error('recuperação divergente: '+process.env.SP_NAME);
+const row={name:process.env.SP_NAME,image:process.env.SP_IMAGE,revision:t[0].revisionName,url:s.status.url};
 const i=m.recovery.findIndex(x=>x.name===row.name);if(i>=0){if(JSON.stringify(m.recovery[i])!==JSON.stringify(row))throw Error('revisão mudou após registro: '+row.name);}else m.recovery.push(row);
 fs.writeFileSync(p,JSON.stringify(m,null,2)+'\n');
 NODE

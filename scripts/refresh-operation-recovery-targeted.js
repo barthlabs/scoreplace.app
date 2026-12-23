@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const cp = require('node:child_process');
 const { checkRecovery } = require('./check-operation-recovery-row');
+const { candidateDecision } = require('./check-served-operation-revision');
 const core = require('./operation-recovery-targeted-core');
 
 const root = path.join(__dirname, '..');
@@ -99,10 +100,11 @@ function preflight(targets, gate, source, state = null, deps = {
           core.assertPreserved({ spec: { template: snap.serviceTemplate }, status: { url: snap.url } },
             live, { bindings: snap.iam.bindings }, iamComparable(iam), target);
           const served = core.servedRevision(live);
-          if (![snap.servedRevision, live.status?.latestReadyRevisionName].includes(served))
+          const candidate = live.status?.latestCreatedRevisionName;
+          if (![snap.servedRevision, snap.newRevision || candidate].includes(served) ||
+              (snap.newRevision && candidate !== snap.newRevision))
             throw new Error(`revisão servida recovery desconhecida: ${saved.name}`);
-        } else if (![snap.servedRevision, snap.newRevision].filter(Boolean).includes(live.status?.latestReadyRevisionName) ||
-            core.servedRevision(live) !== snap.servedRevision) {
+        } else if (core.servedRevision(live) !== snap.servedRevision) {
           throw new Error(`revision live mudou sem recibo: ${saved.name}`);
         }
       } else if (liveImage !== saved.image) {
@@ -208,13 +210,14 @@ function routeToRevision(name, rev) {
   run(['run', 'services', 'update-traffic', name, '--project', project, '--region', core.REGION,
     '--to-revisions', `${rev}=100`, '--quiet']);
 }
-function verifyNew(target, snap, live) {
+function verifyNew(target, snap, live, candidateName) {
   const iam = iamPolicy(target.name);
   core.assertPreserved({ ...snap.serviceTemplate && { spec: { template: snap.serviceTemplate } }, status: { url: snap.url } },
     live, { bindings: snap.iam.bindings }, iamComparable(iam), target);
   if (live.spec?.template?.spec?.containers?.[0]?.image !== target.image) throw new Error(`imagem nova divergente: ${target.name}`);
-  const ready = revision(target.name, live.status.latestReadyRevisionName);
-  if (ready.spec?.containers?.[0]?.image !== target.image) throw new Error(`revisão Ready não serve a imagem nova: ${target.name}`);
+  const ready = revision(target.name, candidateName);
+  candidateDecision(live, ready, { previousRevision: snap.servedRevision, revision: candidateName,
+    sourceDigest: target.sourceDigest, region: core.REGION, image: target.image, url: snap.url });
   const revisionEnv = core.envRows({ spec: { template: { spec: ready.spec } } });
   if (!core.same(revisionEnv, core.replaceEnv(snap.env, {
     SP_SOURCE_DIGEST: target.sourceDigest, SP_OPERATION_REGION: core.REGION,
@@ -222,7 +225,7 @@ function verifyNew(target, snap, live) {
   const invoker = iamComparable(iam).bindings.some(row => row.role === 'roles/run.invoker' && row.members.includes('allUsers'));
   if (!invoker) throw new Error(`allUsers invoker ausente em ${target.name}; não vou mudar IAM`);
   const startedAt = new Date(Date.now() - 3 * 60 * 1000).toISOString();
-  checkRevisionErrors(target.name, live.status.latestReadyRevisionName, startedAt);
+  checkRevisionErrors(target.name, candidateName, startedAt);
 }
 function acquireLock(file = lockFile) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -285,7 +288,7 @@ async function main() {
         '--image', target.image, '--update-env-vars', `SP_SOURCE_DIGEST=${target.sourceDigest},SP_OPERATION_REGION=${core.REGION}`, '--quiet']);
     },
     routeToRevision: async (name, rev) => routeToRevision(name, rev),
-    verifyNew: async (target, snap, live) => verifyNew(target, snap, live),
+    verifyNew: async (target, snap, live, candidateName) => verifyNew(target, snap, live, candidateName),
     verifyRollback: async (name, snap) => verifyRollback(name, snap),
     saveState: async value => writeAtomic(stateFile, value),
     checkCandidate: async value => {
@@ -295,7 +298,12 @@ async function main() {
         if (live.spec?.template?.spec?.containers?.[0]?.image !== target.image) throw new Error(`candidate imagem divergente: ${target.name}`);
         const row = candidate.recovery.find(item => item.name === target.name);
         row.image = live.spec.template.spec.containers[0].image;
-        row.revision = live.status.latestReadyRevisionName;
+        const candidateName = live.status?.latestCreatedRevisionName;
+        const candidateRevision = revision(target.name, candidateName);
+        candidateDecision(live, candidateRevision, { previousRevision: value.services[target.name].servedRevision,
+          sourceDigest: target.sourceDigest, region: core.REGION, image: target.image, url: value.services[target.name].url });
+        if (core.servedRevision(live) !== candidateName) throw new Error(`candidata não está servida: ${target.name}`);
+        row.revision = candidateName;
         row.url = live.status.url;
         checkRecovery(live, source, { ...candidate, recovery: candidate.recovery }, target.name, target.regional);
       }
