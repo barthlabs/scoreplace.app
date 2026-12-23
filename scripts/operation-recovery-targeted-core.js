@@ -37,6 +37,10 @@ function replaceEnv(env, values) {
 }
 function templateSpec(service) {
   const spec = structuredClone(service?.spec || {});
+  // Traffic is a routing decision, not a container/service template setting.
+  // Cloud Run may materialize spec.traffic after update-traffic; revision and
+  // 100% serving checks are enforced separately by assertReady.
+  delete spec.traffic;
   const template = spec.template || {};
   for (const container of template.spec?.containers || []) {
     delete container.image;

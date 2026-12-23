@@ -41,7 +41,9 @@ test('recusa alvo sem digest SHA-256 e linha ausente', () => {
 test('prova só image e as duas variáveis previstas mudaram; mantém IAM e configuração', () => {
   const t = targets[0], before = makeService(t.name, 'old', t.old.image), after = targetLive(t, 0);
   const iam = { bindings: [{ role: 'roles/run.invoker', members: ['allUsers'] }] };
-  assert.doesNotThrow(() => core.assertPreserved(before, after, iam, iam, t));
+  before.spec.traffic = [{ type: 'LATEST', percent: 100 }];
+  after.spec.traffic = [{ revisionName: 'new-revision', percent: 100 }];
+  assert.doesNotThrow(() => core.assertPreserved(before, after, iam, iam, t), 'mudança de tráfego não é alteração de template');
   const wrongEnv = structuredClone(after); wrongEnv.spec.template.spec.containers[0].env.push({ name: 'NEW', value: 'x' });
   assert.throws(() => core.assertPreserved(before, wrongEnv, iam, iam, t), /configuração|ambiente mudou/);
   const wrongConcurrency = structuredClone(after); wrongConcurrency.spec.template.spec.containerConcurrency = 10;
