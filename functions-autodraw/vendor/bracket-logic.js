@@ -1869,8 +1869,13 @@ function _completaUidsPorNome(uids, nomes, t, bloqueadas) {
       // Nome ausente do elenco continua elegível para curar partidas legadas;
       // duas identidades encontradas (conta + convidado/homônimo) bloqueiam.
       var nameCounts = map.__memberNameCounts;
+      var canCount = !!nameCounts || (typeof window._memberNameCount === 'function');
       var count = nameCounts ? (nameCounts[normalized] || 0)
-        : (typeof window._memberNameCount === 'function' ? window._memberNameCount(t, nm) : 0);
+        : (canCount ? window._memberNameCount(t, nm) : null);
+      // Sem a contagem estrutural não é possível provar que o nome identifica
+      // uma única pessoa. Falhar fechado evita colar UID em convidado homônimo
+      // se este arquivo executar antes de identity-core.js.
+      if (!canCount || count == null) continue;
       if (count >= 2) continue;
       uids[i] = map[nm];
     }

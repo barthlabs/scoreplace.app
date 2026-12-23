@@ -143,6 +143,17 @@ sec(function () {
     'assinatura detecta renomeação in-place sem depender de updatedAt/tamanho');
   ok(win._memberNameCount({ id: 'sem-registro', participants: [] }, nome) === 0,
     'rótulo histórico ausente continua distinto de homônimo');
+  const memberNameCount = win._memberNameCount;
+  const memberNameCounts = win._memberNameCounts;
+  win._memberNameCount = undefined;
+  win._memberNameCounts = undefined;
+  win._buildNameToUid = () => ({ [nome]: uid });
+  const countUnavailable = { p1: nome, team1: [nome], team1Uids: [null] };
+  ok(slots(countUnavailable, 'p1', { id: 'sem-contador', participants: [] })[0] === '',
+    'sem contador estrutural disponível, recuperação por nome falha fechada');
+  win._memberNameCount = memberNameCount;
+  win._memberNameCounts = memberNameCounts;
+  win._buildNameToUid = buildNameToUid;
   const standbyCollision = { participants: [{ uid, displayName: nome }],
     standbyParticipants: [{ manualParticipantId: 'standby-manual', displayName: nome }] };
   const waitlistCollision = { participants: [{ uid, displayName: nome }],
