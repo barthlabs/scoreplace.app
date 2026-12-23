@@ -46,7 +46,7 @@ const ini = bracket.indexOf('function _teamAvatarHtml');
 const fim = bracket.indexOf('\n  });', bracket.indexOf('sp-mc-side', ini));
 const corpo = bracket.slice(ini, fim);
 
-ok(/_contactPersonIconHtml\(t, _slotUid, _identityDisplayName, \{ sameGroup: _souDoJogo, dentroDaCaixa: true \}\)/.test(corpo),
+ok(/_contactPersonIconHtml\(t, _slotUid, _contactIdentityDisplayName, \{ sameGroup: _souDoJogo, dentroDaCaixa: true \}\)/.test(corpo),
    '① ⭐ o card chama a PORTA ÚNICA com o uid do slot e "é o meu jogo?"');
 ok(!/wa\.me|data-contact-uid|_contactPersonByUid/.test(corpo),
    '① ⛔ e NÃO reimplementa o balãozinho aqui — uma régua só para chave e classificação');

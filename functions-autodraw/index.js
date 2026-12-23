@@ -2595,6 +2595,8 @@ exports.addTournamentPlaceholders = onCall(async request => {
       throw new HttpsError('failed-precondition', 'O template Super 8 exige uma categoria única.');
     const canonical = !!(t.canonicalRegistrationMigration && t.canonicalRegistrationMigration.fingerprint);
     let plan = null;
+    if (!fillToCapacity && validDefinitions.length && _placeholderFill.countInvalidCategories(t))
+      throw new HttpsError('failed-precondition', 'Há uma vaga vinculada a categoria inexistente.');
     if (fillToCapacity) {
       if (!canonical) throw new HttpsError('failed-precondition', 'Atualize o elenco canônico antes de preencher as vagas automaticamente.');
       await _assertCategoryConfigBeforeDraw(tx, ref, t, { message:'Vagas só podem ser preenchidas antes do primeiro sorteio.' });

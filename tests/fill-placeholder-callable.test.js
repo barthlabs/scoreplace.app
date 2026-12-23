@@ -59,6 +59,10 @@ const base = { id, canonicalRegistrationMigration:{fingerprint:'valid'}, partici
   await assert.rejects(call({fillToCapacity:true}),/template Super 8 exige uma categoria única/);
   assert.equal(writes,0,'preencher todas as vagas do template com duas categorias não grava');
 
+  reset({...base,participants:[{uid:'orphan-user',categoryId:'removed-category'}]});
+  await assert.rejects(call({quantity:1}),/categoria inexistente/);
+  assert.equal(writes,0,'inclusão avulsa também falha antes de escrever quando há ID órfão com categorias definidas');
+
   reset(base);
   live.participants = [{manualParticipantId:'a1',categoryId:'a',category:'Azul'}];
   live.placeholderReservations = [{isPlaceholder:true,name:'Reserva antiga sem ID'}];
@@ -100,6 +104,14 @@ const base = { id, canonicalRegistrationMigration:{fingerprint:'valid'}, partici
   assert(live.placeholderReservations.every(entry => !entry.categoryId &&
     entry.genericPlaceholderReservation === true),
     'reservas da capacidade global não recebem categoria órfã');
+
+  reset({...base, participants:[{uid:'renamed-user',categoryId:'a',category:'Nome antigo'}]});
+  const renamedCategoryWithStableId = await call({fillToCapacity:true});
+  assert.equal(renamedCategoryWithStableId.added,7,
+    'ID válido segue autoritativo quando o rótulo de categoria salvo está antigo');
+  assert.equal(renamedCategoryWithStableId.tournament.competitorsCount,8);
+  assert(live.placeholderReservations.every(entry => ['a','b'].includes(entry.categoryId)),
+    'rótulos antigos não fazem reservas perder a categoria em formato multicategoria');
 
   // Defesa no boundary: mesmo que o núcleo compartilhado devolva uma categoria
   // antiga em uma vaga nova, sem definições a callable deve persistir vaga genérica.

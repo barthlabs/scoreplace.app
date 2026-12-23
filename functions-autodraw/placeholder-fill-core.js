@@ -36,6 +36,30 @@ function isSingleCategorySuper8(t) {
     ? t.categoryDefinitions.filter(def => def && String(def.id || '').trim() && String(def.label || '').trim()) : [];
   return !!(t && t.superEight === true && t.superEightDrawMode === 'single' && validDefinitions.length === 1);
 }
+function resolveEntryCategory(t, entry, definitions, labels) {
+  const storedId = String(entry && entry.categoryId || '').trim();
+  const label = String(entry && entry.category || '').trim();
+  const labelId = labels.get(label) || '';
+  const singleCategoryTemplate = isSingleCategorySuper8(t) && definitions.size === 1
+    ? definitions.keys().next().value : '';
+  const storedIdKnown = !!(storedId && definitions.has(storedId));
+  // Em formatos gerais o ID estável é soberano, mesmo se o rótulo copiado
+  // ficou antigo após renomear a categoria. Só o Super 8 de categoria única
+  // precisa bloquear rótulo conflitante para não remapear pessoa errada.
+  const explicitLabelConflict = !!(isSingleCategorySuper8(t) && label &&
+    (!labelId || (storedIdKnown && storedId !== labelId)));
+  const categoryId = explicitLabelConflict ? '' :
+    (storedIdKnown ? storedId : '') || labelId || singleCategoryTemplate || '';
+  return { categoryId, invalid:explicitLabelConflict || !!(storedId && !storedIdKnown && !categoryId) };
+}
+function countInvalidCategories(t) {
+  const entries = (Array.isArray(t && t.participants) ? t.participants : []).concat(
+    Array.isArray(t && t.placeholderReservations) ? t.placeholderReservations.filter(item => item && item.isPlaceholder === true) : []);
+  const definitions = new Map((Array.isArray(t && t.categoryDefinitions) ? t.categoryDefinitions : [])
+    .filter(def => def && def.id && def.label).map(def => [String(def.id), String(def.label)]));
+  const labels = new Map([...definitions].map(([id,label]) => [label,id]));
+  return entries.reduce((count, entry) => count + (resolveEntryCategory(t, entry, definitions, labels).invalid ? 1 : 0), 0);
+}
 function countConfirmed(t) {
   const entries = (Array.isArray(t.participants) ? t.participants : []).concat(
     Array.isArray(t.placeholderReservations) ? t.placeholderReservations.filter(item => item && item.isPlaceholder === true) : []);
@@ -45,20 +69,9 @@ function countConfirmed(t) {
   const labels = new Map([...definitions].map(([id,label]) => [label,id]));
   let invalidCategories = 0;
   entries.forEach(entry => {
-    const storedId = String(entry.categoryId || '').trim();
-    const label = String(entry.category || '').trim();
-    const labelId = labels.get(label) || '';
-    const singleCategoryTemplate = isSingleCategorySuper8(t) && definitions.size === 1
-      ? definitions.keys().next().value : '';
-    // IDs de categoria podem ter sido recriados pelo fluxo do template enquanto
-    // a inscrição ainda conserva o ID anterior. Para templates de categoria
-    // única, a categoria vigente é inequívoca; rótulo válido tem precedência e,
-    // se também estiver ausente, a única definição atual resolve a inscrição.
-    const storedIdKnown = !!(storedId && definitions.has(storedId));
-    const explicitLabelConflict = !!label && (!labelId || (storedIdKnown && storedId !== labelId));
-    const categoryId = explicitLabelConflict ? '' :
-      (storedIdKnown ? storedId : '') || labelId || singleCategoryTemplate || '';
-    if (explicitLabelConflict || (storedId && !storedIdKnown && !categoryId)) invalidCategories++;
+    const resolved = resolveEntryCategory(t, entry, definitions, labels);
+    const categoryId = resolved.categoryId;
+    if (resolved.invalid) invalidCategories++;
     identities(entry).forEach(id => {
       if (seen.has(id) && seen.get(id) && categoryId && seen.get(id) !== categoryId)
         fail('A mesma pessoa aparece em duas categorias no elenco.');
@@ -115,4 +128,4 @@ function planFill(t) {
   return { allocations, remaining:remaining-allocations.length, occupied:occupied.total };
 }
 
-module.exports = { planFill, countConfirmed, isSingleCategorySuper8 };
+module.exports = { planFill, countConfirmed, countInvalidCategories, isSingleCategorySuper8 };

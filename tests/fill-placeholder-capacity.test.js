@@ -44,9 +44,10 @@ assert.throws(()=>planFill({...super8,participants:[{uid:'u',categoryId:'stale-c
   /categoria inexistente/,'rótulo explícito desconhecido impede remapeamento silencioso do ID órfão');
 assert.throws(()=>planFill({...super8,participants:[{uid:'u',categoryId:'super8-current',category:'Desconhecida'}]}),
   /categoria inexistente/,'rótulo desconhecido bloqueia mesmo quando o ID armazenado é válido');
-assert.throws(()=>planFill({maxParticipants:8,categoryDefinitions:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'}],
-  maxParticipantsPerCategory:4,participants:[{uid:'u',categoryId:'b',category:'Alpha'}],placeholderReservations:[]}),
-  /categoria inexistente/,'ID válido conflitante com rótulo de outra categoria também bloqueia');
+assert.deepEqual(planFill({maxParticipants:8,categoryDefinitions:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'}],
+  maxParticipantsPerCategory:4,participants:[{uid:'u',categoryId:'b',category:'Alpha'}],placeholderReservations:[]}).allocations,
+  ['a','a','a','a','b','b','b'],
+  'fora do Super 8, ID válido prevalece mesmo quando o rótulo antigo aponta a outra categoria');
 const legacySuper8={...super8,creationTemplate:undefined,fmt2:{disputa:'dupla',parceria:'super_eight'},participants:[{uid:'organizer-uid',displayName:'Organizador',categoryId:'stale-category'}]};
 assert.equal(planFill(legacySuper8).allocations.length,7,
   'Super 8 legado sem creationTemplate reconhece o contrato fmt2 e completa as sete vagas');
@@ -85,6 +86,13 @@ const nonSuper8WithOrphan={maxParticipants:8,maxParticipantsPerCategory:null,max
   participants:[{uid:'registered-user',categoryId:'removed-category'}],placeholderReservations:[]};
 assert.throws(()=>planFill(nonSuper8WithOrphan),/categoria inexistente/,
   'qualquer categoria definida torna um ID órfão inválido, mesmo quando o limite é global');
+const renamedCategoryWithStableId={maxParticipants:8,maxParticipantsPerCategory:4,maxParticipantsByCategory:{},
+  categoryDefinitions:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'}],
+  participants:[{uid:'renamed-user',categoryId:'a',category:'Nome antigo'}],placeholderReservations:[]};
+assert.deepEqual(planFill(renamedCategoryWithStableId).allocations,['a','a','a','b','b','b','b'],
+  'fora do Super 8, ID válido continua autoritativo após renomear o rótulo salvo');
+assert.equal(countConfirmed(renamedCategoryWithStableId).invalidCategories,0,
+  'rótulo antigo não invalida categoria cujo ID continua válido em formato geral');
 assert.throws(()=>planFill({...super8,categoryDefinitions:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'}],
   maxParticipantsByCategory:{Alpha:4,Beta:4}}),/template Super 8 exige uma categoria única/,
   'template Super 8 reconhecido não passa pelo remapeamento de categoria única quando existem várias categorias');

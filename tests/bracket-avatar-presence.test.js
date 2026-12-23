@@ -14,6 +14,31 @@ const start = source.indexOf('if (!window._bracketPresenceClickInstalled');
 const end = source.indexOf('/* ── LINHA DE TEMPO DO JOGO', start);
 assert(start > 0 && end > start);
 
+const renderWindow = require('./render-harness').sandbox.window;
+const renderTournament = { id:'dashboard-presence-context', format:'Liga', scoring:{type:'simple'},
+  courtCount:1, courtNames:['Quadra 4'], checkedIn:{}, matches:[] };
+renderWindow.AppStore = { currentUser:{uid:'organizer'}, tournaments:[renderTournament] };
+renderWindow._findTournamentById = () => renderTournament;
+renderWindow._souOrganizador = () => true;
+const disputed = { id:'dashboard-dispute', p1:'Ana', p2:'Bia', court:'Quadra 4',
+  pendingResult:{disputed:true,proposedByName:'Ana',proposedAt:Date.now(),scoreP1:2,scoreP2:6} };
+const called = { id:'dashboard-called', p1:'Ana', p2:'Bia', court:'Quadra 4',
+  courtCalledAt:new Date().toISOString() };
+const dashboardDispute = renderWindow.renderMatchCard(disputed, false, renderTournament.id, 1,
+  false, null, {dashboardPresentation:true});
+const operationalDispute = renderWindow.renderMatchCard(disputed, false, renderTournament.id, 1);
+const dashboardCalled = renderWindow.renderMatchCard(called, false, renderTournament.id, 2,
+  false, null, {dashboardPresentation:true});
+const operationalCalled = renderWindow.renderMatchCard(called, false, renderTournament.id, 2);
+assert.match(dashboardDispute, /border:1px solid var\(--border-color\)/);
+assert.doesNotMatch(dashboardDispute, /rgba\(239,68,68,0\.55\)|data-bracket-presence-action/);
+assert.match(operationalDispute, /rgba\(239,68,68,0\.55\)/,
+  'o estado de disputa continua colorido na tela operacional');
+assert.match(dashboardCalled, /border:1px solid var\(--border-color\)/);
+assert.doesNotMatch(dashboardCalled, /3px solid #22c55e|data-bracket-presence-action/);
+assert.match(operationalCalled, /3px solid #22c55e/,
+  'o estado de chamada continua colorido na tela operacional');
+
 (async () => {
   const browser = await chromium.launch();
   try {

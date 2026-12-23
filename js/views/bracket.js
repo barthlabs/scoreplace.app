@@ -11279,11 +11279,17 @@ window._competitionTeamTagForMatch = function (t, match, slot, compact, vertical
 };
 
 // ─── Player avatars helper for bracket cards ────────────────────────────────
-function _matchManualSlotName(t, manualId) {
+function _matchManualSlotName(t, manualId, partnerNames) {
   var wanted = String(manualId || '').trim();
   if (!wanted || !t) return '';
+  function normalizeName(value) {
+    return String(value || '').trim().normalize('NFKC').toLocaleLowerCase('pt-BR');
+  }
+  var blockedNames = new Set((Array.isArray(partnerNames) ? partnerNames : [])
+    .map(normalizeName).filter(Boolean));
   function nameOf(value) {
-    return String(value && (value.manualDisplayName || value.displayName || value.name) || '').trim();
+    var name = String(value && (value.manualDisplayName || value.displayName || value.name) || '').trim();
+    return blockedNames.has(normalizeName(name)) ? '' : name;
   }
   function find(value, depth) {
     if (!value || typeof value !== 'object' || depth > 3) return '';
@@ -11293,7 +11299,7 @@ function _matchManualSlotName(t, manualId) {
     ];
     for (var i = 0; i < slots.length; i++) {
       if (String(value[slots[i][0]] || '') === wanted) {
-        var slotName = String(value[slots[i][1]] || '').trim();
+        var slotName = nameOf({ name:value[slots[i][1]] });
         if (slotName) return slotName;
         var slotMember = value[slots[i][0] === 'p1ManualId' ? 'p1' : 'p2'];
         var nestedName = nameOf(slotMember);
@@ -11318,6 +11324,28 @@ function _matchManualSlotName(t, manualId) {
     }
   }
   return '';
+}
+
+function _matchManualSlotId(t, displayName, partnerNames) {
+  var wanted = String(displayName || '').trim().normalize('NFKC').toLocaleLowerCase('pt-BR');
+  if (!wanted || !t) return '';
+  var blocked = new Set((Array.isArray(partnerNames) ? partnerNames : [])
+    .map(value => String(value || '').trim().normalize('NFKC').toLocaleLowerCase('pt-BR')).filter(Boolean));
+  if (blocked.has(wanted)) return '';
+  var found = new Set(), seen = new Set();
+  var childKeys = ['participant','participants','members','roster','players','entries','team1Obj','team2Obj'];
+  function visit(value, depth) {
+    if (!value || typeof value !== 'object' || depth > 5 || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) { value.forEach(item => visit(item, depth + 1)); return; }
+    var manualId = String(value.manualParticipantId || value.manualId || '').trim();
+    var name = String(value.manualDisplayName || value.displayName || value.name || '').trim()
+      .normalize('NFKC').toLocaleLowerCase('pt-BR');
+    if (!value.uid && manualId && name === wanted) found.add(manualId);
+    childKeys.forEach(key => { if (value[key]) visit(value[key], depth + 1); });
+  }
+  [t.participants, t.placeholderReservations, t.standbyParticipants, t.waitlist].forEach(pool => visit(pool, 0));
+  return found.size === 1 ? Array.from(found)[0] : '';
 }
 
 function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividualCheckIn, canCheckIn, dashboardPresentation) {
@@ -11439,8 +11467,11 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
       _memberManualUid || (_positionId.startsWith('manual:') ? _positionId.slice(7) : '') ||
       _sideParticipant?.manualParticipantId || _sideObj?.[memberIndex===0?'p1ManualId':'p2ManualId'] || '');
     const _slotUid = _slotManualId ? '' : (_mb && _mb.uid ? String(_mb.uid) : '');
+    const _partnerNames = members.filter(function(_, index) { return index !== memberIndex; })
+      .map(function(member) { return member.nome; })
+      .concat(_rotulos.filter(function(_, index) { return index !== memberIndex; }));
     let name = _slotManualId
-      ? _matchManualSlotName(t, _slotManualId)
+      ? _matchManualSlotName(t, _slotManualId, _partnerNames)
       : ((_mb && _mb.nome) ? String(_mb.nome) : '');
     let _manualNameFoundInRoster = !!(_slotManualId && name);
     let _manualNameUnresolved = false;
@@ -11457,14 +11488,13 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
       else { name = 'Nome não carregado'; _manualNameUnresolved = true; }
     }
     if(!_slotUid && !_slotManualId && name) {
-      const manual=(t?.participants || []).filter(p=>p && !p.uid && p.manualParticipantId && String(p.displayName || p.name || '').trim()===name);
-      if(manual.length===1) _slotManualId=String(manual[0].manualParticipantId);
+      _slotManualId = _matchManualSlotId(t, name, _partnerNames);
     }
     // A legacy match may have the typed name but omit its manual ID. Resolve that
     // unique roster identity before deciding whether presence can be shown. Keep
     // explicit IDs that do not resolve in the roster untrusted: a same-name account
     // outside the match must never inherit the guest's photo or check-in state.
-    _manualNameFoundInRoster = !!(_slotManualId && _matchManualSlotName(t, _slotManualId));
+    _manualNameFoundInRoster = !!(_slotManualId && _matchManualSlotName(t, _slotManualId, _partnerNames));
     const _canEditAthlete=!!(t?.id && typeof window._souOrganizador==='function' && window._souOrganizador(t));
     const _swapAttrs='';
     const _editIdentityName = _manualNameUnresolved ? '' : name;
@@ -11478,13 +11508,18 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
     // Rótulo neutro é só para leitura. Não o exponha como nome da pessoa em
     // atributos que alimentam identidade, presença, busca, edição ou contato.
     const _identityDisplayName = _manualNameUnresolved ? '' : dispName;
+    // Texto de fallback permanece visível, mas só uma identidade confirmada
+    // por UID/manualId pode alimentar contato e presença.
+    const _contactIdentityDisplayName = (!_manualNameUnresolved && (_slotUid || _manualNameFoundInRoster))
+      ? dispName : '';
     // A chamada é individual. A bolinha pertence a cada atleta, nunca à dupla:
     // uma dupla parcial precisa deixar imediatamente claro QUEM chegou e quem ainda
     // falta. UID é a chave preferencial para que homônimos não compartilhem presença.
-    const _presenceIdentityResolved = !_slotManualId || _manualNameFoundInRoster;
+    const _presenceIdentityResolved = !!_slotUid || _manualNameFoundInRoster;
     const _presenceWho = _slotUid
       ? { uid: _slotUid, displayName: _identityDisplayName, name: _identityDisplayName }
-      : (_slotManualId ? { manualParticipantId:_slotManualId, displayName:_identityDisplayName, name:_identityDisplayName } : _identityDisplayName);
+      : (_manualNameFoundInRoster
+          ? { manualParticipantId:_slotManualId, displayName:_identityDisplayName, name:_identityDisplayName } : null);
     const _isPresent = !!(_presenceIdentityResolved && t && window._idMapHas &&
       window._idMapHas(t, t.checkedIn || {}, _presenceWho));
     const _isAbsent = !!(_presenceIdentityResolved && showIndividualCheckIn && !_isPresent && t && window._idMapHas &&
@@ -11607,7 +11642,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
        * continua intacta: ela escreve no `[data-uid-name]` interno, não no span do ajuste. */
       (typeof window._contactPersonIconHtml === 'function' &&
         !(window._isConcentratedTournament && window._isConcentratedTournament(t))
-        ? window._contactPersonIconHtml(t, _slotUid, _identityDisplayName, { sameGroup: _souDoJogo, dentroDaCaixa: true }) : '') +
+        ? window._contactPersonIconHtml(t, _slotUid, _contactIdentityDisplayName, { sameGroup: _souDoJogo, dentroDaCaixa: true }) : '') +
       window._linkedAccountBadgeHtml(_slotUid) + _editAthleteButton + `</span></div>` +
     `</div>`;
   });

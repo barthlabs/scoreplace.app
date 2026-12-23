@@ -148,6 +148,20 @@ sec(function () {
       /data-bracket-presence-dot[^>]*title="(?:Presente|Aguardando presença)"/.test(doublesSignupCard),
     'pessoa digitada dentro de inscrição de dupla mantém botão e presença sem ID manual no jogo');
 
+  const duplicateRosterNameTournament = { id:'duplicate-manual-partner', participants:[
+    { uid, displayName:nome, name:nome },
+    { manualParticipantId:'manual-same-name', displayName:nome, manualDisplayName:nome, name:nome }
+  ] };
+  const duplicateRosterNameMatch = { p1:nome+' / '+nome, team1:[nome,nome],
+    team1Uids:[uid,null], team1Obj:{ p1Name:nome, p1Uid:uid, p2Name:nome, p2ManualId:'manual-same-name' } };
+  const duplicateRosterNameIds = slots(duplicateRosterNameMatch, 'p1', duplicateRosterNameTournament);
+  const duplicateRosterCard = String(win._teamAvatarHtml(duplicateRosterNameMatch.p1, null,
+    duplicateRosterNameTournament, duplicateRosterNameIds, duplicateRosterNameMatch, 'p1', true, true) || '');
+  ok(duplicateRosterCard.includes('Nome não carregado') &&
+      (duplicateRosterCard.match(/data-bracket-presence-action/g) || []).length === 1 &&
+      (duplicateRosterCard.match(/data-uid-photo="uid_roberta_cadastrada"/g) || []).length === 1,
+    'nome digitado igual ao parceiro não se resolve como a mesma pessoa nem recebe presença/contato');
+
   const reservedMember = { manualParticipantId:'manual-reservation',
     displayName:'Reserva Digitada', manualDisplayName:'Reserva Digitada', name:'Reserva Digitada' };
   const reservationTournament = { id:'typed-reservation', participants:[],
