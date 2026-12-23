@@ -1041,9 +1041,16 @@ for (const id of Object.keys(camisLayout.sections)) {
 }
 const monarchPairPhases = [{ kind:'classification', classification:{ pairing:{ strategy:'monarch_groups' } } },
   { kind:'elimination', fixedPairs:true, source:{ type:'previous_phase', scope:'per_group', qualifyTopN:2 } }];
-const camisHtml = window._tvLiveBodyHtml(window._tvLiveBuildSnapshot({ ...t,
+const camisSnapshot = window._tvLiveBuildSnapshot({ ...t,
   id:'tour_1793804848447_94bfe2282535789667cb35f1080024ee', tvLayout:camisLayout,
-  phases:monarchPairPhases }));
+  phases:monarchPairPhases }, Date.parse('2026-10-22T21:02:10Z'));
+const camisHtml = window._tvLiveBodyHtml(camisSnapshot);
+const realDateNow = Date.now;
+try {
+  Date.now = () => 0;
+  assert.equal(window._tvLiveBodyHtml(camisSnapshot), camisHtml,
+    'o snapshot Rei/Rainha mantém o mesmo HTML com outro relógio do sistema');
+} finally { Date.now = realDateNow; }
 assert.match(camisHtml, /tv-custom-board tv-custom-board-event/);
 assert.match(camisHtml, /tv-custom-header" style="left:0%;top:0%;width:100%;/,
   'cabeçalho CAMIS alcança a borda direita');
@@ -1751,7 +1758,7 @@ if (process.env.SP_TV_CAPTURE_CAMIS) fs.writeFileSync(process.env.SP_TV_CAPTURE_
 assert.equal(require('node:crypto').createHash('sha256').update(window._tvLiveBodyHtml(snapshot)).digest('hex'),
   'cb55d41e655674c8bd9910bd7ffe45da060fdc004e0f464805a22fdf6b40a93c','Neon HTML includes the approved empty-court header without fullscreen control');
 assert.equal(require('node:crypto').createHash('sha256').update(camisHtml).digest('hex'),
-  '80d0420c6ae3168f87dc9c88f6186c2edeb0f3265714681d5a071c48d0ba103c','Rei/Rainha HTML includes the approved empty-court header without fullscreen control');
+  'b6ccbdd97bbd69fd22e1fd3132ecc2128643d969abeb12d902d6db12efff4c18','Rei/Rainha HTML includes the approved empty-court header without fullscreen control');
 {
   const real=require('./render-harness').window;
   window._super8StandingsGroups=real._super8StandingsGroups;
