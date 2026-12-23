@@ -28,7 +28,13 @@ function isSingleCategorySuper8(t) {
   if (['super8_individual','super8_doubles','super8_individual_elimination','super8_doubles_elimination'].includes(templateId)) return true;
   // Torneios Super 8 criados antes da marca versionada de template não carregam
   // creationTemplate, mas preservam a intenção esportiva canônica em fmt2.
-  return !!(t && t.fmt2 && t.fmt2.parceria === 'super_eight');
+  if (t && t.fmt2 && t.fmt2.parceria === 'super_eight') return true;
+  // Alguns documentos estruturais persistem o formato no topo, sem creationTemplate
+  // ou fmt2. Só tratar como categoria única quando há exatamente uma definição íntegra;
+  // `superEight` isolado também aparece em formatos customizados multicategoria.
+  const validDefinitions = t && Array.isArray(t.categoryDefinitions)
+    ? t.categoryDefinitions.filter(def => def && String(def.id || '').trim() && String(def.label || '').trim()) : [];
+  return !!(t && t.superEight === true && t.superEightDrawMode === 'single' && validDefinitions.length === 1);
 }
 function countConfirmed(t) {
   const entries = (Array.isArray(t.participants) ? t.participants : []).concat(
@@ -37,24 +43,29 @@ function countConfirmed(t) {
   const definitions = new Map((Array.isArray(t.categoryDefinitions) ? t.categoryDefinitions : [])
     .filter(def => def && def.id && def.label).map(def => [String(def.id), String(def.label)]));
   const labels = new Map([...definitions].map(([id,label]) => [label,id]));
+  let invalidCategories = 0;
   entries.forEach(entry => {
     const storedId = String(entry.categoryId || '').trim();
-    const labelId = labels.get(String(entry.category || '').trim()) || '';
+    const label = String(entry.category || '').trim();
+    const labelId = labels.get(label) || '';
     const singleCategoryTemplate = isSingleCategorySuper8(t) && definitions.size === 1
       ? definitions.keys().next().value : '';
     // IDs de categoria podem ter sido recriados pelo fluxo do template enquanto
     // a inscrição ainda conserva o ID anterior. Para templates de categoria
     // única, a categoria vigente é inequívoca; rótulo válido tem precedência e,
     // se também estiver ausente, a única definição atual resolve a inscrição.
-    const categoryId = (storedId && definitions.has(storedId) ? storedId : '') || labelId || singleCategoryTemplate || '';
-    if (storedId && !definitions.has(storedId) && !categoryId) fail('Há uma vaga vinculada a categoria inexistente.');
+    const storedIdKnown = !!(storedId && definitions.has(storedId));
+    const explicitLabelConflict = !!label && (!labelId || (storedIdKnown && storedId !== labelId));
+    const categoryId = explicitLabelConflict ? '' :
+      (storedIdKnown ? storedId : '') || labelId || singleCategoryTemplate || '';
+    if (explicitLabelConflict || (storedId && !storedIdKnown && !categoryId)) invalidCategories++;
     identities(entry).forEach(id => {
       if (seen.has(id) && seen.get(id) && categoryId && seen.get(id) !== categoryId)
         fail('A mesma pessoa aparece em duas categorias no elenco.');
       seen.set(id, seen.get(id) || categoryId);
     });
   });
-  return { total:seen.size, byCategory:[...seen.values()].reduce((map,id) => {
+  return { total:seen.size, invalidCategories, byCategory:[...seen.values()].reduce((map,id) => {
     if (id) map[id] = (map[id] || 0) + 1;
     return map;
   }, Object.create(null)), unassigned:[...seen.values()].filter(id => !id).length };
@@ -73,6 +84,13 @@ function planFill(t) {
   const categoryMode = common != null || Object.keys(overrides).length > 0;
   if (!categoryMode && totalLimit == null) fail('Defina a quantidade de vagas do torneio antes de preenchê-las.');
   if (categoryMode && !definitions.length) fail('Defina as categorias antes de preencher as vagas.');
+  if (isSingleCategorySuper8(t) && definitions.length > 1)
+    fail('O template Super 8 exige uma categoria única.');
+  // Um ID órfão só pode ser tolerado quando o torneio não tem definição de
+  // categoria alguma e a operação usa exclusivamente a capacidade total. Com
+  // categorias existentes, aceitar o preenchimento aqui esconderia um vínculo
+  // inválido em qualquer formato (inclusive torneios sem limite por categoria).
+  if (definitions.length && occupied.invalidCategories) fail('Há uma vaga vinculada a categoria inexistente.');
   const knownLabels = new Set(definitions.map(def => def.label));
   if (Object.keys(overrides).some(label => !knownLabels.has(label))) fail('Há capacidade para uma categoria que não existe mais.');
   if (categoryMode && occupied.unassigned) fail('Existem vagas reservadas sem categoria. Atribua a categoria delas na Análise de inscritos antes de preencher as vagas restantes.');

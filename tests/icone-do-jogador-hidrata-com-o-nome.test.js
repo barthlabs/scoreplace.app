@@ -29,7 +29,7 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.error('  ✗', m); 
 console.log('──── o ícone do jogador hidrata junto com o nome ────');
 
 // ── lado do RENDER ─────────────────────────────────────────────────────────
-ok(/const _semNomeAinda = !dispName && !!_slotUid;/.test(bracket),
+ok(/const _semNomeAinda = !_identityDisplayName && !!_slotUid;/.test(bracket),
    'o render sabe distinguir "sem nome AINDA" (tem uid) de "sem ninguém"');
 ok(/const initialsUrl = _semNomeAinda\s*\?\s*''/.test(bracket),
    '⛔ com uid e nome não resolvido NÃO se pede ícone — seed vazia gera círculo mudo, igual pra todos');

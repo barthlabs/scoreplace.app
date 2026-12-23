@@ -2,13 +2,15 @@
 
 Base: leitura estática do commit `0a85a1999` em 07/12/2026 e execução sintética de `js/domain/tournament-billing-core.js`. Esta taxa é devida pela organização ao Scoreplace; a [obrigação de cada inscrição](auditoria-preco-inscricao-obrigacao.md) é outra relação. Não foram consultadas cobranças reais.
 
+**Decisão comercial aprovada, 23/12/2026:** a taxa Scoreplace por inscrição individual em uma categoria é `max(10% do valor efetivamente cobrado pela inscrição, R$ 10)`. R$ 10 é o mínimo por inscrição; quando 10% do preço cobrado superar esse mínimo, aplica-se o percentual. O organizador escolhe preço global ou por categoria e pode conceder descontos de múltiplas categorias ao participante; esses descontos definem o valor de inscrição e não reduzem a taxa Scoreplace abaixo do mínimo. Um voucher Scoreplace separado pode reduzir globalmente a cotação da organização. O proprietário do Scoreplace, quando organizar, é isento e considerado quitado sem cobrança ou checkout; a identidade deve ser conferida no servidor. Independentemente de quem organiza, Super 8 puro é isento apenas com uma única categoria de exatamente oito atletas ou oito duplas e sem qualquer cobrança de inscrição pela plataforma Scoreplace; cobrando qualquer valor pela plataforma, aplica-se a regra geral `max(10%, R$ 10)`. Isto substitui o preço fixo de R$ 20 usado nos exemplos sintéticos abaixo; o cálculo atual ainda precisa ser implementado e provado no contrato/cotação versionados.
+
 ## Regra observada
 
 `rosterSnapshot` conta pessoas únicas com inscrição `confirmed`, exclui reservas e produz um JSON canônico com identidade, status e pendência de pagamento de cada inscrição. O serviço calcula SHA-256 desse JSON. Categoria e dupla não entram no fingerprint porque a taxa é por pessoa. `prepareTournamentFee` exige elenco canônico, inscrição fechada (salvo recotação tardia específica), condições financeiras aceitas e pagamentos individuais resolvidos. A cotação vincula fingerprint, taxa por pessoa, total, voucher e revisão da taxa em `quoteId`; Pix informado ou tentativa de cartão pode impedir recálculo. Liquidação, estorno e publicação são estados separados.
 
 `isFeeExempt` devolve verdadeiro se a taxa por pessoa é zero. Com taxa positiva, exige no máximo 16 pessoas e `registrationSettings` considerado não pago. A função `isPaidRegistration` considera a **configuração inteira**: basta qualquer categoria ter preço positivo ou `passServiceFeeToParticipant=true` para o torneio ser pago. `source:'external'` com `pricing:null` é considerado não pago porque não há preço armazenado nesse modo.
 
-| Configuração sintética, taxa R$ 20/pessoa | Pessoas | Isenção | Total cotado |
+| Comportamento sintético observado no núcleo antigo, taxa fixa R$ 20/pessoa (não é preço aprovado) | Pessoas | Isenção | Total cotado |
 | --- | ---: | --- | ---: |
 | Inscrição externa, sem preço representado | 16 | Sim | R$ 0 |
 | Mesma inscrição externa | 17 | Não | R$ 340 |

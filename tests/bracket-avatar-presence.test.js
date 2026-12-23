@@ -3,6 +3,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require('@playwright/test');
 const source = fs.readFileSync('js/views/bracket.js', 'utf8');
+assert.match(source, /function _teamAvatarHtml\([^\n]*dashboardPresentation/);
+assert.match(source, /!dashboardPresentation && _presenceIdentityResolved && \(showIndividualCheckIn \|\| _isPresent\)/,
+  'dashboard não renderiza ponto de presença; contexto operacional mantém o indicador');
+assert.match(source, /!dashboardPresentation && canCheckIn && t && t\.id && _presenceIdentityResolved/,
+  'dashboard não renderiza botão de ação de presença');
+assert.match(source, /_presencaImporta, _dashboardPresentation\)/,
+  'renderMatchCard propaga o contexto da dashboard aos avatares dos dois lados');
 const start = source.indexOf('if (!window._bracketPresenceClickInstalled');
 const end = source.indexOf('/* ── LINHA DE TEMPO DO JOGO', start);
 assert(start > 0 && end > start);

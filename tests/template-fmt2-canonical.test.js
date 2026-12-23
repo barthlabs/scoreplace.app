@@ -387,9 +387,11 @@ vm.runInNewContext(functionBlock(create,'window._applySuper8Template = function(
   'window._applyBuiltInTemplateInCreate = function(template)'),{window:presetWindow});
 presetWindow._applySuper8Template('super8_individual');
 assert.equal(madePreset.maxParticipants,8); assert.equal(madePreset.fmt2.parceria,'super_eight');
+assert.equal(madePreset.fmt2.superEightDrawMode,'single');
 assert.equal(madePreset.fmt2.rodadas.n,7); assert.equal(madePreset.fmt2.eliminatoria.ativa,false);
 presetWindow._applySuper8Template('super8_doubles');
 assert.equal(madePreset.maxParticipants,16); assert.equal(madePreset.fmt2.parceria,'fixa');
+assert.notEqual(madePreset.fmt2.superEightDrawMode,'single');
 assert.equal(madePreset.fmt2.formacaoDupla,'manual'); assert.equal(madePreset.enrollmentMode,'teams');
 
 const groupedTemplate = JSON.parse(JSON.stringify(copy({

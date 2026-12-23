@@ -10580,6 +10580,7 @@ window._applySuper8Template = function(id) {
   var cfg = window.FORMAT2.defaultConfig(sport);
   cfg.disputa = 'dupla';
   cfg.parceria = id === 'super8_individual' ? 'super_eight' : 'fixa';
+  if (id === 'super8_individual') cfg.superEightDrawMode = 'single';
   cfg.formacaoDupla = id === 'super8_doubles' ? 'manual' : 'sorteio';
   cfg.grupos = 1;
   cfg.rodadas = Object.assign({}, cfg.rodadas, { modo:'fixo', turnos:'ida', n:7 });

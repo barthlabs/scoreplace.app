@@ -3109,7 +3109,7 @@ function renderDashboard(container) {
         var _body = (typeof window.renderMatchCard === 'function')
           ? window.renderMatchCard(m2, false, item.tId,
               m2._gameNum != null ? m2._gameNum : null, false, null,
-              { readOnly:true, dashConsensus:true })
+              { readOnly:true, dashConsensus:true, dashboardPresentation:true })
           : '';
         _units.push({
           group: _fp2.group,
@@ -3284,7 +3284,7 @@ function renderDashboard(container) {
         // (adversário / organizador / proponente / em disputa); pra quem não pode agir,
         // nada muda. O resto do card segue em somente-leitura.
         var _card = (typeof window.renderMatchCard === 'function')
-          ? window.renderMatchCard(it.m, false, it.tId, (it.m && it.m._gameNum != null) ? it.m._gameNum : null, false, null, { readOnly: true, dashConsensus: true })
+          ? window.renderMatchCard(it.m, false, it.tId, (it.m && it.m._gameNum != null) ? it.m._gameNum : null, false, null, { readOnly: true, dashConsensus: true, dashboardPresentation:true })
           : '';
         return '<div data-nov-card="1"' + _spCard() + ' style="min-width:0;">' +
           (cabecalhoInline || '') +

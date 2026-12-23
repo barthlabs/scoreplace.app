@@ -11279,7 +11279,48 @@ window._competitionTeamTagForMatch = function (t, match, slot, compact, vertical
 };
 
 // ─── Player avatars helper for bracket cards ────────────────────────────────
-function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividualCheckIn, canCheckIn) {
+function _matchManualSlotName(t, manualId) {
+  var wanted = String(manualId || '').trim();
+  if (!wanted || !t) return '';
+  function nameOf(value) {
+    return String(value && (value.manualDisplayName || value.displayName || value.name) || '').trim();
+  }
+  function find(value, depth) {
+    if (!value || typeof value !== 'object' || depth > 3) return '';
+    if (String(value.manualParticipantId || value.manualId || '') === wanted) return nameOf(value);
+    var slots = [
+      ['p1ManualId', 'p1Name'], ['p2ManualId', 'p2Name']
+    ];
+    for (var i = 0; i < slots.length; i++) {
+      if (String(value[slots[i][0]] || '') === wanted) {
+        var slotName = String(value[slots[i][1]] || '').trim();
+        if (slotName) return slotName;
+        var slotMember = value[slots[i][0] === 'p1ManualId' ? 'p1' : 'p2'];
+        var nestedName = nameOf(slotMember);
+        if (nestedName) return nestedName;
+      }
+    }
+    if (Array.isArray(value.participants)) {
+      for (var j = 0; j < value.participants.length; j++) {
+        var nested = find(value.participants[j], depth + 1);
+        if (nested) return nested;
+      }
+    }
+    return '';
+  }
+  var pools = [t.participants, t.placeholderReservations, t.standbyParticipants, t.waitlist];
+  for (var p = 0; p < pools.length; p++) {
+    var list = pools[p];
+    if (!Array.isArray(list)) continue;
+    for (var i = 0; i < list.length; i++) {
+      var found = find(list[i], 0);
+      if (found) return found;
+    }
+  }
+  return '';
+}
+
+function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividualCheckIn, canCheckIn, dashboardPresentation) {
   /* ⭐ O 💬 DE CADA PESSOA NOS JOGOS SEM AGENDA DEFINIDA.
    * Ordem do dono (02/set/2026): _"precisa me devolver os balõezinhos em todos os jogos
    * para que as pessoas se encontrem pelo whats"_ e _"para os participantes do grupo (e
@@ -11385,42 +11426,77 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
     // chegou — o span leva `data-uid-name` e é preenchido pela hidratação (nunca por
     // nome gravado). O resto da função continua trabalhando com `name` como antes.
     const _sideObj = m && m[slot === 'p2' ? 'team2Obj' : 'team1Obj'];
+    const _sideParticipants = _sideObj && Array.isArray(_sideObj.participants) ? _sideObj.participants : [];
+    const _sideParticipant = _sideParticipants[memberIndex] || null;
     const _positionIds=m && m[slot==='p2'?'team2SlotIds':'team1SlotIds'];
     const _positionId=Array.isArray(_positionIds)?String(_positionIds[memberIndex] || ''):'';
-    let _slotManualId=String(_sideObj?.[memberIndex===0?'p1ManualId':'p2ManualId'] || (_positionId.startsWith('manual:')?_positionId.slice(7):String(_mb?.uid || '').startsWith('manual:')?String(_mb.uid).slice(7):''));
+    // UID é a identidade canônica quando o convidado/manual foi vinculado a uma
+    // conta. Um manualParticipantId antigo no objeto do jogo não pode sequestrar
+    // esse slot e fazê-lo renderizar como a pessoa digitada.
+    const _memberUid = String(_mb && _mb.uid || '');
+    const _memberManualUid = _memberUid.startsWith('manual:') ? _memberUid.slice(7) : '';
+    let _slotManualId = _memberUid && !_memberManualUid ? '' : String(
+      _memberManualUid || (_positionId.startsWith('manual:') ? _positionId.slice(7) : '') ||
+      _sideParticipant?.manualParticipantId || _sideObj?.[memberIndex===0?'p1ManualId':'p2ManualId'] || '');
     const _slotUid = _slotManualId ? '' : (_mb && _mb.uid ? String(_mb.uid) : '');
-    const name = (_mb && _mb.nome) ? String(_mb.nome) : '';
+    let name = _slotManualId
+      ? _matchManualSlotName(t, _slotManualId)
+      : ((_mb && _mb.nome) ? String(_mb.nome) : '');
+    let _manualNameFoundInRoster = !!(_slotManualId && name);
+    let _manualNameUnresolved = false;
+    // Jogo legado pode guardar a identidade manual somente no próprio slot. Use
+    // esse rótulo quando ele distingue a pessoa do parceiro; nunca replique o
+    // nome do UID ao lado, que costuma ser a origem do nome duplicado.
+    if (_slotManualId && !name) {
+      var _storedManualName = String(_rotulos[memberIndex] || '').trim();
+      var _otherNames = members.filter(function(_, index) { return index !== memberIndex; })
+        .map(function(member) { return String(member.nome || '').trim(); })
+        .concat(_rotulos.filter(function(_, index) { return index !== memberIndex; }))
+        .map(function(otherName) { return otherName.normalize('NFKC').toLocaleLowerCase('pt-BR'); });
+      if (_storedManualName && !_otherNames.includes(_storedManualName.normalize('NFKC').toLocaleLowerCase('pt-BR'))) name = _storedManualName;
+      else { name = 'Nome não carregado'; _manualNameUnresolved = true; }
+    }
     if(!_slotUid && !_slotManualId && name) {
       const manual=(t?.participants || []).filter(p=>p && !p.uid && p.manualParticipantId && String(p.displayName || p.name || '').trim()===name);
       if(manual.length===1) _slotManualId=String(manual[0].manualParticipantId);
     }
+    // A legacy match may have the typed name but omit its manual ID. Resolve that
+    // unique roster identity before deciding whether presence can be shown. Keep
+    // explicit IDs that do not resolve in the roster untrusted: a same-name account
+    // outside the match must never inherit the guest's photo or check-in state.
+    _manualNameFoundInRoster = !!(_slotManualId && _matchManualSlotName(t, _slotManualId));
     const _canEditAthlete=!!(t?.id && typeof window._souOrganizador==='function' && window._souOrganizador(t));
     const _swapAttrs='';
-    const _editAthleteButton=_canEditAthlete ? '<button type="button" class="sp-athlete-edit" aria-label="Editar atleta '+window._safeHtml(name || 'da vaga')+'" data-athlete-edit-slot="1" data-tournament="'+window._safeHtml(String(t.id))+'" data-uid="'+window._safeHtml(_slotUid)+'" data-manual-id="'+window._safeHtml(_slotManualId)+'" data-category="'+window._safeHtml(String(_sideObj?.categoryId || m?.categoryId || m?.category || ''))+'" data-name="'+window._safeHtml(name)+'" '+
-      'onclick="event.preventDefault();event.stopPropagation();window._openTournamentAthleteEditor('+[t.id,_slotUid,_slotManualId,_sideObj?.categoryId || m?.categoryId || m?.category || '',name].map(value=>window._safeHtml(JSON.stringify(String(value || '')))).join(',')+')">'+
+    const _editIdentityName = _manualNameUnresolved ? '' : name;
+    const _editAthleteButton=_canEditAthlete ? '<button type="button" class="sp-athlete-edit" aria-label="Editar atleta '+window._safeHtml(_editIdentityName || 'da vaga')+'" data-athlete-edit-slot="1" data-tournament="'+window._safeHtml(String(t.id))+'" data-uid="'+window._safeHtml(_slotUid)+'" data-manual-id="'+window._safeHtml(_slotManualId)+'" data-category="'+window._safeHtml(String(_sideObj?.categoryId || m?.categoryId || m?.category || ''))+'" data-name="'+window._safeHtml(_editIdentityName)+'" '+
+      'onclick="event.preventDefault();event.stopPropagation();window._openTournamentAthleteEditor('+[t.id,_slotUid,_slotManualId,_sideObj?.categoryId || m?.categoryId || m?.category || '',_editIdentityName].map(value=>window._safeHtml(JSON.stringify(String(value || '')))).join(',')+')">'+
       (window._editPencilHtml?window._editPencilHtml():'<span class="sp-edit-pencil">✏️</span>')+'</button>' : '';
     // v2.4.65: durante W.O. pendente, o slot do ausente exibe o substituto
     // convidado em amarelo + tag "aguardando resposta" (avatar do convidado).
     const _isPendingSlot = !!(pendingSub && pendingSub.absent && name === pendingSub.absent && pendingSub.invitee);
     const dispName = _isPendingSlot ? pendingSub.invitee : name;
+    // Rótulo neutro é só para leitura. Não o exponha como nome da pessoa em
+    // atributos que alimentam identidade, presença, busca, edição ou contato.
+    const _identityDisplayName = _manualNameUnresolved ? '' : dispName;
     // A chamada é individual. A bolinha pertence a cada atleta, nunca à dupla:
     // uma dupla parcial precisa deixar imediatamente claro QUEM chegou e quem ainda
     // falta. UID é a chave preferencial para que homônimos não compartilhem presença.
+    const _presenceIdentityResolved = !_slotManualId || _manualNameFoundInRoster;
     const _presenceWho = _slotUid
-      ? { uid: _slotUid, displayName: dispName, name: dispName }
-      : dispName;
-    const _isPresent = !!(t && window._idMapHas &&
+      ? { uid: _slotUid, displayName: _identityDisplayName, name: _identityDisplayName }
+      : (_slotManualId ? { manualParticipantId:_slotManualId, displayName:_identityDisplayName, name:_identityDisplayName } : _identityDisplayName);
+    const _isPresent = !!(_presenceIdentityResolved && t && window._idMapHas &&
       window._idMapHas(t, t.checkedIn || {}, _presenceWho));
-    const _isAbsent = !!(showIndividualCheckIn && !_isPresent && t && window._idMapHas &&
+    const _isAbsent = !!(_presenceIdentityResolved && showIndividualCheckIn && !_isPresent && t && window._idMapHas &&
       window._idMapHas(t, t.absent || {}, _presenceWho));
-    const _presenceDot = (showIndividualCheckIn || _isPresent)
+    const _presenceDot = (!dashboardPresentation && _presenceIdentityResolved && (showIndividualCheckIn || _isPresent))
       ? '<span data-bracket-presence-dot title="' + (_isPresent ? 'Presente' : (_isAbsent ? 'Ausente' : 'Aguardando presença')) +
         '" aria-label="' + (_isPresent ? 'Presente' : (_isAbsent ? 'Ausente' : 'Aguardando presença')) +
         '" style="width:8px;height:8px;border-radius:50%;background:' +
         (_isPresent ? window._spCor('#10b981', 'background') : (_isAbsent ? window._spCor('#60a5fa', 'background') : window._spCor('#64748b', 'background'))) +
         ';flex:0 0 8px;display:inline-block;"></span>'
       : '';
-    const seed = encodeURIComponent(dispName);
+    const seed = encodeURIComponent(_identityDisplayName);
     // Check photo cache for real user photo
     const rawCached = _slotUid && window._profilePhotoForUid ? window._profilePhotoForUid(_slotUid) : '';
     const cachedPhoto = (rawCached && rawCached.indexOf('dicebear.com') === -1) ? rawCached : '';
@@ -11437,7 +11513,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
     // CONSERTO: sem nome resolvido, nao se pede icone nenhum agora — o `<img>`
     // nasce marcado com o uid e a hidratacao (que ja resolve o nome) passa a
     // definir o `src` junto. Ver `_hydrateUidNames` em store.js.
-    const _semNomeAinda = !dispName && !!_slotUid;
+    const _semNomeAinda = !_identityDisplayName && !!_slotUid;
     const initialsUrl = _semNomeAinda
       ? ''
       : 'https://api.dicebear.com/9.x/initials/svg?seed=' + seed + '&backgroundColor=c0aede,d1d4f9,b6e3f4,ffd5dc,ffdfbf';
@@ -11475,7 +11551,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
     if (_isPendingSlot) {
       html += `<div style="display:flex;align-items:center;gap:5px;overflow:hidden;flex-wrap:wrap;">` +
         _presenceDot +
-        `<img src="${photoSrc}"${_avatarUid} ${onerror} data-player-name="${window._safeHtml(dispName)}" class="sp-av sp-av-p" style="--sp-av:${size}">` +
+        `<img src="${photoSrc}"${_avatarUid} ${onerror} data-player-name="${window._safeHtml(_identityDisplayName)}" class="sp-av sp-av-p" style="--sp-av:${size}">` +
         `<div class="sp-mc-box sp-mc-mobile-grow"${_boxNomeAttrs} style="${_boxNome}"><span class="sp-name-fit sp-mc-pending-nm" data-maxrem="${_nomeMaxRem}" data-minrem="${_nomeMinRem}" data-two-line-maxrem="${_geo.twoLineMaxRem}" data-mobile-maxrem="${_geo.mobileMaxRem}" data-mobile-minpx="${_geo.mobileMinPx}" data-mobile-two-line-maxrem="${_geo.mobileTwoLineMaxRem}" style="font-weight:700;color:var(--sp-c-fbbf24,#fbbf24);">${window._safeHtml(dispName)}</span></div>` +
         `<span style="font-size:0.52rem;font-weight:800;color:var(--sp-c-fbbf24,#fbbf24);background:rgba(251,191,36,0.15);border:1px solid rgba(251,191,36,0.4);padding:1px 5px;border-radius:5px;letter-spacing:0.3px;text-transform:uppercase;white-space:nowrap;flex-shrink:0;">aguardando resposta</span>` +
       `</div>`;
@@ -11483,17 +11559,17 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
         ? '<div class="sp-match-team">' + _timeHtml + '<div class="sp-match-team-members">' + html + '</div></div>'
         : html;
     }
-    const _avatarHtml = `<img src="${photoSrc}"${_avatarUid} ${onerror} data-player-name="${window._safeHtml(name)}" class="sp-av" style="--sp-av:${size}">`;
-    const _presenceAvatar = canCheckIn && t && t.id && (_slotUid || name)
-      ? `<button type="button" class="sp-bracket-presence-button" data-bracket-presence-action data-presence-tid="${window._safeHtml(String(t.id))}" data-presence-uid="${window._safeHtml(_slotUid)}" data-presence-name="${window._safeHtml(name)}" aria-label="${_isPresent ? 'Remover presença de ' : 'Marcar presença de '}${window._safeHtml(name || 'jogador')}" title="${_isPresent ? 'Remover presença' : 'Marcar presença'}">${_avatarHtml}</button>`
+    const _avatarHtml = `<img src="${photoSrc}"${_avatarUid} ${onerror} data-player-name="${window._safeHtml(_identityDisplayName)}" class="sp-av" style="--sp-av:${size}">`;
+    const _presenceAvatar = !dashboardPresentation && canCheckIn && t && t.id && _presenceIdentityResolved && !_manualNameUnresolved && (_slotUid || _identityDisplayName)
+      ? `<button type="button" class="sp-bracket-presence-button" data-bracket-presence-action data-presence-tid="${window._safeHtml(String(t.id))}" data-presence-uid="${window._safeHtml(_slotUid)}" data-presence-name="${window._safeHtml(_identityDisplayName)}" aria-label="${_isPresent ? 'Remover presença de ' : 'Marcar presença de '}${window._safeHtml(_identityDisplayName || 'jogador')}" title="${_isPresent ? 'Remover presença' : 'Marcar presença'}">${_avatarHtml}</button>`
       : _avatarHtml;
     const _nameContents = _slotUid
-      ? window._personNameHtml(_slotUid, name) +
+      ? window._personNameHtml(_slotUid, _identityDisplayName) +
         ((name && typeof window._isOrgName === 'function' && window._currentBracketTournament &&
           window._isOrgName(name, window._currentBracketTournament)) ? (' ' + (window._CROWN_MINI || '')) : '')
       : (typeof window._nameWithCrown === 'function' && window._currentBracketTournament
-          ? window._nameWithCrown(name, window._currentBracketTournament) : window._safeHtml(name));
-    const _nameActionContents = _nameContents;
+          ? window._nameWithCrown(_identityDisplayName, window._currentBracketTournament) : window._safeHtml(_identityDisplayName));
+    const _nameActionContents = _manualNameUnresolved ? window._safeHtml(name) : _nameContents;
     html += `<div class="sp-mc-side">` +
       _presenceDot +
       _presenceAvatar +
@@ -11531,7 +11607,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
        * continua intacta: ela escreve no `[data-uid-name]` interno, não no span do ajuste. */
       (typeof window._contactPersonIconHtml === 'function' &&
         !(window._isConcentratedTournament && window._isConcentratedTournament(t))
-        ? window._contactPersonIconHtml(t, _slotUid, name, { sameGroup: _souDoJogo, dentroDaCaixa: true }) : '') +
+        ? window._contactPersonIconHtml(t, _slotUid, _identityDisplayName, { sameGroup: _souDoJogo, dentroDaCaixa: true }) : '') +
       window._linkedAccountBadgeHtml(_slotUid) + _editAthleteButton + `</span></div>` +
     `</div>`;
   });
@@ -11980,6 +12056,9 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   // `_editPendingResult`, que mexe no DOM por `getElementById('score-p1-'+matchId)` —
   // ids que só existem na tela da chave.
   var _readOnly = !!(opts && opts.readOnly);
+  // A dashboard compartilha a geometria do card, mas não apresenta estados
+  // operacionais de chamada, presença, conflito de quadra ou disputa em cores.
+  var _dashboardPresentation = !!(opts && opts.dashboardPresentation);
   // ── 1.9.109 · O CONSENSO SAI DA CHAVE E VAI PRA DASHBOARD ────────────────────
   // Pedido do dono (21/ago/2026, com o print de "📣 Novidades no seu torneio"):
   // _"aqui nas novidades não temos os botões para os participantes aprovarem/
@@ -12473,15 +12552,15 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
     !isByeMatch && !m.isSitOut && m.court && window.ScoreplaceCourtOccupancy &&
     window.ScoreplaceCourtOccupancy.occupiesCourt(m));
   var _playerInAnotherCourt = false;
-  if (_isConcentratedEvent && t && !m.winner && window.ScoreplaceCourtOccupancy && window.ScoreplaceNextMatch &&
+  if (!_dashboardPresentation && _isConcentratedEvent && t && !m.winner && window.ScoreplaceCourtOccupancy && window.ScoreplaceNextMatch &&
       typeof window._collectAllMatches === 'function') {
     var _activeForCard = window.ScoreplaceCourtOccupancy.activeMatches(window._collectAllMatches(t), _releasedForCard, t);
     _playerInAnotherCourt = window.ScoreplaceNextMatch.conflictsWithActive(m, _activeForCard);
   }
-  var _fast8CardGate = _isConcentratedEvent && t && window.ScoreplaceGroupAlternation && window.ScoreplaceGroupAlternation.enabled(t)
+  var _fast8CardGate = !_dashboardPresentation && _isConcentratedEvent && t && window.ScoreplaceGroupAlternation && window.ScoreplaceGroupAlternation.enabled(t)
     ? _fast8MatchCheck(t,m,window._collectAllMatches(t)) : null;
   if (_fast8CardGate && _fast8CardGate.reason === 'fast8-player-busy') _playerInAnotherCourt = true;
-  var _cardCourtsFull = _matchCourtsFull(t, _activeForCard || [], m);
+  var _cardCourtsFull = !_dashboardPresentation && _matchCourtsFull(t, _activeForCard || [], m);
   var _courtCardHtml = '';
   // Na agenda concentrada a quadra e o horário formam um único dado operacional.
   // `scheduledKind: estimate` vem do planejador; o ≈ deixa explícito que a
@@ -12572,7 +12651,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
 
   const p1Row = `
     <div class="sp-mc-team-row" style="${rowStyle(p1IsWinner, 'p1')}">
-      <div style="flex:1;overflow:hidden;min-width:0;">${_teamAvatarHtml(m.p1AguardaMelhor ? 'TBD' : m.p1, pendingSub, t, (window._slotUidsPositional ? window._slotUidsPositional(m, 'p1', t) : (m.p1Uid || m.team1Uids)), m, 'p1', showIndividualCheckIn, _canCheckInFromBracket && !_readOnly && _presencaImporta)}</div>
+      <div style="flex:1;overflow:hidden;min-width:0;">${_teamAvatarHtml(m.p1AguardaMelhor ? 'TBD' : m.p1, pendingSub, t, (window._slotUidsPositional ? window._slotUidsPositional(m, 'p1', t) : (m.p1Uid || m.team1Uids)), m, 'p1', showIndividualCheckIn, _canCheckInFromBracket && !_readOnly && _presencaImporta, _dashboardPresentation)}</div>
       ${_p1PromotedBadge}${_p1RepBadge}${_p1ByeBadge}
       <div id="score-p1-${m.id}" class="sp-mc-sc">
         ${_multiSet ? _setGridHtml(1) : (showInputs ? p1Score : (p1ScoreVal || ''))}
@@ -12581,7 +12660,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
 
   const p2Row = `
     <div class="sp-mc-team-row" style="${rowStyle(p2IsWinner, 'p2')}">
-      <div style="flex:1;overflow:hidden;min-width:0;">${_teamAvatarHtml(m.p2AguardaMelhor ? 'TBD' : m.p2, pendingSub, t, (window._slotUidsPositional ? window._slotUidsPositional(m, 'p2', t) : (m.p2Uid || m.team2Uids)), m, 'p2', showIndividualCheckIn, _canCheckInFromBracket && !_readOnly && _presencaImporta)}</div>
+      <div style="flex:1;overflow:hidden;min-width:0;">${_teamAvatarHtml(m.p2AguardaMelhor ? 'TBD' : m.p2, pendingSub, t, (window._slotUidsPositional ? window._slotUidsPositional(m, 'p2', t) : (m.p2Uid || m.team2Uids)), m, 'p2', showIndividualCheckIn, _canCheckInFromBracket && !_readOnly && _presencaImporta, _dashboardPresentation)}</div>
       ${_p2PromotedBadge}${_p2RepBadge}${_p2ByeBadge}
       <div id="score-p2-${m.id}" class="sp-mc-sc">
         ${_multiSet ? _setGridHtml(2) : (showInputs ? p2Score : (p2ScoreVal || ''))}
@@ -12936,14 +13015,19 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
       var _op = _pr.originalProposal;
       if (_op && _op.proposedByName) {
         var _opScore = (_op.scoreP1 != null ? _op.scoreP1 : '?') + ' × ' + (_op.scoreP2 != null ? _op.scoreP2 : '?');
-        _histHtml = `<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(239,68,68,0.2);font-size:0.7rem;color:var(--sp-c-fca5a5,#fca5a5);line-height:1.6;">
+        var _disputeHistoryBorder = _dashboardPresentation ? 'var(--border-color)' : 'rgba(239,68,68,0.2)';
+        var _disputeHistoryColor = _dashboardPresentation ? 'var(--text-muted)' : 'var(--sp-c-fca5a5,#fca5a5)';
+        _histHtml = `<div style="margin-top:6px;padding-top:6px;border-top:1px solid ${_disputeHistoryBorder};font-size:0.7rem;color:${_disputeHistoryColor};line-height:1.6;">
           📝 Proposto por <b>${window._safeHtml(_op.proposedByName)}</b>: <b style="color:var(--sp-c-fde047,#fde047);">${_opScore}</b><br>
           ✏️ Revisado por <b>${_proposerName}</b>: <b style="color:var(--sp-c-fde047,#fde047);">${_scoreDisp}</b>
         </div>`;
       }
-      pendingBanner = `<div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.4);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:0.72rem;color:var(--sp-c-f87171,#f87171);">
+      var _disputeBannerStyle = _dashboardPresentation
+        ? 'background:var(--bg-card);border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:0.72rem;color:var(--text-main);'
+        : 'background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.4);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:0.72rem;color:var(--sp-c-f87171,#f87171);';
+      pendingBanner = `<div style="${_disputeBannerStyle}">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:0;">
-          <span style="font-size:0.85rem;">🚨</span>
+          <span style="font-size:0.85rem;">${_dashboardPresentation ? 'ℹ️' : '🚨'}</span>
           <span><b>Em disputa</b> — contestado por <b>${_disputerName}</b>.${_isAuthorityInner ? '' : ' Aguardando resolução do organizador.'}</span>
         </div>
         ${_histHtml}
@@ -13198,12 +13282,12 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   // A quadra ocupada é uma indicação operacional da chave. A TV conserva apenas
   // o destaque dourado da transição mais recente; cards da dashboard não ganham
   // este contorno porque são renderizados em modo somente leitura.
-  var _courtActive = !_readOnly && !m.winner && !m.wo && !m.isBye && !m.isSitOut &&
+  var _courtActive = !_dashboardPresentation && !_readOnly && !m.winner && !m.wo && !m.isBye && !m.isSitOut &&
     !!m.court && !!m.courtCalledAt && !_releasedForCard[String(m.id)];
   var _cardBorderStyle = _courtActive ? '3px solid #22c55e' :
     (_isMyMatch ? '2px' : '1px') + ' solid ' +
-    (hasPending && _pr && _pr.disputed ? 'rgba(239,68,68,0.55)' :
-      hasPending ? 'rgba(251,191,36,0.5)' : cardBorder);
+    (_dashboardPresentation ? cardBorder : (hasPending && _pr && _pr.disputed ? 'rgba(239,68,68,0.55)' :
+      hasPending ? 'rgba(251,191,36,0.5)' : cardBorder));
   // A categoria é declarada no card uma única vez. Em linhas independentes sem
   // categoria explícita, tierLabel/bracket nomeia a aba; eliminatória com final
   // unificada permanece uma chave só porque só há uma categoria declarada.
@@ -13218,7 +13302,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   var _operationalPresence = _isConcentratedEvent && !isDecided && !isByeMatch
     ? (matchReady ? 'complete' : (matchPartial ? 'partial' : 'none')) : '';
   var _matchHtml = `
-    <div id="card-${m.id}" class="sp-match-card" data-match-player-id="${window._safeHtml(String(m.id))}" data-match-player-busy="${_playerInAnotherCourt ? '1' : '0'}" data-match-courts-full="${_cardCourtsFull ? '1' : '0'}" data-players="${_searchNames}" data-team-names="${window._safeHtml(_searchTeamNames)}" data-player-uids="${_searchUids}" data-bracket-tab-category="${window._safeHtml(_tabCategory)}" data-bracket-tab-gender="${_tabGender}" data-bracket-tab-source="${_tabSource}" data-bracket-tab-round="${m.round != null ? window._safeHtml(String(m.round)) : ''}" data-bracket-phase-label="${window._safeHtml(_phaseAgendaLabel)}" data-bracket-scheduled-at="${_scheduledMs || ''}" data-bracket-result-at="${_playedMs || ''}" data-bracket-complete="${isDecided || m.wo ? '1' : '0'}" data-bracket-pending-match="${_isPendingMatch ? '1' : '0'}" data-bracket-court="${window._safeHtml(String(m.court || ''))}" data-bracket-upcoming="${_isConcentratedEvent && matchReady ? '1' : '0'}" data-bracket-presence="${_operationalPresence}" data-my-match="${_isMyMatch ? '1' : '0'}" data-my-pending="${_isMyMatch && !isDecided && !isByeMatch ? '1' : '0'}" data-scheduled-game-number="${_plannedGameNumber > 0 ? _plannedGameNumber : ''}" data-official-call-order="${Number.isSafeInteger(officialDisplayNumber) && officialDisplayNumber > 0 ? officialDisplayNumber : ''}" data-match-num="${matchNum != null ? matchNum : ''}" style="scroll-margin-top:var(--scroll-anchor,120px);background:${window._spCor(_isMyMatch ? 'rgba(99,102,241,0.06)' : 'var(--bg-card)', 'background')};border:${_cardBorderStyle};${_courtActive ? '' : _lineLeftBorder}border-radius:12px;padding:14px;${_cardMax}box-shadow:${_isMyMatch ? '0 0 20px rgba(99,102,241,0.25),0 0 8px rgba(99,102,241,0.12),0 4px 12px rgba(0,0,0,0.15)' : hasPending && _pr && _pr.disputed ? '0 0 14px rgba(239,68,68,0.2),0 4px 12px rgba(0,0,0,0.15)' : hasPending ? '0 0 14px rgba(251,191,36,0.18),0 4px 12px rgba(0,0,0,0.15)' : matchReady ? '0 0 16px rgba(16,185,129,0.15),0 4px 12px rgba(0,0,0,0.15)' : matchPartial ? '0 0 10px rgba(245,158,11,0.1),0 4px 12px rgba(0,0,0,0.15)' : '0 4px 12px rgba(0,0,0,0.15)'};">
+    <div id="card-${m.id}" class="sp-match-card" data-match-player-id="${window._safeHtml(String(m.id))}" data-match-player-busy="${_dashboardPresentation ? '0' : (_playerInAnotherCourt ? '1' : '0')}" data-match-courts-full="${_dashboardPresentation ? '0' : (_cardCourtsFull ? '1' : '0')}" data-players="${_searchNames}" data-team-names="${window._safeHtml(_searchTeamNames)}" data-player-uids="${_searchUids}" data-bracket-tab-category="${window._safeHtml(_tabCategory)}" data-bracket-tab-gender="${_tabGender}" data-bracket-tab-source="${_tabSource}" data-bracket-tab-round="${m.round != null ? window._safeHtml(String(m.round)) : ''}" data-bracket-phase-label="${window._safeHtml(_phaseAgendaLabel)}" data-bracket-scheduled-at="${_scheduledMs || ''}" data-bracket-result-at="${_playedMs || ''}" data-bracket-complete="${isDecided || m.wo ? '1' : '0'}" data-bracket-pending-match="${_isPendingMatch ? '1' : '0'}" data-bracket-court="${window._safeHtml(String(m.court || ''))}" data-bracket-upcoming="${_isConcentratedEvent && matchReady ? '1' : '0'}" data-bracket-presence="${_operationalPresence}" data-my-match="${_isMyMatch ? '1' : '0'}" data-my-pending="${_isMyMatch && !isDecided && !isByeMatch ? '1' : '0'}" data-scheduled-game-number="${_plannedGameNumber > 0 ? _plannedGameNumber : ''}" data-official-call-order="${Number.isSafeInteger(officialDisplayNumber) && officialDisplayNumber > 0 ? officialDisplayNumber : ''}" data-match-num="${matchNum != null ? matchNum : ''}" style="scroll-margin-top:var(--scroll-anchor,120px);background:${window._spCor(_isMyMatch ? 'rgba(99,102,241,0.06)' : 'var(--bg-card)', 'background')};border:${_cardBorderStyle};${_courtActive ? '' : _lineLeftBorder}border-radius:12px;padding:14px;${_cardMax}box-shadow:${_isMyMatch ? '0 0 20px rgba(99,102,241,0.25),0 0 8px rgba(99,102,241,0.12),0 4px 12px rgba(0,0,0,0.15)' : _dashboardPresentation ? '0 4px 12px rgba(0,0,0,0.15)' : hasPending && _pr && _pr.disputed ? '0 0 14px rgba(239,68,68,0.2),0 4px 12px rgba(0,0,0,0.15)' : hasPending ? '0 0 14px rgba(251,191,36,0.18),0 4px 12px rgba(0,0,0,0.15)' : matchReady ? '0 0 16px rgba(16,185,129,0.15),0 4px 12px rgba(0,0,0,0.15)' : matchPartial ? '0 0 10px rgba(245,158,11,0.1),0 4px 12px rgba(0,0,0,0.15)' : '0 4px 12px rgba(0,0,0,0.15)'};">
       ${_headerHtml}
       ${_pendingBtnsRow}
       ${pendingBanner}

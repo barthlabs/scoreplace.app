@@ -152,6 +152,72 @@ async function run() {
   await assert.rejects(invoke('updateTournamentConfiguration',{tournamentId:sbId,sandbox:true,patch:{fmt2:changed}}),{code:'failed-precondition'});
   assert.equal((await sb.get()).data().testModeEnabled,true);
   assert.equal((await fresh()).testModeEnabled,true);
+
+  // Prova o ciclo de produção do template individual: sorteio único materializa as sete
+  // rodadas; a próxima só pode ser encerrada quando os dois placares da atual existem.
+  const super8Id='tour_'+Date.now()+'_'+randomBytes(16).toString('hex');
+  const super8Owner='super8-synthetic-organizer';
+  const super8Call=(name,data)=>invoke(name,data,super8Owner);
+  const super8Cfg=format.defaultConfig('Beach Tennis');
+  Object.assign(super8Cfg,{disputa:'dupla',parceria:'super_eight',superEightDrawMode:'single',
+    grupos:1,classifAtiva:true,rotationAllowRepeatPartners:false});
+  super8Cfg.rodadas=Object.assign({},super8Cfg.rodadas,{modo:'fixo',turnos:'ida',n:7});
+  super8Cfg.eliminatoria=Object.assign({},super8Cfg.eliminatoria,{ativa:false});
+  const super8Compiled=format.compileToPhases(super8Cfg,{sport:'Beach Tennis',categories:['Geral']});
+  const super8Created=await super8Call('createTournament',{tournamentId:super8Id,templatePresetId:'super8_individual',
+    config:{...super8Compiled.topLevel,name:'Super 8 ciclo sintético',sport:'Beach Tennis',fmt2:super8Cfg,
+      maxParticipants:8,maxParticipantsPerCategory:8,combinedCategories:['Geral'],customCategories:['Geral'],
+      registrationSettings:{source:'scoreplace',pricing:{mode:'single',cents:0},passServiceFeeToParticipant:false},
+      isPublic:false,membersOnly:false,organizerOnly:true,enrollmentMode:'individual'}});
+  assert.equal(super8Created.ok,true,JSON.stringify(super8Created));
+  const super8Ref=db.collection('tournaments').doc(super8Id);
+  const super8Filled=await super8Call('addTournamentPlaceholders',{tournamentId:super8Id,fillToCapacity:true});
+  assert.equal(super8Filled.added,8,JSON.stringify(super8Filled));
+  assert.equal(super8Filled.complete,true);
+  assert.equal((await super8Ref.get()).data().placeholderReservations.length,8);
+  assert.equal((await super8Call('setTournamentEnrollmentStatus',{tournamentId:super8Id,action:'close'})).changed,true);
+  const super8Draw=await super8Call('drawRound',{tournamentId:super8Id,operationId:randomUUID()});
+  assert.equal(super8Draw.ok,true,JSON.stringify(super8Draw));
+  const super8MatchesRef=super8Ref.collection('matches');
+  const super8Games=async()=> (await super8MatchesRef.get()).docs.map(doc=>doc.data().jogo);
+  let super8GamesNow=await super8Games();
+  assert.equal(super8GamesNow.length,14,'o sorteio cria sete rodadas de dois jogos');
+  const partnerPairs=new Map(),opponentPairs=new Map();
+  for(let round=1;round<=7;round++) {
+    const roundGames=super8GamesNow.filter(game=>Number(game.round)===round);
+    assert.equal(roundGames.length,2,'dois jogos acontecem em paralelo na rodada '+round);
+    assert.equal(new Set(roundGames.flatMap(game=>game.team1.concat(game.team2))).size,8,
+      'os oito atletas jogam na rodada '+round);
+    const tooEarly=await super8Call('closeRound',{tournamentId:super8Id,roundIdx:round-1});
+    assert.equal(tooEarly.ok,false,'não fecha antes de lançar placares da rodada '+round);
+    for(let i=0;i<roundGames.length;i++) {
+      const game=roundGames[i];
+      for(const side of [game.team1,game.team2]) {
+        const key=side.slice().sort().join('|');partnerPairs.set(key,(partnerPairs.get(key)||0)+1);
+      }
+      for(const a of game.team1)for(const b of game.team2) {
+        const key=[a,b].sort().join('|');opponentPairs.set(key,(opponentPairs.get(key)||0)+1);
+      }
+      const result=await super8Call('applyMatchResult',{tournamentId:super8Id,matchId:game.id,
+        payload:{s1:i===0?6:7,s2:i===0?3:5,useSets:true,isFixedSet:true},operationId:randomUUID()});
+      assert.equal(result.ok,true,JSON.stringify(result));
+      if(i===0) {
+        const onePending=await super8Call('closeRound',{tournamentId:super8Id,roundIdx:round-1});
+        assert.equal(onePending.ok,false,'espera os dois placares da rodada '+round);
+      }
+    }
+    const closedRound=await super8Call('closeRound',{tournamentId:super8Id,roundIdx:round-1});
+    assert.equal(closedRound.ok,true,JSON.stringify(closedRound));
+    assert.equal(closedRound.branch,round===7?'classificationFinished':'nextRound');
+    super8GamesNow=await super8Games();
+    assert.equal(super8GamesNow.length,14,'avançar não duplica jogos já materializados');
+  }
+  assert.equal(partnerPairs.size,28);
+  assert([...partnerPairs.values()].every(count=>count===1),'parceiros não se repetem');
+  assert.equal(opponentPairs.size,28);
+  assert([...opponentPairs.values()].every(count=>count===2),'cada par de adversários se enfrenta duas vezes');
+  assert.equal((await super8Ref.get()).data().status,'finished');
+  console.log('Super 8 callable physical: 8 vagas, sete rodadas, 14 placares, parceiros 1x, adversários 2x');
   console.log('category sliders physical: OK');
 }
 run().then(()=>console.log('✓ Firestore demo: salvar/reabrir, sorteio canônico, jogos por pessoa, bloco, placar e quadras independentes'))

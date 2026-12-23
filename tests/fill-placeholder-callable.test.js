@@ -51,6 +51,14 @@ const base = { id, canonicalRegistrationMigration:{fingerprint:'valid'}, partici
   maxParticipants:8, maxParticipantsByCategory:{Azul:4,Branca:4} };
 
 (async () => {
+  const multiCategorySuper8={...base,creationTemplate:{id:'super8_individual',version:1}};
+  reset(multiCategorySuper8);
+  await assert.rejects(call({quantity:1}),/template Super 8 exige uma categoria única/);
+  assert.equal(writes,0,'adicionar uma vaga avulsa também recusa o template com duas categorias sem gravar');
+  reset(multiCategorySuper8);
+  await assert.rejects(call({fillToCapacity:true}),/template Super 8 exige uma categoria única/);
+  assert.equal(writes,0,'preencher todas as vagas do template com duas categorias não grava');
+
   reset(base);
   live.participants = [{manualParticipantId:'a1',categoryId:'a',category:'Azul'}];
   live.placeholderReservations = [{isPlaceholder:true,name:'Reserva antiga sem ID'}];
@@ -79,6 +87,20 @@ const base = { id, canonicalRegistrationMigration:{fingerprint:'valid'}, partici
   assert.equal(again.added,0);
   assert.equal(writes,oldWrites,'segundo clique não grava');
 
+  reset({...base, creationTemplate:undefined, fmt2:{parceria:'rotation_groups'},
+    categoryDefinitions:[], maxParticipants:8, maxParticipantsPerCategory:null,
+    maxParticipantsByCategory:{}, participants:[{uid:'organizer-uid',displayName:'Organizador',
+      categoryId:'removed-category'}]});
+  const globalWithOrphan = await call({fillToCapacity:true});
+  assert.equal(globalWithOrphan.added,7,'capacidade global conta a pessoa mesmo com categoryId órfão');
+  assert.equal(globalWithOrphan.tournament.competitorsCount,8,
+    'resumo do recibo inclui a pessoa existente e as sete novas reservas');
+  assert.equal(live.participants.length,8,'elenco canônico projeta as sete reservas ao lado da inscrição existente');
+  assert.equal(live.participants[0].categoryId,'removed-category','não migra a categoria histórica por efeito colateral');
+  assert(live.placeholderReservations.every(entry => !entry.categoryId &&
+    entry.genericPlaceholderReservation === true),
+    'reservas da capacidade global não recebem categoria órfã');
+
   reset({...base, creationTemplate:{id:'super8_individual',version:1},
     categoryDefinitions:[{id:'super8-current',label:'Super 8'}], maxParticipants:8,
     maxParticipantsPerCategory:8, maxParticipantsByCategory:{}, participants:[{uid:'organizer-uid',displayName:'Organizador',
@@ -88,6 +110,50 @@ const base = { id, canonicalRegistrationMigration:{fingerprint:'valid'}, partici
   assert(live.placeholderReservations.every(entry => entry.categoryId === 'super8-current'),
     'vagas recebem a única categoria vigente, não o ID legado');
 
+  reset({...base, creationTemplate:undefined, fmt2:undefined, superEight:true,
+    superEightDrawMode:'single', categoryDefinitions:[{id:'structural-super8',label:'Geral'}],
+    maxParticipants:8, maxParticipantsPerCategory:null, maxParticipantsByCategory:{},
+    participants:[{uid:'organizer-uid',displayName:'Organizador',categoryId:'old-category'}]});
+  const structuralSingleCategoryFill = await call({fillToCapacity:true});
+  assert.equal(structuralSingleCategoryFill.added,7,
+    'estado estrutural single sem template, fmt2 ou storageCanonico preenche as sete vagas');
+  assert(live.placeholderReservations.every(entry => entry.categoryId === 'structural-super8' &&
+    entry.category === 'Geral'), 'callable grava categoria vigente ao remapear ID estrutural órfão');
+
+  reset({...base, categoryDefinitions:[{id:'a',label:'Azul'}], maxParticipants:8,
+    maxParticipantsPerCategory:null, maxParticipantsByCategory:{},
+    participants:[{uid:'organizer-uid',displayName:'Organizador',categoryId:'a',category:'Azul'}]});
+  const originalAddPlaceholdersCore = drawWindow._addPlaceholdersCore;
+  drawWindow._addPlaceholdersCore = (...args) => {
+    const result = originalAddPlaceholdersCore(...args);
+    if (result && result.placeholders && result.placeholders[0]) result.placeholders[0].categoryId = 'a';
+    return result;
+  };
+  try {
+    const totalCapacityWithCategorizedNewSlot = await call({fillToCapacity:true});
+    assert.equal(totalCapacityWithCategorizedNewSlot.added,7);
+    assert.equal(live.placeholderReservations[0].category,'Azul',
+      'vaga já categorizada sem alocação explícita recebe o rótulo vigente');
+    assert.deepEqual(live.placeholderReservations[0].categories,['Azul']);
+  } finally { drawWindow._addPlaceholdersCore = originalAddPlaceholdersCore; }
+
+  reset({...base, creationTemplate:{id:'super8_individual',version:1},
+    categoryDefinitions:[{id:'super8-current',label:'Super 8'}], maxParticipants:8,
+    maxParticipantsPerCategory:8, maxParticipantsByCategory:{}, participants:[{uid:'organizer-uid',
+      displayName:'Organizador',categoryId:'super8-current',category:'Categoria antiga'}]});
+  await assert.rejects(call({fillToCapacity:true}),/categoria inexistente/);
+  assert.equal(writes,0,'rótulo em conflito com ID válido bloqueia a callable sem gravar');
+  assert.equal(live.placeholderReservations.length,0,'recusa não cria reserva de placeholder');
+
+  reset({...base, creationTemplate:{id:'super8_individual',version:1},
+    categoryDefinitions:[{id:'super8-current',label:'Geral'}], maxParticipants:8,
+    maxParticipantsPerCategory:undefined, maxParticipantsByCategory:{},
+    participants:[{uid:'organizer-uid',displayName:'Organizador',categoryId:'stale-category'}]});
+  await call({fillToCapacity:true});
+  assert(live.placeholderReservations.every(entry => entry.categoryId === 'super8-current' &&
+    entry.genericPlaceholderReservation === false),
+    'com limite total e uma categoria, reserva não combina categoryId com marcador genérico');
+
   reset({...base, creationTemplate:undefined, fmt2:{disputa:'dupla',parceria:'super_eight'},
     categoryDefinitions:[{id:'super8-current',label:'Geral'}], maxParticipants:8,
     maxParticipantsPerCategory:8, maxParticipantsByCategory:{}, participants:[{uid:'organizer-uid',displayName:'Organizador',
@@ -96,6 +162,66 @@ const base = { id, canonicalRegistrationMigration:{fingerprint:'valid'}, partici
   assert.equal(legacySuper8Fill.added,7,'Super 8 legado sem creationTemplate completa as sete vagas pelo fmt2 salvo');
   assert(live.placeholderReservations.every(entry => entry.categoryId === 'super8-current'),
     'vagas legadas usam a única categoria vigente');
+  reset({...base, creationTemplate:{id:'super8_individual',version:1}, fmt2:undefined,
+    categoryDefinitions:[{id:'super8-current',label:'Geral'}], maxParticipants:8,
+    maxParticipantsPerCategory:8, maxParticipantsByCategory:{}, participants:[]});
+  const oneSuper8Vacancy = await call({quantity:1});
+  assert.equal(oneSuper8Vacancy.added,1);
+  assert.equal(live.placeholderReservations[0].categoryId,'super8-current',
+    'vaga avulsa mantém a categoria única do template Super 8');
+  assert.equal(live.placeholderReservations[0].genericPlaceholderReservation,false);
+
+  reset({...base, creationTemplate:undefined, fmt2:undefined, superEight:true,
+    categoryDefinitions:[{id:'alpha',label:'Alpha'},{id:'beta',label:'Beta'}], maxParticipants:8,
+    maxParticipantsPerCategory:4, maxParticipantsByCategory:{}, participants:[
+      {uid:'alpha-user',displayName:'Atleta Alpha',categoryId:'alpha',category:'Alpha'},
+      {uid:'beta-user',displayName:'Atleta Beta',categoryId:'beta',category:'Beta'}
+    ]});
+  const flaggedMultiCategory = await call({fillToCapacity:true});
+  assert.equal(flaggedMultiCategory.added,6,
+    'marcador superEight isolado não transforma torneio de duas categorias em categoria única');
+  assert.deepEqual(live.placeholderReservations.map(entry => entry.categoryId),
+    ['alpha','alpha','alpha','beta','beta','beta'],
+    'vagas seguem os limites reais das duas categorias');
+
+  reset({...base, creationTemplate:undefined, fmt2:undefined, superEight:true,
+    categoryDefinitions:[], maxParticipants:8, maxParticipantsPerCategory:undefined,
+    maxParticipantsByCategory:{}, participants:[{uid:'organizer-uid',displayName:'Organizador',categoryId:'stale-category'}]});
+  const structuralSuper8Fill = await call({fillToCapacity:true});
+  assert.equal(structuralSuper8Fill.added,7,'Super 8 marcado estruturalmente, sem categoria válida, completa pelo limite de oito');
+  assert(live.placeholderReservations.every(entry => !entry.categoryId),
+    'sem definição de categoria, as vagas não recebem ID órfão');
+  assert(live.placeholderReservations.every(entry => entry.genericPlaceholderReservation === true),
+    'reservas sem categoria conservam o marcador genérico canônico');
+  reset({...base, creationTemplate:undefined, fmt2:undefined, phases:[{superEight:true}],
+    categoryDefinitions:[], maxParticipants:8, maxParticipantsPerCategory:undefined,
+    maxParticipantsByCategory:{}, participants:[{uid:'organizer-uid',displayName:'Organizador',categoryId:'stale-category'}]});
+  const phaseSuper8Fill = await call({fillToCapacity:true});
+  assert.equal(phaseSuper8Fill.added,7,'Super 8 marcado na fase também completa pelo limite total');
+  reset({...base, creationTemplate:undefined, fmt2:undefined, superEight:true,
+    categoryDefinitions:[], maxParticipants:8, maxParticipantsPerCategory:undefined,
+    maxParticipantsByCategory:{}, participants:[{uid:'organizer-uid',displayName:'Organizador',categoryId:'stale-category'}]});
+  const manualSuper8Fill = await call({quantity:1});
+  assert.equal(manualSuper8Fill.added,1,'modo quantity aceita uma vaga no mesmo Super 8 sem categoria');
+  assert.equal(live.placeholderReservations.at(-1).genericPlaceholderReservation,true,
+    'modo quantity também grava a reserva sem categoria como genérica');
+
+  reset({...base, creationTemplate:{id:'super8_individual',version:1},
+    categoryDefinitions:[{id:'a',label:'A'},{id:'b',label:'B'}], maxParticipants:8,
+    maxParticipantsPerCategory:4, maxParticipantsByCategory:{}, participants:[{uid:'organizer-uid',displayName:'Organizador'}]});
+  const multiCategoryWritesBefore = writes;
+  await assert.rejects(call({quantity:1}), /categoria única/);
+  assert.equal(writes,multiCategoryWritesBefore,'vaga avulsa não grava em Super 8 com duas categorias');
+  await assert.rejects(call({fillToCapacity:true}), /categoria única/);
+  assert.equal(writes,multiCategoryWritesBefore,'preenchimento total não grava em Super 8 com duas categorias');
+
+  reset({...base, creationTemplate:{id:'super8_individual',version:1},
+    categoryDefinitions:[{id:'a',label:'A'},{id:'broken',label:''}], maxParticipants:8,
+    maxParticipantsPerCategory:4, maxParticipantsByCategory:{}, participants:[{uid:'organizer-uid',displayName:'Organizador'}]});
+  const malformedCategoryWritesBefore = writes;
+  await assert.rejects(call({quantity:1}), /categoria única/);
+  await assert.rejects(call({fillToCapacity:true}), /categoria única/);
+  assert.equal(writes,malformedCategoryWritesBefore,'definição inválida não contorna a guarda de categoria única');
 
   reset({...base, groups:[{id:'legacy'}]});
   await assert.rejects(call({fillToCapacity:true}), /antes do primeiro sorteio/);

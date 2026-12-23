@@ -72,8 +72,94 @@ sec(function () {
   const htmlReal = String(win._teamAvatarHtml(pairReal.p1, null, t, idsReal, pairReal, 'p1') || '');
   ok((htmlReal.match(/data-uid-photo="uid_roberta_cadastrada"/g) || []).length === 1 &&
       !htmlReal.includes(uidHomônima) &&
-      (htmlReal.match(/data-player-name="Roberta Lima"/g) || []).length === 2,
-    'HTML do card hidrata só o membro cadastrado e mantém duas pessoas, sem usar UID de terceira homônima');
+      (htmlReal.match(/data-player-name="Roberta Lima"/g) || []).length === 1 &&
+      (htmlReal.match(/data-player-name=""/g) || []).length === 1 &&
+      htmlReal.includes('Nome não carregado') &&
+      !htmlReal.includes('data-bracket-presence-action') &&
+      !htmlReal.includes('data-name="Nome não carregado"'),
+    'sem o registro manual, rótulo neutro é visual apenas e não vira nome/chave de ação ou presença');
+  const organizerBefore = win._souOrganizador;
+  win._souOrganizador = () => true;
+  const htmlRealOperational = String(win._teamAvatarHtml(pairReal.p1, null, t, idsReal, pairReal, 'p1', true, true) || '');
+  ok((htmlRealOperational.match(/data-bracket-presence-action/g) || []).length === 1,
+    'com presença habilitada, só a atleta resolvida recebe ação de presença');
+  ok((htmlRealOperational.match(/data-athlete-edit-slot="1"/g) || []).length === 2,
+    'o organizador mantém ação de edição sem promover o nome neutro a identidade');
+  ok(htmlRealOperational.includes('data-manual-id="manual-digitada"') &&
+      htmlRealOperational.includes('data-name=""') &&
+      !htmlRealOperational.includes('data-name="Nome não carregado"'),
+    'a edição do slot manual preserva seu ID e envia nome vazio enquanto a pessoa não resolve');
+  win._souOrganizador = organizerBefore;
+
+  const homonymNotInMatchTournament = { id:'manual-vs-unrelated-homonym', participants:[
+    { uid:uidHomônima, displayName:nome, name:nome }
+  ] };
+  const homonymNotInMatch = { p1:nome, team1:[nome], team1Uids:[null],
+    team1Obj:{ p1Name:nome, p1ManualId:'manual-guest-only-in-match' } };
+  const homonymIds = slots(homonymNotInMatch, 'p1', homonymNotInMatchTournament);
+  const homonymOrgBefore = win._souOrganizador;
+  win._souOrganizador = () => true;
+  const homonymCard = String(win._teamAvatarHtml(nome, null, homonymNotInMatchTournament,
+    homonymIds, homonymNotInMatch, 'p1', true, true) || '');
+  win._souOrganizador = homonymOrgBefore;
+  ok(homonymIds[0] === '' && homonymCard.includes('data-player-name="Roberta Lima"') &&
+      !homonymCard.includes('data-uid-photo="' + uidHomônima + '"') &&
+      !homonymCard.includes('data-contact-uid="' + uidHomônima + '"') &&
+      !homonymCard.includes('data-bracket-presence-action') &&
+      !homonymCard.includes('data-presence-uid="' + uidHomônima + '"') &&
+      homonymCard.includes('data-manual-id="manual-guest-only-in-match"'),
+    'convidado manual presente só no jogo não herda foto/contato/presença da conta homônima no elenco');
+
+  // Partida legada pode não carregar p1ManualId, embora a pessoa digitada esteja
+  // cadastrada no elenco do torneio. A identidade manual precisa ser resolvida
+  // antes de decidir se o avatar oferece presença e se a marca existente aparece.
+  const typedRosterMember = { manualParticipantId:'manual-typed-roster',
+    displayName:'Convidada Digitada', manualDisplayName:'Convidada Digitada', name:'Convidada Digitada' };
+  const typedLegacyMatch = { p1:'Convidada Digitada', team1:['Convidada Digitada'], team1Uids:[null] };
+  const typedCheckedInTournament = { id:'typed-presence', participants:[typedRosterMember],
+    checkedIn:{ 'manual:manual-typed-roster':Date.now() } };
+  const typedOrgBefore = win._souOrganizador;
+  win._souOrganizador = () => true;
+  const typedPresentCard = String(win._teamAvatarHtml('Convidada Digitada', null,
+    typedCheckedInTournament, [''], typedLegacyMatch, 'p1', true, true) || '');
+  ok(typedPresentCard.includes('data-bracket-presence-action') &&
+      typedPresentCard.includes('data-presence-name="Convidada Digitada"') &&
+      /data-bracket-presence-dot[^>]*title="Presente"/.test(typedPresentCard),
+    'pessoa digitada única no elenco, sem ID gravado no jogo, mantém botão e estado de presença');
+  const typedLegacyNameTournament = { id:'typed-presence-legacy-name', participants:[typedRosterMember],
+    checkedIn:{ 'Convidada Digitada':Date.now() } };
+  const typedLegacyNameCard = String(win._teamAvatarHtml('Convidada Digitada', null,
+    typedLegacyNameTournament, [''], typedLegacyMatch, 'p1', true, true) || '');
+  ok(typedLegacyNameCard.includes('data-bracket-presence-action') &&
+      /data-bracket-presence-dot[^>]*title="Presente"/.test(typedLegacyNameCard),
+    'presença legada gravada só pelo nome continua visível para a pessoa digitada única');
+
+  const doublesSignupMember = { manualParticipantId:'manual-doubles-signup',
+    displayName:'Parceira da Inscrição', manualDisplayName:'Parceira da Inscrição', name:'Parceira da Inscrição' };
+  const typedDoublesMatch = { p1:'Parceira da Inscrição / Parceira Fixa',
+    team1:['Parceira da Inscrição','Parceira Fixa'], team1Uids:[null,null] };
+  const doublesSignupTournament = { id:'typed-doubles-signup', participants:[{
+    categoryId:'duplas', participants:[doublesSignupMember,
+      { uid:'uid-parceira-fixa', displayName:'Parceira Fixa', name:'Parceira Fixa' }]
+  }], checkedIn:{ 'Parceira da Inscrição':Date.now() } };
+  const doublesSignupCard = String(win._teamAvatarHtml('Parceira da Inscrição / Parceira Fixa', null,
+    doublesSignupTournament, ['', 'uid-parceira-fixa'], typedDoublesMatch, 'p1', true, true) || '');
+  ok(doublesSignupCard.includes('data-bracket-presence-action') &&
+      /data-bracket-presence-dot[^>]*title="(?:Presente|Aguardando presença)"/.test(doublesSignupCard),
+    'pessoa digitada dentro de inscrição de dupla mantém botão e presença sem ID manual no jogo');
+
+  const reservedMember = { manualParticipantId:'manual-reservation',
+    displayName:'Reserva Digitada', manualDisplayName:'Reserva Digitada', name:'Reserva Digitada' };
+  const reservationTournament = { id:'typed-reservation', participants:[],
+    placeholderReservations:[{ isPlaceholder:true, participant:reservedMember,
+      participants:[reservedMember] }], checkedIn:{ 'Reserva Digitada':Date.now() } };
+  const reservationMatch = { p1:'Reserva Digitada', team1:['Reserva Digitada'], team1Uids:[null] };
+  const reservationCard = String(win._teamAvatarHtml('Reserva Digitada', null,
+    reservationTournament, [''], reservationMatch, 'p1', true, true) || '');
+  ok(reservationCard.includes('data-bracket-presence-action') &&
+      /data-bracket-presence-dot[^>]*title="(?:Presente|Aguardando presença)"/.test(reservationCard),
+    'pessoa digitada em placeholderReservations mantém botão e presença sem ID manual no jogo');
+  win._souOrganizador = typedOrgBefore;
 
   // Mesma dupla invertida: o participante digitado pode ocupar p1.
   const invertida = { p1: nome + ' / ' + nome, team1: [nome, nome],
@@ -121,6 +207,108 @@ sec(function () {
   ok((mixedHtml.match(new RegExp('data-uid-photo="' + uid + '"', 'g')) || []).length === 1 &&
       (mixedHtml.match(/data-player-name="Roberta Lima"/g) || []).length === 2,
     'card do par homônimo hidrata só a conta e mantém duas linhas de pessoa');
+
+  // Caminho compartilhado pela dashboard (Novidades/Últimos resultados) e pela
+  // tela do torneio: o slot manual resolve pelo ID estável, não pelo rótulo
+  // antigo da partida, que pode ter sido copiado do nome da conta parceira.
+  const dashboardTournament = { id: 'dashboard-misto', participants: [
+    { uid, displayName: nome, name: nome },
+    { manualParticipantId: 'manual-parceira-real', displayName: 'Parceira Digitada',
+      manualDisplayName: 'Parceira Digitada', name: 'Parceira Digitada' },
+    { manualParticipantId:'manual-adversaria-a', displayName:'Adversária A', name:'Adversária A' },
+    { manualParticipantId:'manual-adversaria-b', displayName:'Adversária B', name:'Adversária B' }
+  ], matches: [] };
+  const dashboardMatch = {
+    id: 'dashboard-match-1', p1: nome + ' / ' + nome, p2: 'Adversária A / Adversária B',
+    team1: [nome, nome], team2: ['Adversária A', 'Adversária B'],
+    team1Uids: [uid, null], team2Uids: [null, null],
+    team1Obj: { p1Name: nome, p1Uid: uid, p2Name: nome, p2ManualId: 'manual-parceira-real' },
+    team2Obj: { p1Name: 'Adversária A', p1ManualId: 'manual-adversaria-a',
+      p2Name: 'Adversária B', p2ManualId: 'manual-adversaria-b' },
+    scoreP1: 6, scoreP2: 4, winner: 'p1'
+  };
+  dashboardTournament.matches.push(dashboardMatch);
+  const priorTournaments = win.AppStore.tournaments;
+  win.AppStore.tournaments = (Array.isArray(priorTournaments) ? priorTournaments : []).concat(dashboardTournament);
+  const dashboardCard = String(win.renderMatchCard(dashboardMatch, false, dashboardTournament.id, 1,
+    false, null, { readOnly: true, dashConsensus: true }) || '');
+  ok((dashboardCard.match(/data-player-name="Roberta Lima"/g) || []).length === 1 &&
+      (dashboardCard.match(/data-player-name="Parceira Digitada"/g) || []).length === 1 &&
+      (dashboardCard.match(/data-player-name="Adversária A"/g) || []).length === 1 &&
+      (dashboardCard.match(/data-player-name="Adversária B"/g) || []).length === 1,
+    'card usado pela dashboard e pela chave mostra os quatro atletas, sem duplicar nem omitir parceiros');
+  const dashboardReverse = Object.assign({}, dashboardMatch, {
+    id: 'dashboard-match-reverse', p1: nome + ' / ' + nome,
+    team1Uids: [null, uid],
+    team1Obj: { p1Name: nome, p1ManualId: 'manual-parceira-real', p2Name: nome, p2Uid: uid }
+  });
+  const dashboardReverseCard = String(win.renderMatchCard(dashboardReverse, false, dashboardTournament.id, 2,
+    false, null, { readOnly: true, dashConsensus: true }) || '');
+  ok((dashboardReverseCard.match(/data-player-name="Roberta Lima"/g) || []).length === 1 &&
+      (dashboardReverseCard.match(/data-player-name="Parceira Digitada"/g) || []).length === 1,
+    'o mesmo componente da dashboard respeita o nome manual real quando os slots vêm em ordem inversa');
+  dashboardTournament.participants = [{ uid, displayName:nome, name:nome }];
+  dashboardTournament.participants.push({ manualParticipantId:'manual-parceira-real', displayName:'Parceira Digitada',
+    manualDisplayName:'Parceira Digitada', name:'Parceira Digitada' });
+  dashboardTournament.placeholderReservations = [{ isPlaceholder:true,
+    manualParticipantId:'manual-parceira-reservada', displayName:'Parceira Reservada', name:'Parceira Reservada' }];
+  const reservedManual = Object.assign({}, dashboardMatch, { id:'dashboard-match-reserved-manual',
+    team1Obj:{ p1Name:nome, p1Uid:uid, p2Name:nome, p2ManualId:'manual-parceira-reservada' } });
+  const reservedManualCard = String(win.renderMatchCard(reservedManual, false, dashboardTournament.id, 3,
+    false, null, { readOnly:true, dashConsensus:true }) || '');
+  ok((reservedManualCard.match(/data-player-name="Roberta Lima"/g) || []).length === 1 &&
+      (reservedManualCard.match(/data-player-name="Parceira Reservada"/g) || []).length === 1,
+    'parceira manual é resolvida também pelo ID estável da reserva de vaga');
+  const linkedAccount = Object.assign({}, dashboardMatch, { id:'dashboard-match-linked-account',
+    team1Obj:{ p1Name:nome, p1Uid:uid, p1ManualId:'manual-parceira-real', p2Name:'Parceira Digitada', p2ManualId:'manual-parceira-real' },
+    team1SlotIds:[uid, 'manual:manual-parceira-real'] });
+  const linkedAccountCard = String(win.renderMatchCard(linkedAccount, false, dashboardTournament.id, 4,
+    false, null, { readOnly:true, dashConsensus:true }) || '');
+  ok((linkedAccountCard.match(/data-player-name="Roberta Lima"/g) || []).length === 1 &&
+      (linkedAccountCard.match(/data-player-name="Parceira Digitada"/g) || []).length === 1,
+    'UID de conta vinculada prevalece sobre manualParticipantId legado no slot');
+  const missingManual = Object.assign({}, dashboardMatch, {
+    id: 'dashboard-match-manual-missing',
+    team1Obj: { p1Name: nome, p1Uid: uid, p2Name: nome, p2ManualId: 'manual-nao-carregado' }
+  });
+  const missingManualCard = String(win.renderMatchCard(missingManual, false, dashboardTournament.id, 3,
+    false, null, { readOnly: true, dashConsensus: true }) || '');
+  ok(!/data-player-name="Roberta Lima"[^>]*>[\s\S]*?data-player-name="Roberta Lima"/.test(missingManualCard),
+    'identidade manual não resolvida não reutiliza o nome do parceiro como se fosse a pessoa digitada');
+
+  const disputedMatch = Object.assign({}, dashboardMatch, {
+    id: 'dashboard-match-disputed', winner: null, resultAt: null,
+    pendingResult: { disputed:true, scoreP1:6, scoreP2:4, proposedByName:'Jogador A',
+      disputedByName:'Jogador B', proposedAt:Date.now() }
+  });
+  const operationalDisputeCard = String(win.renderMatchCard(disputedMatch, false, dashboardTournament.id, 4,
+    false, null, { readOnly:true, dashConsensus:true }) || '');
+  const dashboardDisputeCard = String(win.renderMatchCard(disputedMatch, false, dashboardTournament.id, 4,
+    false, null, { readOnly:true, dashConsensus:true, dashboardPresentation:true }) || '');
+  ok(/border:1px solid rgba\(239,68,68,0\.55\)/.test(operationalDisputeCard),
+    'card operacional preserva a borda vermelha de uma disputa real');
+  ok(!/rgba\(239,68,68/.test(dashboardDisputeCard),
+    'o card de histórico da dashboard não carrega borda, glow ou banner operacional vermelho');
+  ok(dashboardDisputeCard.includes('Em disputa') && dashboardDisputeCard.includes('data-player-name="Parceira Digitada"'),
+    'a dashboard mantém o estado textual e os nomes corretos sem a cor operacional');
+  const calledMatch = Object.assign({}, dashboardMatch, { id:'dashboard-match-called', court:'Quadra 1',
+    courtCalledAt:Date.now(), winner:null });
+  const operationalCalledCard = String(win.renderMatchCard(calledMatch, false, dashboardTournament.id, 5,
+    false, null, {}) || '');
+  const dashboardCalledCard = String(win.renderMatchCard(calledMatch, false, dashboardTournament.id, 5,
+    false, null, { readOnly:true, dashConsensus:true, dashboardPresentation:true }) || '');
+  ok(/3px solid #22c55e/.test(operationalCalledCard),
+    'a chave operacional conserva o verde de quadra chamada');
+  ok(!/3px solid #22c55e/.test(dashboardCalledCard),
+    'a dashboard não conserva o verde operacional de quadra chamada');
+  const pendingMatch = Object.assign({}, dashboardMatch, { id:'dashboard-match-pending', winner:null,
+    pendingResult:{ disputed:false, scoreP1:6, scoreP2:4, proposedByName:'Jogador A', proposedAt:Date.now() } });
+  const dashboardPendingCard = String(win.renderMatchCard(pendingMatch, false, dashboardTournament.id, 6,
+    false, null, { readOnly:true, dashConsensus:true, dashboardPresentation:true }) || '');
+  ok(!dashboardPendingCard.includes('border:1px solid rgba(251,191,36,0.5)') &&
+      !dashboardPendingCard.includes('0 0 14px rgba(251,191,36,0.18)'),
+    'a dashboard não pinta de amarelo a borda nem o glow operacional de placar pendente');
+  win.AppStore.tournaments = priorTournaments;
 
   const reverse = { p2: nome + ' / ' + nome, team2: [nome, nome], team2Uids: [null, uid] };
   const reverseIds = slots(reverse, 'p2', mixedTournament);

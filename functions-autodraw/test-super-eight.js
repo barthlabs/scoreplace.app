@@ -163,6 +163,69 @@ for (const round of [1,2,3,4,5,6,7]) {
 assert.equal(initialPairs.size, 28, 'cada parceria ocorre uma única vez');
 assert.deepEqual(initialWithReservations.matches.filter(m => m.round === 1).flatMap(m => m.team1.concat(m.team2)).sort(), namedPlayers,
   'cada rodada inclui Kelly e as sete reservas genéricas');
+
+// Fluxo completo de pontuação do Super 8: os resultados passam pelo mesmo
+// mutador usado por applyMatchResult, e a classificação lê os sete placares
+// do objeto em memória. Calculamos o saldo esperado independentemente do agregador.
+const scoredSuperEight = { ...initialWithReservations, id:'eight-scored-games-diff',
+  rankingPrimary:'games_diff', tiebreakers:[], matches:initialWithReservations.matches.map(m => ({ ...m,
+    team1:m.team1.slice(), team2:m.team2.slice(), team1Uids:m.team1Uids.slice(), team2Uids:m.team2Uids.slice() })) };
+const expectedGamesDiff = new Map(namedPlayers.map(name => [name, 0]));
+scoredSuperEight.matches.forEach((m, index) => {
+  // Placar de um set válido de tênis: 6–0..6–4, 7–5 ou 7–6. Alterna
+  // vencedores e margens para separar a ordem por saldo, vitórias e games ganhos.
+  const winnerGames = index % 3 === 0 ? 7 : 6;
+  const loserGames = index % 3 === 0 ? 5 + (index % 2) : ((index * 3 + index * index) % 5);
+  const p1Wins = (index * 7 + index * index * 3) % 5 < 2;
+  const gamesP1 = p1Wins ? winnerGames : loserGames;
+  const gamesP2 = p1Wins ? loserGames : winnerGames;
+  const saved = draw._window._applyResultToTournament(scoredSuperEight, m.id,
+    { s1:gamesP1, s2:gamesP2, useSets:true, isFixedSet:true });
+  assert(saved, 'o mutador canônico deve aplicar cada resultado');
+  const delta = gamesP1 - gamesP2;
+  m.team1.forEach(name => {
+    expectedGamesDiff.set(name, expectedGamesDiff.get(name) + delta);
+  });
+  m.team2.forEach(name => {
+    expectedGamesDiff.set(name, expectedGamesDiff.get(name) - delta);
+  });
+});
+assert(scoredSuperEight.matches.every(m => m.winner && m.sets?.length === 1),
+  'os 14 resultados ficam materializados como partidas concluídas');
+const scoredGroup = { players:namedPlayers, playersUids:namedPlayers.map(() => null), matches:scoredSuperEight.matches };
+const scoredStandings = draw._window._computeMonarchStandings(scoredGroup, scoredSuperEight);
+assert.equal(scoredStandings.length, 8);
+for (const row of scoredStandings) {
+  assert.equal(row.gamesWon - row.gamesLost, expectedGamesDiff.get(row.name), 'saldo individual confere com a soma independente: ' + row.name);
+}
+const expectedByName = [...expectedGamesDiff.entries()].sort((a,b) => a[0].localeCompare(b[0]));
+const actualByScore = scoredStandings.map(row => [row.name, row.gamesWon - row.gamesLost]);
+for (let i = 1; i < actualByScore.length; i++) {
+  const previousExpected = expectedGamesDiff.get(actualByScore[i - 1][0]);
+  const currentExpected = expectedGamesDiff.get(actualByScore[i][0]);
+  if (previousExpected !== currentExpected) assert(previousExpected > currentExpected,
+    'saldo games_diff ordena apenas participantes com saldos diferentes');
+}
+assert.deepEqual([...actualByScore].sort((a,b) => a[0].localeCompare(b[0])),
+  expectedByName,
+  'cada participante conserva seu saldo individual sem presumir desempate alfabético');
+assert(new Set(expectedGamesDiff.values()).size > 1,
+  'placares de teste produzem saldos diferentes para classificar');
+assert.equal([...expectedGamesDiff.values()].reduce((sum,value) => sum + value,0), 0,
+  'os saldos das oito pessoas somam zero, sem games perdidos ou ganhos pelo caminho');
+const correction = scoredSuperEight.matches[0];
+const oldDelta = correction.scoreP1 - correction.scoreP2;
+draw._window._applyResultToTournament(scoredSuperEight, correction.id,
+  { s1:4, s2:6, useSets:true, isFixedSet:true });
+const newDelta = correction.scoreP1 - correction.scoreP2;
+assert.notEqual(newDelta, oldDelta, 'o placar corrigido precisa alterar o saldo do jogo');
+correction.team1.forEach(name => expectedGamesDiff.set(name, expectedGamesDiff.get(name) + newDelta - oldDelta));
+correction.team2.forEach(name => expectedGamesDiff.set(name, expectedGamesDiff.get(name) - newDelta + oldDelta));
+const afterCorrection = draw._window._computeMonarchStandings(scoredGroup, scoredSuperEight);
+afterCorrection.forEach(row => assert.equal(row.gamesWon - row.gamesLost, expectedGamesDiff.get(row.name),
+  'correção substitui o placar anterior, sem somá-lo novamente: ' + row.name));
+assert.equal(correction.winner, correction.p2, 'a correção troca o vencedor do primeiro jogo');
+
 // Inscrições canônicas chegam ao motor apenas com UID. O nome vivo deve estar
 // no contexto da transação, mesmo quando o documento pai tem participants: [].
 const uidOnlyRoster = () => ({ ...placeholders, id:'eight-uid-only',
@@ -188,15 +251,57 @@ assert.equal(wrongRoundResult.ok, false);
 assert.equal(wrongRoundResult.reason, 'result-outside-round');
 assert.equal(secondRoundGame.winner, secondRoundWinnerBefore,
   'fechar R1 não aplica placar a jogo de R2');
+uidOnlyDraw.rankingPrimary = 'games_diff';
+uidOnlyDraw.tiebreakers = [];
+const finalPlayerNames = [...new Set(uidOnlyDraw.matches.flatMap(match => match.team1.concat(match.team2)))];
+const completedGamesDiff = new Map(finalPlayerNames.map(name => [name, 0]));
 for (let round = 1; round <= 7; round++) {
   const games = uidOnlyDraw.matches.filter(m => m.round === round);
-  games.forEach(m => { m.winner = m.p1; m.scoreP1 = 6; m.scoreP2 = 3; });
+  assert.equal(games.length, 2, 'rodada ' + round + ' tem exatamente dois jogos simultâneos');
+  const blockedBeforeAnyResult = draw.closeRoundCore(uidOnlyDraw, round - 1);
+  assert.equal(blockedBeforeAnyResult.ok, false, 'rodada ' + round + ' não fecha antes dos dois placares');
+  assert.equal(blockedBeforeAnyResult.reason, 'round-incomplete');
+  const gamesScores = games.map((m,index) => {
+    const gameIndex = (round - 1) * 2 + index;
+    const winnerGames = gameIndex % 3 === 0 ? 7 : 6;
+    const loserGames = gameIndex % 3 === 0 ? 5 + (gameIndex % 2) : ((gameIndex * 3 + gameIndex * gameIndex) % 5);
+    const p1Wins = (gameIndex * 7 + gameIndex * gameIndex * 3) % 5 < 2;
+    const scoreP1 = p1Wins ? winnerGames : loserGames;
+    const scoreP2 = p1Wins ? loserGames : winnerGames;
+    const saved = draw._window._applyResultToTournament(uidOnlyDraw, m.id,
+      { s1:scoreP1, s2:scoreP2, useSets:true, isFixedSet:true });
+    assert(saved, 'placar da partida ' + m.id + ' é aplicado pelo mutador canônico');
+    const delta = m.scoreP1 - m.scoreP2;
+    m.team1.forEach(name => completedGamesDiff.set(name, completedGamesDiff.get(name) + delta));
+    m.team2.forEach(name => completedGamesDiff.set(name, completedGamesDiff.get(name) - delta));
+    if (index === 0) {
+      const blockedAfterOneResult = draw.closeRoundCore(uidOnlyDraw, round - 1);
+      assert.equal(blockedAfterOneResult.ok, false,
+        'rodada ' + round + ' continua bloqueada enquanto o segundo jogo está pendente');
+      assert.equal(blockedAfterOneResult.reason, 'round-incomplete');
+      const nextRound = uidOnlyDraw.matches.filter(candidate => candidate.round === round + 1);
+      assert(nextRound.every(candidate => !candidate.winner),
+        'rodada ' + (round + 1) + ' continua sem resultados enquanto um jogo da rodada ' + round + ' está pendente');
+    }
+    return m;
+  });
+  assert.equal(gamesScores.filter(m => m.winner).length, 2,
+    'os dois resultados da rodada ' + round + ' foram lançados antes do fecho');
   const closed = draw.closeRoundCore(uidOnlyDraw, round - 1);
   assert.equal(closed.ok, true, 'fecha a rodada ' + round);
   assert.equal(closed.branch, round === 7 ? 'classificationFinished' : 'nextRound');
 }
 assert.deepEqual(uidOnlyDraw.superEightClosedRounds, [1,2,3,4,5,6,7]);
 assert.equal(uidOnlyDraw.status, 'finished');
+assert.equal(uidOnlyDraw.matches.length, 14, 'as sete rodadas conservam exatamente 14 jogos');
+assert.deepEqual([...new Set(uidOnlyDraw.matches.map(match => match.round))], [1,2,3,4,5,6,7],
+  'o Super 8 encerra depois da sétima rodada, sem criar rodada oito');
+const finalStandings = draw._window._computeMonarchStandings(
+  { players:finalPlayerNames, playersUids:finalPlayerNames.map(() => null), matches:uidOnlyDraw.matches }, uidOnlyDraw);
+assert.equal(finalStandings.length, 8);
+assert.deepEqual(finalStandings.map(row => [row.name, row.gamesWon - row.gamesLost]),
+  [...completedGamesDiff.entries()].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+  'classificação final calculada pelo fluxo de sete rodadas respeita saldo de games');
 const reservedCycle = { ...t, id:'eight-reserved-cycle',
   participants:placeholders.participants.map(p => ({ ...p })), rounds:[], standings:[], superEightOrders:null };
 const reservedPairs = new Set();

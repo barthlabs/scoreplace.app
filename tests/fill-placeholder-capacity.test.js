@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {planFill,countConfirmed}=require('../functions-autodraw/placeholder-fill-core');
 
 const person=(id,categoryId)=>({manualParticipantId:id,categoryId,
-  ...(categoryId ? {category:categoryId} : {})});
+  ...(categoryId ? {category:({a:'Alpha',b:'Beta'}[categoryId] || categoryId)} : {})});
 const reservation=(id,categoryId,name)=>({manualParticipantId:id,isPlaceholder:true,
   name:name || id,displayName:name || id,...(categoryId ? {categoryId} : {})});
 
@@ -40,9 +40,54 @@ const super8={creationTemplate:{id:'super8_individual',version:1},maxParticipant
   placeholderReservations:[]};
 assert.equal(planFill(super8).allocations.length,7,
   'Super 8 de categoria única remapeia categoria antiga pelo rótulo atual e completa as sete vagas restantes');
+assert.throws(()=>planFill({...super8,participants:[{uid:'u',categoryId:'stale-category',category:'Desconhecida'}]}),
+  /categoria inexistente/,'rótulo explícito desconhecido impede remapeamento silencioso do ID órfão');
+assert.throws(()=>planFill({...super8,participants:[{uid:'u',categoryId:'super8-current',category:'Desconhecida'}]}),
+  /categoria inexistente/,'rótulo desconhecido bloqueia mesmo quando o ID armazenado é válido');
+assert.throws(()=>planFill({maxParticipants:8,categoryDefinitions:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'}],
+  maxParticipantsPerCategory:4,participants:[{uid:'u',categoryId:'b',category:'Alpha'}],placeholderReservations:[]}),
+  /categoria inexistente/,'ID válido conflitante com rótulo de outra categoria também bloqueia');
 const legacySuper8={...super8,creationTemplate:undefined,fmt2:{disputa:'dupla',parceria:'super_eight'},participants:[{uid:'organizer-uid',displayName:'Organizador',categoryId:'stale-category'}]};
 assert.equal(planFill(legacySuper8).allocations.length,7,
   'Super 8 legado sem creationTemplate reconhece o contrato fmt2 e completa as sete vagas');
+const canonicalSuper8={superEight:true,maxParticipants:8,participants:[{uid:'organizer-uid',displayName:'Organizador',categoryId:'stale-category'}],placeholderReservations:[]};
+assert.equal(planFill(canonicalSuper8).allocations.length,7,
+  'Super 8 estrutural sem definições de categoria conta pelo limite total e ignora ID órfão');
+assert.equal(planFill({...canonicalSuper8,superEight:undefined,phases:[{superEight:true}]}).allocations.length,7,
+  'Super 8 marcado na fase usa o limite total apesar de categoria removida');
+const structuralSingleSuper8={superEight:true,superEightDrawMode:'single',maxParticipants:8,
+  maxParticipantsPerCategory:8,categoryDefinitions:[{id:'current',label:'Geral'}],
+  participants:[{uid:'registered-user',categoryId:'old-id'}],placeholderReservations:[]};
+assert.equal(planFill(structuralSingleSuper8).allocations.length,7,
+  'marca estrutural single com categoria única remapeia ID órfão sem exigir storageCanonico');
+assert.deepEqual(planFill({...structuralSingleSuper8,categoryDefinitions:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'}],
+  maxParticipants:8,maxParticipantsPerCategory:4,maxParticipantsByCategory:{},participants:[
+    {uid:'a-user',categoryId:'a',category:'Alpha'},{uid:'b-user',categoryId:'b',category:'Beta'}
+  ]}).allocations,['a','a','a','b','b','b'],
+  'marca estrutural single não transforma duas categorias customizadas numa categoria só');
+assert.throws(()=>planFill({...structuralSingleSuper8,categoryDefinitions:[{id:'current',label:''}]}),
+  /Defina as categorias/,'definição malformada não basta para reconhecer fallback de categoria única');
+const globalCapacityWithOrphan={maxParticipants:8,maxParticipantsPerCategory:null,maxParticipantsByCategory:{},
+  categoryDefinitions:[],participants:[{uid:'registered-user',categoryId:'removed-category'}],placeholderReservations:[]};
+assert.deepEqual(planFill(globalCapacityWithOrphan).allocations,[null,null,null,null,null,null,null],
+  'capacidade total: a pessoa com ID órfão conta uma vez e só o ID fica fora do mapa de categorias');
+assert.equal(countConfirmed(globalCapacityWithOrphan).total,1,
+  'categoria órfã não descarta a pessoa do total confirmado');
+assert.equal(countConfirmed(globalCapacityWithOrphan).invalidCategories,1,
+  'o censo identifica a categoria órfã separadamente da identidade da pessoa');
+const superEightWithTwoCategories={superEight:true,maxParticipants:8,maxParticipantsPerCategory:4,
+  maxParticipantsByCategory:{Alpha:4,Beta:4},categoryDefinitions:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'}],
+  participants:[{uid:'registered-user',categoryId:'removed-category'}],placeholderReservations:[]};
+assert.throws(()=>planFill(superEightWithTwoCategories),/categoria inexistente/,
+  'Super 8 estrutural com várias categorias não ignora categoria órfã no modo por categoria');
+const nonSuper8WithOrphan={maxParticipants:8,maxParticipantsPerCategory:null,maxParticipantsByCategory:{},
+  categoryDefinitions:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'}],
+  participants:[{uid:'registered-user',categoryId:'removed-category'}],placeholderReservations:[]};
+assert.throws(()=>planFill(nonSuper8WithOrphan),/categoria inexistente/,
+  'qualquer categoria definida torna um ID órfão inválido, mesmo quando o limite é global');
+assert.throws(()=>planFill({...super8,categoryDefinitions:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'}],
+  maxParticipantsByCategory:{Alpha:4,Beta:4}}),/template Super 8 exige uma categoria única/,
+  'template Super 8 reconhecido não passa pelo remapeamento de categoria única quando existem várias categorias');
 super8.participants[0].category='';
 assert.equal(planFill(super8).allocations.length,7,
   'Super 8 de categoria única resolve inscrição com ID legado e sem rótulo para a única categoria vigente');

@@ -32,12 +32,12 @@ ok(/\.sp-person-name-link,[\s\S]{0,240}\[data-uid-name\]/.test(css), 'o sublinha
 ok(/\[data-theme="light"\] \.sp-person-name-link,[\s\S]{0,180}text-decoration-color: var\(--primary-color, #007aff\)/.test(css) && /\[data-theme="light"\][\s\S]{0,1200}--primary-color: #007aff/.test(style),
   'no tema claro o sublinhado usa a tinta primária com contraste');
 ok(/window\._personProfileLinkHtml\(s\.uid, s\.name, _txt/.test(bracket), 'a classificação de cada grupo usa o wrapper canônico');
-ok(/window\._personNameHtml\(_slotUid, name\)/.test(bracket), 'os nomes dos cards de jogo também usam o helper');
+ok(/window\._personNameHtml\(_slotUid, _identityDisplayName\)/.test(bracket), 'os nomes dos cards de jogo também usam o helper sem usar rótulo neutro como identidade');
 ok(/A faixa interna delimita somente o nome[\s\S]{0,800}sp-person-name-content/.test(bracket), 'o card documenta a faixa do nome separada do balão de contato');
 const recentIni = dashboard.indexOf('// ── Últimos resultados confirmados');
 const recentFim = dashboard.indexOf('// Agrupa por (grupo + torneio)', recentIni);
 const recent = dashboard.slice(recentIni, recentFim);
-ok(recent.includes('window.renderMatchCard(m2') && /window\._personNameHtml\(_slotUid, name\)/.test(bracket),
+ok(recent.includes('window.renderMatchCard(m2') && /window\._personNameHtml\(_slotUid, _identityDisplayName\)/.test(bracket),
   'Últimos Resultados delega os dois lados ao card canônico, que usa a ficha por UID');
 ok((participants.match(/_contactPersonIconHtml\(t,/g) || []).length >= 2, 'cards de inscritos exibem o balão ao lado do nome');
 /* ⛔⛔ A ASSERÇÃO ANTERIOR DAVA FALSO VERDE (24/set/2026).

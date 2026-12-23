@@ -2586,6 +2586,13 @@ exports.addTournamentPlaceholders = onCall(async request => {
     const t = await _leTorneio(tx, ref, tId);
     if (!t) throw new HttpsError('not-found', 'Torneio não encontrado.');
     if (!_isTournamentAdmin(t, uid)) throw new HttpsError('permission-denied', 'Só a organização adiciona placeholders.');
+    const rawDefinitions = Array.isArray(t.categoryDefinitions) ? t.categoryDefinitions : [];
+    const validDefinitions = rawDefinitions
+      .filter(def => def && String(def.id || '').trim() && String(def.label || '').trim());
+    const isSuper8Template = _placeholderFill.isSingleCategorySuper8(t);
+    if (isSuper8Template && (validDefinitions.length > 1 ||
+        (rawDefinitions.length > 0 && validDefinitions.length !== rawDefinitions.length)))
+      throw new HttpsError('failed-precondition', 'O template Super 8 exige uma categoria única.');
     const canonical = !!(t.canonicalRegistrationMigration && t.canonicalRegistrationMigration.fingerprint);
     let plan = null;
     if (fillToCapacity) {
@@ -2606,19 +2613,32 @@ exports.addTournamentPlaceholders = onCall(async request => {
     if (!out || !out.changed || !Array.isArray(out.placeholders) || (fillToCapacity &&
         (out.added !== addedCount || out.placeholders.length !== addedCount)))
       throw new HttpsError('failed-precondition', 'Não foi possível adicionar placeholders.');
-    if (_placeholderFill.isSingleCategorySuper8(t)) {
-      const defs = (Array.isArray(t.categoryDefinitions) ? t.categoryDefinitions : []).filter(def => def && def.id && def.label);
-      if (defs.length !== 1) throw new HttpsError('failed-precondition', 'O template Super 8 precisa ter uma única categoria válida antes de reservar vagas.');
-      out.placeholders.forEach(entry => Object.assign(entry, { categoryId:String(defs[0].id), category:String(defs[0].label), categories:[String(defs[0].label)], genericPlaceholderReservation:false }));
+    const singleSuper8Category = _placeholderFill.isSingleCategorySuper8(t) && validDefinitions.length === 1
+      ? [String(validDefinitions[0].id), String(validDefinitions[0].label)] : null;
+    // A categoria vigente também vale para a inclusão manual de uma única vaga.
+    // Só template versionado/fmt2 e uma definição válida tornam essa inferência segura.
+    if (singleSuper8Category && !fillToCapacity) {
+      out.placeholders.forEach(entry => Object.assign(entry, {
+        categoryId:singleSuper8Category[0], category:singleSuper8Category[1],
+        categories:[singleSuper8Category[1]], genericPlaceholderReservation:false
+      }));
     }
     if (fillToCapacity) {
-      const labels = new Map((t.categoryDefinitions || []).map(def => [String(def.id), String(def.label)]));
+      const labels = new Map(validDefinitions.map(def => [String(def.id), String(def.label)]));
+      const singleCategory = singleSuper8Category && [singleSuper8Category[0], singleSuper8Category[1]];
       out.placeholders.forEach((entry,index) => {
-        const categoryId = plan.allocations[index];
+        // Categoria única é inferida somente por template Super 8 versionado
+        // ou pelo contrato legado fmt2. O booleano amplo `superEight` sozinho
+        // nunca transforma a capacidade de um torneio multi-categoria.
+        const categoryId = plan.allocations[index] || (singleCategory && singleCategory[0]) || null;
         if (categoryId) {
           const label = labels.get(categoryId);
           if (!label) throw new HttpsError('failed-precondition', 'Categoria da vaga não existe mais.');
           Object.assign(entry, { categoryId, category:label, categories:[label], genericPlaceholderReservation:false });
+        } else if (entry.categoryId) {
+          const label = labels.get(String(entry.categoryId));
+          if (!label) throw new HttpsError('failed-precondition', 'Categoria da vaga não existe mais.');
+          Object.assign(entry, { category:label, categories:[label], genericPlaceholderReservation:false });
         } else entry.genericPlaceholderReservation = true;
       });
     }

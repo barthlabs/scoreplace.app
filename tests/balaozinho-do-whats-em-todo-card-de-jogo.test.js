@@ -46,7 +46,7 @@ const ini = bracket.indexOf('function _teamAvatarHtml');
 const fim = bracket.indexOf('\n  });', bracket.indexOf('sp-mc-side', ini));
 const corpo = bracket.slice(ini, fim);
 
-ok(/_contactPersonIconHtml\(t, _slotUid, name, \{ sameGroup: _souDoJogo, dentroDaCaixa: true \}\)/.test(corpo),
+ok(/_contactPersonIconHtml\(t, _slotUid, _identityDisplayName, \{ sameGroup: _souDoJogo, dentroDaCaixa: true \}\)/.test(corpo),
    '① ⭐ o card chama a PORTA ÚNICA com o uid do slot e "é o meu jogo?"');
 ok(!/wa\.me|data-contact-uid|_contactPersonByUid/.test(corpo),
    '① ⛔ e NÃO reimplementa o balãozinho aqui — uma régua só para chave e classificação');
@@ -68,7 +68,7 @@ ok(/dentroDaCaixa: true/.test(corpoLimpo),
 // passado às duas metades para que a porta única do WhatsApp decida visibilidade.
 // A presença individual é um argumento opcional depois do slot; a fiação do
 // WhatsApp continua exigindo que as duas metades recebam o mesmo `m` e o slot.
-const chamadas = bracket.match(/_teamAvatarHtml\([^;]*?\)\)?, m(?:, ['"]p[12]['"])?(?:,\s*showIndividualCheckIn)?(?:,\s*_canCheckInFromBracket && !_readOnly && _presencaImporta)?\)/g) || [];
+const chamadas = bracket.match(/_teamAvatarHtml\([^;]*?_dashboardPresentation\)/g) || [];
 ok(chamadas.length === 2, '② os dois lados (p1 e p2) passam o jogo — achei ' + chamadas.length);
 
 // ── ③ a REGRA, exercitada na porta única de verdade ─────────────────────────
