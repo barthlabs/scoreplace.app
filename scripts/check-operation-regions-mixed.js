@@ -30,11 +30,11 @@ function validateRows(rows, version, options) {
   const scoreRefreshCommit = '84f854aadea8603a16af54acf84bd2b21e1a5f53';
   // Placar e chamada foram atualizados novamente no corte dirigido de 20/dez;
   // o controle continua na revisão anterior registrada no manifesto.
-  const latestScoreCourtCommit = '4f50bff4280589d5c60a8fc22d21065b30c1c6d1';
+  const latestScoreCourtCommit = 'f34c88bc6162e7a83f68f5bdde7355c6eef7bc32';
   // O manifesto registra a revisão efetivamente publicada para chamada e controle.
   // Mudanças em outros arquivos de functions-autodraw (por exemplo, um vendor usado
   // no sorteio) não alteram a imagem desses dois serviços na malha regional.
-  const courtControlRefreshCommit = '84f854aadea8603a16af54acf84bd2b21e1a5f53';
+  const courtControlRefreshCommit = 'f34c88bc6162e7a83f68f5bdde7355c6eef7bc32';
   const regions = version === 'v2'
     ? ['us-east1', 'us-east4', 'us-south1']
     : ['us-east1', 'us-east4', 'us-south1', 'us-central1', 'southamerica-east1'];
