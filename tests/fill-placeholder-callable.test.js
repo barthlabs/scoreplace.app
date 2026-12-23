@@ -101,6 +101,25 @@ const base = { id, canonicalRegistrationMigration:{fingerprint:'valid'}, partici
     entry.genericPlaceholderReservation === true),
     'reservas da capacidade global não recebem categoria órfã');
 
+  // Defesa no boundary: mesmo que o núcleo compartilhado devolva uma categoria
+  // antiga em uma vaga nova, sem definições a callable deve persistir vaga genérica.
+  const originalAddPlaceholdersCoreNoDefinitions = drawWindow._addPlaceholdersCore;
+  drawWindow._addPlaceholdersCore = (...args) => {
+    const out = originalAddPlaceholdersCoreNoDefinitions(...args);
+    out.placeholders[0].categoryId = 'removed-category';
+    return out;
+  };
+  try {
+    reset({...base, creationTemplate:undefined, fmt2:{parceria:'rotation_groups'},
+      categoryDefinitions:[], maxParticipants:8, maxParticipantsPerCategory:null,
+      maxParticipantsByCategory:{}, participants:[{uid:'organizer-uid',categoryId:'removed-category'}]});
+    const orphanedGeneratedSlot = await call({fillToCapacity:true});
+    assert.equal(orphanedGeneratedSlot.added,7);
+    assert(live.placeholderReservations.every(entry => !entry.categoryId &&
+      entry.genericPlaceholderReservation === true),
+      'sem definições, remove ID órfão de vaga nova e mantém reserva genérica');
+  } finally { drawWindow._addPlaceholdersCore = originalAddPlaceholdersCoreNoDefinitions; }
+
   reset({...base, creationTemplate:{id:'super8_individual',version:1},
     categoryDefinitions:[{id:'super8-current',label:'Super 8'}], maxParticipants:8,
     maxParticipantsPerCategory:8, maxParticipantsByCategory:{}, participants:[{uid:'organizer-uid',displayName:'Organizador',

@@ -2635,11 +2635,18 @@ exports.addTournamentPlaceholders = onCall(async request => {
           const label = labels.get(categoryId);
           if (!label) throw new HttpsError('failed-precondition', 'Categoria da vaga não existe mais.');
           Object.assign(entry, { categoryId, category:label, categories:[label], genericPlaceholderReservation:false });
-        } else if (entry.categoryId) {
+        } else if (entry.categoryId && validDefinitions.length) {
           const label = labels.get(String(entry.categoryId));
           if (!label) throw new HttpsError('failed-precondition', 'Categoria da vaga não existe mais.');
           Object.assign(entry, { category:label, categories:[label], genericPlaceholderReservation:false });
-        } else entry.genericPlaceholderReservation = true;
+        } else {
+          // Capacidade total pode existir sem definição de categoria. Não deixar
+          // um ID órfão que venha do núcleo de vagas impedir a reserva genérica.
+          delete entry.categoryId;
+          delete entry.category;
+          delete entry.categories;
+          entry.genericPlaceholderReservation = true;
+        }
       });
     }
     if (canonical) {
