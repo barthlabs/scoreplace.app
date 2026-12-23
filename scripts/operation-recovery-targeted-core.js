@@ -160,8 +160,14 @@ async function applyPair(targets, state, ops) {
       const after = await ops.describe(target.name);
       const revision = after.status?.latestCreatedRevisionName;
       if (!revision || revision === snap.servedRevision) throw new Error(`revisão candidata ausente em ${target.name}`);
-      assertReady(after, revision);
+      // A service can keep traffic pinned to its previous named revision after
+      // deploy. Validate the immutable candidate while it is still off-traffic,
+      // then explicitly route it and confirm the effective 100% split.
       await ops.verifyNew(target, snap, after, revision);
+      if (servedRevision(after) !== revision) await ops.routeToRevision(target.name, revision);
+      const routed = await ops.describe(target.name);
+      assertReady(routed, revision);
+      await ops.verifyNew(target, snap, routed, revision);
       state.services[target.name].newRevision = revision;
       state.services[target.name].status = 'ready';
       await ops.saveState(state);

@@ -218,8 +218,8 @@ test('falha no gate de inatividade não muda serviço que não foi tocado', asyn
   assert.deepEqual(routes, [[targets[0].name, 'old-1']]);
 });
 
-test('retomada após rollback aceita latestReady candidata com tráfego na revisão capturada', async () => {
-  const state = stateFor(), deployed = [];
+test('novo deploy valida candidata fora do tráfego e promove a revisão por nome', async () => {
+  const state = stateFor(), deployed = [], routes = [];
   for (const [i, target] of targets.entries()) state.services[target.name].newRevision = `new-${i + 1}`;
   const afterRollback = targets.map((target, i) => {
     const live = makeService(target.name, `new-${i + 1}`, target.old.image);
@@ -233,13 +233,52 @@ test('retomada após rollback aceita latestReady candidata com tráfego na revis
       deployed.push(t.name);
       const i = targets.findIndex(row => row.name === t.name);
       afterRollback[i] = targetLive(t, i);
+      afterRollback[i].status.traffic = [{ revisionName: t.old.revision, percent: 100 }];
     },
-    routeToRevision: async () => assert.fail('novo deploy já serve a revisão candidata'),
+    routeToRevision: async (name, rev) => {
+      routes.push([name, rev]);
+      const i = targets.findIndex(row => row.name === name);
+      afterRollback[i].status.traffic = [{ revisionName: rev, percent: 100 }];
+    },
     verifyRollback: async () => {}, checkCandidate: async () => {}, promote: async () => {}, saveState: async () => {},
   };
   await core.applyPair(targets, state, ops);
   assert.deepEqual(deployed, targets.map(t => t.name));
+  assert.deepEqual(routes, targets.map((t, i) => [t.name, `new-${i + 1}`]));
   assert.equal(state.promoted, true);
+});
+
+test('candidata pronta com conteúdo divergente não recebe tráfego', async () => {
+  const state = stateFor(), routes = [];
+  let current = makeService(targets[0].name, 'old-1', targets[0].old.image);
+  const ops = {
+    assertIdle: async () => {}, describe: async () => current,
+    deploy: async t => {
+      current = targetLive(t, 0);
+      current.status.traffic = [{ revisionName: 'old-1', percent: 100 }];
+    },
+    verifyNew: async () => { throw new Error('digest divergente'); },
+    routeToRevision: async (name, rev) => {
+      routes.push([name, rev]);
+      current.status.traffic = [{ revisionName: rev, percent: 100 }];
+    },
+    verifyRollback: async () => {}, checkCandidate: async () => {}, promote: async () => {}, saveState: async () => {},
+  };
+  await assert.rejects(core.applyPair([targets[0]], state, ops), /digest divergente/);
+  assert.deepEqual(routes, [[targets[0].name, 'old-1']]);
+  assert.equal(core.servedRevision(current), 'old-1');
+});
+
+test('candidata que já recebe 100% não repete a promoção', async () => {
+  const state = stateFor(), routes = [], current = targetLive(targets[0], 0);
+  const ops = {
+    assertIdle: async () => {}, describe: async () => current, verifyNew: async () => {}, deploy: async () => {},
+    routeToRevision: async (name, rev) => routes.push([name, rev]),
+    verifyRollback: async () => {}, checkCandidate: async () => {}, promote: async () => {}, saveState: async () => {},
+  };
+  await core.applyPair([targets[0]], state, ops);
+  assert.deepEqual(routes, []);
+  assert.equal(state.services[targets[0].name].newRevision, 'new-1');
 });
 
 test('falha no check-live reverte as duas e não promove gate', async () => {
