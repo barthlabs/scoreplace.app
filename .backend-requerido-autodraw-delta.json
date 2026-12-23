@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "backendCommit": "a44c4b6da18d591ac3bab76b3f2ba9e5456db77f",
+  "backendCommit": "069d066824d0431bb5346a27b2555ad385626704",
   "scopeNote": "Publicação direcionada do corte Super 8: placeholders/create/config e módulo compartilhado phase-call-order.",
   "functions": [
     "createTournament",
