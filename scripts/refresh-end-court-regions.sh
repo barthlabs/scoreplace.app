@@ -26,7 +26,7 @@ NODE
 # O corte atual e cada função declarada precisam ter recibo central confirmado.
 # A malha usa o archive exato desse commit e seu digest integral, nunca um
 # snapshot de desenvolvimento nem a lista de arquivos de uma release antiga.
-node -e "if(!require('./scripts/autodraw-publication-git').mesmoAutodrawPublicado(process.cwd(),'$source_commit'))process.exit(1)"
+SP_SOURCE_COMMIT="$source_commit" node -e "if(!require('./scripts/autodraw-publication-git').mesmoAutodrawPublicado(process.cwd(),process.env.SP_SOURCE_COMMIT))process.exit(1)"
 echo "✓ corte direcionado e recibos centrais confirmados: $source_commit"
 for version in v2 v3; do
   node scripts/check-operation-regions-mixed.js "$version" --allow-legacy-court
@@ -39,7 +39,7 @@ fi
 project=scoreplace-app
 regional_digest="$(node scripts/operation-source-digest.js functions-autodraw endMatchOnCourt "$source_commit" --from-git)"
 central_digest="$(node scripts/central-source-digest.js "$source_commit")"
-node -e "if(!require('./scripts/autodraw-publication-git').mesmoAutodrawPublicado(process.cwd(),'$source_commit'))process.exit(1)" || {
+SP_SOURCE_COMMIT="$source_commit" node -e "if(!require('./scripts/autodraw-publication-git').mesmoAutodrawPublicado(process.cwd(),process.env.SP_SOURCE_COMMIT))process.exit(1)" || {
   echo 'fontes endMatchOnCourt divergiram do commit de origem' >&2; exit 1;
 }
 if [[ "$mode" == --deploy ]]; then

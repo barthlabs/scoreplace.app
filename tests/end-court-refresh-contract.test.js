@@ -5,8 +5,8 @@ const path=require('path');
 const root=path.join(__dirname,'..');
 const script=fs.readFileSync(path.join(root,'scripts/refresh-end-court-regions.sh'),'utf8');
 assert.match(script,/git merge-base --is-ancestor "\$source_commit" HEAD/);
-assert.match(script,/git diff --quiet "\$source_commit" HEAD -- functions-autodraw/,
-  'o archive só pode representar exatamente o backend do corte atual');
+assert.match(script,/SP_SOURCE_COMMIT="\$source_commit" node -e .*mesmoAutodrawPublicado\(process\.cwd\(\),process\.env\.SP_SOURCE_COMMIT\)/,
+  'o archive só pode representar o backend publicado, ignorando alterações de testes sem efeito no runtime');
 assert.match(script,/operation-source-digest\.js functions-autodraw endMatchOnCourt "\$source_commit" --from-git/);
 assert.match(script,/central-source-digest\.js "\$source_commit"/);
 assert.match(script,/git archive "\$source_commit" functions-autodraw/);
