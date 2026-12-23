@@ -24,8 +24,8 @@ function mesmoAutodrawPublicado(root, backendCommit, execFile = execFileSync) {
   if (!/^[a-f0-9]{40}$/i.test(backendCommit || '')) return false;
   try {
     execFile('git', ['merge-base', '--is-ancestor', backendCommit, 'HEAD'], { cwd:root, stdio:'ignore' });
-    execFile('git', ['diff', '--quiet', backendCommit, 'HEAD', '--', 'functions-autodraw'], { cwd:root, stdio:'ignore' });
-    return true;
+    const changed = execFile('git', ['diff', '--name-only', backendCommit, 'HEAD', '--', 'functions-autodraw'], { cwd:root, encoding:'utf8' }) || '';
+    return changed.split(/\r?\n/).filter(Boolean).every(file => /^functions-autodraw\/test-[^/]+\.js$/.test(file));
   } catch (_) { return false; }
 }
 
