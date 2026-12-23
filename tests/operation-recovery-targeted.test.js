@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const core = require('../scripts/operation-recovery-targeted-core');
-const { verifyRollback, acquireLock, runShell } = require('../scripts/refresh-operation-recovery-targeted');
+const { verifyRollback, acquireLock, runShell, preflight } = require('../scripts/refresh-operation-recovery-targeted');
 
 const image = 'us-east1-docker.pkg.dev/scoreplace-app/cloud-run-source-deploy/sp-op-court-v2@sha256:' + 'a'.repeat(64);
 const digest = 'b'.repeat(64);
@@ -89,6 +89,41 @@ test('scripts de validação são executados por bash, nunca pelo binário gclou
   assert.equal(call[0], 'bash');
   assert.deepEqual(call[1], ['scripts/deploy-operation-regions.sh', '--check-v2-live']);
   assert.equal(call[2].env.TEST, 'yes');
+});
+
+test('preflight aceita estado retomado com uma recovery candidata e outra em rollback', () => {
+  const gateRows = [
+    ...targets.map(t => ({ name: t.name, image: t.old.image, revision: t.old.revision, url: t.old.url })),
+    { name: 'settournamentpresence-run-recovery', image: `presence@sha256:${'c'.repeat(64)}`, revision: 'presence-1', url: 'https://settournamentpresence-run-recovery.run.app' },
+    { name: 'presencwo-run-recovery', image: `presencewo@sha256:${'d'.repeat(64)}`, revision: 'presencewo-1', url: 'https://presencwo-run-recovery.run.app' },
+  ];
+  const gate = { normal: Array.from({ length: 6 }, (_, i) => ({ name: `fn-${i}`, updateTime: `time-${i}` })), recovery: gateRows };
+  const source = [
+    { name: targets[0].regional, region: 'us-east1', image: targets[0].image, sourceDigest: targets[0].sourceDigest },
+    { name: targets[1].regional, region: 'us-east1', image: targets[1].image, sourceDigest: targets[1].sourceDigest },
+    { name: 'sp-op-presence-v2', region: 'us-east1', image: gateRows[2].image, sourceDigest: 'e'.repeat(64) },
+    { name: 'sp-op-presence-wo-v2', region: 'us-east1', image: gateRows[3].image, sourceDigest: 'f'.repeat(64) },
+    ...Array.from({ length: 14 }, (_, i) => ({ name: `other-${i}`, region: 'elsewhere', image, sourceDigest: digest })),
+  ];
+  const iam = { bindings: [{ role: 'roles/run.invoker', members: ['allUsers'] }] };
+  const oldOne = makeService(targets[0].name, targets[0].old.revision, targets[0].old.image);
+  const candidateOne = targetLive(targets[0], 0);
+  const rolledBackTwo = makeService(targets[1].name, targets[1].old.revision, targets[1].old.image);
+  const otherServices = gateRows.slice(2).map(row => makeService(row.name, row.revision, row.image));
+  const services = new Map([[targets[0].name, candidateOne], [targets[1].name, rolledBackTwo],
+    ...gateRows.slice(2).map((row, i) => [row.name, otherServices[i]])]);
+  const state = stateFor();
+  for (const target of targets) {
+    const snap = state.services[target.name];
+    snap.serviceTemplate = (target.name === targets[0].name ? oldOne : rolledBackTwo).spec.template;
+    snap.iam = { bindings: [{ role: 'roles/run.invoker', members: ['allUsers'], condition: null }] };
+  }
+  const functions = gate.normal.map(row => ({ name: row.name, state: 'ACTIVE', buildConfig: { entryPoint: row.name }, updateTime: row.updateTime }));
+  assert.doesNotThrow(() => preflight(targets, gate, source, state, {
+    listFunctions: () => functions,
+    describe: name => services.get(name),
+    iamPolicy: () => iam,
+  }));
 });
 
 test('falha no segundo serviço reverte os dois por revisão nomeada e em ordem inversa', async () => {

@@ -67,9 +67,13 @@ function rowsForGate(gate) {
     return matches[0];
   });
 }
-function preflight(targets, gate, source, state = null) {
+function preflight(targets, gate, source, state = null, deps = {
+  listFunctions: () => json(['functions', 'list', '--project', project, '--regions', 'us-central1', '--v2', '--format=json']),
+  describe: service,
+  iamPolicy,
+}) {
   const gateRows = rowsForGate(gate);
-  const functions = json(['functions', 'list', '--project', project, '--regions', 'us-central1', '--v2', '--format=json']);
+  const functions = deps.listFunctions();
   for (const saved of gate.normal) {
     const name = String(saved.name).split('/').pop();
     const live = functions.find(row => String(row.name).split('/').pop() === name);
@@ -78,12 +82,11 @@ function preflight(targets, gate, source, state = null) {
   }
   const current = new Map();
   for (const saved of gateRows) {
-    const live = service(saved.name);
-    const iam = iamPolicy(saved.name);
+    const live = deps.describe(saved.name);
+    const iam = deps.iamPolicy(saved.name);
     current.set(saved.name, { live, iam });
-    if (live.status?.url !== saved.url || core.servedRevision(live) !== saved.revision ||
-        live.status?.conditions?.find(x => x.type === 'Ready')?.status !== 'True')
-      throw new Error(`revision/url da recovery mudou sem recibo: ${saved.name}`);
+    if (live.status?.url !== saved.url || live.status?.conditions?.find(x => x.type === 'Ready')?.status !== 'True')
+      throw new Error(`URL/estado Ready da recovery mudou sem recibo: ${saved.name}`);
     const target = targets.find(row => row.name === saved.name);
     if (target) {
       const snap = state?.services?.[saved.name];
@@ -103,6 +106,8 @@ function preflight(targets, gate, source, state = null) {
         }
       } else if (liveImage !== saved.image) {
         throw new Error(`imagem da recovery mudou sem recibo: ${saved.name}`);
+      } else if (core.servedRevision(live) !== saved.revision) {
+        throw new Error(`revision da recovery mudou sem recibo: ${saved.name}`);
       }
       const invoker = iamComparable(iam).bindings.some(row => row.role === 'roles/run.invoker' && row.members.includes('allUsers'));
       if (!invoker) throw new Error(`allUsers invoker ausente em ${saved.name}; não vou mudar IAM`);
