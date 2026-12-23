@@ -8,8 +8,8 @@
       "mode": "only"
     },
     "updateTournamentConfiguration": {
-      "backendCommit": "a44c4b6da18d591ac3bab76b3f2ba9e5456db77f",
-      "deployedAt": "2026-12-22T23:14:07.002Z",
+      "backendCommit": "069d066824d0431bb5346a27b2555ad385626704",
+      "deployedAt": "2026-12-23T17:26:31.999Z",
       "result": "success",
       "mode": "only"
     },
@@ -38,8 +38,8 @@
       "mode": "only"
     },
     "createTournament": {
-      "backendCommit": "a44c4b6da18d591ac3bab76b3f2ba9e5456db77f",
-      "deployedAt": "2026-12-22T23:14:07.002Z",
+      "backendCommit": "069d066824d0431bb5346a27b2555ad385626704",
+      "deployedAt": "2026-12-23T17:26:31.999Z",
       "result": "success",
       "mode": "only"
     },
@@ -291,7 +291,7 @@
     },
     "addTournamentPlaceholders": {
       "backendCommit": "069d066824d0431bb5346a27b2555ad385626704",
-      "deployedAt": "2026-12-23T17:23:15.621Z",
+      "deployedAt": "2026-12-23T17:26:31.999Z",
       "result": "success",
       "mode": "only"
     },
