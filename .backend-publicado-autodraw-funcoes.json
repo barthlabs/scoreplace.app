@@ -290,8 +290,8 @@
       "mode": "only"
     },
     "addTournamentPlaceholders": {
-      "backendCommit": "a44c4b6da18d591ac3bab76b3f2ba9e5456db77f",
-      "deployedAt": "2026-12-22T23:14:07.002Z",
+      "backendCommit": "e73f978df757d8c048ef7ed3c468049dae574841",
+      "deployedAt": "2026-12-23T16:07:16.477Z",
       "result": "success",
       "mode": "only"
     },
