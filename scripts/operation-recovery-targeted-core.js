@@ -94,14 +94,16 @@ async function rollbackPair(targets, state, ops) {
       await ops.saveState(state);
     } catch (error) {
       state.services[target.name].rollback = `failed: ${error.message}`;
-      await ops.saveState(state);
-      errors.push(`${target.name}: ${error.message}`);
+      let saveError = '';
+      try { await ops.saveState(state); } catch (failure) { saveError = `; estado do rollback não persistido: ${failure.message}`; }
+      errors.push(`${target.name}: ${error.message}${saveError}`);
     }
   }
   if (errors.length) throw new Error(`rollback incompleto: ${errors.join('; ')}`);
 }
 async function applyPair(targets, state, ops) {
   const touched = [];
+  const markTouched = target => { if (!touched.some(row => row.name === target.name)) touched.push(target); };
   let gatePromoted = false;
   try {
     for (const target of targets) {
@@ -110,6 +112,7 @@ async function applyPair(targets, state, ops) {
       const snap = state.services[target.name];
       if (before.spec?.template?.spec?.containers?.[0]?.image === target.image &&
           same(envRows(before), replaceEnv(snap.env, { SP_SOURCE_DIGEST: target.sourceDigest, SP_OPERATION_REGION: REGION }))) {
+        markTouched(target);
         let current = before;
         const ready = current.status?.latestReadyRevisionName;
         if (servedRevision(current) !== ready) {
@@ -118,7 +121,6 @@ async function applyPair(targets, state, ops) {
         }
         assertReady(current, ready);
         await ops.verifyNew(target, snap, current);
-        touched.push(target);
         state.services[target.name].newRevision = ready;
         state.services[target.name].status = 'ready';
         await ops.saveState(state);
@@ -130,11 +132,11 @@ async function applyPair(targets, state, ops) {
       if (before.spec?.template?.spec?.containers?.[0]?.image === target.image) {
         const latest = before.status?.latestReadyRevisionName;
         if (!latest) throw new Error(`revisão pronta ausente em ${target.name}`);
+        markTouched(target);
         await ops.routeToRevision(target.name, latest);
         const routed = await ops.describe(target.name);
         assertReady(routed, latest);
         await ops.verifyNew(target, snap, routed);
-        touched.push(target);
         state.services[target.name].newRevision = latest;
         state.services[target.name].status = 'ready';
         await ops.saveState(state);
@@ -143,12 +145,12 @@ async function applyPair(targets, state, ops) {
       if (![snap.servedRevision, snap.newRevision].filter(Boolean).includes(before.status?.latestReadyRevisionName) ||
           servedRevision(before) !== snap.servedRevision)
         throw new Error(`revision live mudou sem recibo em ${target.name}`);
+      markTouched(target);
       await ops.deploy(target);
       const after = await ops.describe(target.name);
       const revision = after.status?.latestReadyRevisionName;
       assertReady(after, revision);
       await ops.verifyNew(target, snap, after);
-      touched.push(target);
       state.services[target.name].newRevision = revision;
       state.services[target.name].status = 'ready';
       await ops.saveState(state);
@@ -169,7 +171,7 @@ async function applyPair(targets, state, ops) {
     // the candidate revisions. A receipt-write failure is resumable from the
     // gate itself; rolling traffic back here would invalidate the promoted gate.
     if (gatePromoted) throw new Error(`${error.message}${saveFailure}; gate promovido, retomar pela validação do gate sem rollback`);
-    try { await rollbackPair(targets, state, ops); }
+    try { await rollbackPair(touched, state, ops); }
     catch (rollbackError) { throw new Error(`${error.message}${saveFailure}; ${rollbackError.message}`); }
     if (saveFailure) throw new Error(`${error.message}${saveFailure}`);
     throw error;

@@ -181,6 +181,21 @@ test('falha de persistência pré-promoção ainda executa rollback dos serviço
   assert.deepEqual(routes, [[targets[1].name, 'old-2'], [targets[0].name, 'old-1']]);
 });
 
+test('falha no gate de inatividade não muda serviço que não foi tocado', async () => {
+  const state = stateFor(), routes = [];
+  const current = [makeService(targets[0].name, 'old-1', targets[0].old.image), makeService(targets[1].name, 'old-2', targets[1].old.image)];
+  const ops = {
+    assertIdle: async name => { if (name === targets[1].name) throw new Error('requests recentes'); },
+    describe: async n => current[targets.findIndex(t => t.name === n)],
+    verifyNew: async () => {},
+    deploy: async t => { current[targets.findIndex(row => row.name === t.name)] = targetLive(t, 0); },
+    routeToRevision: async (n, r) => routes.push([n, r]), verifyRollback: async () => {},
+    checkCandidate: async () => {}, promote: async () => {}, saveState: async () => {},
+  };
+  await assert.rejects(core.applyPair(targets, state, ops), /requests recentes/);
+  assert.deepEqual(routes, [[targets[0].name, 'old-1']]);
+});
+
 test('retomada após rollback aceita latestReady candidata com tráfego na revisão capturada', async () => {
   const state = stateFor(), deployed = [];
   for (const [i, target] of targets.entries()) state.services[target.name].newRevision = `new-${i + 1}`;

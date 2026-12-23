@@ -16,11 +16,11 @@ normal=(setTournamentPresence applyMatchResult applyQueuedResult assignMatchCour
 # Publicação direcionada das recovery V2. Este caminho não publica as seis
 # callables normais; o núcleo próprio guarda snapshots, valida métricas/logs,
 # promove o manifesto privado e reverte as duas revisões juntas em caso de erro.
+[[ -z "$(git status --porcelain)" ]] || { echo 'árvore suja' >&2; exit 1; }
 if [[ "$mode" == '--refresh-recovery-only' ]]; then
   exec node scripts/refresh-operation-recovery-targeted.js --deploy
 fi
 
-[[ -z "$(git status --porcelain)" ]] || { echo 'árvore suja' >&2; exit 1; }
 if [[ "$mode" == '--check-live' ]]; then
   scripts/deploy-operation-regions.sh --check-v2-live
 else

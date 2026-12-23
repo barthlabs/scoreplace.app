@@ -134,7 +134,9 @@ function logsFor(serviceName, filterTail, freshness = '10m') {
 async function metricRequestCount(serviceName, start, end) {
   // Lazy: unit tests and the Hosting archive resolve from the root node_modules;
   // the durable service-account package is needed only by the operational deploy.
-  const { GoogleAuth } = require('../functions/node_modules/google-auth-library');
+  const { GoogleAuth } = require(require.resolve('google-auth-library', {
+    paths: [path.join(root, 'functions'), root],
+  }));
   const auth = new GoogleAuth({ keyFilename: deploymentEnv.GOOGLE_APPLICATION_CREDENTIALS,
     scopes: ['https://www.googleapis.com/auth/monitoring.read'] });
   const token = (await (await auth.getClient()).getAccessToken()).token;
