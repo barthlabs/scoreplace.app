@@ -337,23 +337,53 @@ window._identitySlotsForEntry = function(entry) {
 
 // Um nome legado só pode abrir compatibilidade se designar UMA pessoa estrutural.
 // Sem isso, um documento antigo nunca pode transferir W.O./presença entre homônimos.
+var _memberNameCountMemo = new WeakMap();
+window._memberNameCounts = function(t) {
+  if (!t || (typeof t !== 'object' && typeof t !== 'function')) return Object.create(null);
+  var pools = ['participants', 'standbyParticipants', 'waitlist'];
+  var sources = pools.map(function(key) {
+    return { key: key, source: t[key] || null,
+      list: Array.isArray(t[key]) ? t[key] : Object.values(t[key] || {}) };
+  });
+  var updatedAt = String(t.updatedAt || t.modifiedAt || '');
+  var prior = _memberNameCountMemo.get(t);
+  var seen = Object.create(null), counts = Object.create(null), slotsForSig = [];
+  sources.forEach(function(row) {
+    row.list.forEach(function(entry, ei) {
+      var slots = window._identitySlotsForEntry(entry);
+      slots.forEach(function(slot, si) {
+        var normalized = String(slot.name || '').trim().toLocaleLowerCase();
+        if (!normalized) return;
+        var identity = slot.uid ? 'uid:' + slot.uid : (slot.manualParticipantId
+          ? 'manual:' + slot.manualParticipantId : 'legacy:' + row.key + ':' + ei + ':' + si);
+        var dedupe = normalized + '\u0000' + identity;
+        if (!seen[dedupe]) {
+          seen[dedupe] = true;
+          counts[normalized] = (counts[normalized] || 0) + 1;
+        }
+        slotsForSig.push(row.key + ':' + normalized + ':' + identity);
+      });
+    });
+  });
+  // The content signature catches in-place edits even when updatedAt and roster
+  // lengths stay unchanged. Repeated reads of an unchanged roster reuse counts.
+  var signature = updatedAt + '\u0002' + slotsForSig.join('\u0001');
+  if (prior && prior.signature === signature) return prior.counts;
+  prior = { signature: signature, counts: counts };
+  _memberNameCountMemo.set(t, prior);
+  return prior.counts;
+};
+
+window._memberNameCount = function(t, name) {
+  var target = String(name || '').trim().toLocaleLowerCase();
+  if (!target) return 0;
+  return window._memberNameCounts(t)[target] || 0;
+};
+
 window._isUniqueMemberName = function(t, name) {
   var target = String(name || '').trim().toLocaleLowerCase();
   if (!t || !target) return false;
-  var pools = ['participants', 'standbyParticipants', 'waitlist'];
-  var seen = {}, count = 0;
-  for (var pi = 0; pi < pools.length; pi++) {
-    var list = Array.isArray(t[pools[pi]]) ? t[pools[pi]] : Object.values(t[pools[pi]] || {});
-    for (var ei = 0; ei < list.length; ei++) {
-      var slots = window._identitySlotsForEntry(list[ei]);
-      for (var si = 0; si < slots.length; si++) {
-        var slot = slots[si];
-        if (String(slot.name || '').trim().toLocaleLowerCase() !== target) continue;
-        var key = slot.uid ? 'uid:' + slot.uid : (slot.manualParticipantId ? 'manual:' + slot.manualParticipantId : 'legacy:' + pools[pi] + ':' + ei + ':' + si);
-        if (!seen[key]) { seen[key] = true; count++; }
-      }
-    }
-  }
+  var count = window._memberNameCount(t, target);
   return count === 1;
 };
 

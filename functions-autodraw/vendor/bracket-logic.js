@@ -1850,12 +1850,30 @@ window._nameToUidCached = _nameToUidCached;
 function _completaUidsPorNome(uids, nomes, t, bloqueadas) {
   if (!t || !Array.isArray(uids)) return uids;
   var map = null;
+  var names = Array.isArray(nomes) ? nomes : [];
+  var sameSideNames = Object.create(null);
+  names.forEach(function(value) {
+    var key = String(value || '').trim().toLocaleLowerCase();
+    if (key) sameSideNames[key] = (sameSideNames[key] || 0) + 1;
+  });
   for (var i = 0; i < uids.length; i++) {
     if (uids[i] || (Array.isArray(bloqueadas) && bloqueadas[i])) continue;
-    var nm = String((nomes && nomes[i]) || '').trim();
+    var nm = String(names[i] || '').trim();
     if (!nm || nm === 'TBD' || nm === 'BYE') continue;
+    var normalized = nm.toLocaleLowerCase();
+    // O texto repetido no mesmo lado não diz qual pessoa ocupa a posição vazia,
+    // mesmo quando o convidado só está representado no próprio jogo.
+    if (sameSideNames[normalized] > 1) continue;
     map = map || _nameToUidCached(t);
-    if (map && map[nm]) uids[i] = map[nm];
+    if (map && map[nm]) {
+      // Nome ausente do elenco continua elegível para curar partidas legadas;
+      // duas identidades encontradas (conta + convidado/homônimo) bloqueiam.
+      var nameCounts = map.__memberNameCounts;
+      var count = nameCounts ? (nameCounts[normalized] || 0)
+        : (typeof window._memberNameCount === 'function' ? window._memberNameCount(t, nm) : 0);
+      if (count >= 2) continue;
+      uids[i] = map[nm];
+    }
   }
   return uids;
 }
@@ -5751,6 +5769,13 @@ function _buildNameToUid(t) {
     var _rec = _nameToUidRecovery(t);
     Object.keys(_rec).forEach(function (n) { _put(n, _rec[n]); });
   } catch (e) { /* mapa incompleto é melhor que motor derrubado */ }
+
+  // Counts share this map's lifetime, so every empty slot does not rescan the
+  // full roster while rendering a large tournament.
+  if (typeof window !== 'undefined' && typeof window._memberNameCounts === 'function') {
+    try { Object.defineProperty(map, '__memberNameCounts', { value: window._memberNameCounts(t) }); }
+    catch (e) { /* count guard below can fall back to the identity helper */ }
+  }
 
   return map;
 }

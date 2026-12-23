@@ -5,6 +5,8 @@ description: Aplicar e manter os padrões de interface aprovados do Scoreplace a
 
 # Interface canônica do Scoreplace
 
+Em cards de jogo, cada posição de atleta mantém a própria identidade estrutural. O nome igual entre uma conta e um convidado digitado continua sendo duas linhas/pessoas: hidratação de nome, avatar e presença por UID só pode atingir o slot cujo UID está explícito. Não complete slot vazio com UID pelo nome se o rótulo se repetir no mesmo lado ou representar mais de uma identidade no elenco. Preserve os rótulos digitados, inclusive quando coincidem; a correção é manter a separação dos slots, não alterar o texto. Confira a dupla mista com nomes iguais nos dois temas e valide o HTML de cada slot, não só a string composta do time.
+
 Ao exibir uma categoria combinada com duas faixas de nível, escreva a faixa inferior primeiro, depois o gênero e por fim a faixa superior (por exemplo, `D+ Masc C-`). Use `ScoreplacePhaseCallOrder.categoryTitle` para manter o mesmo rótulo nos cards, classificações e telas operacionais; não altere a categoria persistida, que continua sendo a chave de identidade.
 
 Na chave de torneio concentrado dividido em dias, cada data tem uma única aba “Geral”, que mostra somente a agenda daquele dia. Não exiba uma segunda “Geral” global entre as subabas. Seleções antigas salvas como visão global devem abrir a agenda de uma data válida; a troca de data nunca reúne jogos de dias diferentes. Preserve a aba global nos torneios sem navegação por datas.

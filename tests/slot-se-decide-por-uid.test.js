@@ -50,6 +50,7 @@ sec(function () {
   const uid = 'uid_roberta_cadastrada';
   const nome = 'Roberta Lima';
   const uidHomônima = 'uid_roberta_terceira';
+  const buildNameToUid = win._buildNameToUid;
   const t = { id: 'misto', participants: [
     { uid: uid, displayName: nome, name: nome },
     { uid: uidHomônima, displayName: nome, name: nome }
@@ -59,7 +60,7 @@ sec(function () {
   win._buildNameToUid = () => ({ [nome]: uidHomônima });
   win._nameForUid = (u) => u === uid ? nome : '';
   win._displayNameForUid = (u, fallback) => u === uid ? nome : fallback;
-  const slots = (m, side) => win._slotUidsPositional(m, side, t);
+  const slots = (m, side, tournament = t) => win._slotUidsPositional(m, side, tournament);
 
   // Estrutura real de pair-core: manual ID impede que o nome colidente seja usado como UID.
   const pairReal = {
@@ -98,6 +99,61 @@ sec(function () {
     team1SlotIds: ['uid:' + uid, 'manual:manual-fallback'] };
   const idsFallback = slots(fallback, 'p1');
   ok(idsFallback[0] === uid && idsFallback[1] === '', 'fallback por rótulo não cola os dois nomes na mesma conta: ' + JSON.stringify(idsFallback));
+
+  // Regressão real: conta cadastrada + pessoa digitada com o mesmo nome, em
+  // jogo legado sem team*SlotIds nem manualId no objeto da dupla.
+  const mixedTournament = { id: 'misto-digitado', updatedAt: 'v1', participants: [
+    { uid, displayName: nome, name: nome },
+    { manualParticipantId: 'manual-digitada', displayName: nome, name: nome }
+  ] };
+  win._buildNameToUid = buildNameToUid;
+  const mixed = { p1: nome + ' / ' + nome, team1: [nome, nome], team1Uids: [uid, null] };
+  const mixedIds = slots(mixed, 'p1', mixedTournament);
+  const mixedMap = buildNameToUid(mixedTournament);
+  ok(mixedIds[0] === uid && mixedIds[1] === '',
+    '⛔ cadastrado + digitado homônimos sem slot ID não colapsam no UID da conta: ' + JSON.stringify(mixedIds));
+  ok(mixedMap.__memberNameCounts[nome.toLocaleLowerCase()] === 2,
+    'mapa de UID prepara a contagem de homônimos uma vez para os slots do card');
+  const rosterAmbiguousSingle = { p1: nome, team1: [nome], team1Uids: [null] };
+  ok(slots(rosterAmbiguousSingle, 'p1', mixedTournament)[0] === '',
+    'homônimo no elenco bloqueia inferência mesmo quando o lado atual tem um único rótulo');
+  const mixedHtml = String(win._teamAvatarHtml(mixed.p1, null, mixedTournament, mixedIds, mixed, 'p1') || '');
+  ok((mixedHtml.match(new RegExp('data-uid-photo="' + uid + '"', 'g')) || []).length === 1 &&
+      (mixedHtml.match(/data-player-name="Roberta Lima"/g) || []).length === 2,
+    'card do par homônimo hidrata só a conta e mantém duas linhas de pessoa');
+
+  const reverse = { p2: nome + ' / ' + nome, team2: [nome, nome], team2Uids: [null, uid] };
+  const reverseIds = slots(reverse, 'p2', mixedTournament);
+  ok(reverseIds[0] === '' && reverseIds[1] === uid,
+    'pessoa digitada no segundo slot permanece distinta da conta cadastrada: ' + JSON.stringify(reverseIds));
+  const caseVariant = { p1: nome + ' / roberta lima', team1: [nome, 'roberta lima'], team1Uids: [uid, null] };
+  ok(slots(caseVariant, 'p1', mixedTournament)[1] === '',
+    'variação de maiúsculas não contorna a ambiguidade no mesmo lado');
+
+  // Convidado representado apenas no jogo também não herda UID do parceiro.
+  const gameOnly = { p1: nome + ' / ' + nome, team1: [nome, nome], team1Uids: [uid, null] };
+  ok(slots(gameOnly, 'p1', { id: 'so-jogo', participants: [] })[1] === '',
+    'nome repetido no mesmo lado bloqueia inferência mesmo sem registro manual no elenco');
+
+  ok(win._memberNameCount(mixedTournament, nome) === 2 && !win._isUniqueMemberName(mixedTournament, nome),
+    'conta + convidado manual com mesmo nome são duas identidades');
+  mixedTournament.participants[1].displayName = 'Convidada';
+  mixedTournament.participants[1].name = 'Convidada';
+  ok(win._memberNameCount(mixedTournament, nome) === 1 && win._isUniqueMemberName(mixedTournament, nome),
+    'assinatura detecta renomeação in-place sem depender de updatedAt/tamanho');
+  ok(win._memberNameCount({ id: 'sem-registro', participants: [] }, nome) === 0,
+    'rótulo histórico ausente continua distinto de homônimo');
+  const standbyCollision = { participants: [{ uid, displayName: nome }],
+    standbyParticipants: [{ manualParticipantId: 'standby-manual', displayName: nome }] };
+  const waitlistCollision = { participants: [{ uid, displayName: nome }],
+    waitlist: [{ manualParticipantId: 'waitlist-manual', displayName: nome }] };
+  ok(win._memberNameCount(standbyCollision, nome) === 2 && win._memberNameCount(waitlistCollision, nome) === 2,
+    'conta + convidado homônimo em reserva ou espera também são ambíguos');
+
+  const bothKnown = { p1: nome + ' / ' + nome, team1: [nome, nome], team1Uids: [uid, uidHomônima] };
+  ok(JSON.stringify(slots(bothKnown, 'p1', mixedTournament)) === JSON.stringify([uid, uidHomônima]),
+    'nomes iguais não alteram dois UIDs explícitos');
+  win._buildNameToUid = () => ({ [nome]: uidHomônima });
 });
 
 // ── 2. substituição: slot com RÓTULO VELHO troca pelo UID ───────────────────
