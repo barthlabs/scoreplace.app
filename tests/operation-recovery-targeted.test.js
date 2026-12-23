@@ -124,6 +124,15 @@ test('preflight aceita estado retomado com uma recovery candidata e outra em rol
     describe: name => services.get(name),
     iamPolicy: () => iam,
   }));
+  services.set(targets[1].name, targetLive(targets[1], 1));
+  assert.doesNotThrow(() => preflight(targets, gate, source, state, {
+    listFunctions: () => functions, describe: name => services.get(name), iamPolicy: () => iam,
+  }), 'retomada com ambas as revisions candidatas prontas');
+  services.set(targets[0].name, oldOne);
+  services.set(targets[1].name, rolledBackTwo);
+  assert.doesNotThrow(() => preflight(targets, gate, source, state, {
+    listFunctions: () => functions, describe: name => services.get(name), iamPolicy: () => iam,
+  }), 'retomada com ambas as revisions antigas roteadas após rollback');
 });
 
 test('falha no segundo serviço reverte os dois por revisão nomeada e em ordem inversa', async () => {

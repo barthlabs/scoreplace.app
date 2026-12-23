@@ -232,7 +232,11 @@ async function main() {
   }
   // Se houve queda depois do rename atômico do gate, o estado ainda pode estar
   // em readyToPromote. O gate live é a fonte de verdade para concluir o recibo.
-  if (priorState?.readyToPromote && targets.every(t => gate.recovery.find(x => x.name === t.name)?.image === t.image)) {
+  if (priorState?.readyToPromote && targets.every(t => {
+    const row = gate.recovery.find(x => x.name === t.name);
+    const snap = priorState.services?.[t.name];
+    return row?.image === t.image && row.revision === snap?.newRevision && row.url === snap?.url;
+  })) {
     runShell(['scripts/deploy-operation-legacy-gate-v2.sh', '--check-live']);
     priorState.promoted = true; priorState.readyToPromote = false; writeAtomic(stateFile, priorState);
     console.log('✓ promoção retomada pelo gate live');
