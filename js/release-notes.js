@@ -1,3 +1,4 @@
+// 2.8.7 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.6 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.5 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.4 — Jogos em quadra podem ser transferidos ou invertidos pelo card, preservando placar e cronômetro.
