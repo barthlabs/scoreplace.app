@@ -31,8 +31,17 @@ function countConfirmed(t) {
     .filter(def => def && def.id && def.label).map(def => [String(def.id), String(def.label)]));
   const labels = new Map([...definitions].map(([id,label]) => [label,id]));
   entries.forEach(entry => {
-    const categoryId = String(entry.categoryId || '').trim() || labels.get(String(entry.category || '').trim()) || '';
-    if (categoryId && !definitions.has(categoryId)) fail('Há uma vaga vinculada a categoria inexistente.');
+    const storedId = String(entry.categoryId || '').trim();
+    const labelId = labels.get(String(entry.category || '').trim()) || '';
+    const templateId = t.creationTemplate && t.creationTemplate.version === 1 && t.creationTemplate.id;
+    const singleCategoryTemplate = ['super8_individual','super8_doubles','super8_individual_elimination','super8_doubles_elimination'].includes(templateId)
+      && definitions.size === 1 ? definitions.keys().next().value : '';
+    // IDs de categoria podem ter sido recriados pelo fluxo do template enquanto
+    // a inscrição ainda conserva o ID anterior. Para templates de categoria
+    // única, a categoria vigente é inequívoca; rótulo válido tem precedência e,
+    // se também estiver ausente, a única definição atual resolve a inscrição.
+    const categoryId = (storedId && definitions.has(storedId) ? storedId : '') || labelId || singleCategoryTemplate || '';
+    if (storedId && !definitions.has(storedId) && !categoryId) fail('Há uma vaga vinculada a categoria inexistente.');
     identities(entry).forEach(id => {
       if (seen.has(id) && seen.get(id) && categoryId && seen.get(id) !== categoryId)
         fail('A mesma pessoa aparece em duas categorias no elenco.');

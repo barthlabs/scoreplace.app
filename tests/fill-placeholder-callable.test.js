@@ -78,6 +78,15 @@ const base = { id, canonicalRegistrationMigration:{fingerprint:'valid'}, partici
   assert.equal(again.added,0);
   assert.equal(writes,oldWrites,'segundo clique não grava');
 
+  reset({...base, creationTemplate:{id:'super8_individual',version:1},
+    categoryDefinitions:[{id:'super8-current',label:'Super 8'}], maxParticipants:8,
+    maxParticipantsPerCategory:8, maxParticipantsByCategory:{}, participants:[{uid:'organizer-uid',displayName:'Organizador',
+      categoryId:'stale-category',category:'Super 8'}]});
+  const super8Fill = await call({fillToCapacity:true});
+  assert.equal(super8Fill.added,7,'Super 8 com uma inscrição completa sete vagas restantes');
+  assert(live.placeholderReservations.every(entry => entry.categoryId === 'super8-current'),
+    'vagas recebem a única categoria vigente, não o ID legado');
+
   reset({...base, groups:[{id:'legacy'}]});
   await assert.rejects(call({fillToCapacity:true}), /antes do primeiro sorteio/);
   assert.equal(writes,0);

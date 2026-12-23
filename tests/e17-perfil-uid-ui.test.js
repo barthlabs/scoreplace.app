@@ -93,9 +93,10 @@ async function main() {
     const seen = [];
     W._preloadUserProfiles = async (uids) => { seen.push(...uids); };
     W._softRefreshView = () => {};
-    const t = { participants: [{ uid: 'old' }, { p1Uid: 'other', p2Uid: 'noPhoto' }], standbyParticipants: [] };
+    const t = { participants: [{ uid: 'old' }, { p1Uid: 'other', p2Uid: 'noPhoto' }], standbyParticipants: [],
+      matches:[{team1:['Nome que sumia','Convidada'],team1Uids:['match-only',null]}] };
     await W._preloadPlayerPhotos(t);
-    assert.deepStrictEqual(seen.sort(), ['noPhoto', 'old', 'other']);
+    assert.deepStrictEqual(seen.sort(), ['match-only', 'noPhoto', 'old', 'other']);
     assert.strictEqual(W._profileNameByUid.old, 'Ana Nova');
     assert.strictEqual(W._profileNameByUid.other, 'Ana');
     assert.strictEqual(nameQueries, 0);

@@ -2009,6 +2009,27 @@ function _drawFail(code, reason, ctx) {
   return new HttpsError(code, reason);
 }
 
+function _duplicatePersonInMatches(matches) {
+  const core = drawWindow && drawWindow.ScoreplaceParticipantIdentity;
+  if (!core || typeof core.duplicatePersonInMatch !== 'function') {
+    throw new HttpsError('internal', 'Validação de identidade das partidas indisponível.');
+  }
+  for (const match of Array.isArray(matches) ? matches : []) {
+    const conflict = core.duplicatePersonInMatch(match);
+    if (conflict) return conflict;
+  }
+  return null;
+}
+
+function _assertUniquePeopleInDraw(t) {
+  const matches = drawWindow && typeof drawWindow._collectAllMatches === 'function'
+    ? drawWindow._collectAllMatches(t) : (Array.isArray(t && t.matches) ? t.matches : []);
+  const conflict = _duplicatePersonInMatches(matches);
+  if (conflict) throw _drawFail('failed-precondition',
+    'O sorteio colocou a mesma pessoa mais de uma vez no mesmo confronto. Corrija o elenco ou as duplas antes de sortear.',
+    { matchId:String(matches.find(match => drawWindow.ScoreplaceParticipantIdentity.duplicatePersonInMatch(match))?.id || '') });
+}
+
 // Competição por times não pode nascer de defaults invisíveis do navegador.
 // Dias/ordem e o modo (estruturado ou livre) precisam ser escolhas persistidas
 // pela organização antes do primeiro sorteio. Esta validação vive no servidor
@@ -2322,6 +2343,7 @@ exports.drawRound = onCall(async (request) => {
       throw _drawFail('failed-precondition', 'O sorteio não gerou partidas. Confira inscritos e categorias antes de tentar novamente.',
         { tId, format:t.format, participants:(t.participants || []).length, storageCanonico:t.storageCanonico === true });
     }
+    _assertUniquePeopleInDraw(t);
     _assertOfficialOpeningMatches(t);
     // Os quartetos formados já têm origem estável. Sorteamos os confrontos da
     // abertura e criamos a chave eliminatória real no mesmo commit, com vagas
@@ -10440,6 +10462,12 @@ exports.autoDraw = onSchedule('every 1 minutes', async (event) => {
           const _automaticSeed = tId + ':slot:' + _devidoFresco + ':round:' + (tf.rounds || []).length;
           const _res = _drawSeed.withSeed(_automaticSeed, () => generateLigaRound(tf, new Date(_devidoFresco)));
           if (!_res || !_res.ok) return { pulou: (_res && _res.reason) || 'no-round-generated' };
+          const generatedRound = Array.isArray(tf.rounds) ? tf.rounds[tf.rounds.length - 1] : null;
+          const roundConflict = _duplicatePersonInMatches(generatedRound && generatedRound.matches);
+          if (roundConflict) {
+            console.error(`[autoDraw] ${tId}: mesma pessoa repetida no confronto ${generatedRound.id || ''}`);
+            return { pulou:'confronto-com-participante-duplicado' };
+          }
           const _windowCheck = require('./category-window-core').assessGenerated(
             tf, drawWindow && drawWindow._schGradeEstimada, HttpsError);
           if (_windowCheck) {
@@ -10709,6 +10737,13 @@ async function _autoDrawIncrementalPhaseRound(t, tId, now) {
     if (typeof drawWindow._rehydrateEntryNames === 'function') drawWindow._rehydrateEntryNames(tf);
     const ok = drawWindow._phaseGenNextLeagueRound(tf, cur);
     if (!ok) return { pulou: 'gen-falhou-ou-jogadores-insuficientes' };
+    const phaseRounds = tf.phaseRounds && tf.phaseRounds[cur] && tf.phaseRounds[cur].rounds;
+    const generatedPhaseRound = Array.isArray(phaseRounds) ? phaseRounds[phaseRounds.length - 1] : null;
+    const phaseConflict = _duplicatePersonInMatches(generatedPhaseRound && generatedPhaseRound.matches);
+    if (phaseConflict) {
+      console.error(`[autoDraw phase] ${tId}: mesma pessoa repetida no confronto ${generatedPhaseRound.id || ''}`);
+      return { pulou:'confronto-com-participante-duplicado' };
+    }
     const _windowCheck = require('./category-window-core').assessGenerated(
       tf, drawWindow && drawWindow._schGradeEstimada, HttpsError);
     if (_windowCheck) {

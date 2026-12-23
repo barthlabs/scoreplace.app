@@ -67,6 +67,27 @@ ok(domain.participantIdentityKeys({
   ]
 }).join(',') === 'manual:manual-a,manual:manual-b',
   '⑬d homônimos manuais permanecem distinguíveis pelos IDs do torneio');
+const samePersonTeam = { team1:['Roberta Lima','Roberta Lima'], team1Uids:['roberta-uid',null],
+  team1SlotIds:['uid:roberta-uid','manual:roberta-typed'],
+  team2:['Ana','Katia'], team2Uids:['ana-uid','katia-uid'] };
+ok(domain.duplicatePersonInMatch(samePersonTeam)?.kind === 'name',
+  '⑬e bloqueia conta e convidada digitada com o mesmo nome dentro da dupla');
+ok(domain.duplicatePersonInMatch({ team1:['Lucas','Flavia'],team1Uids:['lucas-uid','flavia-uid'],
+  team2:['Roberta','Roberta'],team2Uids:['roberta-uid','roberta-uid'] })?.kind === 'uid',
+  '⑬f bloqueia o mesmo UID repetido em slots de duplas adversárias');
+ok(domain.duplicatePersonInMatch({team1:['Lucas','Flavia'],team1Uids:['lucas','flavia'],
+  team2:['Ana','Katia'],team2Uids:['ana','katia']}) === null,
+  '⑬g aceita confronto com quatro identidades distintas');
+ok(domain.duplicatePersonInMatch({team1:['Lucas','Flavia'],team1Uids:['lucas','flavia'],
+  team2:['Lucas','Katia'],team2Uids:['other-lucas','katia']}) === null,
+  '⑬h preserva dois atletas cadastrados distintos que são homônimos');
+ok(domain.duplicatePersonInMatch({team1:['Lucas','Flavia'],team1Uids:['lucas','flavia'],
+  team2:['Lucas','Katia'],team2Uids:[null,'katia'],team2SlotIds:['manual:typed-lucas','uid:katia']})?.kind === 'name',
+  '⑬h2 bloqueia conta contra convidado digitado de mesmo nome');
+ok(domain.duplicatePersonInMatch({isBye:true,team1:['Ana','Ana']}) === null,
+  '⑬i bye não é confronto de pessoas');
+ok(domain.duplicatePersonInMatch({p1:'TBD',p2:'TBD'}) === null,
+  '⑬j vagas futuras sem atleta não são falso positivo');
 
 const browser = { window: null }; browser.window = browser; vm.createContext(browser);
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/domain/participant-identity.js'), 'utf8'), browser);
@@ -106,6 +127,10 @@ ok(draw.indexOf("participant-identity.js") < draw.indexOf("require('./vendor/ide
 const engine = require(path.join(ROOT, 'functions-autodraw', 'draw-core.js'));
 ok(engine._window.ScoreplaceParticipantIdentity && engine._window._participantUids({ uid: 'a', p1Uid: 'b', p2Uid: 'a' }).join(',') === 'a,b',
   '㉒ motor executa o contrato tipado, não uma cópia própria');
+const drawServer = fs.readFileSync(path.join(ROOT, 'functions-autodraw', 'index.js'), 'utf8');
+const drawRound = drawServer.slice(drawServer.indexOf('exports.drawRound = onCall'), drawServer.indexOf('exports.closeRound = onCall'));
+ok(drawRound.includes('_assertUniquePeopleInDraw(t);') && drawServer.includes('core.duplicatePersonInMatch(match)'),
+  '㉒a drawRound server-side valida todas as posições antes de persistir');
 
 const tournamentsView = fs.readFileSync(path.join(ROOT, 'js/views/tournaments.js'), 'utf8');
 ok(/window\._participantEntryKey\(p\)/.test(tournamentsView) &&

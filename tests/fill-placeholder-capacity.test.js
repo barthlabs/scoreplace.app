@@ -34,6 +34,18 @@ assert.throws(()=>planFill(t),/Existem vagas reservadas sem categoria/);
 t.placeholderReservations.pop();
 t.maxParticipantsByCategory={Alpha:4,Fantasma:6};
 assert.throws(()=>planFill(t),/categoria que não existe/);
+const super8={creationTemplate:{id:'super8_individual',version:1},maxParticipants:8,
+  maxParticipantsPerCategory:8,categoryDefinitions:[{id:'super8-current',label:'Super 8'}],
+  participants:[{uid:'organizer-uid',displayName:'Organizador',categoryId:'stale-category',category:'Super 8'}],
+  placeholderReservations:[]};
+assert.equal(planFill(super8).allocations.length,7,
+  'Super 8 de categoria única remapeia categoria antiga pelo rótulo atual e completa as sete vagas restantes');
+super8.participants[0].category='';
+assert.equal(planFill(super8).allocations.length,7,
+  'Super 8 de categoria única resolve inscrição com ID legado e sem rótulo para a única categoria vigente');
+const staleOther={...super8,creationTemplate:{id:'ranking',version:1}};
+assert.throws(()=>planFill(staleOther),/categoria inexistente/,
+  'fora dos templates de categoria única, ID desconhecido continua bloqueado');
 const big={maxParticipants:500,participants:[],placeholderReservations:[]};
 assert.equal(planFill(big).allocations.length,200);
 assert.equal(planFill(big).remaining,300);

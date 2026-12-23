@@ -192,6 +192,99 @@ var ScoreplaceParticipantIdentity;
         return [nameOf(entry.p1Name) || uidOf(entry.p1Uid) || '', nameOf(entry.p2Name) || uidOf(entry.p2Uid) || ''];
     }
     ScoreplaceParticipantIdentity.entryTeamMembers = entryTeamMembers;
+    /**
+     * Detecta a mesma pessoa em dois slots de um confronto. UID repetido é sempre
+     * conflito; nome igual também é bloqueado porque um convidado digitado pode
+     * representar a mesma conta sem carregar UID. Recebe o formato persistido de
+     * jogo (arrays de integrantes/UIDs ou lados p1/p2). Não altera o jogo.
+     */
+    function duplicatePersonInMatch(value) {
+        if (!value || typeof value !== 'object')
+            return null;
+        const match = value;
+        if (match.isBye === true || match.isSitOut === true)
+            return null;
+        const slots = [];
+        const sides = ['p1', 'p2'];
+        sides.forEach((side) => {
+            const teamKey = side === 'p1' ? 'team1' : 'team2';
+            const uidKey = side === 'p1' ? 'team1Uids' : 'team2Uids';
+            const objKey = side === 'p1' ? 'team1Obj' : 'team2Obj';
+            const rawUids = Array.isArray(match[uidKey]) ? match[uidKey] : [];
+            const rawTeam = match[teamKey];
+            const rawSlotIds = Array.isArray(match[side === 'p1' ? 'team1SlotIds' : 'team2SlotIds'])
+                ? match[side === 'p1' ? 'team1SlotIds' : 'team2SlotIds'] : [];
+            const labelKey = side;
+            let names = [];
+            if (Array.isArray(rawTeam))
+                names = rawTeam.map(nameOf);
+            else {
+                const obj = match[objKey] && typeof match[objKey] === 'object'
+                    ? match[objKey] : null;
+                if (obj && (nameOf(obj.p1Name) || nameOf(obj.p2Name))) {
+                    names = [nameOf(obj.p1Name), nameOf(obj.p2Name)];
+                }
+                else {
+                    const label = nameOf(match[labelKey]);
+                    const parts = label.split(' / ').map(nameOf).filter(Boolean);
+                    if (parts.length > 1 || rawUids.length <= 1)
+                        names = parts;
+                }
+            }
+            const obj = match[objKey] && typeof match[objKey] === 'object'
+                ? match[objKey] : null;
+            const objUids = obj ? [obj.p1Uid, obj.p2Uid] : [];
+            const count = Math.max(names.length, rawUids.length, objUids.length);
+            for (let index = 0; index < count; index++) {
+                const label = names[index] || '';
+                const uid = uidOf(rawUids[index]) || uidOf(objUids[index]) ||
+                    (count === 1 ? uidOf(match[side + 'Uid']) : null);
+                const objManual = obj ? uidOf(obj[index === 0 ? 'p1ManualId' : 'p2ManualId']) : null;
+                const slotId = String(rawSlotIds[index] || '');
+                const manualParticipantId = objManual || (slotId.startsWith('manual:') ? slotId.slice(7) : null);
+                const sentinel = label.trim().toLocaleLowerCase();
+                if (!uid && (!label || ['tbd', 'bye', 'bye (avança direto)', 'folga', 'w.o.', 'a definir'].includes(sentinel)))
+                    continue;
+                if (!uid && !label)
+                    continue;
+                slots.push({ uid: uid, manualParticipantId: manualParticipantId, label: label || uid || 'participante' });
+            }
+        });
+        const byUid = new Map();
+        const byManual = new Map();
+        const byName = new Map();
+        for (let index = 0; index < slots.length; index++) {
+            const slot = slots[index];
+            const uid = slot.uid || '';
+            const manualId = slot.manualParticipantId || '';
+            const normalizedName = slot.label.normalize('NFKC').trim().toLocaleLowerCase();
+            const slotLabel = 'posição ' + (index + 1);
+            if (uid && byUid.has(uid)) {
+                const first = byUid.get(uid);
+                return { kind: 'uid', firstSlot: first.slot, duplicateSlot: slotLabel, label: slot.label };
+            }
+            if (manualId && byManual.has(manualId)) {
+                const first = byManual.get(manualId);
+                return { kind: 'manual', firstSlot: first.slot, duplicateSlot: slotLabel, label: slot.label };
+            }
+            const sameName = normalizedName ? (byName.get(normalizedName) || []) : [];
+            const nameCollision = sameName.find(first => !uid || !first.uid);
+            if (nameCollision) {
+                return { kind: 'name', firstSlot: nameCollision.slot, duplicateSlot: slotLabel, label: slot.label };
+            }
+            if (uid)
+                byUid.set(uid, { slot: slotLabel, label: slot.label });
+            if (manualId)
+                byManual.set(manualId, { slot: slotLabel, label: slot.label });
+            if (normalizedName) {
+                const names = byName.get(normalizedName) || [];
+                names.push({ slot: slotLabel, label: slot.label, uid: uid || null });
+                byName.set(normalizedName, names);
+            }
+        }
+        return null;
+    }
+    ScoreplaceParticipantIdentity.duplicatePersonInMatch = duplicatePersonInMatch;
 })(ScoreplaceParticipantIdentity || (ScoreplaceParticipantIdentity = {}));
 if (typeof module !== 'undefined' && module)
     module.exports = ScoreplaceParticipantIdentity;

@@ -11112,6 +11112,26 @@ async function _preloadPlayerPhotos(tournament) {
     [p.uid, p.p1Uid, p.p2Uid].forEach(function(u) { if (u) _uidsToLoad[u] = 1; });
     if (Array.isArray(p.participants)) p.participants.forEach(function(s) { if (s && s.uid) _uidsToLoad[s.uid] = 1; });
   }); });
+  // A vaga do jogo pode conservar UID mesmo quando a inscrição já foi
+  // retirada/remontada fora dos pools do documento. Carregue esses UIDs também:
+  // sem isso o card cria `[data-uid-name]` vazio e não tem outra leitura que
+  // descubra o nome que os balões de contato já conseguem resolver.
+  var _matchesForProfiles = typeof window._collectAllMatches === 'function'
+    ? window._collectAllMatches(tournament) : (Array.isArray(tournament.matches) ? tournament.matches : []);
+  (_matchesForProfiles || []).forEach(function(match) {
+    if (!match || typeof match !== 'object') return;
+    [match.p1Uid, match.p2Uid].forEach(function(uid) { if (uid) _uidsToLoad[uid] = 1; });
+    [match.team1Uids, match.team2Uids].forEach(function(ids) {
+      if (Array.isArray(ids)) ids.forEach(function(uid) { if (uid) _uidsToLoad[uid] = 1; });
+    });
+    [match.team1Obj, match.team2Obj].forEach(function(team) {
+      if (!team || typeof team !== 'object') return;
+      [team.uid, team.p1Uid, team.p2Uid].forEach(function(uid) { if (uid) _uidsToLoad[uid] = 1; });
+      if (Array.isArray(team.participants)) team.participants.forEach(function(person) {
+        if (person && person.uid) _uidsToLoad[person.uid] = 1;
+      });
+    });
+  });
   if (tournament.creatorUid) _uidsToLoad[tournament.creatorUid] = 1;
   if (Array.isArray(tournament.coHosts)) tournament.coHosts.forEach(function(ch) {
     if (ch && ch.status === 'active' && ch.uid) _uidsToLoad[ch.uid] = 1;
