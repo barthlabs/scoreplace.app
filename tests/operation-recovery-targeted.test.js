@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const core = require('../scripts/operation-recovery-targeted-core');
-const { verifyRollback, acquireLock, runShell, preflight } = require('../scripts/refresh-operation-recovery-targeted');
+const { verifyRollback, acquireLock, runShell, preflight, summarizeRequestSeries } = require('../scripts/refresh-operation-recovery-targeted');
 
 const image = 'us-east1-docker.pkg.dev/scoreplace-app/cloud-run-source-deploy/sp-op-court-v2@sha256:' + 'a'.repeat(64);
 const digest = 'b'.repeat(64);
@@ -89,6 +89,14 @@ test('scripts de validação são executados por bash, nunca pelo binário gclou
   assert.equal(call[0], 'bash');
   assert.deepEqual(call[1], ['scripts/deploy-operation-regions.sh', '--check-v2-live']);
   assert.equal(call[2].env.TEST, 'yes');
+});
+
+test('Monitoring distingue zero com amostras de ausência de séries e rejeita formato desconhecido', () => {
+  assert.deepEqual(summarizeRequestSeries({}), { total: 0, seriesCount: 0, pointCount: 0 });
+  assert.deepEqual(summarizeRequestSeries({ timeSeries: [{ points: [
+    { value: { int64Value: '0' } }, { value: { int64Value: '2' } },
+  ] }] }), { total: 2, seriesCount: 1, pointCount: 2 });
+  assert.throws(() => summarizeRequestSeries({ timeSeries: 'unexpected' }), /formato de séries/);
 });
 
 test('preflight aceita estado retomado com uma recovery candidata e outra em rollback', () => {

@@ -152,28 +152,41 @@ async function metricRequestCount(serviceName, start, end) {
   const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
   const body = await response.json();
   if (!response.ok) throw new Error(`Monitoring request_count falhou (HTTP ${response.status})`);
-  let total = 0;
-  for (const series of body.timeSeries || []) for (const point of series.points || []) {
+  return summarizeRequestSeries(body);
+}
+function summarizeRequestSeries(body) {
+  if (!body || (body.timeSeries != null && !Array.isArray(body.timeSeries)))
+    throw new Error('Monitoring request_count sem formato de séries reconhecido');
+  const seriesRows = body.timeSeries || [];
+  let total = 0, pointCount = 0;
+  for (const series of seriesRows) for (const point of series.points || []) {
+    pointCount++;
     const value = point.value?.int64Value ?? point.value?.doubleValue ?? 0;
     total += Number(value) || 0;
   }
-  return total;
+  return { total, seriesCount: seriesRows.length, pointCount };
 }
 async function assertIdle(name, state) {
   const start = new Date(Date.now() - 10 * 60 * 1000).toISOString();
   const firstEnd = new Date().toISOString();
   const first = await metricRequestCount(name, start, firstEnd);
   const firstLogs = logsFor(name, 'AND logName="projects/scoreplace-app/logs/run.googleapis.com%2Frequests"', '10m');
-  if (first > 0 || firstLogs.length) throw new Error(`tráfego recente em ${name}; aguardar janela sem requests`);
-  await wait(90000); // absorve atraso de ingestão do request_count.
+  if (first.total > 0 || firstLogs.length) throw new Error(`tráfego recente em ${name}; aguardar janela sem requests`);
+  // Cloud Monitoring omits a time series when no request sample exists. Treat
+  // that as inconclusive, then require another successful logs read after a
+  // longer ingestion window before allowing a traffic change.
+  await wait(first.pointCount === 0 ? 300000 : 90000);
   const secondEnd = new Date().toISOString();
   const second = await metricRequestCount(name, start, secondEnd);
   const secondLogs = logsFor(name, 'AND logName="projects/scoreplace-app/logs/run.googleapis.com%2Frequests"', '10m');
   const check = { name, firstReadAt: firstEnd, secondReadAt: secondEnd, windowStart: start,
-    firstRequestCount: first, secondRequestCount: second, firstRequestLogs: firstLogs.length, secondRequestLogs: secondLogs.length };
+    firstRequestCount: first.total, secondRequestCount: second.total,
+    firstMetricSeries: first.seriesCount, secondMetricSeries: second.seriesCount,
+    firstMetricPoints: first.pointCount, secondMetricPoints: second.pointCount,
+    firstRequestLogs: firstLogs.length, secondRequestLogs: secondLogs.length };
   state.idleChecks = [...(state.idleChecks || []).filter(row => row.name !== name), check];
   writeAtomic(stateFile, state);
-  if (second > 0 || secondLogs.length) throw new Error(`request_count/logs mostram tráfego em ${name}; aguardar janela sem requests`);
+  if (second.total > 0 || secondLogs.length) throw new Error(`request_count/logs mostram tráfego em ${name}; aguardar janela sem requests`);
 }
 function checkRevisionErrors(name, readyRevision, startedAt) {
   const filter = `resource.labels.revision_name="${readyRevision}" AND severity>=ERROR AND timestamp>="${startedAt}"`;
@@ -310,4 +323,4 @@ if (require.main === module) {
   catch (error) { console.error(`✗ ${error.message}`); process.exitCode = 1; }
   if (release) main().catch(error => { console.error(`✗ ${error.message}`); process.exitCode = 1; }).finally(release);
 }
-module.exports = { snapshot, preflight, assertIdle, metricRequestCount, verifyNew, verifyRollback, acquireLock, runShell };
+module.exports = { snapshot, preflight, assertIdle, metricRequestCount, summarizeRequestSeries, verifyNew, verifyRollback, acquireLock, runShell };
