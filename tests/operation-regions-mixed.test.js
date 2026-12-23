@@ -147,20 +147,19 @@ for (const version of ['v2', 'v3']) {
     // separado e mais recente. Usar HEAD aqui atestaria uma implantação
     // regional que ainda não ocorreu.
     const publishedPins=fs.readFileSync(script,'utf8');
-    const recordedScoreCommit = /const scoreRefreshCommit = '([a-f0-9]{40})'/.exec(publishedPins)[1];
-    const recordedScoreDigest = sourceDigest('applyMatchResult', recordedScoreCommit,
-      sourceDescriptor('functions-autodraw', recordedScoreCommit, true));
-    const scoreFresh = original.filter(row => row.name === `sp-op-score-${version}`)
-      .every(row => row.commit === recordedScoreCommit && row.sourceDigest === recordedScoreDigest);
+    const latestScoreCourtCommit = /const latestScoreCourtCommit = '([a-f0-9]{40})'/.exec(publishedPins)[1];
+    const scoreCourtSources = sourceDescriptor('functions-autodraw', latestScoreCourtCommit, true);
+    const scoreCourtFresh = original.filter(row => [`sp-op-score-${version}`, `sp-op-court-${version}`].includes(row.name))
+      .every(row => row.commit === latestScoreCourtCommit && row.sourceDigest === sourceDigest(row.target, latestScoreCourtCommit, scoreCourtSources));
     const recordedCourtCommit = /const courtControlRefreshCommit = '([a-f0-9]{40})'/.exec(publishedPins)[1];
     const courtSources = sourceDescriptor('functions-autodraw', recordedCourtCommit, true);
-    const courtFresh = original.filter(row => [`sp-op-court-${version}`, `sp-op-control-${version}`].includes(row.name))
+    const controlFresh = original.filter(row => row.name === `sp-op-control-${version}`)
       .every(row => row.commit === recordedCourtCommit && row.sourceDigest === sourceDigest(row.target, recordedCourtCommit, courtSources));
     const recordedEndCourtCommit = JSON.parse(fs.readFileSync(path.join(root, '.backend-requerido-end-court.json'), 'utf8')).backendCommit;
     const endCourtSources = sourceDescriptor('functions-autodraw', recordedEndCourtCommit, true);
     const endCourtFresh = original.filter(row => row.name === `sp-op-end-court-${version}`)
       .every(row => row.commit === recordedEndCourtCommit && row.sourceDigest === sourceDigest(row.target, recordedEndCourtCommit, endCourtSources));
-    assert.equal(run(original, false, {}, false, false, true).status === 0, scoreFresh && courtFresh && endCourtFresh,
+    assert.equal(run(original, false, {}, false, false, true).status === 0, scoreCourtFresh && controlFresh && endCourtFresh,
       'corte dirigido só aceita as revisões de placar, chamada, encerramento e controle efetivamente publicadas');
     // Only the exact score revision deployed to all eight destinations is current.
     const previousScoreCommit = '32781266742195d1e912e70151dd1064cc4eb884';
