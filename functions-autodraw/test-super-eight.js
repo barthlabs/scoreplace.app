@@ -29,11 +29,18 @@ assert.equal(rotationCompiled.phases[0].classification.rotationRounds, 5);
 draw._window.ScoreplaceSuperEight = require('./vendor/super-eight-core.js');
 const eightCore = draw._window.ScoreplaceSuperEight;
 const athleteIds = Array.from({ length:8 }, (_, i) => 'a' + i);
+assert.equal(eightCore.build(athleteIds, 8).roundsCount, 7,
+  'o Super 8 puro nunca estende o ciclo além das sete rodadas que mantêm o limite individual');
 for (let gamesPerAthlete = 1; gamesPerAthlete <= 28; gamesPerAthlete++) {
+  // Acima de sete, este bloco testa apenas o helper genérico com repetição
+  // habilitada; não é o contrato do template Super 8 puro.
   const plan = gamesPerAthlete <= 7
     ? eightCore.build(athleteIds, gamesPerAthlete)
     : eightCore.buildWithRepeats(athleteIds, gamesPerAthlete, () => 0.5);
-  const opponents = new Map(), partners = new Map();
+  const opponentsByAthlete = new Map(athleteIds.map(athlete => [
+    athlete, new Map(athleteIds.filter(opponent => opponent !== athlete).map(opponent => [opponent, 0]))
+  ]));
+  const partners = new Map();
   assert.equal(plan.rounds.length, gamesPerAthlete);
   plan.rounds.forEach(round => {
     assert.equal(round.length, 2);
@@ -44,20 +51,26 @@ for (let gamesPerAthlete = 1; gamesPerAthlete <= 28; gamesPerAthlete++) {
         const key = team.slice().sort().join(':');
         partners.set(key, (partners.get(key) || 0) + 1);
       }
+      // Conte cada adversário como pessoa. A dupla dele não entra na chave:
+      // para você, é o mesmo adversário independentemente de quem jogou com ele.
       for (const a of left) for (const b of right) {
-        const key = [a,b].sort().join(':');
-        opponents.set(key, (opponents.get(key) || 0) + 1);
+        opponentsByAthlete.get(a).set(b, opponentsByAthlete.get(a).get(b) + 1);
+        opponentsByAthlete.get(b).set(a, opponentsByAthlete.get(b).get(a) + 1);
       }
     });
   });
-  assert.equal(Math.max(...opponents.values()), Math.ceil(2 * gamesPerAthlete / 7),
-    'adversários atingem o limite matemático mínimo em ' + gamesPerAthlete + ' jogos');
+  const individualOpponentCounts = [...opponentsByAthlete.values()].flatMap(counts => [...counts.values()]);
+  if (gamesPerAthlete <= 7) {
+    assert(individualOpponentCounts.every(count => count <= 2),
+      'nenhum adversário individual cruza a rede mais de duas vezes em ' + gamesPerAthlete + ' jogos');
+  }
+  assert.equal(Math.max(...individualOpponentCounts), Math.ceil(2 * gamesPerAthlete / 7),
+    'cada adversário individual segue a distribuição equilibrada em ' + gamesPerAthlete + ' jogos');
   assert.equal(Math.max(...partners.values()), Math.ceil(gamesPerAthlete / 7),
     'parceiros atingem o limite matemático mínimo em ' + gamesPerAthlete + ' jogos');
   if (gamesPerAthlete === 7) {
-    assert.equal(opponents.size, 28);
-    assert([...opponents.values()].every(count => count === 2),
-      'em sete jogos, cada par se enfrenta exatamente duas vezes');
+    assert([...opponentsByAthlete.values()].every(counts => [...counts.values()].every(count => count === 2)),
+      'em sete jogos, cada atleta enfrenta cada um dos outros sete exatamente duas vezes, qualquer que seja o parceiro');
     assert.equal(partners.size, 28);
   }
 }
