@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '../js/views/create-tournament.js'), 'utf8');
-const start = source.indexOf('async function _saveIncompleteEditorDraft(issue, hint) {');
+const start = source.indexOf('async function _saveIncompleteEditorDraft(issue, hint, target) {');
 const end = source.indexOf('\n        if (_formatReadinessIssue || _saveReadinessIssue) {', start);
 assert.ok(start > 0 && end > start, 'localiza o save usado no editor');
 const helper = source.slice(start, end);
