@@ -20,6 +20,8 @@ const root=path.resolve(__dirname,'..');
   });
   for(const file of ['ui','domain/standings','domain/team-competition','domain/phase-grid-plan','domain/regulation-upload-policy'])
    await page.addScriptTag({path:path.join(root,'js/'+file+'.js')});
+  await page.addStyleTag({content:'#form-create-tournament > [data-sp-overview-hidden] { display:none !important; }'});
+  await page.addScriptTag({path:path.join(root,'js/views/tournament-form-overview.js')});
   for(const file of ['gender-ratio-core','sport-rules','standings-core','super-eight-core','format2',
    'tournaments-categories','bracket-model','chaves','chaves-adapter','phases-engine','tournaments-utils',
    'bracket-logic','bracket-policy','tournaments-draw','schedule-poll','format2-ui','create-tournament'])
@@ -52,7 +54,7 @@ const root=path.resolve(__dirname,'..');
    window._testEditId='';
    window.initRouter=()=>renderCreateTournamentPage(document.querySelector('#view-container'),window._testEditId||null);
   });
-  async function open(id,fresh=true,serverSnapshot=null){
+  async function open(id,fresh=true,serverSnapshot=null,simplified=false){
    await page.evaluate(({id,fresh,serverSnapshot})=>{
     window._testEditId=id||'';
     if(id&&fresh)window._serverFixtures[id]=serverSnapshot||JSON.parse(JSON.stringify(_findTournamentById(id)));
@@ -65,6 +67,10 @@ const root=path.resolve(__dirname,'..');
     await page.evaluate(id=>renderCreateTournamentPage(document.querySelector('#view-container'),id),id);
    }
    await page.waitForTimeout(80); // The route intentionally schedules its final placement/init.
+   if (!simplified) {
+    const expand=page.locator('[data-form-overview]').getByRole('button',{name:'Todas as configurações'});
+    if (await expand.count()) await expand.click();
+   }
   }
   const active=()=>page.locator('#view-container .modal');
   const field=id=>active().locator('#'+id);
@@ -86,7 +92,14 @@ const root=path.resolve(__dirname,'..');
   const canonicalA=await page.evaluate(()=>JSON.parse(JSON.stringify(_findTournamentById('synthetic-a'))));
   canonicalA.venue='Venue from canonical server';canonicalA.courtCount=9;
   canonicalA.maxParticipants=48;canonicalA.maxParticipantsByCategory={'Alpha · B':13,'Beta · C':35};
-  await open('synthetic-a',true,canonicalA);
+  await open('synthetic-a',true,canonicalA,true);
+  assert.equal(await field('registration-settings').isVisible(),false,'ficha abre simplificada');
+  await active().getByRole('button',{name:/Inscrições/}).click();
+  assert.equal(await field('registration-settings').isVisible(),true,'assunto abre sob demanda');
+  await active().getByRole('button',{name:'Voltar à visão geral'}).click();
+  await active().getByRole('button',{name:'Todas as configurações'}).click();
+  assert.equal(await field('tourn-venue').isVisible(),true,'acesso completo preservado');
+
   assert.equal(await field('tourn-venue').inputValue(),'Venue from canonical server','editor uses the fresh server document, not the stale summary');
   assert.equal(await field('tourn-court-count').inputValue(),'9','court count comes from the canonical document');
   assert.deepEqual(await active().locator('input[data-category]').evaluateAll(inputs=>inputs.map(input=>input.value)),['13','35'],'category capacities hydrate from the canonical document');

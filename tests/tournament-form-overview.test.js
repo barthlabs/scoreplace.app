@@ -18,6 +18,7 @@ const path = require('node:path');
       <div id="fase1-box"><button>Fase</button></div>
       <div id="phase-dates-box"><input id="tourn-start-date" value="2026-12-24"></div>
       <details id="tv-personalization"><summary>TV</summary></details></form>`);
+    await page.addStyleTag({ path: path.resolve(__dirname, '../css/components.css') });
     await page.addScriptTag({ path: path.resolve(__dirname, '../js/views/tournament-form-overview.js') });
     await page.evaluate(() => {
       const form = document.querySelector('form');
@@ -39,17 +40,30 @@ const path = require('node:path');
     await page.getByRole('button', { name: /Inscrições.*Externas/ }).waitFor();
     await page.getByRole('button', { name: /Formato e pontuação.*Classificatória ativa/ }).waitFor();
     assert.equal(await page.locator('[data-form-overview]').count(), 1);
+    assert.equal(await page.locator('#registration-settings').isVisible(), false);
+    assert.equal(await page.locator('#tourn-name').isVisible(), true);
     await page.getByRole('button', { name: /Identidade/ }).click();
     assert.equal(await page.locator('#tourn-name').evaluate(el => el === document.activeElement), true);
     await page.locator('#tourn-name').fill('Copa de verão');
+    await page.getByRole('button', { name: 'Voltar à visão geral' }).click();
     await page.getByRole('button', { name: /Identidade.*Copa de verão/ }).waitFor();
-    await page.getByRole('button', { name: /Identidade.*Resumo alterado/ }).waitFor();
+    await page.getByRole('button', { name: /Identidade.*Ao abrir/ }).waitFor();
     await page.evaluate(() => ScoreplaceFormOverview.report(document.querySelector('form'), 'TV pendente'));
     await page.getByRole('status').getByText('TV pendente').waitFor();
     await page.getByRole('button', { name: /Inscrições/ }).click();
     assert.equal(await page.locator('#registration-settings').evaluate(el => el.open), true);
+    assert.equal(await page.locator('#registration-settings').isVisible(), true);
     await page.locator('#tourn-registration-source').fill('external');
+    await page.getByRole('button', { name: 'Voltar à visão geral' }).click();
     await page.getByRole('button', { name: /Inscrições.*Externas/ }).waitFor();
+    assert.equal(await page.locator('#registration-settings').isVisible(), false);
+    await page.getByRole('button', { name: 'Todas as configurações' }).click();
+    assert.equal(await page.locator('#registration-settings').isVisible(), true);
+    assert.equal(await page.locator('#tourn-registration-source').inputValue(), 'external');
+    await page.getByRole('button', { name: 'Voltar à versão simplificada' }).click();
+    await page.evaluate(() => ScoreplaceFormOverview.reveal(document.querySelector('form'), 'registration-settings'));
+    assert.equal(await page.locator('#registration-settings').isVisible(), true, 'erro revela a seção');
+    assert.equal(await page.locator('#registration-settings').evaluate(el => el.open), true);
     assert.equal(await page.locator('[data-form-overview]').evaluate(el => el.scrollWidth <= el.clientWidth), true);
     console.log('PASS visão geral da ficha: foco, resumo, expansão e largura móvel');
   } finally { await browser.close(); }

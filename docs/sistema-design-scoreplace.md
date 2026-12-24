@@ -1,0 +1,19 @@
+# Sistema de design do Scoreplace
+
+## Apresentação progressiva
+
+A tela inicial de cada tarefa mostra a informação necessária para executá-la e o estado atual. Verificações, configurações avançadas e histórico ficam disponíveis sob demanda. O usuário pode voltar ao resumo e reabrir o assunto sem perder o rascunho. A visão completa permanece acessível.
+
+Na ficha de torneio, a visão simplificada é o padrão. Cada assunto abre seus controles existentes. “Todas as configurações” mostra a ficha inteira. A ordem da navegação é uma organização visual e não define a sequência de decisões esportivas, que continua registrada como pendente na [spec da ficha](spec-visao-geral-ficha-torneio.md).
+
+## Controles compartilhados
+
+- Use uma ação principal por contexto. Ações secundárias e restauração do padrão ficam visualmente subordinadas. Ações destrutivas exigem a confirmação adequada ao efeito.
+- Use `sp-disclosure` em detalhes opcionais. O resumo informa o assunto e, quando pertinente, o valor ou a pendência. O elemento nativo `details` mantém teclado e estado de expansão.
+- Use os tokens de superfície, texto, borda e foco definidos em `css/style.css` e os componentes de `css/components.css`. Preserve legibilidade, quebra de texto e alvos de toque.
+- Erros precisam identificar o assunto e abrir seus controles. Alterações locais permanecem disponíveis ao recolher seções. Uma gravação parcial informa o que foi confirmado e o que permanece pendente.
+- Não esconda estado operacional necessário para decidir ou agir. Dados em uso, placares oficiais e alertas relevantes continuam visíveis no contexto correspondente.
+
+## Verificação
+
+Confira teclado, foco, expansão, retorno, edição antes e depois de recolher, telas estreitas e acesso completo. Verifique o comportamento com dados carregados e erros de validação. Na ficha, use `tests/tournament-form-overview.test.js` e `tests/editor-capacity-save-browser.test.js`. A aplicação do padrão às demais telas requer verificar seus controles e estados próprios.

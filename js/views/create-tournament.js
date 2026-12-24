@@ -988,7 +988,7 @@ function setupCreateTournamentModal() {
                 </div>
               </div>
 
-              <details id="tv-personalization" style="margin:0 0 1rem;border:1px solid #818cf8;border-radius:12px;padding:0.75rem;background:rgba(99,102,241,.07);">
+              <details id="tv-personalization" class="sp-disclosure" style="margin:0 0 1rem;border:1px solid #818cf8;border-radius:12px;padding:0.75rem;background:rgba(99,102,241,.07);">
                 <summary style="cursor:pointer;color:var(--text-main);font-weight:800;font-size:1rem;">🎨 Personalização</summary>
               <!-- Logo do Torneio -->
               <div id="logo-section" style="background: rgba(99,102,241,0.06); border: 1px solid rgba(99,102,241,0.15); border-radius: 12px; padding: 1rem; margin-bottom: 1rem;">
@@ -1121,7 +1121,7 @@ function setupCreateTournamentModal() {
                 </div>
                 <p id="vis-desc" style="margin:8px 0 0;font-size:0.8rem;color:var(--text-muted);">${_t('create.publicDesc')}</p>
               </div>
-              <details id="registration-settings" class="registration-settings form-group mb-2">
+              <details id="registration-settings" class="registration-settings form-group mb-2 sp-disclosure">
                 <summary>📝 Inscrições</summary>
                 <div class="registration-settings-content">
                 <div role="group" aria-label="Origem das inscrições" style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -1173,7 +1173,7 @@ function setupCreateTournamentModal() {
                    "+ Adicionar fase" logo abaixo do box. -->
               <div id="fase1-box" style="border:1px solid rgba(129,140,248,0.35); border-radius:14px; padding:1rem; margin-bottom:1rem; background:rgba(99,102,241,0.05);">
                 <div id="fase1-header-row" style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
-                  <button type="button" id="fase1-collapse-btn" onclick="window._toggleFase1Collapse()" title="Colapsar/expandir fase" style="flex-shrink:0;border:none;background:rgba(99,102,241,0.2);color:var(--sp-c-a5b4fc,#a5b4fc);width:24px;height:24px;border-radius:6px;cursor:pointer;font-size:0.85rem;font-weight:700;line-height:1;">▾</button>
+                  <button type="button" id="fase1-collapse-btn" aria-expanded="true" aria-label="Recolher ou expandir a fase" onclick="window._toggleFase1Collapse()" title="Colapsar/expandir fase" style="flex-shrink:0;border:none;background:rgba(99,102,241,0.2);color:var(--sp-c-a5b4fc,#a5b4fc);width:24px;height:24px;border-radius:6px;cursor:pointer;font-size:0.85rem;font-weight:700;line-height:1;">▾</button>
                   <span style="flex-shrink:0;font-size:0.7rem;font-weight:800;color:var(--sp-c-a5b4fc,#a5b4fc);background:rgba(99,102,241,0.2);padding:4px 10px;border-radius:7px;letter-spacing:0.5px;">FASE 1</span>
                   <input type="text" id="phase1-name" placeholder="Nome da fase (opcional)" oninput="window._phase1Name=this.value" style="flex:1;min-width:0;padding:7px 11px;border-radius:9px;border:1px solid var(--sp-b-255-255-255-018,rgba(255,255,255,0.18));background:var(--bg-darker,rgba(0,0,0,0.25));color:var(--text-main);font-size:0.85rem;box-sizing:border-box;">
                 </div>
@@ -1574,7 +1574,7 @@ function setupCreateTournamentModal() {
                     <div style="font-size:0.7rem; color:var(--text-muted); margin-top:7px; line-height:1.4;">No <b>Oficial</b>, quem não tiver isso no perfil <b>não se inscreve</b>. No <b>Moderado</b>, entra mas é <b>avisado</b> a completar.</div>
                   </div>
                 </div>
-                <details id="tournament-optional-categories">
+                <details id="tournament-optional-categories" class="sp-disclosure">
                 <summary style="cursor:pointer;font-weight:600;color:var(--sp-c-a855f7,#a855f7);margin-bottom:0.75rem;">Categorias (opcional)</summary>
                 <div style="margin-bottom:0.75rem;">
                   <label class="form-label" style="margin-bottom:6px;">${_t('create.genderCatLabel')}</label>
@@ -2769,7 +2769,7 @@ function setupCreateTournamentModal() {
     }
     var collapsed = box.getAttribute('data-collapsed') !== '1';
     box.setAttribute('data-collapsed', collapsed ? '1' : '0');
-    var btn = document.getElementById('fase1-collapse-btn'); if (btn) btn.textContent = collapsed ? '▸' : '▾';
+    var btn = document.getElementById('fase1-collapse-btn'); if (btn) { btn.textContent = collapsed ? '▸' : '▾'; btn.setAttribute('aria-expanded', String(!collapsed)); }
   };
   // ⚰️ v4.4.x DELETADO: _phaseCardHtml (montava o card de fase-2+) — construtor de
   // empilhamento de fases substituído pelo configurador único window.FORMAT2 no formulário.
@@ -7807,7 +7807,7 @@ window._saveTournamentClickHandler = async function(event) {
         var _saveReadinessIssue = null;
         if (allCapacityCategories.length && !capacityCategories.length) {
           if (editId) _saveReadinessIssue = 'format_incomplete';
-          else { showAlertDialog('Vagas por categoria', 'Reative ao menos uma categoria com um número inteiro maior que zero antes de salvar.', null, { type: 'warning' }); return; }
+          else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'tournament-optional-categories'); showAlertDialog('Vagas por categoria', 'Reative ao menos uma categoria com um número inteiro maior que zero antes de salvar.', null, { type: 'warning' }); return; }
         }
         if (capacityCategories.length) {
           const validGeneral = Number.isSafeInteger(maxPerCategoryVal) && maxPerCategoryVal > 0;
@@ -7824,7 +7824,7 @@ window._saveTournamentClickHandler = async function(event) {
           if (customCategoryCapacity && validMap) maxPartsVal = expectedCapacity;
           if (!validMap || (!customCategoryCapacity && !validGeneral) || (!preservedLegacyTotal && expectedCapacity !== maxPartsVal)) {
             if (editId) _saveReadinessIssue = 'format_incomplete';
-            else { showAlertDialog('Vagas por categoria', 'Defina números inteiros positivos para todas as categorias. O total deve ser a soma exata das vagas.', null, { type: 'warning' }); return; }
+            else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'tournament-optional-categories'); showAlertDialog('Vagas por categoria', 'Defina números inteiros positivos para todas as categorias. O total deve ser a soma exata das vagas.', null, { type: 'warning' }); return; }
           }
         }
         const autoCloseVal = document.getElementById('tourn-auto-close').checked;
@@ -7837,7 +7837,7 @@ window._saveTournamentClickHandler = async function(event) {
         const waitlistCapacityVal = waitlistEnabled ? Number((document.getElementById('waitlist-capacity') || {}).value) : 0;
         if (waitlistEnabled && (!Number.isSafeInteger(waitlistCapacityVal) || waitlistCapacityVal < 1 || waitlistCapacityVal > 999 || !maxPartsVal)) {
           if (editId) _saveReadinessIssue = 'format_incomplete';
-          else { showAlertDialog('Lista de espera', 'Defina as vagas do torneio e um tamanho válido para a lista de espera.', null, { type:'warning' }); return; }
+          else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'registration-settings'); showAlertDialog('Lista de espera', 'Defina as vagas do torneio e um tamanho válido para a lista de espera.', null, { type:'warning' }); return; }
         }
         var _reRaw = document.getElementById('select-result-entry').value || 'organizer';
         var resultEntryVal;
@@ -7893,7 +7893,7 @@ window._saveTournamentClickHandler = async function(event) {
         if (startDateRaw && endDateRaw) {
           if (!window._isTournamentDateRangeValid(startDateRaw, startTimeRaw, endDateRaw, endTimeRaw)) {
             if (editId) _saveReadinessIssue = 'schedule_incomplete';
-            else { showAlertDialog(window._t('create.datesInvalid'), window._t('create.datesInvalidMsg'), null, { type: 'warning' }); return; }
+            else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'phase-dates-box'); showAlertDialog(window._t('create.datesInvalid'), window._t('create.datesInvalidMsg'), null, { type: 'warning' }); return; }
           }
         }
         // v2.1.21: Liga tem inscrições sempre abertas (temporada contínua) — o
@@ -7904,12 +7904,12 @@ window._saveTournamentClickHandler = async function(event) {
           const _startD2 = new Date(startDateVal);
           if (_regD >= _startD2) {
             if (editId) _saveReadinessIssue = 'schedule_incomplete';
-            else { showAlertDialog(window._t('create.deadlineInvalid'), window._t('create.deadlineInvalidMsg'), null, { type: 'warning' }); return; }
+            else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'phase-dates-box'); showAlertDialog(window._t('create.deadlineInvalid'), window._t('create.deadlineInvalidMsg'), null, { type: 'warning' }); return; }
           }
         }
         if (regOpenDateRaw && regDateRaw && new Date(regOpenDateVal) >= new Date(regDateVal)) {
           if (editId) _saveReadinessIssue = 'schedule_incomplete';
-          else { showAlertDialog('Janela de inscrições inválida', 'A abertura deve ocorrer antes do fechamento das inscrições.', null, { type: 'warning' }); return; }
+          else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'registration-settings'); showAlertDialog('Janela de inscrições inválida', 'A abertura deve ocorrer antes do fechamento das inscrições.', null, { type: 'warning' }); return; }
         }
 
         const tourData = {
@@ -8203,6 +8203,7 @@ window._saveTournamentClickHandler = async function(event) {
         }
         if (!_f2cfg) _f2cfg=window._tournamentEditDraftState?.loadedDraft?.fmt2 || editingTournament?.fmt2 || {};
         async function _saveIncompleteEditorDraft(issue, hint) {
+          window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'fase1-box');
           if (!editId || typeof window._callCF !== 'function') {
             showAlertDialog('Configuração pendente', window._safeHtml(hint), null, {type:'warning'});
             return;
@@ -8418,6 +8419,7 @@ window._saveTournamentClickHandler = async function(event) {
         if (!editId || window._registrationSettingsTouched || (window._editingTournament && window._editingTournament.registrationSettings)) {
           try { tourData.registrationSettings = window._readRegistrationSettings(); }
           catch (error) {
+            window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'registration-settings');
             var registrationDetails = document.getElementById('registration-settings');
             if (registrationDetails) registrationDetails.open = true;
             showAlertDialog('Valor da inscrição', error.message, null, { type:'warning' });

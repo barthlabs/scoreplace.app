@@ -7,6 +7,7 @@
   function refresh(form) { mounted.get(form)?.refresh(); }
   function capture(form) { mounted.get(form)?.capture(); }
   function report(form, message) { mounted.get(form)?.report(message); }
+  function reveal(form, target) { mounted.get(form)?.reveal(target); }
   function mount(form, app) {
     if (!form || form.querySelector('[data-form-overview]')) return null;
     const doc = form.ownerDocument;
@@ -32,8 +33,16 @@
         const cfg = typeof app._f2GetConfig === 'function' && app._f2GetConfig();
         return cfg && app.FORMAT2?.summary ? app.FORMAT2.summary(cfg) : 'Configuração da fase';
       }],
-      ['Datas e local', 'phase-dates-box', () => [value('tourn-start-date'), value('tourn-end-date'), value('tourn-venue')].filter(Boolean).join(' · ') || 'Datas e local pendentes'],
-      ['Personalização e TV', 'tv-personalization', () => 'Marca e apresentação']
+      ['Datas', 'phase-dates-box', () => [value('tourn-start-date'), value('tourn-end-date')].filter(Boolean).join(' · ') || 'Datas pendentes'],
+      ['Local', 'venue-photo-box', () => value('tourn-venue') || 'Local pendente'],
+      ['Personalização e TV', 'tv-personalization', () => {
+        const id = value('edit-tournament-id');
+        const saved = (app.AppStore?.tournaments || []).find(t => String(t.id) === id);
+        const branding = id && typeof app._readTournamentBrandingPatch === 'function' && Object.keys(app._readTournamentBrandingPatch(id)).length;
+        const tv = typeof app._tvEditorHasChanges === 'function' && app._tvEditorHasChanges();
+        return [branding ? 'Marca alterada' : saved && (saved.logoUrl || saved.logoData) ? 'Marca configurada' : 'Marca padrão',
+          tv ? 'TV alterada' : 'Apresentação da TV'].join(' · ');
+      }]
     ];
     const panel = doc.createElement('section');
     panel.className = 'sp-form-overview';
@@ -53,6 +62,59 @@
     const grid = doc.createElement('div');
     grid.className = 'sp-form-overview-grid';
     panel.append(grid);
+    let selected = null;
+    let all = false;
+    const actions = doc.createElement('div');
+    actions.className = 'sp-form-overview-actions';
+    const back = doc.createElement('button');
+    back.type = 'button';
+    back.textContent = 'Voltar à visão geral';
+    const showAll = doc.createElement('button');
+    showAll.type = 'button';
+    showAll.textContent = 'Todas as configurações';
+    actions.append(back, showAll);
+    panel.append(actions);
+    const directChild = el => {
+      while (el && el.parentElement !== form) el = el.parentElement;
+      return el;
+    };
+    const applyView = () => {
+      const identity = directChild(field('tourn-name'));
+      const current = selected && directChild(field(selected));
+      const related = selected === 'fase1-box' ? directChild(field('phases-section')) : null;
+      for (const child of form.children) {
+        const visible = all || child === panel || child === identity || child === current || child === related;
+        child.toggleAttribute('data-sp-overview-hidden', !visible);
+      }
+      grid.hidden = !!selected;
+      heading.textContent = selected ? (items.find(item => item[1] === selected)?.[0] || 'Configuração') : 'Visão geral';
+      note.textContent = selected ? 'Edite este assunto. As alterações permanecem na ficha.' : 'Valores atuais da ficha. Alterações são aplicadas ao salvar.';
+      back.hidden = !selected && !all;
+      showAll.setAttribute('aria-pressed', String(all));
+      showAll.textContent = all ? 'Voltar à versão simplificada' : 'Todas as configurações';
+    };
+    back.addEventListener('click', () => {
+      selected = null; all = false; applyView(); panel.scrollIntoView({ block: 'start' });
+      heading.focus({ preventScroll: true });
+    });
+    showAll.addEventListener('click', () => {
+      all = !all; selected = null; applyView();
+      if (!all) panel.scrollIntoView({ block: 'start' });
+    });
+    heading.tabIndex = -1;
+    const revealSection = target => {
+      const el = field(target);
+      if (!el) return;
+      const child = directChild(el);
+      const item = items.find(item => directChild(field(item[1])) === child);
+      if (!item) { all = true; selected = null; applyView(); }
+      else { selected = item[1]; all = false; applyView(); }
+      for (let p = el; p && p !== form; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
+      if (selected === 'fase1-box') {
+        const phase = field(selected);
+        if (phase?.dataset.collapsed === '1') app._toggleFase1Collapse?.();
+      }
+    };
     const rows = items.map(([label, target, read]) => {
       const button = doc.createElement('button');
       button.type = 'button';
@@ -66,12 +128,11 @@
       button.addEventListener('click', () => {
         const el = field(target);
         if (!el) return;
-        for (let p = el; p && p !== form; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
-        if (target === 'fase1-box' && el.dataset.collapsed === '1') app._toggleFase1Collapse?.();
+        revealSection(target);
         const focus = el.matches('input,button,select,textarea,summary') ? el :
           el.querySelector('summary, input:not([type=hidden]), button, select, textarea');
         if (focus) focus.focus({ preventScroll: true });
-        el.scrollIntoView({ block: 'start' });
+        panel.scrollIntoView({ block: 'start' });
       });
       grid.append(button);
       return { summary, state, read, target, button, baseline: null };
@@ -83,8 +144,9 @@
         try { label = row.read(); } catch { label = 'Revisar configuração'; }
         if (row.summary.textContent !== label) row.summary.textContent = label;
         row.state.hidden = row.baseline === null || row.baseline === label;
-        row.state.textContent = row.state.hidden ? '' : 'Resumo alterado';
+        row.state.textContent = row.state.hidden ? '' : 'Ao abrir · ' + row.baseline;
       }
+      applyView();
     };
     const capture = () => {
       refresh();
@@ -103,9 +165,13 @@
       app.requestAnimationFrame(() => { queued = false; refresh(); });
     };
     for (const event of ['input', 'change', 'click', 'focusin']) form.addEventListener(event, schedule);
-    mounted.set(form, { refresh, capture, report });
+    form.addEventListener('invalid', event => {
+      const child = directChild(event.target);
+      if (child?.hasAttribute('data-sp-overview-hidden')) { all = true; selected = null; applyView(); }
+    }, true);
+    mounted.set(form, { refresh, capture, report, reveal:revealSection });
     refresh();
     return { refresh };
   }
-  return { mount, refresh, capture, report };
+  return { mount, refresh, capture, report, reveal };
 });

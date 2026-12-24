@@ -4657,7 +4657,7 @@ function renderDashboard(container) {
         if (!items || items.length === 0) return '';
         var _cards = _renderTGroup(items);
         if (collapsed) {
-          return '<details style="margin-top:1rem;"' + _dashDetailsAttr('scoreplace_dash_sec_' + title.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 24), false) + '><summary style="cursor:pointer;font-weight:700;font-size:0.92rem;color:' + window._spCor(color, 'color') + ';padding:8px 0;user-select:none;">' + title + ' (' + items.length + ')</summary><div style="margin-top:0.75rem;">' + _cards + '</div></details>';
+          return '<details class="sp-disclosure" style="margin-top:1rem;"' + _dashDetailsAttr('scoreplace_dash_sec_' + title.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 24), false) + '><summary style="cursor:pointer;font-weight:700;font-size:0.92rem;color:' + window._spCor(color, 'color') + ';padding:8px 0;user-select:none;">' + title + ' (' + items.length + ')</summary><div style="margin-top:0.75rem;">' + _cards + '</div></details>';
         }
         return '<div style="margin-top:1.25rem;"><div style="font-weight:800;font-size:0.95rem;color:' + window._spCor(color, 'color') + ';margin-bottom:0.5rem;border-left:3px solid ' + window._spCor(color, 'borda') + ';padding-left:10px;">' + title + ' <span style="font-weight:500;color:var(--text-muted);font-size:0.78rem;">(' + items.length + ')</span></div>' + _cards + '</div>';
       };
@@ -4677,7 +4677,7 @@ function renderDashboard(container) {
       // certo antes. A lista principal é que não os mostra — a separação é essa.
       var _ocultos = hiddenTournaments || [];
       if (!_ocultos.length) return '';
-      return '<div style="margin-top:1.5rem;"><details' + _dashDetailsAttr('scoreplace_dash_hidden_open', false, 'ocultos') + '><summary style="cursor:pointer;font-weight:700;font-size:0.9rem;color:var(--text-muted);padding:10px 0;user-select:none;">🙈 Torneios ocultados (' + hiddenTournaments.length + ')</summary><div style="margin-top:0.75rem;">' + _dashLazyBody('ocultos', _dashDetailsAberto('scoreplace_dash_hidden_open', false), function () { return _renderTGroup(hiddenTournaments); }) + '</div></details></div>';
+      return '<div style="margin-top:1.5rem;"><details class="sp-disclosure"' + _dashDetailsAttr('scoreplace_dash_hidden_open', false, 'ocultos') + '><summary style="cursor:pointer;font-weight:700;font-size:0.9rem;color:var(--text-muted);padding:10px 0;user-select:none;">🙈 Torneios ocultados (' + hiddenTournaments.length + ')</summary><div style="margin-top:0.75rem;">' + _dashLazyBody('ocultos', _dashDetailsAberto('scoreplace_dash_hidden_open', false), function () { return _renderTGroup(hiddenTournaments); }) + '</div></details></div>';
     })()}
   `;
   container.innerHTML = html;
