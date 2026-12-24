@@ -383,6 +383,8 @@ assert(create.includes("_clearCreateTemplateSelection(createForm)"), 'descartar 
 let madePreset;
 const presetWindow={FORMAT2:{defaultConfig:()=>({rodadas:{n:5},eliminatoria:{ativa:true}})},
   _currentSportName:()=> 'Beach Tennis',_applyBuiltInTemplateInCreate:tpl=>{madePreset=tpl;}};
+vm.runInNewContext(functionBlock(create,'window._builtinTournamentPreset = function(id, sport)',
+  'window._applySuper8Template = function(id)'),{window:presetWindow});
 vm.runInNewContext(functionBlock(create,'window._applySuper8Template = function(id)',
   'window._applyBuiltInTemplateInCreate = function(template)'),{window:presetWindow});
 presetWindow._applySuper8Template('super8_individual');
@@ -393,6 +395,15 @@ presetWindow._applySuper8Template('super8_doubles');
 assert.equal(madePreset.maxParticipants,16); assert.equal(madePreset.fmt2.parceria,'fixa');
 assert.notEqual(madePreset.fmt2.superEightDrawMode,'single');
 assert.equal(madePreset.fmt2.formacaoDupla,'manual'); assert.equal(madePreset.enrollmentMode,'teams');
+
+const eliminationPreset = presetWindow._builtinTournamentPreset('elimination', 'Beach Tennis');
+assert.equal(eliminationPreset.maxParticipants,16);
+assert.equal(eliminationPreset.fmt2.eliminatoria.ativa,true);
+assert.equal(eliminationPreset.customCategories.length,0);
+const monarchPreset = presetWindow._builtinTournamentPreset('rei_rainha', 'Beach Tennis');
+assert.equal(monarchPreset.maxParticipants,8);
+assert.equal(monarchPreset.fmt2.parceria,'rei_rainha');
+assert.equal(monarchPreset.combinedCategories.length,0);
 
 const groupedTemplate = JSON.parse(JSON.stringify(copy({
   groupFormation:{mode:'size',value:8,matches:['discard']},
