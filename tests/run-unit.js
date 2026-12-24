@@ -150,6 +150,7 @@ const SUITES = [
   'tests/rotation-table-config.test.js',
   'tests/rotation-table-editor-browser.test.js',
   'tests/scoreplace-skills-catalog.test.js',
+  'tests/tournament-form-overview.test.js',
   'tests/moveer-tournament-draw.test.js',
   'tests/external-official-draw-core.test.js',
   'tests/cult-regulation-html.test.js',

@@ -1981,6 +1981,9 @@ function setupCreateTournamentModal() {
       </div>
     `;
     document.body.appendChild(createInteractiveElement(modalHtml));
+    if (window.ScoreplaceFormOverview) {
+      window.ScoreplaceFormOverview.mount(document.getElementById('form-create-tournament'), window);
+    }
 
     // Inscrição é uma seção única: os controles continuam com os mesmos IDs e
     // handlers, mas agora acompanham a abertura do painel Inscrições.

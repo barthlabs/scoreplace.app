@@ -1,0 +1,39 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const path = require('node:path');
+
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+    await page.setContent(`<form id="form-create-tournament">
+      <input id="tourn-name" value="Copa">
+      <select id="select-sport"><option>Beach Tennis</option></select>
+      <input id="tourn-visibility" value="public"><div id="tournament-visibility-mode"><button>Visibilidade</button></div>
+      <details id="registration-settings"><summary>Inscrições</summary>
+      <input id="tourn-registration-source" value="scoreplace"><input id="tourn-registration-price-mode" value="single">
+      <input id="tourn-registration-price" value="100"></details>
+      <details id="tournament-optional-categories"><summary>Categorias</summary></details>
+      <div id="fase1-box"><button>Fase</button></div>
+      <div id="phase-dates-box"><input id="tourn-start-date" value="2026-12-24"></div>
+      <details id="tv-personalization"><summary>TV</summary></details></form>`);
+    await page.addScriptTag({ path: path.resolve(__dirname, '../js/views/tournament-form-overview.js') });
+    await page.evaluate(() => {
+      const form = document.querySelector('form');
+      ScoreplaceFormOverview.mount(form, window);
+      ScoreplaceFormOverview.mount(form, window);
+    });
+    assert.equal(await page.locator('[data-form-overview]').count(), 1);
+    await page.getByRole('button', { name: /Identidade/ }).click();
+    assert.equal(await page.locator('#tourn-name').evaluate(el => el === document.activeElement), true);
+    await page.locator('#tourn-name').fill('Copa de verão');
+    await page.getByRole('button', { name: /Identidade.*Copa de verão/ }).waitFor();
+    await page.getByRole('button', { name: /Inscrições/ }).click();
+    assert.equal(await page.locator('#registration-settings').evaluate(el => el.open), true);
+    await page.locator('#tourn-registration-source').fill('external');
+    await page.getByRole('button', { name: /Inscrições.*Externas/ }).waitFor();
+    assert.equal(await page.locator('[data-form-overview]').evaluate(el => el.scrollWidth <= el.clientWidth), true);
+    console.log('PASS visão geral da ficha: foco, resumo, expansão e largura móvel');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

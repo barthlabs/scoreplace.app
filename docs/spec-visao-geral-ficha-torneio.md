@@ -52,3 +52,9 @@ Para cada linha, a futura implementação deve comparar três estados quando exi
 A ordem exata, os grupos de assuntos, o texto dos resumos e a quantidade de detalhes por bloco serão desenhados com o proprietário no trabalho do design system. A engenharia reversa fornece o catálogo, dependências e estados, mas não infere essa sequência do formulário atual.
 
 Para aceitar a futura interface, montar dois torneios sintéticos com a mesma configuração e nomes/IDs distintos; percorrer criação, salvamento, reabertura, edição antes/depois do sorteio e modelo editável. Comparar visão geral, valores persistidos, fases compiladas e recibos. Incluir mudanças simultâneas de TV+agenda, cobrança+visibilidade e fase+pontuação, além de escolhas inativas e erros. Medir no navegador foco, expansão, resumo, altura das ações e preservação de alterações locais. Um teste estático de presença de `<details>` não certifica essa experiência.
+
+## Implementação inicial
+
+`js/views/tournament-form-overview.js` monta a navegação da visão geral no formulário compartilhado de criação e edição. Os resumos leem os controles existentes e a configuração esportiva normalizada. Os atalhos abrem as seções existentes e preservam os controles. A ordem apresentada é de navegação, sem fixar a sequência de decisões do editor.
+
+A prova em `tests/tournament-form-overview.test.js` usa Chromium e formulário sintético. A distinção entre valores salvos e rascunho por dimensão, os impedimentos completos e o recibo conjunto ainda exigem implementação e prova integrada. A ordem detalhada permanece em aberto conforme a decisão registrada acima.
