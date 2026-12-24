@@ -11282,14 +11282,9 @@ window._competitionTeamTagForMatch = function (t, match, slot, compact, vertical
 function _matchManualSlotName(t, manualId, partnerNames) {
   var wanted = String(manualId || '').trim();
   if (!wanted || !t) return '';
-  function normalizeName(value) {
-    return String(value || '').trim().normalize('NFKC').toLocaleLowerCase('pt-BR');
-  }
-  var blockedNames = new Set((Array.isArray(partnerNames) ? partnerNames : [])
-    .map(normalizeName).filter(Boolean));
   function nameOf(value) {
     var name = String(value && (value.manualDisplayName || value.displayName || value.name) || '').trim();
-    return blockedNames.has(normalizeName(name)) ? '' : name;
+    return name;
   }
   function find(value, depth) {
     if (!value || typeof value !== 'object' || depth > 3) return '';
@@ -11595,8 +11590,9 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
         : html;
     }
     const _avatarHtml = `<img src="${photoSrc}"${_avatarUid} ${onerror} data-player-name="${window._safeHtml(_identityDisplayName)}" class="sp-av" style="--sp-av:${size}">`;
-    const _presenceAvatar = !dashboardPresentation && canCheckIn && t && t.id && _presenceIdentityResolved && !_manualNameUnresolved && (_slotUid || _identityDisplayName)
-      ? `<button type="button" class="sp-bracket-presence-button" data-bracket-presence-action data-presence-tid="${window._safeHtml(String(t.id))}" data-presence-uid="${window._safeHtml(_slotUid)}" data-presence-name="${window._safeHtml(_identityDisplayName)}" aria-label="${_isPresent ? 'Remover presença de ' : 'Marcar presença de '}${window._safeHtml(_identityDisplayName || 'jogador')}" title="${_isPresent ? 'Remover presença' : 'Marcar presença'}">${_avatarHtml}</button>`
+    const _presenceAvatar = !dashboardPresentation && canCheckIn && t && t.id && _presenceIdentityResolved && !_manualNameUnresolved &&
+      (_slotUid || (_slotManualId && !Object.keys(t.absent || {}).length))
+      ? `<button type="button" class="sp-bracket-presence-button" data-bracket-presence-action data-presence-tid="${window._safeHtml(String(t.id))}" data-presence-uid="${window._safeHtml(_slotUid)}" data-presence-manual-id="${window._safeHtml(_slotManualId)}" data-presence-name="${window._safeHtml(_identityDisplayName)}" aria-label="${_isPresent ? 'Remover presença de ' : 'Marcar presença de '}${window._safeHtml(_identityDisplayName || 'jogador')}" title="${_isPresent ? 'Remover presença' : 'Marcar presença'}">${_avatarHtml}</button>`
       : _avatarHtml;
     const _nameContents = _slotUid
       ? window._personNameHtml(_slotUid, _identityDisplayName) +
@@ -11666,25 +11662,27 @@ if (!window._bracketPresenceClickInstalled && typeof document.addEventListener =
     var tId = button.getAttribute('data-presence-tid') || '';
     var uid = button.getAttribute('data-presence-uid') || '';
     var name = button.getAttribute('data-presence-name') || '';
+    var manualId = button.getAttribute('data-presence-manual-id') || '';
     var t = window._findTournamentById && window._findTournamentById(tId);
     if (!t || !window._isUserAuthority || !window._isUserAuthority(t, window.AppStore && window.AppStore.currentUser) ||
         !window._applyCheckInToggle || (!uid && !name)) return;
     if ((t.isSandbox === true || tId.indexOf('sb_') === 0) &&
         !(window._isUserOrgOrCoHost && window._isUserOrgOrCoHost(t, window.AppStore && window.AppStore.currentUser))) return;
-    var key = tId + ':' + (uid || name);
+    var key = tId + ':' + (uid || (manualId ? 'manual:' + manualId : name));
     if (window._bracketPresencePending[key]) return;
     var nonPresenceBefore = window._tournamentDetailSig && window._tournamentDetailSig(t, true);
     window._bracketPresencePending[key] = true;
     button.disabled = true;
-    Promise.resolve(window._applyCheckInToggle(tId, name, uid)).then(function (saved) {
+    Promise.resolve(window._applyCheckInToggle(tId, name, uid, manualId)).then(function (saved) {
       if (saved !== true) return;
       var fresh = window._findTournamentById && window._findTournamentById(tId);
-      var who = uid ? { uid: uid, displayName: name, name: name } : name;
+      var who = uid ? { uid: uid, displayName: name, name: name } : manualId ? { manualParticipantId:manualId, displayName:name } : name;
       var present = !!(fresh && window._idMapHas && window._idMapHas(fresh, fresh.checkedIn || {}, who));
       Array.prototype.forEach.call(document.querySelectorAll('[data-bracket-presence-action]'), function (peer) {
         if (peer.getAttribute('data-presence-tid') !== tId ||
             peer.getAttribute('data-presence-uid') !== uid ||
-            (!uid && peer.getAttribute('data-presence-name') !== name)) return;
+            (peer.getAttribute('data-presence-manual-id') || '') !== manualId ||
+            (!uid && !manualId && peer.getAttribute('data-presence-name') !== name)) return;
         var label = (present ? 'Remover presença de ' : 'Marcar presença de ') + (name || 'jogador');
         peer.setAttribute('aria-label', label);
         peer.setAttribute('title', present ? 'Remover presença' : 'Marcar presença');

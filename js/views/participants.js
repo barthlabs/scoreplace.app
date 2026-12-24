@@ -689,12 +689,12 @@ window._rollCallBarHtml = function (tId, mode) {
     + '</div>';
 };
 
-window._applyCheckInToggle = function (tId, playerName, uid) {
+window._applyCheckInToggle = function (tId, playerName, uid, manualId) {
   var t = window._findTournamentById(tId);
   if (!t) return;
   // A tela lê apenas para traduzir o clique em intenção absoluta. Nenhum mapa de
   // presença, ausência ou chave é alterado aqui: a Function relê e decide tudo.
-  var who = uid ? { uid: uid, displayName: playerName } : playerName;
+  var who = uid ? { uid: uid, displayName: playerName } : manualId ? { manualParticipantId:manualId, displayName:playerName } : playerName;
   var wasCheckedIn = window._idMapHas(t, t.checkedIn || {}, who);
   var wantPresent = !wasCheckedIn;
   if (wantPresent && window._idMapHas(t, t.absent || {}, who)) {
@@ -711,9 +711,10 @@ window._applyCheckInToggle = function (tId, playerName, uid) {
 
   var hasAbsences = !!(t.absent && Object.keys(t.absent).length);
   var key = typeof window._idMapKey === 'function' ? window._idMapKey(t, who) : null;
-  var targetKey = key ? (key.uid || key.name) : '';
+  var targetKey = key ? (key.key || key.name || '') : '';
   var legacyKey = key && key.uid && key.name && key.name !== key.uid ? key.name : '';
   var save;
+  if (manualId && hasAbsences) return Promise.resolve(false);
   if (hasAbsences && window.FirestoreDB && typeof window.FirestoreDB._callFn === 'function') {
     save = window.FirestoreDB._callFn('setTournamentPresenceWithWOSubstitution', {
       tournamentId: String(tId), targetUid: String(uid || ''), targetName: String(playerName || ''),
@@ -749,7 +750,7 @@ window._applyCheckInToggle = function (tId, playerName, uid) {
       } else _applyPresenceReceipt(tId, targetKey || uid || playerName, wantPresent ? 'present' : 'clear', legacyKey || '');
     } else _applyPresenceReceipt(tId, targetKey || uid || playerName, wantPresent ? 'present' : 'clear', legacyKey || '');
   }).then(function () {
-    if (!_refreshPresenceReceiptInPlace(tId, uid, playerName) &&
+    if (!manualId && !_refreshPresenceReceiptInPlace(tId, uid, playerName) &&
         !_bracketAvatarWillRefreshPresence(tId, uid, playerName)) _reRenderParticipantsStable();
     // A integração tardia também só parte depois do commit da presença; a CF
     // correspondente relê o torneio e é idempotente.
@@ -760,7 +761,7 @@ window._applyCheckInToggle = function (tId, playerName, uid) {
   }).catch(function (e) {
     if (window._error) window._error('[presença] falhou', e);
     if (typeof showNotification === 'function') showNotification('⚠️ Presença não salva', (e && e.message) || 'Tente de novo.', 'warning');
-    if (!_bracketAvatarWillRefreshPresence(tId, uid, playerName)) _reRenderParticipantsStable();
+    if (!manualId && !_bracketAvatarWillRefreshPresence(tId, uid, playerName)) _reRenderParticipantsStable();
     return false;
   });
   window._presenceBusyUntil(targetKey || uid || playerName, operation);
