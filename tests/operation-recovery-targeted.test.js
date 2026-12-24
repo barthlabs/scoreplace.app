@@ -366,7 +366,7 @@ test('retomada usa a candidata criada mesmo quando latestReady permanece na revi
 test('despacho exclusivo de recovery de presença com W.O.', () => {
   const source = [{ name:'sp-op-presence-wo-v2', region:'us-east1', image, sourceDigest:digest },
     ...Array.from({length:17}, (_,i) => ({ name:'other'+i }))];
-  const gate = { recovery:[{name:'presencwo-run-recovery'}] };
+  const gate = { recovery:[{name:'presencwo-run-recovery'}, {name:'a'}, {name:'b'}, {name:'c'}] };
   const woTargets = core.targetRows(source, gate, [{ name:'presencwo-run-recovery', regional:'sp-op-presence-wo-v2' }]);
   assert.equal(woTargets.length, 1);
   assert.equal(woTargets[0].name, 'presencwo-run-recovery');
