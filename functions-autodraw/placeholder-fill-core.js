@@ -48,9 +48,10 @@ function resolveEntryCategory(t, entry, definitions, labels) {
   // precisa bloquear rótulo conflitante para não remapear pessoa errada.
   const explicitLabelConflict = !!(isSingleCategorySuper8(t) && label &&
     (!labelId || (storedIdKnown && storedId !== labelId)));
-  const categoryId = explicitLabelConflict ? '' :
-    (storedIdKnown ? storedId : '') || labelId || singleCategoryTemplate || '';
-  return { categoryId, invalid:explicitLabelConflict || !!(storedId && !storedIdKnown && !categoryId) };
+  const orphanId = !!(storedId && !storedIdKnown);
+  const invalid = explicitLabelConflict || (orphanId && !singleCategoryTemplate);
+  const categoryId = invalid ? '' : (storedIdKnown ? storedId : '') || labelId || singleCategoryTemplate || '';
+  return { categoryId, invalid:invalid || !!(orphanId && !categoryId) };
 }
 function countInvalidCategories(t) {
   const entries = (Array.isArray(t && t.participants) ? t.participants : []).concat(

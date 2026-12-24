@@ -86,6 +86,11 @@ const nonSuper8WithOrphan={maxParticipants:8,maxParticipantsPerCategory:null,max
   participants:[{uid:'registered-user',categoryId:'removed-category'}],placeholderReservations:[]};
 assert.throws(()=>planFill(nonSuper8WithOrphan),/categoria inexistente/,
   'qualquer categoria definida torna um ID órfão inválido, mesmo quando o limite é global');
+const orphanWithMatchingLabel={maxParticipants:8,categoryDefinitions:[{id:'nova',label:'Geral'}],
+  participants:[{uid:'registered-user',categoryId:'antiga',category:'Geral'}],placeholderReservations:[]};
+assert.throws(()=>planFill(orphanWithMatchingLabel),/categoria inexistente/,
+  'rótulo coincidente não autoriza remapear ID órfão em formato geral');
+assert.equal(countConfirmed(orphanWithMatchingLabel).invalidCategories,1);
 const renamedCategoryWithStableId={maxParticipants:8,maxParticipantsPerCategory:4,maxParticipantsByCategory:{},
   categoryDefinitions:[{id:'a',label:'Alpha'},{id:'b',label:'Beta'}],
   participants:[{uid:'renamed-user',categoryId:'a',category:'Nome antigo'}],placeholderReservations:[]};
