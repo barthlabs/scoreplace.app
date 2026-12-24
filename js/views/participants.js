@@ -2748,13 +2748,15 @@ function renderParticipants(container, tournamentId) {
           return Number(_h.matchNum) === Number(ind.matchNum);  // só no jogo do W.O.
         };
         const members = (teamStr.includes('/') ? teamStr.split('/').map(n => n.trim()).filter(n => n) : [teamStr])
-          .map((n, i) => ({ nome: n, uid: _uids[i] || null }))
-          .filter(x => !_woEsconde(x.nome));
+          .map((nome, i) => {
+            const member = _members[i] || {};
+            const uid = member.uid || _uids[i] || '';
+            const who = uid ? {uid,displayName:nome} : member.manualParticipantId ? {manualParticipantId:member.manualParticipantId,displayName:nome} : nome;
+            return {nome,uid,who};
+          }).filter(x => !_woEsconde(x.who));
         return members.map(function (x) {
           const vivo = (x.uid && typeof window._nameForUid === 'function') ? (window._nameForUid(x.uid) || '') : '';
-          const member = _members.find((w, i) => i === members.indexOf(x));
-          const who = member && member.uid ? {uid:member.uid,displayName:x.nome} : member && member.manualParticipantId ? {manualParticipantId:member.manualParticipantId,displayName:x.nome} : x.uid ? {uid:x.uid,displayName:x.nome} : x.nome;
-          return dotHtml(x.nome, vivo || x.nome, who);
+          return dotHtml(x.nome, vivo || x.nome, x.who);
         }).join('<span style="color:rgba(255,255,255,0.15);margin:0 2px;">/</span>');
       };
 
