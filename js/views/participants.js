@@ -698,11 +698,17 @@ window._applyCheckInToggle = function (tId, playerName, uid, manualId) {
   var wasCheckedIn = window._idMapHas(t, t.checkedIn || {}, who);
   var wantPresent = !wasCheckedIn;
   if (wantPresent && window._idMapHas(t, t.absent || {}, who)) {
-    var inStandby = (Array.isArray(t.standbyParticipants) && t.standbyParticipants.some(function (p) {
-      return (window._pName ? window._pName(p, '') : String((p && (p.displayName || p.name)) || '')) === playerName;
-    })) || (Array.isArray(t.waitlist) && t.waitlist.some(function (p) {
-      return (window._pName ? window._pName(p, '') : String((p && (p.displayName || p.name)) || '')) === playerName;
-    }));
+    var inStandby = ['standbyParticipants', 'waitlist'].some(function(pool) {
+      var entries = Array.isArray(t[pool]) ? t[pool] : Object.values(t[pool] || {});
+      return entries.some(function(entry) {
+        var slots = typeof window._identitySlotsForEntry === 'function' ? window._identitySlotsForEntry(entry) : [];
+        return slots.some(function(slot) {
+          if (uid) return slot.uid === uid;
+          if (manualId) return slot.manualParticipantId === manualId;
+          return !slot.uid && !slot.manualParticipantId && slot.name === playerName;
+        });
+      });
+    });
     if (inStandby) {
       if (typeof showNotification === 'function') showNotification('ℹ️', 'Use o botão "Reverter" para reativar este jogador da lista de espera.', 'info');
       return;
