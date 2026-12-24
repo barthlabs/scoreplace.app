@@ -1419,7 +1419,7 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
           </div>
           <div id="qc-preset-buttons" style="display:flex;flex-direction:column;gap:8px;"></div>
         </section>
-        <select id="quick-create-sport" hidden><option value="Beach Tennis">Beach Tennis</option></select>
+        <select id="quick-create-sport" hidden><option value="Beach Tennis">🎾 Beach Tennis</option></select>
         <div id="qc-template-area" style="margin-bottom:10px;display:none;"></div>
         <div style="display:flex; flex-direction:column; gap:10px;">
           <button class="btn btn-primary btn-block" id="btn-quick-create">
