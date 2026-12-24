@@ -72,7 +72,7 @@ function catalogForRoot(root) {
 }
 
 function renderContext(skills) {
-  let output = 'Scoreplace: selecione e leia as skills pertinentes em .agents/skills/<nome>/SKILL.md antes de trabalhar. Quando uma decisão aprovada criar ou mudar um padrão reutilizável, atualize a skill correspondente junto com o código e os testes. A skill scoreplace-discutir-decisoes só é usada quando o dono a acionar explicitamente. Catálogo atual:';
+  let output = 'Scoreplace: use scoreplace-agente-universal como roteiro de coordenação. Selecione e leia as skills pertinentes em .agents/skills/<nome>/SKILL.md antes de trabalhar. Quando uma decisão aprovada criar ou mudar um padrão reutilizável, atualize a skill correspondente junto com o código e os testes. A skill scoreplace-discutir-decisoes só é usada quando o dono a acionar explicitamente. Catálogo atual:';
   for (const skill of skills) {
     const line = `\n- ${skill.name}: ${skill.description}`;
     if (output.length + line.length > MAX_CONTEXT_CHARS) break;

@@ -33,6 +33,7 @@ try {
   const output = JSON.parse(real.stdout);
   assert.equal(output.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
   assert.match(output.hookSpecificOutput.additionalContext, /scoreplace-generalizar-torneios/);
+  assert.match(output.hookSpecificOutput.additionalContext, /scoreplace-agente-universal/);
   const hosting = JSON.parse(fs.readFileSync(path.join(__dirname, '../firebase.json'), 'utf8')).hosting;
   assert.equal(hosting.public, 'www');
   assert(hosting.ignore.includes('.agents/**') && hosting.ignore.includes('.codex/**'));
