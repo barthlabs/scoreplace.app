@@ -8,6 +8,7 @@ function visit(n){if(!n||typeof n!=='object')return;if(n.type==='FunctionDeclara
 visit(acorn.parse(source,{ecmaVersion:'latest'}));
 (async()=>{const b=await chromium.launch();try{const p=await b.newPage();await p.setContent('<form id="form-create-tournament"></form><button id="btn-save-tournament">Salvar</button>');
 await p.addScriptTag({path:root+'js/domain/tv-result-visibility.js'});
+await p.addScriptTag({path:root+'js/views/tournament-date-card.js'});
 await p.evaluate((src)=>{
  const ids=[...src.matchAll(/(?:getElementById|capacityField)\(['"]([^'"]+)['"]\)/g)].map(x=>x[1]);
  for(const id of ids){if(document.getElementById(id))continue;const e=document.createElement('input');e.id=id;document.body.append(e);}
@@ -58,16 +59,26 @@ await p.evaluate(()=>{
 await p.evaluate(()=>window._saveTournamentClickHandler());
 assert(await p.evaluate(()=>window._tvSaved),'edição conjunta publica TV depois da ficha');
 assert(await p.evaluate(()=>window._writes.some(data=>Object.hasOwn(data,'format'))),'edição conjunta envia a configuração da ficha');
-assert(await p.evaluate(()=>['logoData','logoShape','coverColor','coverMode','titleColor','tvLayout','tvScreens','tvResultVisibility']
+assert(await p.evaluate(()=>['dateCardColors','logoData','logoShape','coverColor','coverMode','titleColor','tvLayout','tvScreens','tvResultVisibility']
  .every(key=>!Object.hasOwn(window._writes[0],key))), 'a primeira escrita exclui marca e TV');
 await p.evaluate(()=>{
- window._notes=[];document.getElementById('tourn-logo-data').value='data:image/png;base64,TEST';window._tvEditorSaveChanges=async()=>{throw new Error('rede indisponível');};
+ window._notes=[];
+ window._readTournamentDateColors=()=>({...ScorePlaceDateCard.DEFAULTS,background:'#123456',typography:{...ScorePlaceDateCard.TYPOGRAPHY_DEFAULTS}});
+ window._tvEditorSaveChanges=async()=>{throw new Error('rede indisponível');};
 });
 await p.evaluate(()=>window._saveTournamentClickHandler());
 assert(await p.evaluate(()=>window._notes.some(n=>n.join(' ').includes('A ficha foi salva. Também foi salvo: personalização. A alteração visual restante'))),
  'falha da TV informa gravação parcial');
 await p.evaluate(()=>{
+ window._readTournamentDateColors=()=>({...ScorePlaceDateCard.DEFAULTS,background:'#123456',typography:{...ScorePlaceDateCard.TYPOGRAPHY_DEFAULTS}});
+ window._writes=[];window._tournamentEditorBaseline=null;
+});
+await p.evaluate(()=>window._saveTournamentClickHandler());
+assert(await p.evaluate(()=>window._writes.some(p=>p.dateCardColors?.background==='#123456')),
+ 'cartão de datas com TV usa a escrita visual');
+await p.evaluate(()=>{
  document.getElementById('snapshot-test-field').remove();document.getElementById('tourn-logo-data').value='';window._tournamentEditorBaseline=null;
+ window._readTournamentDateColors=()=>({...ScorePlaceDateCard.DEFAULTS,typography:{...ScorePlaceDateCard.TYPOGRAPHY_DEFAULTS}});
  window._tvEditorHasChanges=()=>false;
  window.AppStore.addTournament=async data=>{window._sent=data;return data.id||'CREATED';};
 });

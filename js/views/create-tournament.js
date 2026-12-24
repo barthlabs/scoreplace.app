@@ -7497,6 +7497,17 @@ window._readTournamentBrandingPatch = function(editId) {
   var t = window.AppStore && (window.AppStore.tournaments || []).find(function (item) { return String(item.id) === String(editId); });
   if (!t) return {};
   var patch = {}, read = function (id) { return document.getElementById(id); };
+  if (typeof window._readTournamentDateColors === 'function' && window.ScorePlaceDateCard) {
+    var dateCard = window.ScorePlaceDateCard;
+    var currentColors = window._readTournamentDateColors();
+    var normalizedColors = function(value) {
+      var colors = dateCard.colors(value);
+      colors.typography = colors.typography || Object.assign({}, dateCard.TYPOGRAPHY_DEFAULTS);
+      return colors;
+    };
+    if (JSON.stringify(normalizedColors(currentColors)) !== JSON.stringify(normalizedColors(t.dateCardColors)))
+      patch.dateCardColors = currentColors;
+  }
   var logo = read('tourn-logo-data');
   var previousLogo = t.logoUrl || t.logoData || '';
   if (logo && logo.value && logo.value !== previousLogo) patch.logoData = logo.value;
@@ -8481,7 +8492,7 @@ window._saveTournamentClickHandler = async function(event) {
             }
             // Marca e TV têm comandos estreitos próprios. A ficha principal não
             // reenvia seus valores, inclusive defaults e imagens ainda em carga.
-            ['logoData','logoLocked','logoShape','logoRadius','logoAspect',
+            ['dateCardColors','logoData','logoLocked','logoShape','logoRadius','logoAspect',
               'coverPhotoData','coverMode','coverColor','coverGradientColor','coverGradientEnabled',
               'coverGradientAngle','coverGradientBalance','coverGradientBlend','titleColor',
               'tvLayout','tvScreens','tvActiveScreen','tvResultVisibility','tvRotation'].forEach(function(key) {
