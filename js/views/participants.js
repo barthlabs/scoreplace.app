@@ -1260,6 +1260,10 @@ window._setParticipantsCategoryTab = function (tId, category) {
 // `postDraw` = pós-sorteio antes de iniciar (mostra estado, W.O. individual). uid only: os toggles
 // passam o uid da pessoa; a presença é lida por _idMapHas (uid-first). Ver
 // [[project_two_participant_card_renderers]] e [[project_id_maps_uid_keyed]].
+// Serializa argumentos para um literal JavaScript dentro de atributo HTML.
+function _presenceHtmlArgs(values) {
+  return values.map(function(value) { return window._safeHtml(JSON.stringify(String(value || ''))); }).join(',');
+}
 window._rollCallPresenceCtx = function (t, opts) {
   opts = opts || {};
   // v1.3.47: guarda os OPTS do último ctx de chamada → o update in-place (após o snapshot
@@ -1350,10 +1354,10 @@ window._rollCallPresenceCtx = function (t, opts) {
         var color = mc ? _txt('present', 'solo') : (blu ? _txt('confirmed', 'solo') : _txt('absent', 'solo'));
         var _onc = mc ? _tgl('present', 'solo') : (blu ? _tgl('confirmed', 'solo') : _tgl('absent', 'solo'));
         var wo = (!mc && !blu && isOrg && _woPuid)
-          ? window._woBtnHtml("event.stopPropagation(); window._markAbsent('" + t.id + "', '" + _rcEntry + "', '" + _woPuid + "');", !abs, { label: abs ? 'Reverter' : '', size: 'btn-micro', fontSize: '0.68rem', extraStyle: 'min-height:0;height:24px;line-height:1;' })
+          ? window._woBtnHtml("event.stopPropagation(); window._markAbsent(" + _presenceHtmlArgs([t.id, entry, p && p.uid ? 'u:' + p.uid : p && p.manualParticipantId ? 'm:' + p.manualParticipantId : '']) + ");", !abs, { label: abs ? 'Reverter' : '', size: 'btn-micro', fontSize: '0.68rem', extraStyle: 'min-height:0;height:24px;line-height:1;' })
           : '';
         rowHtml = '<span style="font-size:0.74rem;font-weight:800;color:' + window._spCor(color, 'color') + ';white-space:nowrap;">' + label + '</span>' +
-          `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:${_onc};--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:${_onc};flex-shrink:0;" onclick="event.stopPropagation();"><input type="checkbox" ${(mc || blu) ? 'checked' : ''} onclick="event.stopPropagation(); window._toggleCheckIn('${t.id}', '${_rcEntry}', '${_puid}', '${_manualEsc}');"><span class="toggle-slider"></span></label>` + wo;
+          `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:${_onc};--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:${_onc};flex-shrink:0;" onclick="event.stopPropagation();"><input type="checkbox" ${(mc || blu) ? 'checked' : ''} onclick="event.stopPropagation(); window._toggleCheckIn(${_presenceHtmlArgs([t.id, entry, p && p.uid, p && p.manualParticipantId])});"><span class="toggle-slider"></span></label>` + wo;
       } else {
         var l2 = mc ? 'Presente' : (blu ? 'Confirmado' : 'Ausente');
         var c2 = mc ? _txt('present', 'solo') : (blu ? _txt('confirmed', 'solo') : _txt('absent', 'solo'));
@@ -1384,10 +1388,10 @@ window._rollCallPresenceCtx = function (t, opts) {
       var _e = keyName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       var _oncM = mc ? _tgl('present', 'pair') : (blu ? _tgl('confirmed', 'pair') : _tgl('absent', 'pair'));
       var wo = (!mc && !blu && isOrg && woScope === 'individual' && _woMUidEsc)
-        ? window._woBtnHtml("event.stopPropagation(); window._markAbsent('" + t.id + "', '" + _e + "', '" + _woMUidEsc + "');", !abs, { label: abs ? 'Reverter' : '', size: 'btn-micro', fontSize: '0.66rem', extraStyle: 'min-height:0;height:22px;line-height:1;' })
+        ? window._woBtnHtml("event.stopPropagation(); window._markAbsent(" + _presenceHtmlArgs([t.id, keyName, member && member.uid ? 'u:' + member.uid : member && member.manualParticipantId ? 'm:' + member.manualParticipantId : '']) + ");", !abs, { label: abs ? 'Reverter' : '', size: 'btn-micro', fontSize: '0.66rem', extraStyle: 'min-height:0;height:22px;line-height:1;' })
         : '';
       var word = '<span style="font-size:0.7rem;font-weight:800;color:' + window._spCor(color, 'color') + ';white-space:nowrap;">' + label + '</span>';
-      var toggle = `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:${_oncM};--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:${_oncM};flex-shrink:0;" onclick="event.stopPropagation();"><input type="checkbox" ${(mc || blu) ? 'checked' : ''} onclick="event.stopPropagation(); window._toggleCheckIn('${t.id}', '${_e}', '${_mUidEsc}', '${String((member && member.manualParticipantId) || '').replace(/'/g, "\\'")}');"><span class="toggle-slider"></span></label>`;
+      var toggle = `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:${_oncM};--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:${_oncM};flex-shrink:0;" onclick="event.stopPropagation();"><input type="checkbox" ${(mc || blu) ? 'checked' : ''} onclick="event.stopPropagation(); window._toggleCheckIn(${_presenceHtmlArgs([t.id, keyName, member && member.uid, member && member.manualParticipantId])});"><span class="toggle-slider"></span></label>`;
       // Estado/toggle ficam sempre na primeira linha, W.O. na segunda. A
       // inversão antiga no lado direito (W.O. antes do toggle) quebrava a linha
       // em cards estreitos e deixava os dois membros desalinhados.
@@ -2820,7 +2824,7 @@ function renderParticipants(container, tournamentId) {
       const isAbsentStandby = isStandby && isAbsent;
       const _woToken = ind.uid ? ('u:' + String(ind.uid)) : (ind.manualParticipantId ? ('m:' + String(ind.manualParticipantId)) : '');
       // v2.7.42: switch e palavra SEPARADOS (pra montar "Ausente [toggle] W.O." numa linha).
-      const _toggleSwitch = `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:#10b981;--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:#10b981;flex-shrink:0;${isAbsentStandby ? 'opacity:0.35;cursor:not-allowed;pointer-events:none;' : ''}" onclick="event.stopPropagation();"><input type="checkbox" ${mc ? 'checked' : ''} ${isAbsentStandby ? 'disabled' : `onclick="event.stopPropagation(); window._toggleCheckIn('${tId}', '${safeName}', '${String(ind.uid || '').replace(/'/g, "\\'")}','${String(ind.manualParticipantId || '').replace(/'/g, "\\'")}');"`}><span class="toggle-slider"></span></label>`;
+      const _toggleSwitch = `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:#10b981;--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:#10b981;flex-shrink:0;${isAbsentStandby ? 'opacity:0.35;cursor:not-allowed;pointer-events:none;' : ''}" onclick="event.stopPropagation();"><input type="checkbox" ${mc ? 'checked' : ''} ${isAbsentStandby ? 'disabled' : `onclick="event.stopPropagation(); window._toggleCheckIn(${_presenceHtmlArgs([tId, ind.name, ind.uid, ind.manualParticipantId])});"`}><span class="toggle-slider"></span></label>`;
       const _presenceWord = `<span style="font-size:0.68rem;font-weight:700;color:${window._spCor(mc ? '#4ade80' : '#94a3b8', 'color')};white-space:nowrap;">${mc ? 'Presente' : 'Ausente'}</span>`;
 
       // W.O. button — marca W.O. / reverte W.O.

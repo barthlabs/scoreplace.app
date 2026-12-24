@@ -55,7 +55,7 @@ var ctx = W._rollCallPresenceCtx(t, { isOrg: true, active: true, woScope: 'indiv
 var dYes = W._buildDoublesInscritosSection(t, { isOrg: true, drawDone: false, chrome: true, cardPresence: ctx.cardPresence, memberPresence: ctx.memberPresence });
 ok(dYes.html.indexOf('_toggleCheckIn') !== -1, 'COM factory: toggle de presença aparece');
 ok(dYes.html.indexOf('_markAbsent') !== -1, 'COM factory: botão W.O. aparece');
-ok(dYes.html.indexOf("_toggleCheckIn('DUP', 'Carla', 'uC', '')") !== -1, 'toggle do solo Carla leva o uid (uC)');
+ok(dYes.html.indexOf("_toggleCheckIn(&quot;DUP&quot;,&quot;Carla&quot;,&quot;uC&quot;,&quot;&quot;)") !== -1, 'toggle do solo Carla leva o uid (uC)');
 
 // (3) filtro 'present' com ninguém presente → esconde os solos não-presentes.
 t = mkT(); W.AppStore.tournaments = [t]; W._checkInFilter = 'present';
@@ -73,3 +73,23 @@ W._checkInFilter = 'all';
 console.log('  ' + pass + ' asserts OK, ' + fail + ' falhas');
 if (fail > 0) { console.error('❌ detail-doubles-rollcall FALHOU'); process.exit(1); }
 console.log('✅ detail-doubles-rollcall: OK');
+
+// IDs manuais com caracteres de código permanecem argumentos de dados.
+const attack = "x\\');alert(1);//\"";
+const encoded = W._presenceHtmlArgs([attack]);
+if (/[<>"]/.test(encoded)) throw Error('atributo HTML não escapado');
+const hostile = mkT();
+hostile.participants.push({manualParticipantId:attack, displayName:'Manual', name:'Manual'});
+const hostileCtx = W._rollCallPresenceCtx(hostile, {isOrg:true, active:true, woScope:'individual'});
+const hostileHtml = hostileCtx.memberPresence({manualParticipantId:attack, guest:'Manual'}, false).html;
+const handler = hostileHtml.match(/onclick="event.stopPropagation\(\); window._toggleCheckIn\(([^"]*)\);"/);
+if (!handler) throw Error('handler ausente');
+const args = handler[1].replace(/&quot;/g,'"').replace(/&#039;/g,"'").replace(/&amp;/g,'&');
+const parsed = JSON.parse('[' + args + ']');
+if (parsed[3] !== attack) throw Error('identidade manual corrompida');
+
+const soloHtml = hostileCtx.cardPresence({manualParticipantId:attack, displayName:'Manual', name:'Manual'}).rowHtml;
+const soloHandler = soloHtml.match(/onclick="event.stopPropagation\(\); window._toggleCheckIn\(([^"]*)\);"/);
+if (!soloHandler) throw Error('handler individual ausente');
+const soloArgs = soloHandler[1].replace(/&quot;/g,'"').replace(/&#039;/g,"'").replace(/&amp;/g,'&');
+if (JSON.parse('[' + soloArgs + ']')[3] !== attack) throw Error('identidade individual corrompida');
