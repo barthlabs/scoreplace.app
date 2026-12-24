@@ -16,3 +16,10 @@ vm.runInNewContext(source.slice(start,end),{window});
 window._toggleCheckIn('t','Kelly','','a');
 assert.deepEqual(calls,[['t','Kelly','','a']]);
 console.log('✓ presença manual preserva ID com suplente homônimo');
+
+const slotStart = source.indexOf('const _matchMembers =');
+const slotEnd = source.indexOf('const _matchIdentity =', slotStart);
+const members = vm.runInNewContext(source.slice(slotStart,slotEnd) + '\n_matchMembers', {window:{},t:{}});
+const slots = members({p1:'Alex / Alex',team1Obj:{participants:[{manualId:'a',name:'Alex'},{manualId:'b',name:'Alex'}]}},'p1');
+assert.equal(slots[0].manualParticipantId,'a');
+assert.equal(slots[1].manualParticipantId,'b');

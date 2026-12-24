@@ -2425,7 +2425,7 @@ function renderParticipants(container, tournamentId) {
         const p = obj && Array.isArray(obj.participants) ? obj.participants[i] : null;
         const token = String(ids[i] || '');
         return {name:String(name || '').trim(), uid:uids[i] || (p && p.uid) || '',
-          manualParticipantId:(p && p.manualParticipantId) || (token.startsWith('manual:') ? token.slice(7) : '')};
+          manualParticipantId:(p && (p.manualParticipantId || p.manualId)) || (token.startsWith('manual:') ? token.slice(7) : '')};
       });
     };
     const _matchIdentity = (name, uid, manualId) => uid ? 'uid:' + uid : manualId ? 'manual:' + manualId : 'name:' + String(name || '').trim().toLowerCase();
