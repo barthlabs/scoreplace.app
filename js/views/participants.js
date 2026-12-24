@@ -638,16 +638,19 @@ window._updatePanelCardInPlace = function (tId, uid, playerName) {
 // E pela barra de chamada in-place. A presença é gravada por uid; casar por nome (que cai pro
 // email quando o inscrito grava só uid) NÃO bate. Ver [[project_id_maps_uid_keyed]].
 window._expandParticipantWho = function (p) {
-  if (p && typeof p === 'object' && (p.p1Uid || p.p1Name) && (p.p2Uid || p.p2Name)) {
-    return [
-      { uid: p.p1Uid || '', name: ((window._displayName && window._displayName(p.p1Uid || '', p.p1Name || '')) || p.p1Name || '') },
-      { uid: p.p2Uid || '', name: ((window._displayName && window._displayName(p.p2Uid || '', p.p2Name || '')) || p.p2Name || '') }
-    ];
+  if (typeof window._identitySlotsForEntry === 'function') {
+    var slots = window._identitySlotsForEntry(p);
+    if (slots.length && slots.some(function(s) { return s.uid || s.manualParticipantId; })) {
+      return slots.map(function(s) {
+        return {uid:s.uid || '', manualParticipantId:s.manualParticipantId || '',
+          name:(s.uid && window._displayName ? window._displayName(s.uid, s.name || '') : '') || s.name || ''};
+      });
+    }
   }
-  if (p && typeof p === 'object' && p.uid) return [{ uid: p.uid, name: window._pName(p) }];
   var n = window._pName(p);
-  if (n && n.indexOf('/') !== -1) return n.split('/').map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { return { uid: '', name: s }; });
-  return n ? [{ uid: '', name: n }] : [];
+  if (n && n.indexOf('/') !== -1) return n.split('/').map(function(s) { return s.trim(); }).filter(Boolean)
+    .map(function(s) { return {uid:'',name:s}; });
+  return n ? [{uid:'',name:n}] : [];
 };
 
 // v1.3.48: barra de chamada (Presentes/Ausentes/Aguardando + %) recomputada POR UID a partir do
@@ -661,8 +664,9 @@ window._rollCallBarHtml = function (tId, mode) {
   var _add = function (arr) {
     (arr || []).forEach(function (p) {
       (window._expandParticipantWho(p) || []).forEach(function (w) {
-        var k = ((w.uid || w.name) || '').toLowerCase(); if (!k || seen[k]) return; seen[k] = 1;
-        var who = w.uid ? { uid: w.uid, displayName: w.name } : w.name;
+        var k = w.uid ? 'uid:' + w.uid : w.manualParticipantId ? 'manual:' + w.manualParticipantId : 'name:' + String(w.name || '').toLowerCase();
+        if (k === 'name:' || seen[k]) return; seen[k] = 1;
+        var who = w.uid ? { uid: w.uid, displayName: w.name } : w.manualParticipantId ? {manualParticipantId:w.manualParticipantId,displayName:w.name} : w.name;
         var isAbs = window._idMapHas(t, absent, who);
         var isPres = !isAbs && window._idMapHas(t, checkedIn, who);
         total++; if (isPres) present++; else if (isAbs) abs++;
@@ -2204,8 +2208,8 @@ function renderParticipants(container, tournamentId) {
   // Delega à FONTE ÚNICA global (evita drift entre a contagem do render e a barra in-place).
   const _expandMemberWho = window._expandParticipantWho;
   // `who` pronto pro _idMap*/_entryPresent: objeto {uid,displayName} quando há uid; senão o nome.
-  const _whoOf = (w) => (w && w.uid) ? { uid: w.uid, displayName: w.name } : (w ? w.name : '');
-  const _whoKey = (w) => ((w && (w.uid || w.name)) || '').toLowerCase();
+  const _whoOf = (w) => (w && w.uid) ? { uid: w.uid, displayName: w.name } : (w && w.manualParticipantId) ? {manualParticipantId:w.manualParticipantId,displayName:w.name} : (w ? w.name : '');
+  const _whoKey = (w) => w && w.uid ? 'uid:' + w.uid : w && w.manualParticipantId ? 'manual:' + w.manualParticipantId : 'name:' + String(w && w.name || '').toLowerCase();
   let individualCount = 0;
   parts.forEach(p => { individualCount += _expandMemberNames(p).length; });
 
