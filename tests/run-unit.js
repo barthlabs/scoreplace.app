@@ -54,6 +54,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const SUITES = [
+  'tests/dashboard-result-header.test.js',
   // Executa o build reproduzível antes de qualquer emulador ou suíte pesada: ele monta
   // `www/` três vezes e pode demorar quando o host já está sob carga.
   'tests/build-www-deterministico.test.js',
