@@ -1574,7 +1574,8 @@ function setupCreateTournamentModal() {
                     <div style="font-size:0.7rem; color:var(--text-muted); margin-top:7px; line-height:1.4;">No <b>Oficial</b>, quem não tiver isso no perfil <b>não se inscreve</b>. No <b>Moderado</b>, entra mas é <b>avisado</b> a completar.</div>
                   </div>
                 </div>
-                <p style="margin: 0 0 0.75rem; font-size: 0.8rem; color: var(--sp-c-a855f7,#a855f7); font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">${_t('create.catSection')}</p>
+                <details id="tournament-optional-categories">
+                <summary style="cursor:pointer;font-weight:600;color:var(--sp-c-a855f7,#a855f7);margin-bottom:0.75rem;">Categorias (opcional)</summary>
                 <div style="margin-bottom:0.75rem;">
                   <label class="form-label" style="margin-bottom:6px;">${_t('create.genderCatLabel')}</label>
                   <div style="display:flex; gap:8px; flex-wrap:wrap;" id="gender-cat-buttons">
@@ -1646,6 +1647,7 @@ function setupCreateTournamentModal() {
                   <div id="category-capacity-grid" style="display:none;grid-template-columns:repeat(auto-fill,minmax(150px,190px));gap:8px;margin-top:10px;"></div>
                   <div id="category-capacity-summary" style="margin-top:7px; font-size:0.78rem; color:var(--sp-c-6ee7b7,#6ee7b7); line-height:1.4;"></div>
                 </div>
+                </details>
               </div>
 
               <!-- BOX CANÔNICO (v3.1.34): "Formação de duplas" + "W.O. (ausência)" num box
@@ -9884,6 +9886,20 @@ window._prefillFromTemplate = function(tpl) {
   _setV('suico-draw-interval', tpl.drawIntervalDays);
   if (tpl.drawManual !== undefined) { _setC('liga-draw-manual', tpl.drawManual); _setC('suico-draw-manual', tpl.drawManual); }
 
+  // Um modelo sem categorias também deve limpar a seleção anterior.
+  ['tourn-gender-categories', 'tourn-skill-categories', 'tourn-age-categories',
+    'tourn-custom-categories', 'tourn-excluded-categories'].forEach(function(id) {
+    var field = document.getElementById(id);
+    if (field) field.value = '';
+  });
+  if (typeof window._applyGenderCatUI === 'function') window._applyGenderCatUI([]);
+  if (typeof window._loadSkillCategoriesFromArray === 'function') window._loadSkillCategoriesFromArray([]);
+  if (typeof window._applyAgeCatUI === 'function') window._applyAgeCatUI([]);
+  if (typeof window._loadCustomCategoriesFromArray === 'function') window._loadCustomCategoriesFromArray([]);
+  var categoryDetails = document.getElementById('tournament-optional-categories');
+  if (categoryDetails) categoryDetails.open = ['genderCategories','skillCategories','ageCategories','customCategories'].some(function(key) {
+    return Array.isArray(tpl[key]) && tpl[key].length > 0;
+  });
   // Categorias do template — restaura TODAS as 4 dimensões (gênero, habilidade,
   // idade, personalizadas) nos hidden inputs E nos pills/chips, igual ao caminho
   // de edição de torneio. v2.1.81: antes só idade era restaurada — gênero e

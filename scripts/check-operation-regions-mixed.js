@@ -30,11 +30,11 @@ function validateRows(rows, version, options) {
   const scoreRefreshCommit = '84f854aadea8603a16af54acf84bd2b21e1a5f53';
   // Placar e chamada foram atualizados novamente no corte dirigido de 20/dez;
   // o controle continua na revisão anterior registrada no manifesto.
-  const latestScoreCourtCommit = 'f34c88bc6162e7a83f68f5bdde7355c6eef7bc32';
+  const latestScoreCourtCommit = '1f5a9817dcf4e8c05173a00fb1b5318af8b8a773';
   // O manifesto registra a revisão efetivamente publicada para chamada e controle.
   // Mudanças em outros arquivos de functions-autodraw (por exemplo, um vendor usado
   // no sorteio) não alteram a imagem desses dois serviços na malha regional.
-  const courtControlRefreshCommit = 'f34c88bc6162e7a83f68f5bdde7355c6eef7bc32';
+  const courtControlRefreshCommit = '84f854aadea8603a16af54acf84bd2b21e1a5f53';
   const regions = version === 'v2'
     ? ['us-east1', 'us-east4', 'us-south1']
     : ['us-east1', 'us-east4', 'us-south1', 'us-central1', 'southamerica-east1'];
@@ -86,13 +86,19 @@ function validateRows(rows, version, options) {
     // Apenas o encerramento acompanha o corte declarado no manifesto de backend.
     const manifest = JSON.parse(fs.readFileSync(path.join(root, '.backend-requerido-end-court.json'), 'utf8'));
     const endCourtCommit = endCourtCommitFromManifest(manifest);
+    const presenceManifest = JSON.parse(fs.readFileSync(path.join(root, '.backend-requerido-presence-wo.json'), 'utf8'));
+    if (presenceManifest.schema !== 1 || !/^[a-f0-9]{40}$/.test(presenceManifest.backendCommit) ||
+        presenceManifest.functions?.length !== 1 || presenceManifest.functions[0] !== 'setTournamentPresenceWithWOSubstitution')
+      throw new Error('manifesto de presença com W.O. inválido');
+    const presenceCommit = presenceManifest.backendCommit;
     const endCourtName = `sp-op-end-court-${version}`;
     if (rows.some(row => row.name === endCourtName && row.commit !== endCourtCommit)) {
       throw new Error(`endMatchOnCourt exigido pelo manifesto não está na malha regional no commit ${endCourtCommit}`);
     }
     if (rows.some(row => row.name !== endCourtName && row.commit !==
         ([`sp-op-score-${version}`, `sp-op-court-${version}`].includes(row.name) ? latestScoreCourtCommit :
-          row.name === `sp-op-control-${version}` ? courtControlRefreshCommit : releaseCommit))) {
+          row.name === `sp-op-control-${version}` ? courtControlRefreshCommit :
+          row.name === `sp-op-presence-wo-${version}` ? presenceCommit : releaseCommit))) {
       throw new Error('malha regional diverge do corte dirigido de chamada e controle');
     }
   }
