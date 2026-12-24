@@ -3,6 +3,8 @@
   else root.ScoreplaceFormOverview = factory();
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
+  const mounted = new WeakMap();
+  function refresh(form) { mounted.get(form)?.(); }
   function mount(form, app) {
     if (!form || form.querySelector('[data-form-overview]')) return null;
     const doc = form.ownerDocument;
@@ -81,8 +83,9 @@
       app.requestAnimationFrame(() => { queued = false; refresh(); });
     };
     for (const event of ['input', 'change', 'click', 'focusin']) form.addEventListener(event, schedule);
+    mounted.set(form, refresh);
     refresh();
     return { refresh };
   }
-  return { mount };
+  return { mount, refresh };
 });

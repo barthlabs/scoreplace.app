@@ -2734,6 +2734,7 @@ function setupCreateTournamentModal() {
     // v4.4.x (Camada 2): torneio NOVO a partir de template — inicia da config do template.
     if (!initCfg && window._f2PendingTemplateCfg) { initCfg = window._f2PendingTemplateCfg; window._f2PendingTemplateCfg = null; }
     window._f2MountInForm(mount, sport, initCfg, tourn);
+    window.ScoreplaceFormOverview?.refresh(document.getElementById('form-create-tournament'));
     if (typeof window._updateRankingRecommendations === 'function') window._updateRankingRecommendations();
     // O format2 posiciona a pontuação avançada antes do critério principal na fase.
     try {
@@ -7087,6 +7088,7 @@ function setupCreateTournamentModal() {
       }
     }
     if (typeof window._refreshTemplateBtn === 'function') window._refreshTemplateBtn();
+    window.ScoreplaceFormOverview?.refresh(document.getElementById('form-create-tournament'));
     return true;
   };
 

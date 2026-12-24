@@ -24,6 +24,18 @@ const path = require('node:path');
       ScoreplaceFormOverview.mount(form, window);
       ScoreplaceFormOverview.mount(form, window);
     });
+    // A edição e a montagem de FORMAT2 atribuem valores sem eventos de input.
+    await page.evaluate(() => {
+      document.getElementById('tourn-name').value = 'Torneio salvo';
+      document.getElementById('tourn-registration-source').value = 'external';
+      document.getElementById('tourn-venue')?.remove();
+      window._f2GetConfig = () => ({ classifAtiva:true });
+      window.FORMAT2 = { summary: () => 'Classificatória ativa' };
+      ScoreplaceFormOverview.refresh(document.querySelector('form'));
+    });
+    await page.getByRole('button', { name: /Identidade.*Torneio salvo/ }).waitFor();
+    await page.getByRole('button', { name: /Inscrições.*Externas/ }).waitFor();
+    await page.getByRole('button', { name: /Formato e pontuação.*Classificatória ativa/ }).waitFor();
     assert.equal(await page.locator('[data-form-overview]').count(), 1);
     await page.getByRole('button', { name: /Identidade/ }).click();
     assert.equal(await page.locator('#tourn-name').evaluate(el => el === document.activeElement), true);
