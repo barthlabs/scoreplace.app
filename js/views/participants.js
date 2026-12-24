@@ -1310,8 +1310,8 @@ window._rollCallPresenceCtx = function (t, opts) {
           var _tIds = [
             (p && p.p1Uid) ? ('u:' + p.p1Uid) : (p && p.p1ManualId ? ('m:' + p.p1ManualId) : ''),
             (p && p.p2Uid) ? ('u:' + p.p2Uid) : (p && p.p2ManualId ? ('m:' + p.p2ManualId) : '')
-          ].filter(Boolean).join('|').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-          _teamRow = _tIds ? window._woBtnHtml("event.stopPropagation(); window._markAbsent('" + t.id + "', '" + _tE + "', '" + _tIds + "');", !_tAbs, { label: _tAbs ? 'Reverter' : '', subject: 'do time', size: 'btn-micro', fontSize: '0.68rem', extraStyle: 'min-height:0;height:24px;line-height:1;' }) : '';
+          ].filter(Boolean).join('|');
+          _teamRow = _tIds ? window._woBtnHtml("event.stopPropagation(); window._markAbsent(" + _presenceHtmlArgs([t.id, _tEntry, _tIds]) + ");", !_tAbs, { label: _tAbs ? 'Reverter' : '', subject: 'do time', size: 'btn-micro', fontSize: '0.68rem', extraStyle: 'min-height:0;height:24px;line-height:1;' }) : '';
         }
         // DUPLA → tom ESCURO ('pair'): VERDE só quando os DOIS estão presentes; qualquer outro
         // caso (ausente OU ainda não marcado) = AZUL. Antes o "pendente" não pintava nada e o card
@@ -2830,11 +2830,8 @@ function renderParticipants(container, tournamentId) {
       // W.O. button — marca W.O. / reverte W.O.
       // Standby players use simple toggle; active participants always go through the
       // dialog (_declareAbsent uses _collectAllMatches which is more robust than ind.matchNum).
-      const woAction = isAbsent
-        ? `window._markAbsent('${tId}', '${safeName}', '${_woToken.replace(/'/g, "\\'")}')`
-        : (isStandby
-          ? `window._markAbsent('${tId}', '${safeName}', '${_woToken.replace(/'/g, "\\'")}')`
-          : `window._declareAbsent('${tId}', '${safeName}', '${_woToken.replace(/'/g, "\\'")}')`);
+      const woMethod = isAbsent || isStandby ? '_markAbsent' : '_declareAbsent';
+      const woAction = 'window.' + woMethod + '(' + _presenceHtmlArgs([tId, ind.name, _woToken]) + ')';
       const woLabel = isAbsent ? 'Reverter' : '';   // declarar → rótulo canônico do _woBtnHtml
       // Presença é independente da decisão de aplicar W.O.: a organização
       // precisa da ação também para quem já fez check-in. A ausência aplicada

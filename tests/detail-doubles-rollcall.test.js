@@ -93,3 +93,9 @@ const soloHandler = soloHtml.match(/onclick="event.stopPropagation\(\); window._
 if (!soloHandler) throw Error('handler individual ausente');
 const soloArgs = soloHandler[1].replace(/&quot;/g,'"').replace(/&#039;/g,"'").replace(/&amp;/g,'&');
 if (JSON.parse('[' + soloArgs + ']')[3] !== attack) throw Error('identidade individual corrompida');
+const teamCtx = W._rollCallPresenceCtx(hostile, {isOrg:true, active:true, woScope:'team'});
+const teamHtml = teamCtx.cardPresence({p1ManualId:attack,p1Name:'Manual',p2Uid:'uB',p2Name:'Bia'}).rowHtml;
+const teamHandler = teamHtml.match(/onclick="event.stopPropagation\(\); window._markAbsent\(([^"]*)\);"/);
+if (!teamHandler) throw Error('W.O. de dupla ausente');
+const decodeArgs = s => JSON.parse('[' + s.replace(/&quot;/g,'"').replace(/&#039;/g,"'").replace(/&amp;/g,'&') + ']');
+if (decodeArgs(teamHandler[1])[2] !== 'm:' + attack + '|u:uB') throw Error('W.O. de dupla corrompido');
