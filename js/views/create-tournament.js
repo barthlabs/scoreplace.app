@@ -10608,7 +10608,11 @@ window._applyBuiltInTemplateInCreate = function(template) {
   var nameField = form && form.querySelector('#tourn-name');
   var typedName = nameField ? nameField.value : '';
   if (form) form.reset();
-  if (form) form.setAttribute('data-template-id', template.creationTemplateId);
+  if (form && ['super8_individual', 'super8_doubles'].includes(template.creationTemplateId)) {
+    form.setAttribute('data-template-id', template.creationTemplateId);
+  } else if (form) {
+    form.removeAttribute('data-template-id');
+  }
   if (typeof window._prefillFromTemplate === 'function') window._prefillFromTemplate(template);
   if (nameField) nameField.value = typedName || template.name;
   var cap = document.getElementById('tourn-max-participants'); if (cap) cap.value = String(template.maxParticipants);
