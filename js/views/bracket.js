@@ -12579,8 +12579,8 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   var _canCheckInFromBracket = _canOperateCourt &&
     (!(t && (t.isSandbox === true || String(tId).indexOf('sb_') === 0)) ||
       !!(window._isUserOrgOrCoHost && window._isUserOrgOrCoHost(t, window.AppStore && window.AppStore.currentUser)));
-  var _canChangeCardCourt = !!(_isConcentratedEvent && t && _canOperateCourt && !(opts && opts.suppressCourtActions) && !_releasedForCard[String(m.id)] && !_matchAlreadyInPlay && !isByeMatch && !m.isSitOut && _withinCallWindow);
-  var _canMoveActiveCardCourt = !!(_isConcentratedEvent && t && _canOperateCourt && !_readOnly &&
+  var _canChangeCardCourt = !!(!_dashboardPresentation && _isConcentratedEvent && t && _canOperateCourt && !(opts && opts.suppressCourtActions) && !_releasedForCard[String(m.id)] && !_matchAlreadyInPlay && !isByeMatch && !m.isSitOut && _withinCallWindow);
+  var _canMoveActiveCardCourt = !!(!_dashboardPresentation && _isConcentratedEvent && t && _canOperateCourt && !_readOnly &&
     !(opts && opts.suppressCourtActions) && !_releasedForCard[String(m.id)] &&
     !isByeMatch && !m.isSitOut && m.court && window.ScoreplaceCourtOccupancy &&
     window.ScoreplaceCourtOccupancy.occupiesCourt(m));
@@ -12676,9 +12676,9 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
         .replace('aria-label="Confirmar chamada para a quadra"', 'aria-label="Confirmar chamada para a quadra" disabled')
         .replace(/<\/div>$/, (_cardCourtsFull ? '' : '<span class="sp-match-player-busy">' + _matchPlayerBusyLabel() + '</span>') + '</div>');
     }
-  } else if (_isConcentratedEvent && m.court) {
+  } else if (!_dashboardPresentation && _isConcentratedEvent && m.court) {
     _courtCardHtml = '<div class="sp-match-operational" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><div class="sp-match-court sp-match-court--readonly">' + window._safeHtml(String(m.court)) + '</div>' + (m.courtCalledAt && _canOperateCourt ? '<span class="sp-match-confirm sp-match-confirm--locked">✓ OK</span>' : '') + _estimatedTimeHtml + '</div>';
-  } else if (_estimatedTimeHtml) {
+  } else if (!_dashboardPresentation && _estimatedTimeHtml) {
     _courtCardHtml = '<div class="sp-match-operational" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' + _estimatedTimeHtml + '</div>';
   }
 
