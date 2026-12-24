@@ -4,7 +4,9 @@
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
   const mounted = new WeakMap();
-  function refresh(form) { mounted.get(form)?.(); }
+  function refresh(form) { mounted.get(form)?.refresh(); }
+  function capture(form) { mounted.get(form)?.capture(); }
+  function report(form, message) { mounted.get(form)?.report(message); }
   function mount(form, app) {
     if (!form || form.querySelector('[data-form-overview]')) return null;
     const doc = form.ownerDocument;
@@ -43,6 +45,11 @@
     const note = doc.createElement('p');
     note.textContent = 'Valores atuais da ficha. Alterações são aplicadas ao salvar.';
     panel.append(note);
+    const receipt = doc.createElement('p');
+    receipt.className = 'sp-form-overview-receipt';
+    receipt.setAttribute('role', 'status');
+    receipt.hidden = true;
+    panel.append(receipt);
     const grid = doc.createElement('div');
     grid.className = 'sp-form-overview-grid';
     panel.append(grid);
@@ -53,7 +60,9 @@
       const title = doc.createElement('strong');
       title.textContent = label;
       const summary = doc.createElement('span');
-      button.append(title, summary);
+      const state = doc.createElement('small');
+      state.hidden = true;
+      button.append(title, summary, state);
       button.addEventListener('click', () => {
         const el = field(target);
         if (!el) return;
@@ -65,7 +74,7 @@
         el.scrollIntoView({ block: 'start' });
       });
       grid.append(button);
-      return { summary, read, target, button };
+      return { summary, state, read, target, button, baseline: null };
     });
     const refresh = () => {
       for (const row of rows) {
@@ -73,7 +82,18 @@
         let label;
         try { label = row.read(); } catch { label = 'Revisar configuração'; }
         if (row.summary.textContent !== label) row.summary.textContent = label;
+        row.state.hidden = row.baseline === null || row.baseline === label;
+        row.state.textContent = row.state.hidden ? '' : 'Resumo alterado';
       }
+    };
+    const capture = () => {
+      refresh();
+      for (const row of rows) row.baseline = row.summary.textContent;
+      refresh();
+    };
+    const report = message => {
+      receipt.textContent = message || '';
+      receipt.hidden = !message;
     };
     form.prepend(panel);
     let queued = false;
@@ -83,9 +103,9 @@
       app.requestAnimationFrame(() => { queued = false; refresh(); });
     };
     for (const event of ['input', 'change', 'click', 'focusin']) form.addEventListener(event, schedule);
-    mounted.set(form, refresh);
+    mounted.set(form, { refresh, capture, report });
     refresh();
     return { refresh };
   }
-  return { mount, refresh };
+  return { mount, refresh, capture, report };
 });

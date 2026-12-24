@@ -24,7 +24,8 @@ await p.evaluate((src)=>{
  window._error=(...x)=>window._notes.push(x.map(y=>String(y)));
  window.AppStore={currentUser:{uid:'owner'},tournaments:[{id:'e',name:'Antigo',format:'Eliminatórias Simples'}],addTournament:async data=>{window._sent=data;return data.id||'CREATED';}};
 },handler);
-await p.addScriptTag({content:fs.readFileSync(root+'js/views/format2.js','utf8')});await p.addScriptTag({content:editorRoot+editorField+testSettings+';'+askBalance+';'+scoring+branding+handler+discard+chooseCover});
+await p.addScriptTag({content:fs.readFileSync(root+'js/views/format2.js','utf8')});const coordination=source.slice(source.indexOf('window._tournamentEditorSnapshot ='),source.indexOf('window._saveTournamentClickHandler ='));
+await p.addScriptTag({content:editorRoot+editorField+testSettings+';'+askBalance+';'+scoring+branding+coordination+handler+discard+chooseCover});
 await p.addScriptTag({content:'window._actualStoreAdd=({' + storeMethod + '}).addTournament;'});
 await p.evaluate(()=>{window._realMaybeShowScoringReconcile=window._maybeShowScoringReconcile;window._maybeShowScoringReconcile=()=>false;});
 await p.evaluate(()=>{
@@ -46,6 +47,28 @@ await p.evaluate(()=>window._saveTournamentClickHandler());
 assert.deepEqual(await p.evaluate(()=>Object.keys(window._sent).sort()),['id','logoData'],
  'salvar novo logo envia só o logo, sem grade, jogos ou campos da ficha');
 assert(await p.evaluate(()=>window._notes.some(n=>n[0]==='Personalização salva')));
+await p.evaluate(()=>{
+ const field=document.createElement('input');field.id='snapshot-test-field';field.value='old';
+ document.querySelector('form').append(field);window._captureTournamentEditorBaseline();
+ field.value='new';window._tvEditorHasChanges=()=>true;window._tvSaved=false;
+ window._tvEditorSaveChanges=async()=>{window._tvSaved=true;};
+ document.getElementById('tourn-logo-data').value='';
+ window._writes=[];window.AppStore.addTournament=async data=>{window._writes.push(data);return data.id;};
+});
+await p.evaluate(()=>window._saveTournamentClickHandler());
+assert(await p.evaluate(()=>window._tvSaved),'edição conjunta publica TV depois da ficha');
+assert(await p.evaluate(()=>window._writes.some(data=>Object.hasOwn(data,'format'))),'edição conjunta envia a configuração da ficha');
+await p.evaluate(()=>{
+ window._notes=[];window._tvEditorSaveChanges=async()=>{throw new Error('rede indisponível');};
+});
+await p.evaluate(()=>window._saveTournamentClickHandler());
+assert(await p.evaluate(()=>window._notes.some(n=>n.join(' ').includes('A ficha foi salva. A personalização'))),
+ 'falha da TV informa gravação parcial');
+await p.evaluate(()=>{
+ document.getElementById('snapshot-test-field').remove();window._tournamentEditorBaseline=null;
+ window._tvEditorHasChanges=()=>false;
+ window.AppStore.addTournament=async data=>{window._sent=data;return data.id||'CREATED';};
+});
 await p.evaluate(()=>{document.getElementById('tourn-logo-data').value='';window._notes=[];window._sent=undefined;});
 await p.evaluate(()=>window._saveTournamentClickHandler());
 const edited=await p.evaluate(()=>({sent:window._sent,notes:window._notes}));

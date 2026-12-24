@@ -26,3 +26,9 @@ O teste Chromium foi solicitado localmente, mas o processo do navegador não ini
 4. No futuro design system, decidir como se mostram seções expansíveis, alterações pendentes, restrições por fase e recibos; não inferir a ordem das decisões do formulário atual, cujo fluxo anterior foi rejeitado.
 
 Esta auditoria não modifica produto nem escolhe a aparência do editor.
+
+## Coordenação da ficha e da personalização
+
+O editor compara o estado aberto dos controles e a configuração FORMAT2 normalizada com o rascunho atual. Quando há alterações esportivas ou de outras seções junto com a personalização, o comando principal é executado antes dos comandos visuais. Uma falha visual após o comando principal informa a gravação parcial e mantém a ficha aberta. A gravação exclusivamente visual conserva sua porta própria para proteger a grade publicada.
+
+A visão geral sinaliza resumos que diferem da abertura e apresenta o erro na própria ficha. O teste Chromium dirigido cobre o envio conjunto e a falha da TV. A comparação de controles locais não certifica todos os efeitos do servidor. A atomicidade entre comandos e recibos completos por decisão continuam pendentes.

@@ -2735,6 +2735,11 @@ function setupCreateTournamentModal() {
     if (!initCfg && window._f2PendingTemplateCfg) { initCfg = window._f2PendingTemplateCfg; window._f2PendingTemplateCfg = null; }
     window._f2MountInForm(mount, sport, initCfg, tourn);
     window.ScoreplaceFormOverview?.refresh(document.getElementById('form-create-tournament'));
+    if (window._tournamentEditorBaselineNeedsFormat) {
+      window._captureTournamentEditorBaseline();
+      window.ScoreplaceFormOverview?.capture(document.getElementById('form-create-tournament'));
+      window._tournamentEditorBaselineNeedsFormat = false;
+    }
     if (typeof window._updateRankingRecommendations === 'function') window._updateRankingRecommendations();
     // O format2 posiciona a pontuação avançada antes do critério principal na fase.
     try {
@@ -7089,6 +7094,9 @@ function setupCreateTournamentModal() {
     }
     if (typeof window._refreshTemplateBtn === 'function') window._refreshTemplateBtn();
     window.ScoreplaceFormOverview?.refresh(document.getElementById('form-create-tournament'));
+    window._captureTournamentEditorBaseline();
+    window.ScoreplaceFormOverview?.capture(document.getElementById('form-create-tournament'));
+    window._tournamentEditorBaselineNeedsFormat = true;
     return true;
   };
 
@@ -7525,6 +7533,27 @@ window._readTournamentBrandingPatch = function(editId) {
   }
   return patch;
 };
+// A comparação usa os valores da ficha e a configuração esportiva normalizada.
+// A personalização tem portas próprias e é coordenada depois da gravação principal.
+window._tournamentEditorSnapshot = function() {
+  var form = document.getElementById('form-create-tournament');
+  if (!form) return null;
+  var fields = Array.from(form.querySelectorAll('input, select, textarea')).filter(function(el) {
+    return !el.closest('#tv-personalization') && el.id !== 'edit-tournament-id' &&
+      el.id !== 'tourn-name' && !['button','submit','file'].includes(el.type);
+  }).map(function(el) {
+    return [el.id || el.name || '', el.type, el.value, /^(checkbox|radio)$/.test(el.type) ? el.checked : null];
+  }).filter(function(row) { return !!row[0]; });
+  var config = typeof window._f2GetConfig === 'function' ? window._f2GetConfig() : null;
+  return JSON.stringify([fields, config]);
+};
+window._captureTournamentEditorBaseline = function() {
+  window._tournamentEditorBaseline = window._tournamentEditorSnapshot();
+};
+window._tournamentEditorHasOtherChanges = function() {
+  return window._tournamentEditorBaseline != null &&
+    window._tournamentEditorBaseline !== window._tournamentEditorSnapshot();
+};
 window._saveTournamentClickHandler = async function(event) {
       var capacityRoot = window._createTournamentEditorRoot(event);
       var capacityField = function(id) { return window._createTournamentEditorField(capacityRoot,id); };
@@ -7536,6 +7565,7 @@ window._saveTournamentClickHandler = async function(event) {
       if (saveButton && typeof window._spinButton === 'function') window._spinButton(saveButton, 'Salvando…');
       else if (saveButton) saveButton.disabled = true;
       var createdId = null;
+      window.ScoreplaceFormOverview?.report(document.getElementById('form-create-tournament'), '');
       try {
         const editId = document.getElementById('edit-tournament-id').value;
         var testSettingsPatch = editId ? editedTestSettings(editId) : {};
@@ -7586,12 +7616,25 @@ window._saveTournamentClickHandler = async function(event) {
         var brandingPatch = editId && typeof window._readTournamentBrandingPatch === 'function'
           ? window._readTournamentBrandingPatch(editId) : {};
         var tvDirty = editId && typeof window._tvEditorHasChanges === 'function' && window._tvEditorHasChanges();
-        if (editId && (tvDirty || Object.keys(brandingPatch).length)) {
+        var otherChanges = !!(editId && window._tournamentEditorHasOtherChanges());
+        if (editId && (tvDirty || Object.keys(brandingPatch).length) && !otherChanges) {
           var nameForBranding = ((document.getElementById('tourn-name') || {}).value || '').trim();
           var currentForBranding = window.AppStore.tournaments.find(function (item) { return String(item.id) === String(editId); });
           if (currentForBranding && nameForBranding && nameForBranding !== currentForBranding.name) brandingPatch.name = nameForBranding;
-          if (Object.keys(brandingPatch).length) await window.AppStore.addTournament(Object.assign({ id:editId }, brandingPatch));
-          if (tvDirty && typeof window._tvEditorSaveChanges === 'function') await window._tvEditorSaveChanges();
+          var brandingSaved = false;
+          try {
+            if (Object.keys(brandingPatch).length) {
+              await window.AppStore.addTournament(Object.assign({ id:editId }, brandingPatch));
+              brandingSaved = true;
+            }
+            if (tvDirty) {
+              if (typeof window._tvEditorSaveChanges !== 'function') throw new Error('Editor da TV indisponível.');
+              await window._tvEditorSaveChanges();
+            }
+          } catch (visualError) {
+            throw new Error((brandingSaved ? 'A personalização foi salva. ' : '') +
+              'A alteração visual permanece pendente: ' + String(visualError && visualError.message || visualError));
+          }
           window._logoRemovalRequested = false;
           window._coverModeChosenByUser = false;
           window._coverRemovalRequested = false;
@@ -8440,6 +8483,24 @@ window._saveTournamentClickHandler = async function(event) {
             if (_promoteDraftState && _promoteDraftState.tournamentId === String(editId) && _promoteDraftState.revision)
               tourData._clearEditorDraftRevision = _promoteDraftState.revision;
             await window.AppStore.addTournament(tourData);
+            // A ficha e a TV usam comandos distintos. Só confirme o conjunto após
+            // receber ambos os resultados. Uma falha parcial mantém o editor aberto.
+            if (tvDirty || Object.keys(brandingPatch).length) {
+              try {
+                if (Object.keys(brandingPatch).length) {
+                  delete brandingPatch.name;
+                  if (Object.keys(brandingPatch).length)
+                    await window.AppStore.addTournament(Object.assign({ id:editId }, brandingPatch));
+                }
+                if (tvDirty) {
+                  if (typeof window._tvEditorSaveChanges !== 'function') throw new Error('Editor da TV indisponível.');
+                  await window._tvEditorSaveChanges();
+                }
+              } catch (visualError) {
+                throw new Error('A ficha foi salva. A personalização ou a tela No ar permanece pendente: ' +
+                  String(visualError && visualError.message || visualError));
+              }
+            }
             if (_promoteDraftState && _promoteDraftState.tournamentId === String(editId)) window._tournamentEditDraftState = null;
             var _freshEdit = window.AppStore.tournaments.find(function (x) { return String(x.id) === String(editId); }) || t;
             // A presença é um comando próprio; só é sincronizada depois de a configuração
@@ -8533,6 +8594,8 @@ window._saveTournamentClickHandler = async function(event) {
           window.location.hash = '#tournaments/' + editId;
         }
       } catch (err) {
+        window.ScoreplaceFormOverview?.report(document.getElementById('form-create-tournament'),
+          String(err && err.message || err));
         // A ficha pode trazer valores antigos de quadras/duração junto com um nome
         // novo. Se a grade já foi publicada, salve só o nome após a recusa do
         // servidor; a proteção dos jogos continua intacta.
@@ -8541,6 +8604,11 @@ window._saveTournamentClickHandler = async function(event) {
         var currentTournament = renameId && window.AppStore.tournaments.find(function (item) {
           return String(item.id) === String(renameId);
         });
+        if (otherChanges && (tvDirty || Object.keys(brandingPatch || {}).length)) {
+          window._error('Erro ao salvar ficha conjunta:', err);
+          showNotification(window._t('auth.error'), String(err && err.message || err), 'error');
+          return;
+        }
         if (currentTournament && requestedName && requestedName !== currentTournament.name &&
             /A grade de jogos publicados não pode mudar depois do sorteio/.test(String(err && err.message || ''))) {
           try {

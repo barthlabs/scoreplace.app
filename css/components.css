@@ -4016,3 +4016,5 @@ dialog.sp-native-update::backdrop { background: var(--bg-overlay, rgba(0,0,0,0.6
 .sp-form-overview-item[hidden] { display: none; }
 .sp-form-overview-item span { color: var(--text-muted); font-size: .82rem; }
 .sp-form-overview-item:focus-visible { outline: 2px solid var(--text-main); outline-offset: 2px; }
+.sp-form-overview-item small { color: var(--text-main); font-weight: 600; }
+.sp-form-overview-receipt:not([hidden]) { border-left: 3px solid currentColor; padding-left: .7rem; }
