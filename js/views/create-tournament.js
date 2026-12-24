@@ -7837,7 +7837,7 @@ window._saveTournamentClickHandler = async function(event) {
         const waitlistCapacityVal = waitlistEnabled ? Number((document.getElementById('waitlist-capacity') || {}).value) : 0;
         if (waitlistEnabled && (!Number.isSafeInteger(waitlistCapacityVal) || waitlistCapacityVal < 1 || waitlistCapacityVal > 999 || !maxPartsVal)) {
           if (editId) _saveReadinessIssue = 'format_incomplete';
-          else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'registration-settings'); showAlertDialog('Lista de espera', 'Defina as vagas do torneio e um tamanho válido para a lista de espera.', null, { type:'warning' }); return; }
+          else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'waitlist-config-section'); showAlertDialog('Lista de espera', 'Defina as vagas do torneio e um tamanho válido para a lista de espera.', null, { type:'warning' }); return; }
         }
         var _reRaw = document.getElementById('select-result-entry').value || 'organizer';
         var resultEntryVal;

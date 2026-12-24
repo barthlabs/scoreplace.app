@@ -78,13 +78,30 @@
       while (el && el.parentElement !== form) el = el.parentElement;
       return el;
     };
+    // Sections can be moved by the format editor. Resolve ownership by stable IDs.
+    const sections = {
+      'registration-settings': ['registration-settings', 'enroll-model-section', 'waitlist-config-section', 'cap-max-container', 'category-capacity-section'],
+      'fase1-box': ['fase1-box', 'phases-section', 'gsm-section', 'adv-scoring-section', 'tiebreaker-section'],
+      'phase-dates-box': ['phase-dates-box']
+    };
+    const rootsFor = key => (sections[key] || [key]).map(field).filter(Boolean);
+    const hidden = new Set();
     const applyView = () => {
-      const identity = directChild(field('tourn-name'));
-      const current = selected && directChild(field(selected));
-      const related = selected === 'fase1-box' ? directChild(field('phases-section')) : null;
-      for (const child of form.children) {
-        const visible = all || child === panel || child === identity || child === current || child === related;
-        child.toggleAttribute('data-sp-overview-hidden', !visible);
+      for (const el of hidden) el.removeAttribute('data-sp-overview-hidden');
+      hidden.clear();
+      if (!all) {
+        const identity = directChild(field('tourn-name'));
+        const roots = [panel, identity, ...(selected ? rootsFor(selected) : [])].filter(Boolean);
+        const visit = el => {
+          if (roots.includes(el)) return;
+          if (roots.some(root => el.contains(root))) {
+            for (const child of el.children) visit(child);
+          } else {
+            el.setAttribute('data-sp-overview-hidden', '');
+            hidden.add(el);
+          }
+        };
+        for (const child of form.children) visit(child);
       }
       grid.hidden = !!selected;
       heading.textContent = selected ? (items.find(item => item[1] === selected)?.[0] || 'Configuração') : 'Visão geral';
@@ -105,8 +122,8 @@
     const revealSection = target => {
       const el = field(target);
       if (!el) return;
-      const child = directChild(el);
-      const item = items.find(item => directChild(field(item[1])) === child);
+      const item = items.find(item => item[1] === target) ||
+        items.find(item => rootsFor(item[1]).some(root => root === el || root.contains(el)));
       if (!item) { all = true; selected = null; applyView(); }
       else { selected = item[1]; all = false; applyView(); }
       for (let p = el; p && p !== form; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
@@ -166,8 +183,7 @@
     };
     for (const event of ['input', 'change', 'click', 'focusin']) form.addEventListener(event, schedule);
     form.addEventListener('invalid', event => {
-      const child = directChild(event.target);
-      if (child?.hasAttribute('data-sp-overview-hidden')) { all = true; selected = null; applyView(); }
+      if (event.target.closest('[data-sp-overview-hidden]')) { all = true; selected = null; applyView(); }
     }, true);
     mounted.set(form, { refresh, capture, report, reveal:revealSection });
     refresh();

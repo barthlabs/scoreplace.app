@@ -4019,7 +4019,7 @@ dialog.sp-native-update::backdrop { background: var(--bg-overlay, rgba(0,0,0,0.6
 .sp-form-overview-item small { color: var(--text-main); font-weight: 600; }
 .sp-form-overview-receipt:not([hidden]) { border-left: 3px solid currentColor; padding-left: .7rem; }
 /* Navegação progressiva da ficha. Os controles permanecem montados. */
-#form-create-tournament > [data-sp-overview-hidden] { display: none !important; }
+#form-create-tournament [data-sp-overview-hidden] { display: none !important; }
 .sp-form-overview-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
 .sp-form-overview-actions button {
   border: 1px solid var(--border-color);

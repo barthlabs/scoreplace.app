@@ -20,7 +20,7 @@ const root=path.resolve(__dirname,'..');
   });
   for(const file of ['ui','domain/standings','domain/team-competition','domain/phase-grid-plan','domain/regulation-upload-policy'])
    await page.addScriptTag({path:path.join(root,'js/'+file+'.js')});
-  await page.addStyleTag({content:'#form-create-tournament > [data-sp-overview-hidden] { display:none !important; }'});
+  await page.addStyleTag({content:'#form-create-tournament [data-sp-overview-hidden] { display:none !important; }'});
   await page.addScriptTag({path:path.join(root,'js/views/tournament-form-overview.js')});
   for(const file of ['gender-ratio-core','sport-rules','standings-core','super-eight-core','format2',
    'tournaments-categories','bracket-model','chaves','chaves-adapter','phases-engine','tournaments-utils',
@@ -96,6 +96,12 @@ const root=path.resolve(__dirname,'..');
   assert.equal(await field('registration-settings').isVisible(),false,'ficha abre simplificada');
   await active().getByRole('button',{name:/Inscrições/}).click();
   assert.equal(await field('registration-settings').isVisible(),true,'assunto abre sob demanda');
+  assert.equal(await field('waitlist-config-section').isVisible(),true,'inscrições inclui lista de espera realocada');
+  await active().getByRole('button',{name:'Voltar à visão geral'}).click();
+  await active().getByRole('button',{name:/Datas/}).click();
+  assert.equal(await field('phase-dates-box').isVisible(),true,'datas realocadas continuam acessíveis');
+  await page.evaluate(()=>ScoreplaceFormOverview.reveal(document.getElementById('form-create-tournament'),'waitlist-config-section'));
+  assert.equal(await field('waitlist-config-section').isVisible(),true,'validação revela a seção realocada');
   await active().getByRole('button',{name:'Voltar à visão geral'}).click();
   await active().getByRole('button',{name:'Todas as configurações'}).click();
   assert.equal(await field('tourn-venue').isVisible(),true,'acesso completo preservado');
