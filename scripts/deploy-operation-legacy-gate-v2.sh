@@ -35,7 +35,8 @@ fi
 [[ -f "$source_manifest" ]] || { echo 'manifesto regional ausente' >&2; exit 1; }
 source_commit="$(SP_MANIFEST="$source_manifest" node -e 'const m=require("./"+process.env.SP_MANIFEST);const s=[...new Set(m.filter(x=>x.name==="sp-op-presence-v2").map(x=>x.commit))];if(s.length!==1||!/^[a-f0-9]{40}$/.test(s[0]))process.exit(1);process.stdout.write(s[0])')"
 if [[ "$mode" != '--check-live' && "$mode" != '--refresh' ]]; then
-  git diff --quiet "$source_commit" HEAD -- functions functions-autodraw || { echo 'codebase mudou após build regional' >&2; exit 1; }
+  guard_commit="$(node scripts/operation-gate-source.js "$source_manifest")"
+  git diff --quiet "$guard_commit" HEAD -- functions functions-autodraw || { echo 'codebase mudou após build regional' >&2; exit 1; }
 fi
 retry_read() {
   local result attempt

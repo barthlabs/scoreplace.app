@@ -374,3 +374,14 @@ test('despacho exclusivo de recovery de presença com W.O.', () => {
   assert.ok(wrapper.includes('refresh-operation-recovery-targeted.js --deploy --presence-wo'));
   assert.ok(wrapper.includes('exec node scripts/refresh-operation-recovery-targeted.js --deploy\n'));
 });
+
+test('guarda usa o corte regional mais recente de presença e W.O.', () => {
+  const { latestPresenceSource } = require('../scripts/operation-gate-source');
+  const { execFileSync } = require('node:child_process');
+  const root = path.join(__dirname, '..');
+  const older = execFileSync('git', ['rev-parse','HEAD~1'], {cwd:root,encoding:'utf8'}).trim();
+  const newer = execFileSync('git', ['rev-parse','HEAD'], {cwd:root,encoding:'utf8'}).trim();
+  assert.equal(latestPresenceSource([{name:'sp-op-presence-v2',commit:older},
+    {name:'sp-op-presence-wo-v2',commit:newer}], root), newer);
+  assert.throws(() => latestPresenceSource([{name:'sp-op-presence-v2',commit:'bad'}], root));
+});
