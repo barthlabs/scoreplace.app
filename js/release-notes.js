@@ -1,3 +1,4 @@
+// 2.8.12 — A ficha coordena alterações de configuração, marca e tela No ar. Falhas parciais permanecem visíveis na ficha, que indica os resumos alterados.
 // 2.8.12 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.11 — A ficha de torneio ganhou uma visão geral com acesso às seções existentes. Os resumos acompanham as alterações e a abertura de uma ficha salva, incluindo o acesso restrito à organização.
 // 2.8.11 — Atualização consolidada de produção com as correções validadas desde a última publicação.

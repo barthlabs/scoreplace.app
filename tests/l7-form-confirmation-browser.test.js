@@ -58,14 +58,16 @@ await p.evaluate(()=>{
 await p.evaluate(()=>window._saveTournamentClickHandler());
 assert(await p.evaluate(()=>window._tvSaved),'edição conjunta publica TV depois da ficha');
 assert(await p.evaluate(()=>window._writes.some(data=>Object.hasOwn(data,'format'))),'edição conjunta envia a configuração da ficha');
+assert(await p.evaluate(()=>['logoData','logoShape','coverColor','coverMode','titleColor','tvLayout','tvScreens','tvResultVisibility']
+ .every(key=>!Object.hasOwn(window._writes[0],key))), 'a primeira escrita exclui marca e TV');
 await p.evaluate(()=>{
- window._notes=[];window._tvEditorSaveChanges=async()=>{throw new Error('rede indisponível');};
+ window._notes=[];document.getElementById('tourn-logo-data').value='data:image/png;base64,TEST';window._tvEditorSaveChanges=async()=>{throw new Error('rede indisponível');};
 });
 await p.evaluate(()=>window._saveTournamentClickHandler());
-assert(await p.evaluate(()=>window._notes.some(n=>n.join(' ').includes('A ficha foi salva. A personalização'))),
+assert(await p.evaluate(()=>window._notes.some(n=>n.join(' ').includes('A ficha foi salva. Também foi salvo: personalização. A alteração visual restante'))),
  'falha da TV informa gravação parcial');
 await p.evaluate(()=>{
- document.getElementById('snapshot-test-field').remove();window._tournamentEditorBaseline=null;
+ document.getElementById('snapshot-test-field').remove();document.getElementById('tourn-logo-data').value='';window._tournamentEditorBaseline=null;
  window._tvEditorHasChanges=()=>false;
  window.AppStore.addTournament=async data=>{window._sent=data;return data.id||'CREATED';};
 });
@@ -86,15 +88,15 @@ await p.evaluate(()=>{
  return window._saveTournamentClickHandler();
 });
 assert(!Object.hasOwn(await p.evaluate(()=>window._sent),'coverPhotoData'),'capa ainda hidratando não vira remoção');
-assert.equal(await p.evaluate(()=>window._sent.coverMode),'photo','capa publicada continua no modo foto durante a hidratação');
+assert(!Object.hasOwn(await p.evaluate(()=>window._sent),'coverMode'),'a ficha não reenvia o modo da capa durante a hidratação');
 assert(!Object.hasOwn(await p.evaluate(()=>window._sent),'coverUrl'),'salvar ficha não apaga a URL publicada da capa');
 await p.evaluate(()=>{
  document.getElementById('tourn-cover-mode').value='color';
  window._coverModeChosenByUser=false;window._sent=undefined;
  return window._saveTournamentClickHandler();
 });
-assert.equal(await p.evaluate(()=>window._sent.coverMode),'photo',
- 'modo cor temporário durante a hidratação não altera a capa publicada');
+assert(!Object.hasOwn(await p.evaluate(()=>window._sent),'coverMode'),
+ 'a ficha preserva o modo da capa durante a hidratação');
 assert(!Object.hasOwn(await p.evaluate(()=>window._sent),'coverPhotoData'),
  'formulário não envia remoção da capa sem escolha explícita');
 assert(!Object.hasOwn(await p.evaluate(()=>window._readTournamentBrandingPatch('e')),'coverPhotoData'),
@@ -174,7 +176,7 @@ assert(!Object.hasOwn(await p.evaluate(()=>window._remotePatch),'_coverRemovalRe
 await p.evaluate(()=>{window.AppStore.addTournament=window._stubAddTournament;});
 await p.evaluate(()=>{window._editLogoHydrating='';window._sent=undefined;return window._saveTournamentClickHandler();});
 assert(!Object.hasOwn(await p.evaluate(()=>window._sent),'coverPhotoData'),'foto publicada sem base64 também é omitida depois da hidratação');
-assert.equal(await p.evaluate(()=>window._sent.coverMode),'photo');
+assert(!Object.hasOwn(await p.evaluate(()=>window._sent),'coverMode'));
 await p.evaluate(()=>{window._editLogoHydrating='';window.AppStore.tournaments[0].coverMode='color';window.AppStore.tournaments[0].coverUrl='';document.getElementById('tourn-cover-mode').value='color';});
 await p.evaluate(()=>{window._logoRemovalRequested=true;window._sent=undefined;window._notes=[];});
 await p.evaluate(()=>window._saveTournamentClickHandler());

@@ -8479,6 +8479,14 @@ window._saveTournamentClickHandler = async function(event) {
               // coverImagePatch já distingue foto nova, remoção pelo modo cor
               // e campo vazio enquanto uma foto existente ainda hidrata.
             }
+            // Marca e TV têm comandos estreitos próprios. A ficha principal não
+            // reenvia seus valores, inclusive defaults e imagens ainda em carga.
+            ['logoData','logoLocked','logoShape','logoRadius','logoAspect',
+              'coverPhotoData','coverMode','coverColor','coverGradientColor','coverGradientEnabled',
+              'coverGradientAngle','coverGradientBalance','coverGradientBlend','titleColor',
+              'tvLayout','tvScreens','tvActiveScreen','tvResultVisibility','tvRotation'].forEach(function(key) {
+              delete tourData[key];
+            });
             var _promoteDraftState = window._tournamentEditDraftState;
             if (_promoteDraftState && _promoteDraftState.tournamentId === String(editId) && _promoteDraftState.revision)
               tourData._clearEditorDraftRevision = _promoteDraftState.revision;
@@ -8486,18 +8494,22 @@ window._saveTournamentClickHandler = async function(event) {
             // A ficha e a TV usam comandos distintos. Só confirme o conjunto após
             // receber ambos os resultados. Uma falha parcial mantém o editor aberto.
             if (tvDirty || Object.keys(brandingPatch).length) {
+              var appliedVisual = [];
               try {
                 if (Object.keys(brandingPatch).length) {
                   delete brandingPatch.name;
                   if (Object.keys(brandingPatch).length)
-                    await window.AppStore.addTournament(Object.assign({ id:editId }, brandingPatch));
+                    { await window.AppStore.addTournament(Object.assign({ id:editId }, brandingPatch)); appliedVisual.push('personalização'); }
                 }
                 if (tvDirty) {
                   if (typeof window._tvEditorSaveChanges !== 'function') throw new Error('Editor da TV indisponível.');
                   await window._tvEditorSaveChanges();
+                  appliedVisual.push('tela No ar');
                 }
               } catch (visualError) {
-                throw new Error('A ficha foi salva. A personalização ou a tela No ar permanece pendente: ' +
+                throw new Error('A ficha foi salva. ' +
+                  (appliedVisual.length ? 'Também foi salvo: ' + appliedVisual.join(', ') + '. ' : '') +
+                  'A alteração visual restante permanece pendente: ' +
                   String(visualError && visualError.message || visualError));
               }
             }
