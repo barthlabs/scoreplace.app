@@ -23,3 +23,7 @@ const members = vm.runInNewContext(source.slice(slotStart,slotEnd) + '\n_matchMe
 const slots = members({p1:'Alex / Alex',team1Obj:{participants:[{manualId:'a',name:'Alex'},{manualId:'b',name:'Alex'}]}},'p1');
 assert.equal(slots[0].manualParticipantId,'a');
 assert.equal(slots[1].manualParticipantId,'b');
+
+const positional = members({p1:'Alex / Alex',team1Obj:{p1ManualId:'a',p2ManualId:'b'}},'p1');
+assert.equal(positional[0].manualParticipantId,'a');
+assert.equal(positional[1].manualParticipantId,'b');
