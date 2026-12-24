@@ -148,6 +148,14 @@ sec(function () {
       /data-bracket-presence-dot[^>]*title="(?:Presente|Aguardando presença)"/.test(doublesSignupCard),
     'pessoa digitada dentro de inscrição de dupla mantém botão e presença sem ID manual no jogo');
 
+  const legacyPair = { id:'legacy-manual-pair', participants:[
+    { p1ManualId:'m1', p1Name:'Ana', p2ManualId:'m2', p2Name:'Bia' }
+  ] };
+  const legacyMatch = { p1:'Ana / Bia', team1:['Ana','Bia'], team1Uids:[null,null] };
+  const legacyCard = String(win._teamAvatarHtml(legacyMatch.p1, null, legacyPair, ['', ''], legacyMatch, 'p1', true, true) || '');
+  ok(legacyCard.includes('data-presence-manual-id="m1"') && legacyCard.includes('data-presence-manual-id="m2"'),
+    'dupla manual legada recupera a identidade individual de cada parceiro');
+
   const duplicateRosterNameTournament = { id:'duplicate-manual-partner', participants:[
     { uid, displayName:nome, name:nome },
     { manualParticipantId:'manual-same-name', displayName:nome, manualDisplayName:nome, name:nome }

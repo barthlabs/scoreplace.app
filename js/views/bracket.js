@@ -11333,10 +11333,15 @@ function _matchManualSlotId(t, displayName, partnerNames) {
     if (!value || typeof value !== 'object' || depth > 5 || seen.has(value)) return;
     seen.add(value);
     if (Array.isArray(value)) { value.forEach(item => visit(item, depth + 1)); return; }
-    var manualId = String(value.manualParticipantId || value.manualId || '').trim();
-    var name = String(value.manualDisplayName || value.displayName || value.name || '').trim()
-      .normalize('NFKC').toLocaleLowerCase('pt-BR');
-    if (!value.uid && manualId && name === wanted) found.add(manualId);
+    var slots = typeof window._identitySlotsForEntry === 'function'
+      ? window._identitySlotsForEntry(value)
+      : [{ uid:value.uid, manualParticipantId:value.manualParticipantId || value.manualId,
+          name:value.manualDisplayName || value.displayName || value.name }];
+    slots.forEach(function(slot) {
+      var manualId = String(slot.manualParticipantId || '').trim();
+      var name = String(slot.name || '').trim().normalize('NFKC').toLocaleLowerCase('pt-BR');
+      if (!slot.uid && manualId && name === wanted) found.add(manualId);
+    });
     childKeys.forEach(key => { if (value[key]) visit(value[key], depth + 1); });
   }
   [t.participants, t.placeholderReservations, t.standbyParticipants, t.waitlist].forEach(pool => visit(pool, 0));
