@@ -1355,6 +1355,10 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var extra=document.createElement('div');
     extra.innerHTML='<div id="athlete-account-options" class="sp-athlete-account-options" role="group" aria-live="polite" aria-label="'+_esc(text('athleteEditor.accounts','Contas encontradas'))+'" hidden></div><div id="athlete-edit-error" role="alert" style="margin-top:8px"></div>';
     input.after(extra);
+    var manualHint=document.createElement('p');
+    manualHint.className='sp-athlete-manual-hint';
+    manualHint.textContent='Para usar uma conta, selecione uma sugestão. Para salvar um nome digitado, confirme sem selecionar uma conta.';
+    extra.prepend(manualHint);
     var list=extra.querySelector('#athlete-account-options');
     var message=extra.querySelector('[role="alert"]'), busy=false, searchId=0, timer, selectedAccount=null;
     function target(value) { return selectedAccount && value===selectedAccount.name ? selectedAccount.uid : ''; }
@@ -1379,8 +1383,6 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
               var photo='';try{var url=new URL(profile.photoURL||'');if(['http:','https:'].includes(url.protocol))photo=url.href;}catch(_){}
               accounts.push({uid:doc.id,name:profile.displayName,city:String(profile.city||'').trim(),photo:photo});
             });
-            var exact=accounts.filter(function(account){return account.name.trim().toLowerCase()===value.toLowerCase();});
-            if(exact.length===1){selectedAccount=exact[0];input.value=exact[0].name;changed(true);return;}
             var blocked=false;
             accounts.forEach(function(account) {
               var homonyms=accounts.filter(function(other){return other.name.toLocaleLowerCase()===account.name.toLocaleLowerCase();});
@@ -1420,36 +1422,21 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
           var profile=snap.exists ? snap.data() || {} : null;
           if(!profile || profile.mergedInto || !profile.displayName) {changed();throw new Error(text('athleteEditor.unavailable','A conta selecionada não está disponível. Pesquise novamente pelo nome.'));}
           value=String(profile.displayName).trim();
-        } else if(value.length>=2) {
-          // Não dependa da espera das sugestões: ao confirmar, resolva um nome
-          // exato para UID no servidor de perfis. Nome sem conta exata segue como
-          // atleta digitado; homônimos exigem seleção na lista.
-          var profileDb=window.FirestoreDB?.db;
-          if(!profileDb) throw new Error(text('athleteEditor.checkFailed','Não foi possível verificar a conta. Tente novamente.'));
-          var lookup;
-          try {
-            // user-vivo:isento — consulta apenas usersPublic.displayName para resolver nome digitado; mergedInto é filtrado e o callable revalida a conta antes de vincular.
-            lookup=await profileDb.collection(window._COLECAO_PERFIL_PUBLICO || 'usersPublic')
-              .where('displayName_lower','>=',value.toLowerCase())
-              .where('displayName_lower','<',value.toLowerCase()+'\uf8ff').limit(20).get();
-          } catch (_) {
-            throw new Error(text('athleteEditor.checkFailed','Não foi possível verificar a conta. Tente novamente.'));
-          }
-          var exactProfiles=[];
-          lookup?.forEach(function(doc){var profile=doc.data()||{};if(!profile.mergedInto && String(profile.displayName||'').trim().toLowerCase()===value.toLowerCase()) exactProfiles.push({uid:doc.id,profile:profile});});
-          if(exactProfiles.length>1){changed();throw new Error(text('athleteEditor.ambiguousExact','Há mais de uma conta com esse nome. Escolha a pessoa na lista de sugestões.'));}
-          if(exactProfiles.length===1){targetUid=exactProfiles[0].uid;value=String(exactProfiles[0].profile.displayName).trim();input.value=value;
-            selectedAccount={uid:targetUid,name:value};changed(true);}
         }
         if(targetUid && targetUid===row.uid && value===row.name){dialog.remove();return;}
         var rosterResult=await window.FirestoreDB.loadCanonicalTournamentRoster(String(t.id));
         var roster=rosterResult?.data || rosterResult;
         var matches=(roster?.participants || []).filter(function(entry) {
-          if(row.categoryId && String(entry.categoryId)!==String(row.categoryId)) return false;
-          return row.uid ? [entry.uid,entry.p1Uid,entry.p2Uid].includes(row.uid) :
-            [entry.manualParticipantId,entry.p1ManualId,entry.p2ManualId].includes(row.manualId);
+          if(!entry) return false;
+          return row.uid ? [entry.uid,entry.p1Uid,entry.p2Uid].some(function(id){return !!id && String(id)===String(row.uid);}) :
+            !!row.manualId && [entry.manualParticipantId,entry.p1ManualId,entry.p2ManualId].some(function(id){return !!id && String(id)===String(row.manualId);});
         });
-        if(matches.length!==1) throw new Error('A vaga mudou. Atualize o elenco e abra a edição novamente.');
+        // A categoria exibida pode ser um rótulo antigo. A identidade estável
+        // identifica a inscrição; a categoria persistida desempata inscrições múltiplas.
+        if(matches.length>1 && row.categoryId) matches=matches.filter(function(entry) {
+          return String(entry.categoryId)===String(row.categoryId);
+        });
+        if(matches.length!==1 || !matches[0].categoryId) throw new Error('Inscrição da vaga ausente ou ambígua. Atualize o elenco.');
         if(!dialog.isConnected) return;
         var entry=matches[0], side=row.uid ? (entry.p1Uid===row.uid?'p1':'p2') : (entry.p1ManualId===row.manualId?'p1':'p2');
         var freshName=String(entry.fixedPairId ? entry[side+'Name'] || entry[side+'DisplayName'] || '' : entry.displayName || entry.name || '').trim();
@@ -1459,7 +1446,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         // a conta é vinculada quando o nome resolve para um perfil único.
         var payload={operation:'replace',tournamentId:String(t.id),sandbox:t.isSandbox===true,
           uid:row.uid || '',manualParticipantId:row.manualId || '',categoryId:entry.categoryId,
-          expectedName:row.name,newName:targetUid?'':value,targetUid:targetUid,pointsPolicy:'inherit'};
+          expectedName:freshName || row.name,newName:targetUid?'':value,targetUid:targetUid,pointsPolicy:'inherit'};
         var result=await window._callCF('editCanonicalTournamentSlot',payload,'Salvando atleta…');
         if((result?.data || result)?.ok!==true) throw new Error('O servidor não confirmou a edição.');
         saved=true; dialog.remove(); clearTimeout(timer); ++searchId;
