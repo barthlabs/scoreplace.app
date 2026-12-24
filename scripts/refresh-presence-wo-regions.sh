@@ -10,15 +10,15 @@ source_commit="$(node -e "process.stdout.write(require('./scripts/autodraw-publi
 [[ "$source_commit" =~ ^[a-f0-9]{40}$ ]] || exit 1
 git cat-file -e "$source_commit^{commit}"
 git merge-base --is-ancestor "$source_commit" HEAD
-required_manifest='.backend-requerido-end-court.json'
+required_manifest='.backend-requerido-presence-wo.json'
 node - "$source_commit" "$required_manifest" <<'NODE'
 const fs=require('fs');
 const {checkTargetedPublication,autodrawExports}=require('./scripts/backend-publication-core');
-const {validateFunctionSet}=require('./scripts/end-court-readiness-core');
+
 const [commit,file]=process.argv.slice(2);
 const manifest=JSON.parse(fs.readFileSync(file,'utf8'));
 const receipt=JSON.parse(fs.readFileSync('.backend-publicado-autodraw-funcoes.json','utf8'));
-validateFunctionSet(manifest);
+if (manifest.functions?.length !== 1 || manifest.functions[0] !== 'setTournamentPresenceWithWOSubstitution') throw Error('manifesto inválido');
 const exports=autodrawExports(fs.readFileSync('functions-autodraw/index.js','utf8'));
 const checked=checkTargetedPublication(manifest,receipt,commit,exports);
 if(!checked.ok||checked.verified.length!==manifest.functions.length)throw Error(checked.reason||'receipt central incompleto');

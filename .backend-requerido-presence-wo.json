@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "backendCommit": "52eeb2d0837c49d5f9b32ac70c3cc58c66465d9b",
+  "scopeNote": "Presen\u00e7a manual com W.O. nas portas regionais.",
+  "functions": [
+    "setTournamentPresenceWithWOSubstitution"
+  ]
+}
