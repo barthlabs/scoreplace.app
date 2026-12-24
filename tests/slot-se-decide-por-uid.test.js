@@ -157,10 +157,10 @@ sec(function () {
   const duplicateRosterNameIds = slots(duplicateRosterNameMatch, 'p1', duplicateRosterNameTournament);
   const duplicateRosterCard = String(win._teamAvatarHtml(duplicateRosterNameMatch.p1, null,
     duplicateRosterNameTournament, duplicateRosterNameIds, duplicateRosterNameMatch, 'p1', true, true) || '');
-  ok(duplicateRosterCard.includes('Nome não carregado') &&
-      (duplicateRosterCard.match(/data-bracket-presence-action/g) || []).length === 1 &&
+  ok(duplicateRosterCard.includes('data-presence-manual-id="manual-same-name"') &&
+      (duplicateRosterCard.match(/data-bracket-presence-action/g) || []).length === 2 &&
       (duplicateRosterCard.match(/data-uid-photo="uid_roberta_cadastrada"/g) || []).length === 1,
-    'nome digitado igual ao parceiro não se resolve como a mesma pessoa nem recebe presença/contato');
+    'homônimos com identidades explícitas preservam ações individuais e não compartilham a conta');
 
   const reservedMember = { manualParticipantId:'manual-reservation',
     displayName:'Reserva Digitada', manualDisplayName:'Reserva Digitada', name:'Reserva Digitada' };

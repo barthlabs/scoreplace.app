@@ -55,7 +55,7 @@ var ctx = W._rollCallPresenceCtx(t, { isOrg: true, active: true, woScope: 'indiv
 var dYes = W._buildDoublesInscritosSection(t, { isOrg: true, drawDone: false, chrome: true, cardPresence: ctx.cardPresence, memberPresence: ctx.memberPresence });
 ok(dYes.html.indexOf('_toggleCheckIn') !== -1, 'COM factory: toggle de presença aparece');
 ok(dYes.html.indexOf('_markAbsent') !== -1, 'COM factory: botão W.O. aparece');
-ok(dYes.html.indexOf("_toggleCheckIn('DUP', 'Carla', 'uC')") !== -1, 'toggle do solo Carla leva o uid (uC)');
+ok(dYes.html.indexOf("_toggleCheckIn('DUP', 'Carla', 'uC', '')") !== -1, 'toggle do solo Carla leva o uid (uC)');
 
 // (3) filtro 'present' com ninguém presente → esconde os solos não-presentes.
 t = mkT(); W.AppStore.tournaments = [t]; W._checkInFilter = 'present';
