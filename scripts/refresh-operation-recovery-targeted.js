@@ -246,6 +246,12 @@ async function main() {
   const targets = core.targetRows(source, gate, presenceWO
     ? [{ name:'presencwo-run-recovery', regional:'sp-op-presence-wo-v2' }] : core.TARGETS);
   let priorState = fs.existsSync(stateFile) ? readJson(stateFile) : null;
+  if (priorState?.promoted && presenceWO && !core.promotedTargetsMatch(priorState, targets, gate)) {
+    // Preserva o recibo anterior antes de iniciar outro corte.
+    const archive = stateFile + ".previous-" + Date.now();
+    fs.renameSync(stateFile, archive);
+    priorState = null;
+  }
   if (priorState?.promoted) {
     runShell(['scripts/deploy-operation-legacy-gate-v2.sh', '--check-live']);
     console.log('✓ recovery direcionadas já promovidas e validadas');
@@ -278,7 +284,7 @@ async function main() {
       const snap = snapshot(target.name, pair.live, pair.iam);
       if (snap.image !== target.old.image || snap.servedRevision !== target.old.revision)
         throw new Error(`snapshot não coincide com gate privado: ${target.name}`);
-      state.services[target.name] = { ...snap, status: 'captured' };
+      state.services[target.name] = { ...snap, targetImage:target.image, targetDigest:target.sourceDigest, status: 'captured' };
     }
     writeAtomic(stateFile, state);
   }

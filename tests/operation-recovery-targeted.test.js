@@ -385,3 +385,14 @@ test('guarda usa o corte regional mais recente de presença e W.O.', () => {
     {name:'sp-op-presence-wo-v2',commit:newer}], root), newer);
   assert.throws(() => latestPresenceSource([{name:'sp-op-presence-v2',commit:'bad'}], root));
 });
+
+test('novo corte W.O. não reutiliza recibo promovido anterior', () => {
+  const target = targets[0];
+  const state = {promoted:true, targets:[target.name], services:{[target.name]:{
+    targetImage:target.image,targetDigest:target.sourceDigest,newRevision:'new'
+  }}};
+  const gate = {recovery:[{name:target.name,image:target.image,revision:'new'}]};
+  assert.equal(core.promotedTargetsMatch(state,[target],gate),true);
+  assert.equal(core.promotedTargetsMatch(state,[{...target,image:'new@sha256:'+'c'.repeat(64)}],gate),false);
+  assert.equal(core.promotedTargetsMatch(state,[{...target,sourceDigest:'d'.repeat(64)}],gate),false);
+});

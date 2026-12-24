@@ -13,6 +13,14 @@ function stable(value) {
   return value;
 }
 function same(a, b) { return JSON.stringify(stable(a)) === JSON.stringify(stable(b)); }
+function promotedTargetsMatch(state, targets, gate) {
+  return !!state?.promoted && targets.every(target => {
+    const snap = state.services?.[target.name];
+    const saved = gate.recovery?.find(row => row.name === target.name);
+    return snap?.targetImage === target.image && snap?.targetDigest === target.sourceDigest &&
+      saved?.image === target.image && saved?.revision === snap.newRevision;
+  }) && state.targets?.length === targets.length;
+}
 function targetRows(sourceRows, gate, targets = TARGETS) {
   if (!Array.isArray(sourceRows) || sourceRows.length !== 18 || !Array.isArray(gate?.recovery) || gate.recovery.length !== 4)
     throw new Error('manifestos regionais/gate incompletos');
@@ -195,5 +203,5 @@ async function applyPair(targets, state, ops) {
   }
 }
 
-module.exports = { TARGETS, REGION, ENV_KEYS, same, targetRows, envRows, replaceEnv, servedRevision,
+module.exports = { promotedTargetsMatch, TARGETS, REGION, ENV_KEYS, same, targetRows, envRows, replaceEnv, servedRevision,
   assertReady, assertPreserved, assertOldState, rollbackPair, applyPair };
