@@ -10591,7 +10591,7 @@ window._builtinTournamentPreset = function(id, sport) {
   var count = elimination || id === 'super8_doubles' ? 16 : 8;
   return { name:elimination ? 'Eliminatória' : id === 'rei_rainha' ? 'Rei/Rainha' : id === 'super8_doubles' ? 'Super 8 Duplas' : 'Super 8',
     sport:sport, format:elimination ? 'elim_simples' : 'liga', fmt2:cfg,
-    maxParticipants:count, maxParticipantsPerCategory:count, combinedCategories:['Geral'], customCategories:['Geral'],
+    maxParticipants:count, maxParticipantsPerCategory:'', combinedCategories:[], customCategories:[],
     visibility:'invite', isPublic:false, creationTemplateId:id, membersOnly:false, organizerOnly:false,
     enrollmentMode:elimination || id === 'super8_doubles' ? 'teams' : 'individual' };
 };
@@ -10616,7 +10616,7 @@ window._applyBuiltInTemplateInCreate = function(template) {
   if (typeof window._prefillFromTemplate === 'function') window._prefillFromTemplate(template);
   if (nameField) nameField.value = typedName || template.name;
   var cap = document.getElementById('tourn-max-participants'); if (cap) cap.value = String(template.maxParticipants);
-  var per = document.getElementById('tourn-max-per-category'); if (per) per.value = String(template.maxParticipantsPerCategory);
+  var per = document.getElementById('tourn-max-per-category'); if (per) per.value = template.maxParticipantsPerCategory ? String(template.maxParticipantsPerCategory) : '';
   if (typeof window._syncCategoryCapacity === 'function') window._syncCategoryCapacity({userChanged:true});
   if (typeof window._setVisibility === 'function') window._setVisibility('invite');
   if (typeof window._refreshCoverPreview === 'function') window._refreshCoverPreview();
