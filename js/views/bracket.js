@@ -12790,7 +12790,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
     ? _t('bracket.matchNum', {n: officialDisplayNumber})
     : matchNum ? _t('bracket.matchNum', {n: matchNum}) : (m.label || _t('bracket.matchLabel'))) + _seriesSuffix +
     (opts && Number.isInteger(opts.eightRound) && opts.eightRound >= 1 && opts.eightRound <= 7
-      ? ' (' + opts.eightRound + ' de 7)' : '');
+      ? ' (' + opts.eightRound + '/7)' : '');
   var _phaseAgendaLabel = '';
   if (t && Array.isArray(t.phases) && t.phases.length > 1) {
     var _phaseAgendaIndex = Number(m.phaseIndex) || 0;
