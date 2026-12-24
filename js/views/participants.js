@@ -2415,25 +2415,33 @@ function renderParticipants(container, tournamentId) {
     const _allForCheckin = (typeof window._collectAllMatches === 'function')
       ? window._collectAllMatches(t)
       : (Array.isArray(t.matches) ? t.matches.slice() : []);
+    const _matchMembers = (m, slot) => {
+      const side = slot === 'p1' ? 'team1' : 'team2';
+      const obj = m[side + 'Obj'];
+      const names = Array.isArray(m[side]) ? m[side] : String(m[slot] || '').split(/\s*\/\s*/);
+      const ids = m[side + 'SlotIds'] || [];
+      const uids = typeof window._slotUidsPositional === 'function' ? window._slotUidsPositional(m, slot, t) : [];
+      return names.map((name, i) => {
+        const p = obj && Array.isArray(obj.participants) ? obj.participants[i] : null;
+        const token = String(ids[i] || '');
+        return {name:String(name || '').trim(), uid:uids[i] || (p && p.uid) || '',
+          manualParticipantId:(p && p.manualParticipantId) || (token.startsWith('manual:') ? token.slice(7) : '')};
+      });
+    };
+    const _matchIdentity = (name, uid, manualId) => uid ? 'uid:' + uid : manualId ? 'manual:' + manualId : 'name:' + String(name || '').trim().toLowerCase();
     _allForCheckin.forEach((m, mi) => {
       if (!m) return;
-      const num = mi + 1;
       ['p1', 'p2'].forEach(slot => {
         const teamStr = m[slot];
         if (!teamStr || teamStr === 'TBD' || teamStr === 'BYE') return;
-        const oppSlot = slot === 'p1' ? 'p2' : 'p1';
-        const opp = m[oppSlot];
-        const oppValid = opp && opp !== 'TBD' && opp !== 'BYE' ? opp : null;
-        const members = teamStr.includes('/') ? teamStr.split('/').map(n => n.trim()).filter(n => n) : [teamStr];
-        members.forEach(memberName => {
-          // Não sobrescrever — primeiro match em que o membro aparece vence.
-          // (Caso edge: jogador em múltiplos matches no mesmo bracket — raro
-          // mas possível em Liga/Rei-Rainha.)
-          if (memberToMatch[memberName] != null) return;
-          memberToMatch[memberName] = num;
-          memberToMatchDecided[memberName] = !!m.winner;
-          memberToOpponent[memberName] = oppValid;
-          memberToTeam[memberName] = teamStr;
+        const opp = m[slot === 'p1' ? 'p2' : 'p1'];
+        _matchMembers(m, slot).forEach(w => {
+          const key = _matchIdentity(w.name, w.uid, w.manualParticipantId);
+          if (memberToMatch[key] != null) return;
+          memberToMatch[key] = mi + 1;
+          memberToMatchDecided[key] = !!m.winner;
+          memberToOpponent[key] = opp && opp !== 'TBD' && opp !== 'BYE' ? opp : null;
+          memberToTeam[key] = teamStr;
         });
       });
     });
@@ -2459,21 +2467,17 @@ function renderParticipants(container, tournamentId) {
         // v0.17.36: lookup por nome do membro (source of truth: match atual).
         // memberToTeam dá o team string da match — pode diferir de pName se
         // t.participants estiver stale após substituição.
-        const matchNum = memberToMatch[n] || null;
-        const matchDecided = !!memberToMatchDecided[n];
-        const opponent = memberToOpponent[n] || null;
-        const currentTeam = memberToTeam[n] || (isTeam ? pName : null);
+
         // v4.5.64: uid ESTRUTURAL do slot (não lookup por nome — imune a nome gravado
         // corrompido). Nome exibido resolve do perfil vivo por esse uid.
-        let _slotUid = '';
-        if (p && typeof p === 'object') {
-          if (p.p1Name && n === String(p.p1Name).trim()) _slotUid = p.p1Uid || '';
-          else if (p.p2Name && n === String(p.p2Name).trim()) _slotUid = p.p2Uid || '';
-          else if (isTeam && Array.isArray(p.memberUids)) _slotUid = p.memberUids[memberIndex] || '';
-          else _slotUid = p.uid || '';
-        }
-        const _manualId = (window._identitySlotsForEntry && window._identitySlotsForEntry(p)[memberIndex] || {}).manualParticipantId || '';
+        const _slotIdentity = (window._identitySlotsForEntry && window._identitySlotsForEntry(p)[memberIndex]) || {};
+        const _slotUid = _slotIdentity.uid || '';
+        const _manualId = _slotIdentity.manualParticipantId || '';
         const _identityKey = _individualKey(n, _slotUid, _manualId);
+        const matchNum = memberToMatch[_identityKey] || null;
+        const matchDecided = !!memberToMatchDecided[_identityKey];
+        const opponent = memberToOpponent[_identityKey] || null;
+        const currentTeam = memberToTeam[_identityKey] || (isTeam ? pName : null);
         if (_indivByName[_identityKey]) return; // já adicionado
         const _obj = { name: n, uid: _slotUid, manualParticipantId:_manualId, teamName: currentTeam, teamIdx: idx, matchNum, matchDecided, opponent,
           category: _canonicalParticipantCategory(p && typeof p === 'object' ? p.category : '') };
@@ -2488,14 +2492,9 @@ function renderParticipants(container, tournamentId) {
       const pName = typeof p === 'string' ? p : (window._pName ? window._pName(p, 'Espera ' + (idx + 1)) : (p.displayName || p.name || 'Espera ' + (idx + 1)));
       const names = window._entryTeamMembers(p) || (pName ? [pName] : []); // v3.0.x: membros por estrutura, não por '/'
       names.forEach((n, memberIndex) => {
-        let _slotUidSb = '';
-        if (p && typeof p === 'object') {
-          if (p.p1Name && n === String(p.p1Name).trim()) _slotUidSb = p.p1Uid || '';
-          else if (p.p2Name && n === String(p.p2Name).trim()) _slotUidSb = p.p2Uid || '';
-          else if (Array.isArray(p.memberUids)) _slotUidSb = p.memberUids[memberIndex] || '';
-          else _slotUidSb = p.uid || '';
-        }
-        const _manualIdSb = (window._identitySlotsForEntry && window._identitySlotsForEntry(p)[memberIndex] || {}).manualParticipantId || '';
+        const _slotIdentitySb = (window._identitySlotsForEntry && window._identitySlotsForEntry(p)[memberIndex]) || {};
+        const _slotUidSb = _slotIdentitySb.uid || '';
+        const _manualIdSb = _slotIdentitySb.manualParticipantId || '';
         const _identityKeySb = _individualKey(n, _slotUidSb, _manualIdSb);
         const ex = _indivByName[_identityKeySb];
         if (ex) { ex.isStandby = true; return; }
@@ -2684,9 +2683,9 @@ function renderParticipants(container, tournamentId) {
       // `name` é a CHAVE (o rótulo gravado no jogo — é por ele que presença/ausência são
       // indexadas); `disp` é o que se MOSTRA. Separar os dois é o que permite exibir o nome
       // VIVO do perfil sem quebrar o casamento por nome que o resto desta tela usa.
-      const dotHtml = (name, disp) => {
-        const p = window._idMapHas(t, checkedIn, name);
-        const a = window._idMapHas(t, absent, name);
+      const dotHtml = (name, disp, who) => {
+        const p = window._idMapHas(t, checkedIn, who || name);
+        const a = window._idMapHas(t, absent, who || name);
         const dotColor = p ? '#10b981' : a ? '#ef4444' : '#64748b';
         const textColor = p ? '#4ade80' : a ? '#f87171' : '#94a3b8';
         const _txt = window._safeHtml(disp || name);
@@ -2731,6 +2730,7 @@ function renderParticipants(container, tournamentId) {
         const _slotFn = (typeof window._slotUidsPositional === 'function') ? window._slotUidsPositional
                       : (typeof window._slotUids === 'function' ? window._slotUids : null);
         const _uids = (_matchObj && slot && _slotFn) ? (_slotFn(_matchObj, slot) || []) : [];
+        const _members = _matchObj && slot ? _matchMembers(_matchObj, slot) : [];
         // ── W.O. TEM ESCOPO DE JOGO (1.8.30) ──────────────────────────────────
         // Relato do dono: _"carolina entrou em time com leila que tomou wo apenas na
         // disputa de 3o e isso deveria refletir corretamente"_.
@@ -2752,7 +2752,9 @@ function renderParticipants(container, tournamentId) {
           .filter(x => !_woEsconde(x.nome));
         return members.map(function (x) {
           const vivo = (x.uid && typeof window._nameForUid === 'function') ? (window._nameForUid(x.uid) || '') : '';
-          return dotHtml(x.nome, vivo || x.nome);
+          const member = _members.find((w, i) => i === members.indexOf(x));
+          const who = member && member.uid ? {uid:member.uid,displayName:x.nome} : member && member.manualParticipantId ? {manualParticipantId:member.manualParticipantId,displayName:x.nome} : x.uid ? {uid:x.uid,displayName:x.nome} : x.nome;
+          return dotHtml(x.nome, vivo || x.nome, who);
         }).join('<span style="color:rgba(255,255,255,0.15);margin:0 2px;">/</span>');
       };
 
