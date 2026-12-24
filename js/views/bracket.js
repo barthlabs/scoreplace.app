@@ -12791,7 +12791,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   const officialDisplayNumber = Number(m.officialGameNumber);
   const matchLabel = (Number.isSafeInteger(officialDisplayNumber) && officialDisplayNumber > 0
     ? _t('bracket.matchNum', {n: officialDisplayNumber})
-    : matchNum ? _t('bracket.matchNum', {n: matchNum}) : (m.label || _t('bracket.matchLabel'))) + _seriesSuffix +
+    : matchNum ? _t('bracket.matchNum', {n: matchNum}) : (opts && opts.resultSummary ? 'Jogo' : (m.label || _t('bracket.matchLabel')))) + _seriesSuffix +
     (opts && Number.isInteger(opts.eightRound) && opts.eightRound >= 1 && opts.eightRound <= 7
       ? ' (' + opts.eightRound + '/7)' : '');
   var _phaseAgendaLabel = '';
@@ -13205,6 +13205,12 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   // O slot existe mesmo quando falta configuração antiga: a agenda pode preencher a
   // data marcada sem reabrir/re-renderizar toda a tela.
 
+  var _resultSummary = !!(_dashboardPresentation && opts && opts.resultSummary);
+  var _resultPhase = _resultSummary && opts.resultPhase
+    ? '<span class="sp-result-phase" style="font-size:.7rem;color:var(--text-muted);font-weight:700;">' + window._safeHtml(opts.resultPhase) + '</span>' : '';
+  var _resultTime = _resultSummary ? _matchCardResultTimestamp(m) : null;
+  var _resultDate = _resultTime ? _matchCardDateTime(_resultTime, t) : '';
+  var _resultFooter = _resultDate ? '<div class="sp-result-date" style="display:flex;justify-content:flex-end;margin-top:8px;font-size:.64rem;color:var(--text-muted);">Jogado em ' + window._safeHtml(_resultDate) + '</div>' : '';
   var _headerHtml;
   if (_showHeaderPending) {
     _headerHtml = `
@@ -13225,10 +13231,10 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
         <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;min-width:0;">
           <div style="display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap;">
             <span style="font-size:0.7rem;font-weight:700;color:var(--sp-c-38bdf8,#38bdf8);text-transform:uppercase;white-space:nowrap;">${window._safeHtml(matchLabel)}</span>
-            ${_isConcentratedEvent ? '' : _timelineSlot}
+            ${_resultSummary ? _resultPhase : (_isConcentratedEvent ? '' : _timelineSlot)}
             ${readyBadge}
           </div>
-          ${_isConcentratedEvent ? _timelineSlot : ''}
+          ${_isConcentratedEvent && !_resultSummary ? _timelineSlot : ''}
           ${_mostraCabecaSet ? _headlineSlot : ''}
         </div>
         <div id="header-btns-${m.id}" class="btn-row sp-mc-acts">${_headerActions}</div>
@@ -13355,6 +13361,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
       ${winnerBadge}
       ${_courtCardHtml}
       ${_cardFooterChips(t, m, { semCabecalhoDeGrupo: _dashConsensus })}
+      ${_resultFooter}
     </div>`;
   if (_callDayStatus.otherDay) _matchHtml = _matchHtml.replace('class="sp-match-card"', 'class="sp-match-card sp-match-other-day"');
   return opts && opts.idScope ? _bracketScopeReplicaHtml(_matchHtml, String(opts.idScope)) : _matchHtml;

@@ -377,13 +377,11 @@ test('despacho exclusivo de recovery de presença com W.O.', () => {
 
 test('guarda usa o corte regional mais recente de presença e W.O.', () => {
   const { latestPresenceSource } = require('../scripts/operation-gate-source');
-  const { execFileSync } = require('node:child_process');
-  const root = path.join(__dirname, '..');
-  const older = execFileSync('git', ['rev-parse','HEAD~1'], {cwd:root,encoding:'utf8'}).trim();
-  const newer = execFileSync('git', ['rev-parse','HEAD'], {cwd:root,encoding:'utf8'}).trim();
+  const older = 'a'.repeat(40), newer = 'b'.repeat(40);
+  const ancestor = (a,b) => a === b || (a === older && (b === newer || b === 'HEAD')) || (a === newer && b === 'HEAD');
   assert.equal(latestPresenceSource([{name:'sp-op-presence-v2',commit:older},
-    {name:'sp-op-presence-wo-v2',commit:newer}], root), newer);
-  assert.throws(() => latestPresenceSource([{name:'sp-op-presence-v2',commit:'bad'}], root));
+    {name:'sp-op-presence-wo-v2',commit:newer}], '.', ancestor), newer);
+  assert.throws(() => latestPresenceSource([{name:'sp-op-presence-v2',commit:'bad'}], '.', ancestor));
 });
 
 test('novo corte W.O. não reutiliza recibo promovido anterior', () => {

@@ -2483,6 +2483,16 @@ function renderDashboard(container) {
     }
 
     // Calcula label de fase para eliminatórias (FINAL, SEMI-FINAL etc.)
+    function _dashboardResultPhase(t, m, fallback) {
+      var phase = t && typeof window._phaseForMatch === 'function' ? window._phaseForMatch(t, m) : null;
+      if (phase && phase.kind === 'elimination') return 'Eliminatória';
+      if (phase && phase.kind === 'classification') return 'Classificatória';
+      if (t && typeof window._canonicalElimLabelForMatch === 'function' && window._canonicalElimLabelForMatch(t, m))
+        return 'Eliminatória';
+      if (m && m.isMonarch || t && typeof window._isLigaFormat === 'function' && window._isLigaFormat(t))
+        return 'Classificatória';
+      return fallback || '';
+    }
     function _elabFaseLabel(t, m) {
       // Uma fase eliminatória posterior pode viver num torneio cujo formato de
       // origem é Liga/Classificatória. Consulte primeiro a mesma porta usada pela
@@ -3109,7 +3119,8 @@ function renderDashboard(container) {
         var _body = (typeof window.renderMatchCard === 'function')
           ? window.renderMatchCard(m2, false, item.tId,
               m2._gameNum != null ? m2._gameNum : null, false, null,
-              { readOnly:true, dashConsensus:true, dashboardPresentation:true })
+              { readOnly:true, dashConsensus:true, dashboardPresentation:true,
+                resultSummary:true, resultPhase:_dashboardResultPhase(tRef2, m2, faseStr2) })
           : '';
         _units.push({
           group: _fp2.group,
