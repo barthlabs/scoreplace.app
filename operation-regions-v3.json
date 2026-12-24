@@ -39,7 +39,7 @@
       }
     },
     "sp-op-presence-wo-v3": {
-      "digest": "8e4fd579a6a34cc9bc79b748d094e96a4dea38b7b7094ee15fdd95a16345436e",
+      "digest": "6258d0c2c66805504f0531d32dfb182df335b7c789a9a828b143299e31ecc8a3",
       "urls": {
         "us-east1": "https://sp-op-presence-wo-v3-4f45krjr3a-ue.a.run.app",
         "us-east4": "https://sp-op-presence-wo-v3-4f45krjr3a-uk.a.run.app",
