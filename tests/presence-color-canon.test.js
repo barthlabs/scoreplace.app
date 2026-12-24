@@ -71,6 +71,16 @@ const SOLO = { uid: 's1', displayName: 'S1', name: 'S1' };
 function withPair(t) { t.participants = [PAIR]; return t; }
 const ctxOf = (t) => W._rollCallPresenceCtx(t, { isOrg: true, active: true });
 
+// Homônimos manuais preservam presença individual.
+{
+  const a = {manualParticipantId:'a',displayName:'Alex',name:'Alex'};
+  const b = {manualParticipantId:'b',displayName:'Alex',name:'Alex'};
+  const manual = mkT({'manual:a':_AGORA});
+  manual.participants = [a,b];
+  ok(ctxOf(manual).cardPresence(a).styleExtra === W._presenceCardStyle('present','solo'), 'manual a presente');
+  ok(ctxOf(manual).cardPresence(b).styleExtra === W._presenceCardStyle('absent','solo'), 'manual b ausente');
+}
+
 // dupla com os DOIS presentes → VERDE escuro
 let t = withPair(mkT({ a1: _AGORA, b1: _AGORA }));
 let st = ctxOf(t).cardPresence(PAIR).styleExtra;

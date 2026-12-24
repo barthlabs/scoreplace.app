@@ -756,7 +756,9 @@ window._applyCheckInToggle = function (tId, playerName, uid, manualId) {
       } else _applyPresenceReceipt(tId, targetKey || uid || playerName, wantPresent ? 'present' : 'clear', legacyKey || '');
     } else _applyPresenceReceipt(tId, targetKey || uid || playerName, wantPresent ? 'present' : 'clear', legacyKey || '');
   }).then(function () {
-    if (!manualId && !_refreshPresenceReceiptInPlace(tId, uid, playerName) &&
+    if (manualId) {
+      if (!(window._bracketPresencePending && window._bracketPresencePending[tId + ":manual:" + manualId])) _reRenderParticipantsStable();
+    } else if (!_refreshPresenceReceiptInPlace(tId, uid, playerName) &&
         !_bracketAvatarWillRefreshPresence(tId, uid, playerName)) _reRenderParticipantsStable();
     // A integração tardia também só parte depois do commit da presença; a CF
     // correspondente relê o torneio e é idempotente.
@@ -1281,7 +1283,7 @@ window._rollCallPresenceCtx = function (t, opts) {
       if (!(active || postDraw)) return { skip: false, styleExtra: '', rowHtml: '' };
       var currentFilter = _cf();
       var _pairKeys = null;
-      if (p && typeof p === 'object' && (p.p1Uid || p.p1Name) && (p.p2Uid || p.p2Name)) _pairKeys = [(p.p1Uid || String(p.p1Name || '').trim()), (p.p2Uid || String(p.p2Name || '').trim())];
+      if (p && typeof p === 'object' && (p.p1Uid || p.p1Name) && (p.p2Uid || p.p2Name)) _pairKeys = [p.p1Uid ? {uid:p.p1Uid,displayName:p.p1Name} : p.p1ManualId ? {manualParticipantId:p.p1ManualId,displayName:p.p1Name} : String(p.p1Name || '').trim(), p.p2Uid ? {uid:p.p2Uid,displayName:p.p2Name} : p.p2ManualId ? {manualParticipantId:p.p2ManualId,displayName:p.p2Name} : String(p.p2Name || '').trim()];
       else { var _nmC = (typeof p === 'string' ? p : (p && (p.displayName || p.name)) || ''); if (_nmC.indexOf('/') !== -1) { var _pp = _nmC.split('/').map(function (s) { return s.trim(); }).filter(Boolean); if (_pp.length >= 2) _pairKeys = _pp; } }
       if (_pairKeys) {
         var _q1 = _pres(_pairKeys[0]), _z1 = !_q1 && _abs(_pairKeys[0]);
@@ -1321,9 +1323,10 @@ window._rollCallPresenceCtx = function (t, opts) {
       }
       // SOLO
       var entry = window._pName(p);
-      var mc = _pres(entry);
-      var blu = !mc && _conf(entry);
-      var abs = !mc && !blu && _abs(entry);
+      var who = p && p.uid ? {uid:p.uid,displayName:entry} : p && p.manualParticipantId ? {manualParticipantId:p.manualParticipantId,displayName:entry} : entry;
+      var mc = _pres(who);
+      var blu = !mc && _conf(who);
+      var abs = !mc && !blu && _abs(who);
       var pend = !mc && !blu && !abs;
       if (currentFilter === 'present' && !mc) return { skip: true };
       if (currentFilter === 'confirmed' && !blu) return { skip: true };
