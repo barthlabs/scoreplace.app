@@ -13764,7 +13764,7 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
         _nameCellHtml = window._camisManualNameLinkHtml(t,window._liveRowName(s),_nameCellHtml);
       var row = '<tr style="border-bottom:1px solid var(--border-color);' + (bg ? 'background:' + window._spCor(bg, 'background') + ';' : '') + '">' +
         '<td style="padding:6px 10px;font-weight:700;color:' + window._spCor(clr, 'color') + ';text-align:center;">' + (i + 1) + 'º</td>' +
-        '<td class="sp-monarch-standings-name" style="padding:6px 10px;font-weight:600;color:' + window._spCor((_presM ? '#4ade80' : 'var(--text-bright)'), 'color') + ';"><div class="sp-monarch-standings-box" data-sp-card-name-box data-sp-one-line-h="2.3rem" data-sp-two-line-h="2.3rem"><span class="sp-name-fit" data-maxrem="0.85" data-minrem="0.34" data-two-line-maxrem="0.85">' + _presDotM + _nameCellHtml + (typeof window._reiRainhaInvictoCrown === 'function' ? window._reiRainhaInvictoCrown(t, standings, s, { groupDone: groupDone }) : '') + '</span>' + window._linkedAccountBadgeHtml(s.uid || (Array.isArray(s.uids) && s.uids.length === 1 ? s.uids[0] : '')) + _standingEditButton + '</div></td>' +
+        '<td class="sp-monarch-standings-name" style="padding:6px 10px;font-weight:600;color:' + window._spCor((_presM ? '#4ade80' : 'var(--text-bright)'), 'color') + ';"><div class="sp-monarch-standings-box" data-sp-card-name-box data-sp-one-line-h="2.3rem" data-sp-two-line-h="2.3rem"><span class="sp-name-fit" data-maxrem="0.85" data-minrem="0.34" data-two-line-maxrem="0.85">' + _presDotM + _nameCellHtml + (typeof window._reiRainhaInvictoCrown === 'function' ? window._reiRainhaInvictoCrown(t, standings, s, { groupDone: groupDone }) : '') + window._linkedAccountBadgeHtml(s.uid || (Array.isArray(s.uids) && s.uids.length === 1 ? s.uids[0] : '')) + '</span>' + _standingEditButton + '</div></td>' +
         '<td style="padding:6px 5px;text-align:center;">' + window._standingMovementHtml(_monMovement[s.key]) + '</td>' +
         (_configuredColumns ? _configuredColumns.map(function(column) { return '<td style="padding:6px 10px;text-align:center;" title="'+window._safeHtml(column.title)+'">'+window._safeHtml(column.value(s))+'</td>'; }).join('') : (
         (_isSuperEightMon && _gamesPrimaryMonarch ? '<td style="padding:6px 10px;text-align:center;color:var(--sp-c-fbbf24,#fbbf24);font-weight:800;" title="Critério principal: saldo de games">' + (gameDiff >= 0 ? '+' : '') + gameDiff + '</td>' : '') +
@@ -13844,7 +13844,7 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
         var cards = matches.filter(function(m) { return Number(m.round) === r; }).map(function(m) {
           return renderMatchCard(m, canEnterResult, t.id, m._gameNum, false, null, { eightRound:r });
         }).join('');
-        return '<section style="grid-column:1/-1;"><h4>Rodada ' + r + ' (' + r + ' de 7)</h4>' +
+        return '<section style="grid-column:1/-1;"><h4>Rodada ' + r + ' (' + r + '/7)</h4>' +
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;">' + cards + '</div></section>';
       }).join('');
     }
