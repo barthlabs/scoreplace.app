@@ -112,3 +112,7 @@ assert.equal(planFill(big).allocations.length,200);
 assert.equal(planFill(big).remaining,300);
 assert.throws(()=>planFill({participants:[],placeholderReservations:[]}),/Defina a quantidade/);
 console.log('✓ preenchimento de vagas: identidades, categorias, espera, idempotência e lotes');
+
+assert.deepEqual(planFill({fmt2:{parceria:'super_eight'},maxParticipants:8,maxParticipantsPerCategory:8,
+  categoryDefinitions:[],participants:[{uid:'registered-user'}],placeholderReservations:[]}).allocations,
+  [null,null,null,null,null,null,null], 'Super 8 legado sem definições usa capacidade total');

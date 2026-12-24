@@ -95,7 +95,8 @@ function planFill(t) {
   const overrides = t.maxParticipantsByCategory && typeof t.maxParticipantsByCategory === 'object' && !Array.isArray(t.maxParticipantsByCategory)
     ? t.maxParticipantsByCategory : {};
   const common = positive(t.maxParticipantsPerCategory);
-  const categoryMode = common != null || Object.keys(overrides).length > 0;
+  const singleWithoutDefinitions = isSingleCategorySuper8(t) && definitions.length === 0;
+  const categoryMode = !singleWithoutDefinitions && (common != null || Object.keys(overrides).length > 0);
   if (!categoryMode && totalLimit == null) fail('Defina a quantidade de vagas do torneio antes de preenchê-las.');
   if (categoryMode && !definitions.length) fail('Defina as categorias antes de preencher as vagas.');
   if (isSingleCategorySuper8(t) && definitions.length > 1)
@@ -106,7 +107,7 @@ function planFill(t) {
   // inválido em qualquer formato (inclusive torneios sem limite por categoria).
   if (definitions.length && occupied.invalidCategories) fail('Há uma vaga vinculada a categoria inexistente.');
   const knownLabels = new Set(definitions.map(def => def.label));
-  if (Object.keys(overrides).some(label => !knownLabels.has(label))) fail('Há capacidade para uma categoria que não existe mais.');
+  if (!singleWithoutDefinitions && Object.keys(overrides).some(label => !knownLabels.has(label))) fail('Há capacidade para uma categoria que não existe mais.');
   if (categoryMode && occupied.unassigned) fail('Existem vagas reservadas sem categoria. Atribua a categoria delas na Análise de inscritos antes de preencher as vagas restantes.');
   const capacities = categoryMode ? definitions.map(def => ({
     ...def, limit:positive(Object.prototype.hasOwnProperty.call(overrides,def.label) ? overrides[def.label] : common)
