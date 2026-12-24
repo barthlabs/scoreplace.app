@@ -312,6 +312,13 @@ function pairKey(arr) { return (arr || []).slice().sort().join('+'); }
   });
   t.scheduleWindow={days:[{day:'2026-11-29',startTime:'08:00',endTime:'18:00'}]};
   const stored=W.AppStore.tournaments,active=W._currentBracketTournament;W.AppStore.tournaments=[t];W._currentBracketTournament=t;
+  // Torneios antigos podem guardar Super 8 no documento raiz, sem phases.
+  const legacy={...t,superEight:true,superEightDrawMode:'single',phases:undefined,
+    matches:t.matches.filter(m=>m.category===categories[0] && m.groupIdx===0)};
+  const legacyGroups=W._super8StandingsGroups(legacy);
+  assert.equal(legacyGroups.length,1,'Super 8 legado reúne jogos de todos os turnos');
+  assert.equal(legacyGroups[0].matches.length,14);
+  assert.deepEqual(Array.from(new Set(legacyGroups[0].matches.map(m=>m.round))),[1,2,3,4,5,6,7]);
   const baseline=JSON.stringify(t), groups=W._super8StandingsGroups(t);
   assert.equal(groups.length,6);assert(groups.every(g=>g.players.length===8&&g.matches.length===14));
   assert.equal(JSON.stringify(t),baseline,'projection does not rewrite draw or identifiers');
@@ -335,6 +342,14 @@ function pairKey(arr) { return (arr || []).slice().sort().join('+'); }
   const fallback=JSON.parse(JSON.stringify(t));fallback.phases[1].source.qualificationCategoryRules.pop();assert.equal(W._phaseClassifiedCount(fallback,8,categories[1],0),2);
   delete fallback.phases[1].source.qualificationCategoryRules;assert.equal(W._phaseClassifiedCount(fallback,8,categories[0],0),2);
   const html=W._renderMonarchStage(t,false,false);
+  assert.equal((html.match(/class="sp-super8-round-columns"/g)||[]).length,6);
+  assert.equal((html.match(/class="sp-super8-round-column"/g)||[]).length,42);
+  const columns=Array.from(html.matchAll(/<section class="sp-super8-round-column"[^>]*>([\s\S]*?)<\/section>/g),m=>m[1]);
+  columns.forEach((column,i)=>{
+    const round=i%7+1;
+    assert(column.includes('Rodada '+round+' ('+round+'/7)'));
+    assert.equal((column.match(/id="card-/g)||[]).length,2,'two games per round column');
+  });
   for(const route of [W.renderStandings(t,false,false,'',''),W._renderPhaseBracket(t,false,'',0)]) {
     assert.equal((route.match(/sp-monarch-standings-name/g)||[]).length,48,'both production routes render every athlete once');
     assert.equal((route.match(/id="card-/g)||[]).length,84);

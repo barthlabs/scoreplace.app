@@ -12780,7 +12780,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
     : '');
 
   var _seriesSuffix = '';
-  if (m.isMonarch && m.id && t && typeof window._collectAllMatches === 'function') {
+  if (!(opts && opts.eightRound) && m.isMonarch && m.id && t && typeof window._collectAllMatches === 'function') {
     var _seriesGroup = _bracketOperationsGroup(t, m, window._collectAllMatches(t));
     var _seriesIndex = _seriesGroup && _seriesGroup.matches.findIndex(function (game) { return String(game.id) === String(m.id); });
     if (_seriesGroup && _seriesIndex >= 0) _seriesSuffix = ' (' + (_seriesIndex + 1) + '/3)';
@@ -13430,16 +13430,18 @@ window._super8StandingsGroups = function (t, sourceMatches) {
     var phaseIndex = Number(m.phaseIndex || 0), phase = (t.phases || [])[phaseIndex];
     var category = String(m.category || '');
     var rule = (phase?.classification?.rotationCategoryRules || []).find(r => r.category === category);
-    var classic=phase?.superEight===true || phase?.classification?.partnerRotation==='unique_8';
+    var classic=phase?.superEight===true || phase?.classification?.partnerRotation==='unique_8' ||
+      (!phase && phaseIndex===0 && (t.superEight===true || t.fmt2?.parceria==='super_eight'));
     var groupIndex=m.groupIdx;
     if (groupIndex==null && classic) {
       var assigned=(t.scheduleWindow?.interleavedPlan?.groupAssignments || []).filter(r=>Number(r.phaseIndex)===phaseIndex && r.category===category);
       if (assigned.length===1) groupIndex=Number(assigned[0].groupNumber)-1;
+      else if (!assigned.length && m.monarchGroup!=null && Number.isInteger(Number(m.monarchGroup))) groupIndex=Number(m.monarchGroup);
     }
     if (groupIndex==null || !Number.isInteger(Number(groupIndex)) || Number(groupIndex)<0) return;
     var eight=rule?.groupFormation?.mode==='size' && Number(rule.groupFormation.value)===8 ||
       window.ScoreplaceGroupAlternation?.phaseEight(t,{phaseIndex:phaseIndex,category:category});
-    if (phase?.kind !== 'classification' || !classic && (phase.classification?.partnerRotation !== 'groups' || !eight)) return;
+    if ((!classic && phase?.kind !== 'classification') || !classic && (phase?.classification?.partnerRotation !== 'groups' || !eight)) return;
     var key = JSON.stringify([phaseIndex, category, Number(groupIndex)]);
     var id = m.id == null ? m : String(m.id);
     if (seen.has(id)) return;
@@ -13710,7 +13712,7 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
         if (_ehMon(_phaseCfgForHistoricalRead(t, _pi))) { _idxFaseMon = _pi; break; }
       }
     }
-    var _compacta = !sg.superEightGroup && !(opts && opts.showHistoricalFullStandings) &&
+    var _compacta = (!sg.superEightGroup || (!t.phases?.length && !!t._phaseMaterialized)) && !(opts && opts.showHistoricalFullStandings) &&
       (((t._phaseMaterialized || 0) > _idxFaseMon) || ((t.currentPhaseIndex || 0) > _idxFaseMon));
     // Explicit wins ranking displays only configured quantitative criteria.
     // The descriptor drives both headings and cells; direct confrontations stay below.
@@ -13840,13 +13842,16 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
     if (sg.superEightGroup) {
       var eightRounds = Array.from(new Set(matches.map(function(m) { return Number(m.round); })))
         .filter(function(r) { return Number.isInteger(r) && r > 0; }).sort(function(a,b) { return a-b; });
-      if (eightRounds.length) matchCards = eightRounds.map(function(r) {
-        var cards = matches.filter(function(m) { return Number(m.round) === r; }).map(function(m) {
-          return renderMatchCard(m, canEnterResult, t.id, m._gameNum, false, null, { eightRound:r });
-        }).join('');
-        return '<section style="grid-column:1/-1;"><h4>Rodada ' + r + ' (' + r + '/7)</h4>' +
-          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;">' + cards + '</div></section>';
-      }).join('');
+      if (eightRounds.length) matchCards =
+        '<div class="sp-super8-round-columns" style="grid-column:1/-1;display:grid;grid-template-columns:repeat(' +
+        eightRounds.length + ',minmax(280px,1fr));gap:12px;overflow-x:auto;align-items:start;">' +
+        eightRounds.map(function(r) {
+          var cards = matches.filter(function(m) { return Number(m.round) === r; })
+            .sort(function(a,b) { return Number(a._gameNum || a.scheduledGameNumber || 0)-Number(b._gameNum || b.scheduledGameNumber || 0); })
+            .map(function(m) { return renderMatchCard(m, canEnterResult, t.id, m._gameNum, false, null, { eightRound:r }); }).join('');
+          return '<section class="sp-super8-round-column" style="min-width:0;display:flex;flex-direction:column;gap:12px;">' +
+            '<h4 style="margin:0;">Rodada ' + r + ' (' + r + '/7)</h4>' + cards + '</section>';
+        }).join('') + '</div>';
     }
     if (!(opts && opts.standingsOnly)) matchCards += _bracketTieGroupCards(t, sg, _pIdxM);
     window._suppressMatchArrivedBtn = false;
