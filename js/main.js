@@ -1419,7 +1419,12 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
           </div>
           <div id="qc-preset-buttons" style="display:flex;flex-direction:column;gap:8px;"></div>
         </section>
-        <select id="quick-create-sport" hidden><option value="Beach Tennis">🎾 Beach Tennis</option></select>
+        <details style="margin-bottom:12px;"><summary>Modalidade</summary>
+          <select id="quick-create-sport" aria-label="Modalidade esportiva" style="width:100%;margin-top:8px;">
+            ${(window.SPORT_LIST || ['Beach Tennis']).map(function(s) {
+              return '<option value="' + window._safeHtml(s) + '">' + window._safeHtml(((window._sportIcon && window._sportIcon(s)) || '🎾') + ' ' + s) + '</option>';
+            }).join('')}
+          </select></details>
         <div id="qc-template-area" style="margin-bottom:10px;display:none;"></div>
         <div style="display:flex; flex-direction:column; gap:10px;">
           <button class="btn btn-primary btn-block" id="btn-quick-create">
