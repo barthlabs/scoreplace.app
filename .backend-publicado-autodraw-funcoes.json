@@ -135,13 +135,13 @@
     },
     "assignMatchCourt": {
       "backendCommit": "1f5a9817dcf4e8c05173a00fb1b5318af8b8a773",
-      "deployedAt": "2026-12-24T14:08:51.622Z",
+      "deployedAt": "2026-12-24T14:42:27.547Z",
       "result": "success",
       "mode": "only"
     },
     "applyMatchResult": {
       "backendCommit": "1f5a9817dcf4e8c05173a00fb1b5318af8b8a773",
-      "deployedAt": "2026-12-24T14:08:51.622Z",
+      "deployedAt": "2026-12-24T14:42:27.547Z",
       "result": "success",
       "mode": "only"
     },
@@ -165,13 +165,13 @@
     },
     "endMatchOnCourt": {
       "backendCommit": "1f5a9817dcf4e8c05173a00fb1b5318af8b8a773",
-      "deployedAt": "2026-12-24T14:08:51.622Z",
+      "deployedAt": "2026-12-24T14:42:27.547Z",
       "result": "success",
       "mode": "only"
     },
     "applyQueuedResult": {
       "backendCommit": "1f5a9817dcf4e8c05173a00fb1b5318af8b8a773",
-      "deployedAt": "2026-12-24T14:08:51.622Z",
+      "deployedAt": "2026-12-24T14:42:27.547Z",
       "result": "success",
       "mode": "only"
     },
@@ -182,8 +182,8 @@
       "mode": "only"
     },
     "setTournamentPresenceWithWOSubstitution": {
-      "backendCommit": "6410b40509a3dfa235f67d26a349c1429da8c998",
-      "deployedAt": "2026-11-26T20:45:25.010Z",
+      "backendCommit": "1f5a9817dcf4e8c05173a00fb1b5318af8b8a773",
+      "deployedAt": "2026-12-24T14:42:27.547Z",
       "result": "success",
       "mode": "only"
     },
