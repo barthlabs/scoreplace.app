@@ -98,6 +98,7 @@ const root=path.resolve(__dirname,'..');
   assert.equal(await field('registration-settings').isVisible(),true,'assunto abre sob demanda');
   assert.equal(await field('waitlist-config-section').isVisible(),true,'inscrições inclui lista de espera realocada');
   await active().getByRole('button',{name:'Voltar à visão geral'}).click();
+  await page.evaluate(()=>{if(document.getElementById('fase1-box').dataset.collapsed!=='1') _toggleFase1Collapse();});
   await active().getByRole('button',{name:/Datas/}).click();
   assert.equal(await field('phase-dates-box').isVisible(),true,'datas realocadas continuam acessíveis');
   await page.evaluate(()=>ScoreplaceFormOverview.reveal(document.getElementById('form-create-tournament'),'waitlist-config-section'));

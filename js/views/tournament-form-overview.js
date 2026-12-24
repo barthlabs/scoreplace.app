@@ -127,10 +127,8 @@
       if (!item) { all = true; selected = null; applyView(); }
       else { selected = item[1]; all = false; applyView(); }
       for (let p = el; p && p !== form; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
-      if (selected === 'fase1-box') {
-        const phase = field(selected);
-        if (phase?.dataset.collapsed === '1') app._toggleFase1Collapse?.();
-      }
+      const phase = field('fase1-box');
+      if (phase?.contains(el) && phase.dataset.collapsed === '1') app._toggleFase1Collapse?.();
     };
     const rows = items.map(([label, target, read]) => {
       const button = doc.createElement('button');
