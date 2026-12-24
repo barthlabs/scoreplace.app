@@ -10573,26 +10573,34 @@ window._clearCreateTemplateSelection = function(form) {
   if (form && typeof form.removeAttribute === 'function') form.removeAttribute('data-template-id');
 };
 
+window._builtinTournamentPreset = function(id, sport) {
+  if (!window.FORMAT2 || typeof window.FORMAT2.defaultConfig !== 'function') return null;
+  if (['super8_individual','super8_doubles','elimination','rei_rainha'].indexOf(id) < 0) return null;
+  sport = sport || 'Beach Tennis';
+  var cfg = window.FORMAT2.defaultConfig(sport);
+  var elimination = id === 'elimination', super8 = id === 'super8_individual' || id === 'super8_doubles';
+  cfg.disputa = 'dupla';
+  cfg.parceria = super8 && id === 'super8_individual' ? 'super_eight' : elimination || id === 'super8_doubles' ? 'fixa' : 'rei_rainha';
+  if (id === 'super8_individual') cfg.superEightDrawMode = 'single';
+  cfg.formacaoDupla = elimination || id === 'super8_doubles' ? 'manual' : 'sorteio';
+  cfg.grupos = 1;
+  if (super8) cfg.rodadas = Object.assign({}, cfg.rodadas, { modo:'fixo', turnos:'ida', n:7 });
+  cfg.classifAtiva = !elimination;
+  cfg.eliminatoria = Object.assign({}, cfg.eliminatoria, { ativa:elimination, dupla:false });
+  if (super8) cfg.rotationAllowRepeatPartners = false;
+  var count = elimination || id === 'super8_doubles' ? 16 : 8;
+  return { name:elimination ? 'Eliminatória' : id === 'rei_rainha' ? 'Rei/Rainha' : id === 'super8_doubles' ? 'Super 8 Duplas' : 'Super 8',
+    sport:sport, format:elimination ? 'elim_simples' : 'liga', fmt2:cfg,
+    maxParticipants:count, maxParticipantsPerCategory:count, combinedCategories:['Geral'], customCategories:['Geral'],
+    visibility:'invite', isPublic:false, creationTemplateId:id, membersOnly:false, organizerOnly:false,
+    enrollmentMode:elimination || id === 'super8_doubles' ? 'teams' : 'individual' };
+};
+
 window._applySuper8Template = function(id) {
   if (id !== 'super8_individual' && id !== 'super8_doubles') return;
-  if (!window.FORMAT2 || typeof window.FORMAT2.defaultConfig !== 'function') return;
   var sport = (typeof window._currentSportName === 'function' && window._currentSportName()) || 'Beach Tennis';
-  var cfg = window.FORMAT2.defaultConfig(sport);
-  cfg.disputa = 'dupla';
-  cfg.parceria = id === 'super8_individual' ? 'super_eight' : 'fixa';
-  if (id === 'super8_individual') cfg.superEightDrawMode = 'single';
-  cfg.formacaoDupla = id === 'super8_doubles' ? 'manual' : 'sorteio';
-  cfg.grupos = 1;
-  cfg.rodadas = Object.assign({}, cfg.rodadas, { modo:'fixo', turnos:'ida', n:7 });
-  cfg.classifAtiva = true;
-  cfg.eliminatoria = Object.assign({}, cfg.eliminatoria, { ativa:false });
-  cfg.rotationAllowRepeatPartners = false;
-  var isDoubles = id === 'super8_doubles';
-  var template = { name:isDoubles ? 'Super 8 Duplas' : 'Super 8', sport:sport, format:'liga', fmt2:cfg,
-    maxParticipants:isDoubles ? 16 : 8, maxParticipantsPerCategory:isDoubles ? 16 : 8,
-    combinedCategories:['Geral'], customCategories:['Geral'], visibility:'invite', isPublic:false, creationTemplateId:id,
-    membersOnly:false, organizerOnly:false, enrollmentMode:isDoubles ? 'teams' : 'individual' };
-  window._applyBuiltInTemplateInCreate(template);
+  var template = window._builtinTournamentPreset(id, sport);
+  if (template) window._applyBuiltInTemplateInCreate(template);
 };
 
 window._applyBuiltInTemplateInCreate = function(template) {

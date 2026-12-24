@@ -1412,44 +1412,20 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
       <div class="modal" style="max-width:420px;">
         ${typeof window._renderBackHeader === 'function' ? window._renderBackHeader({label:(window._t||function(k){return k;})('btn.back')||'Voltar',onClickOverride:"if(typeof closeModal==='function')closeModal('modal-quick-create');",middleHtml:'<span style="flex:1;text-align:center;font-size:0.9rem;font-weight:700;color:var(--text-bright);">'+ ((window._t||function(k){return k;})('quickCreate.title')||'Novo Torneio') +'</span>'}) : '<div></div>'}
         <div style="padding:1.25rem 2rem 2rem;">
-        <div class="form-group" style="margin-bottom:1.25rem;">
-          <label class="form-label">${(window._t || function(k){return k;})('quickCreate.sportLabel')}</label>
-          <div id="qc-sport-buttons" style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="qc-sport-btn qc-sport-active" data-sport="Beach Tennis" onclick="window._qcSelectSport(this)" style="padding:8px 14px;border-radius:10px;font-size:0.85rem;cursor:pointer;transition:all 0.15s;border:2px solid #fbbf24;background:rgba(251,191,36,0.15);color:var(--sp-c-fbbf24,#fbbf24);font-weight:600;">${(window._sportIcon && window._sportIcon('Beach Tennis')) || '🎾'} Beach Tennis</button>
-            <button type="button" class="qc-sport-btn" data-sport="Pickleball" onclick="window._qcSelectSport(this)" style="padding:8px 14px;border-radius:10px;font-size:0.85rem;cursor:pointer;transition:all 0.15s;border:2px solid var(--sp-b-255-255-255-018,rgba(255,255,255,0.18));background:var(--sp-g-255-255-255-006,rgba(255,255,255,0.06));color:var(--text-main);font-weight:500;">${(window._sportIcon && window._sportIcon('Pickleball')) || '🥒'} Pickleball</button>
-            <button type="button" class="qc-sport-btn" data-sport="Tênis" onclick="window._qcSelectSport(this)" style="padding:8px 14px;border-radius:10px;font-size:0.85rem;cursor:pointer;transition:all 0.15s;border:2px solid var(--sp-b-255-255-255-018,rgba(255,255,255,0.18));background:var(--sp-g-255-255-255-006,rgba(255,255,255,0.06));color:var(--text-main);font-weight:500;">${(window._sportIcon && window._sportIcon('Tênis')) || '🎾'} Tênis</button>
-            <button type="button" class="qc-sport-btn" data-sport="Tênis de Mesa" onclick="window._qcSelectSport(this)" style="padding:8px 14px;border-radius:10px;font-size:0.85rem;cursor:pointer;transition:all 0.15s;border:2px solid var(--sp-b-255-255-255-018,rgba(255,255,255,0.18));background:var(--sp-g-255-255-255-006,rgba(255,255,255,0.06));color:var(--text-main);font-weight:500;">${(window._sportIcon && window._sportIcon('Tênis de Mesa')) || '🏓'} Tênis de Mesa</button>
-            <button type="button" class="qc-sport-btn" data-sport="Padel" onclick="window._qcSelectSport(this)" style="padding:8px 14px;border-radius:10px;font-size:0.85rem;cursor:pointer;transition:all 0.15s;border:2px solid var(--sp-b-255-255-255-018,rgba(255,255,255,0.18));background:var(--sp-g-255-255-255-006,rgba(255,255,255,0.06));color:var(--text-main);font-weight:500;">${(window._sportIcon && window._sportIcon('Padel')) || '🏸'} Padel</button>
-            <button type="button" class="qc-sport-btn" data-sport="Vôlei de Praia" onclick="window._qcSelectSport(this)" style="padding:8px 14px;border-radius:10px;font-size:0.85rem;cursor:pointer;transition:all 0.15s;border:2px solid var(--sp-b-255-255-255-018,rgba(255,255,255,0.18));background:var(--sp-g-255-255-255-006,rgba(255,255,255,0.06));color:var(--text-main);font-weight:500;">${(window._sportIcon && window._sportIcon('Vôlei de Praia')) || '🏐'} Vôlei de Praia</button>
-            <button type="button" class="qc-sport-btn" data-sport="Futevôlei" onclick="window._qcSelectSport(this)" style="padding:8px 14px;border-radius:10px;font-size:0.85rem;cursor:pointer;transition:all 0.15s;border:2px solid var(--sp-b-255-255-255-018,rgba(255,255,255,0.18));background:var(--sp-g-255-255-255-006,rgba(255,255,255,0.06));color:var(--text-main);font-weight:500;">${(window._sportIcon && window._sportIcon('Futevôlei')) || '⚽'} Futevôlei</button>
+        <section class="qc-presets" aria-label="Presets do usuário" style="border:1px solid var(--border-color);border-radius:12px;padding:14px;margin-bottom:16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+            <strong>Meus presets</strong>
+            <button type="button" id="qc-add-preset" class="btn btn-secondary btn-sm" aria-label="Adicionar preset" title="Adicionar preset">＋</button>
           </div>
-          <!-- ⛔ 2.0.96 · O EMOJI É ROTULO, NUNCA VALOR. Estas opcoes nao tinham atributo value,
-     entao o valor ERA o texto — com o emoji — e era isso que ia pro banco. MEDIDO na base
-     real: "Beach Tennis" (27) e "(emoji) Beach Tennis" (7) convivendo como se fossem
-     modalidades DIFERENTES, o que quebra todo filtro por modalidade. Ordem do dono:
-     _"por isso que nao deixo as pessoas escreverem livremente as modalidades. usam botoes
-     que devem padronizar isso sempre"_ — o botao padronizava a string ERRADA.
-     O valor canonico e o de window.SPORT_LIST (js/views/sport-rules.js).
-     ⛔ SEM CRASE NESTE COMENTARIO: ele vive dentro de template literal; crase aqui
-     derruba a tela inteira (ja aconteceu — feedback_crase_em_template_literal). -->
-                  <select class="form-control" id="quick-create-sport" style="display:none;">
-            <option value="Beach Tennis">🎾 Beach Tennis</option>
-            <option value="Pickleball">🥒 Pickleball</option>
-            <option value="Tênis">🎾 Tênis</option>
-            <option value="Tênis de Mesa">🏓 Tênis de Mesa</option>
-            <option value="Padel">🏸 Padel</option>
-            <option value="Vôlei de Praia">🏐 Vôlei de Praia</option>
-            <option value="Futevôlei">⚽ Futevôlei</option>
-          </select>
-        </div>
+          <div id="qc-preset-buttons" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </section>
+        <select id="quick-create-sport" hidden><option value="Beach Tennis">Beach Tennis</option></select>
         <div id="qc-template-area" style="margin-bottom:10px;display:none;"></div>
         <div style="display:flex; flex-direction:column; gap:10px;">
           <button class="btn btn-primary btn-block" id="btn-quick-create">
             ⚙️ ${(window._t || function(k){return k;})('quickCreate.create')}
           </button>
-          <button class="btn btn-tool-amber btn-block" id="btn-quick-template">
-            💾 Usar Template
-          </button>
+          <button type="button" class="btn btn-tool-amber btn-block" id="btn-quick-template" hidden>Usar Template</button>
           <button class="btn btn-secondary btn-block" onclick="if(typeof closeModal==='function')closeModal('modal-quick-create');">
             ${(window._t || function(k){return k;})('btn.cancel')}
           </button>
@@ -1458,6 +1434,45 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
       </div>
     </div>`;
   document.body.insertAdjacentHTML('beforeend', html);
+
+  // Os presets pessoais usam o armazenamento de templates da conta.
+  window._qcRenderPresets = function() {
+    var host = document.getElementById('qc-preset-buttons');
+    if (!host) return;
+    host.innerHTML = '';
+    function add(label, detail, action) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-secondary';
+      button.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;';
+      var title = document.createElement('strong'); title.textContent = label;
+      var count = document.createElement('span'); count.textContent = detail;
+      count.style.fontSize = '.75rem';
+      button.append(title, count); button.addEventListener('click', action); host.appendChild(button);
+    }
+    [['super8_individual','Super 8','8 participantes'],['elimination','Eliminatória','16 participantes'],['rei_rainha','Rei/Rainha','Rodízio']].forEach(function(p) {
+      add(p[1], p[2], function() {
+        window._qcPendingPreset = p[0];
+        document.getElementById('btn-quick-create').click();
+      });
+    });
+    var templates = typeof window._getTemplates === 'function' ? window._getTemplates() : [];
+    templates.forEach(function(t, i) {
+      add(t.name || 'Preset', Number(t.maxParticipants) > 0 ? t.maxParticipants + ' participantes' : 'Salvo', function() {
+        if (typeof window._garanteModal === 'function') window._garanteModal('modal-create-tournament');
+        window._qcApplyTemplate(i);
+      });
+    });
+  };
+  window._qcRenderPresets();
+  if (window._templateCache === null && typeof window._loadTemplates === 'function') {
+    window._loadTemplates().then(window._qcRenderPresets).catch(function() {});
+  }
+  document.getElementById('qc-add-preset').addEventListener('click', function() {
+    window._qcPendingPreset = null;
+    document.getElementById('btn-quick-create').click();
+    if (typeof showNotification === 'function') showNotification('Adicionar preset', 'Configure o torneio e use Salvar Template para guardá-lo nos seus presets.', 'info');
+  });
 
   // Quick Create sport button selection
   window._qcSelectSport = function(btn) {
@@ -1488,6 +1503,7 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
     const sportVal = document.getElementById('quick-create-sport').value;
     if (typeof closeModal === 'function') closeModal('modal-quick-create');
 
+    if (typeof window._garanteModal === 'function') window._garanteModal('modal-create-tournament');
     // Reset formulário completo
     const form = document.getElementById('form-create-tournament');
     if (form) form.reset();
@@ -1554,6 +1570,13 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
       if (_latInp)   _latInp.value = _advVenuePref.lat != null ? _advVenuePref.lat : '';
       if (_lonInp)   _lonInp.value = _advVenuePref.lon != null ? _advVenuePref.lon : '';
       if (_pidInp)   _pidInp.value = _advVenuePref.placeId || '';
+    }
+
+    var presetId = window._qcPendingPreset;
+    window._qcPendingPreset = null;
+    if (presetId && typeof window._builtinTournamentPreset === 'function') {
+      var preset = window._builtinTournamentPreset(presetId, sportVal);
+      if (preset && typeof window._applyBuiltInTemplateInCreate === 'function') window._applyBuiltInTemplateInCreate(preset);
     }
 
     // v1.3.13-beta: navega pra rota #novo-torneio. Pre-population (form
