@@ -2443,8 +2443,8 @@ function renderParticipants(container, tournamentId) {
     // participantes só-uid compartilham o mesmo rótulo temporário; deduplicar por
     // esse rótulo fazia 111 inscritos virarem um card no primeiro render.
     // Nome é chave somente da entrada manual, que não possui uid.
-    const _individualKey = function (name, uid) {
-      return uid ? 'uid:' + String(uid) : 'manual:' + String(name || '').toLowerCase().trim();
+    const _individualKey = function (name, uid, manualId) {
+      return uid ? 'uid:' + String(uid) : manualId ? 'manual:' + String(manualId) : 'name:' + String(name || '').toLowerCase().trim();
     };
     const _indivByName = {}; // chave canônica (uid; nome apenas para manual) → objeto
     // v0.17.35: jogadores em t.woHistory são pulados aqui — eles aparecem
@@ -2472,9 +2472,10 @@ function renderParticipants(container, tournamentId) {
           else if (isTeam && Array.isArray(p.memberUids)) _slotUid = p.memberUids[memberIndex] || '';
           else _slotUid = p.uid || '';
         }
-        const _identityKey = _individualKey(n, _slotUid);
+        const _manualId = (window._identitySlotsForEntry && window._identitySlotsForEntry(p)[memberIndex] || {}).manualParticipantId || '';
+        const _identityKey = _individualKey(n, _slotUid, _manualId);
         if (_indivByName[_identityKey]) return; // já adicionado
-        const _obj = { name: n, uid: _slotUid, teamName: currentTeam, teamIdx: idx, matchNum, matchDecided, opponent,
+        const _obj = { name: n, uid: _slotUid, manualParticipantId:_manualId, teamName: currentTeam, teamIdx: idx, matchNum, matchDecided, opponent,
           category: _canonicalParticipantCategory(p && typeof p === 'object' ? p.category : '') };
         allIndividuals.push(_obj);
         _indivByName[_identityKey] = _obj;
@@ -2494,10 +2495,11 @@ function renderParticipants(container, tournamentId) {
           else if (Array.isArray(p.memberUids)) _slotUidSb = p.memberUids[memberIndex] || '';
           else _slotUidSb = p.uid || '';
         }
-        const _identityKeySb = _individualKey(n, _slotUidSb);
+        const _manualIdSb = (window._identitySlotsForEntry && window._identitySlotsForEntry(p)[memberIndex] || {}).manualParticipantId || '';
+        const _identityKeySb = _individualKey(n, _slotUidSb, _manualIdSb);
         const ex = _indivByName[_identityKeySb];
         if (ex) { ex.isStandby = true; return; }
-        const _obj = { name: n, uid: _slotUidSb, teamName: pName.includes('/') ? pName : null, teamIdx: -1, matchNum: null, matchDecided: false, opponent: null, isStandby: true,
+        const _obj = { name: n, uid: _slotUidSb, manualParticipantId:_manualIdSb, teamName: pName.includes('/') ? pName : null, teamIdx: -1, matchNum: null, matchDecided: false, opponent: null, isStandby: true,
           category: _canonicalParticipantCategory(p && typeof p === 'object' ? p.category : '') };
         allIndividuals.push(_obj);
         _indivByName[_identityKeySb] = _obj;
@@ -2533,7 +2535,7 @@ function renderParticipants(container, tournamentId) {
     const _seenNames = {};
     const _dedupedIndividuals = [];
     allIndividuals.forEach(ind => {
-      const key = _individualKey(ind.name, ind.uid);
+      const key = _individualKey(ind.name, ind.uid, ind.manualParticipantId);
       if (_seenNames[key]) {
         // Duplicate — keep the one with more info (team > solo, matchNum > null)
         const prev = _seenNames[key];
@@ -2660,11 +2662,12 @@ function renderParticipants(container, tournamentId) {
     // tocado no lugar (in-place) — sem full re-render. Fim do pulinho + da foto virando bola bege
     // (o rebuild usa o cache _playerPhotoCache, não re-hidrata do zero). Ver _updatePanelCardInPlace.
     const _panelCardBuild = (ind) => {
-      const mc = window._idMapHas(t, checkedIn, ind.name);
+      const _indWho = ind.uid ? {uid:ind.uid,displayName:ind.name} : ind.manualParticipantId ? {manualParticipantId:ind.manualParticipantId,displayName:ind.name} : ind.name;
+      const mc = window._idMapHas(t, checkedIn, _indWho);
       // v0.17.34: W.O. orphan = jogador que teve W.O. decretado e foi
       // substituído. Foi removido do time, agora é solo com nota.
       const isWOOrphan = !!ind.isWOOrphan;
-      const isAbsent = isWOOrphan ? true : window._idMapHas(t, absent, ind.name);
+      const isAbsent = isWOOrphan ? true : window._idMapHas(t, absent, _indWho);
       const isPending = !mc && !isAbsent;
       if (currentFilter === 'present' && !mc) return '';
       if (currentFilter === 'absent' && !isAbsent) return '';
