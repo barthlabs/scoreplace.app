@@ -9728,12 +9728,15 @@ window._prefillFromTemplate = function(tpl) {
     if (typeof window._onSportChange === 'function') window._onSportChange();
   }
 
-  // Format — click the matching format button
+  // Formato e seus controles usam os mesmos caminhos de seleção manual.
   if (tpl.format) {
-    var fmtBtns = document.querySelectorAll('.formato-btn');
-    fmtBtns.forEach(function(btn) {
-      if (btn.getAttribute('data-format') === tpl.format) btn.click();
-    });
+    var formatKey = String(tpl.format).toLowerCase();
+    var fmt = ['liga','pontos corridos','rei/rainha'].includes(formatKey) ? 'pontos'
+      : ['grupos_mata','fase de grupos + eliminatórias'].includes(formatKey) ? 'grupos' : 'elim';
+    var fmtBtn = Array.from(document.querySelectorAll('#formato-buttons .formato-btn'))
+      .find(function(btn) { return btn.getAttribute('data-fmt') === fmt; });
+    if (fmtBtn) fmtBtn.click();
+    if (formatKey === 'elim_dupla' && typeof window._toggleDuplaElim === 'function') window._toggleDuplaElim(true);
   }
 
   // Enrollment mode
@@ -9803,7 +9806,11 @@ window._prefillFromTemplate = function(tpl) {
   // Modo de sorteio (Sorteio vs Rei/Rainha)
   if (tpl.drawMode) {
     _setV('draw-mode', tpl.drawMode);
-    if (typeof window._selectDrawMode === 'function') { try { window._selectDrawMode(tpl.drawMode); } catch (e) {} }
+    if (typeof window._selectDrawMode === 'function') {
+      var drawBtn = Array.from(document.querySelectorAll('#draw-mode-buttons .draw-mode-btn'))
+        .find(function(btn) { return btn.getAttribute('data-value') === tpl.drawMode; });
+      if (drawBtn) window._selectDrawMode(drawBtn);
+    }
   }
   // Público/privado
   if (tpl.isPublic !== undefined) {
@@ -10590,7 +10597,7 @@ window._builtinTournamentPreset = function(id, sport) {
   if (super8) cfg.rotationAllowRepeatPartners = false;
   var count = elimination || id === 'super8_doubles' ? 16 : 8;
   return { name:elimination ? 'Eliminatória' : id === 'rei_rainha' ? 'Rei/Rainha' : id === 'super8_doubles' ? 'Super 8 Duplas' : 'Super 8',
-    sport:sport, format:elimination ? 'elim_simples' : 'liga', fmt2:cfg,
+    sport:sport, format:elimination ? 'elim_simples' : 'liga', drawMode:id === 'rei_rainha' ? 'rei_rainha' : 'sorteio', fmt2:cfg,
     maxParticipants:count, maxParticipantsPerCategory:'', combinedCategories:[], customCategories:[],
     visibility:'invite', isPublic:false, creationTemplateId:id, membersOnly:false, organizerOnly:false,
     enrollmentMode:elimination || id === 'super8_doubles' ? 'teams' : 'individual' };
