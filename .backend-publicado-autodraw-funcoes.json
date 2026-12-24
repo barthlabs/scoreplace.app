@@ -182,8 +182,8 @@
       "mode": "only"
     },
     "setTournamentPresenceWithWOSubstitution": {
-      "backendCommit": "1f5a9817dcf4e8c05173a00fb1b5318af8b8a773",
-      "deployedAt": "2026-12-24T14:42:27.547Z",
+      "backendCommit": "52eeb2d0837c49d5f9b32ac70c3cc58c66465d9b",
+      "deployedAt": "2026-12-24T15:39:18.686Z",
       "result": "success",
       "mode": "only"
     },
