@@ -261,7 +261,7 @@
       ? window._renderBackHeader({ href: '#dashboard' }) : '';
     var barra = (typeof window._inscritosFilterBar === 'function')
       ? window._inscritosFilterBar({
-          stateKey: CHAVE, mode: 'tournaments', sticky: true,
+          stateKey: CHAVE, mode: 'tournaments', sticky: true, progressive: true,
           sort: 'order-desc',
           searchId: 'todos-torn-search', sortId: 'todos-torn-sort',
           genderId: 'todos-torn-gender', sportId: 'todos-torn-sport',

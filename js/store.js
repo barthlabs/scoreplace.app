@@ -9129,6 +9129,20 @@ window._fbInner = function (key) {
             + searchInp
             + '</div>';
     }
+    // Opt-in: preserve the canonical filter actions and state while keeping the
+    // primary search visible. Consumers decide whether these controls are secondary.
+    if (opts.progressive) {
+        var filterCount = (modeT ? 0 : gCur !== 'all' ? 1 : 0) +
+            (modeT ? (spCur !== 'all' ? 1 : 0) : (sCur !== 'all' ? 1 : 0)) +
+            (aCur !== 'all' ? 1 : 0);
+        return hidden + '<div class="sp-progressive-filter">' + searchInp +
+            '<details class="sp-filter-options"' + (st.optionsOpen ? ' open' : '') +
+            ' data-filter-key="' + esc(key) + '" ontoggle="window._filterBarState[this.dataset.filterKey].optionsOpen=this.open">' +
+            '<summary>Filtros e ordem' + (filterCount ? ' (' + filterCount + ')' : '') + '</summary>' +
+            '<div class="sp-filter-options-panel"><span>Ordenar</span><div>' + azPill + clockPill +
+            '</div><span>Filtrar</span><div>' + activePill + (modeT ? '' : genderBtn) + thirdBtn +
+            '</div></div></details></div>';
+    }
     return hidden
         + '<div style="display:flex;flex-wrap:nowrap;align-items:center;gap:6px;">'
         + (key === 'chaves' && (window._bracketBarTournament || window._currentBracketTournament) &&

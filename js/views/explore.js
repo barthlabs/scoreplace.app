@@ -108,7 +108,7 @@ function renderExplore(container) {
   // dele (via --topbar-h/--hamburger-dd-h/--backheader-h). onChange →
   // _exploreApplyFilter (filtra/ordena TODAS as seções).
   var _exploreFilterBar = window._inscritosFilterBar({
-    stateKey: 'explorePeople',
+    stateKey: 'explorePeople', progressive: true,
     searchId: 'explore-search-input',
     sortId: 'explore-sort',
     genderId: 'explore-gender',

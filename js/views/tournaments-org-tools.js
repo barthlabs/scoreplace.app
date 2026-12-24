@@ -240,8 +240,8 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         '<section style="padding:11px;border:1px solid var(--border-color);border-radius:12px;"><strong>Adicionar placeholders</strong>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;"><input id="addpart-ph-' + controlKey + '" type="number" min="1" max="200" value="8" style="width:105px;padding:10px;border-radius:9px;border:1px solid var(--border-color);background:var(--bg-darker);color:var(--text-color);" onkeydown="if(event.key===\'Enter\'){event.preventDefault();window._pageAddPlaceholders(\'' + safeId + '\');}"><button id="addpart-ph-btn-' + controlKey + '" type="button" class="btn btn-cyan" onclick="window._pageAddPlaceholders(\'' + safeId + '\')">Adicionar vagas</button><button id="addpart-fill-btn-' + controlKey + '" type="button" class="btn btn-secondary" onclick="window._pageFillPlaceholders(\'' + safeId + '\')">Preencher as vagas</button></div>' +
         '</section>' +
-        '<div class="sp-participant-import-actions"><button type="button" class="btn btn-secondary" onclick="window._openTournamentImport(\'' + safeId + '\')">📄 Importar fotos ou planilhas</button>' +
-        '<button type="button" class="btn btn-secondary" onclick="window._openManualClaimInvites(\'' + safeId + '\')">🔗 Links de reconhecimento</button></div>' +
+        '<details class="sp-disclosure sp-participant-extras"><summary>Importação e links</summary><div class="sp-participant-import-actions"><button type="button" class="btn btn-secondary" onclick="window._openTournamentImport(\'' + safeId + '\')">📄 Importar fotos ou planilhas</button>' +
+        '<button type="button" class="btn btn-secondary" onclick="window._openManualClaimInvites(\'' + safeId + '\')">🔗 Links de reconhecimento</button></div></details>' +
       '</div>';
     panel.addEventListener('click', function (event) { if (event.target === panel) window._closeParticipantTools(); });
     document.body.appendChild(panel);

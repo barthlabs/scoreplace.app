@@ -4054,3 +4054,24 @@ dialog.sp-native-update::backdrop { background: var(--bg-overlay, rgba(0,0,0,0.6
 }
 .sp-disclosure[open] > summary::after { transform: rotate(225deg); margin-bottom: 0; }
 .sp-disclosure > summary:focus-visible { outline: 2px solid var(--text-main); outline-offset: 2px; border-radius: 5px; }
+
+/* Busca permanece disponível; ordenação e filtros são abertos quando necessários. */
+.sp-progressive-filter { display:flex; align-items:center; gap:8px; min-width:0; }
+.sp-filter-options { position:relative; flex:0 0 auto; }
+.sp-filter-options > summary {
+  cursor:pointer; list-style:none; min-height:44px; display:flex; align-items:center;
+  padding:0 12px; border:1px solid var(--border-color); border-radius:8px;
+  color:var(--text-main); font-size:.8rem; font-weight:600;
+}
+.sp-filter-options > summary::-webkit-details-marker { display:none; }
+.sp-filter-options > summary:focus-visible { outline:2px solid var(--text-main); outline-offset:2px; }
+.sp-filter-options-panel {
+  position:absolute; right:0; top:calc(100% + 5px); z-index:35;
+  width:max-content; max-width:min(290px, 85vw); padding:12px;
+  border:1px solid var(--border-color); border-radius:12px;
+  background:var(--bg-card); box-shadow:0 8px 24px rgba(0,0,0,.25);
+}
+.sp-filter-options-panel > span { display:block; color:var(--text-muted); font-size:.75rem; margin:5px 0; }
+.sp-filter-options-panel > div { display:flex; flex-wrap:wrap; gap:6px; }
+.sp-participant-extras { margin-top:10px; }
+.sp-participant-import-actions { display:flex; flex-wrap:wrap; gap:8px; }

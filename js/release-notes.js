@@ -1,3 +1,4 @@
+// 2.8.14 — Busca visível nas listas, filtros e ordenação sob demanda. Importação e links de inscritos ficam em uma seção expansível.
 // 2.8.13 — A ficha abre em visão simplificada. Cada assunto pode ser expandido e todas as configurações continuam acessíveis. Erros de validação abrem a seção correspondente, inclusive vagas, lista de espera, janela de inscrições e datas em fases recolhidas.
 // 2.8.12 — A ficha coordena alterações de configuração, marca, cartão de datas e tela No ar. Falhas parciais permanecem visíveis na ficha, que indica os resumos alterados.
 // 2.8.12 — Atualização consolidada de produção com as correções validadas desde a última publicação.

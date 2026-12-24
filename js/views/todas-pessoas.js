@@ -177,7 +177,7 @@
       ? window._renderBackHeader({ href: '#explore' }) : '';
     var barra = (typeof window._inscritosFilterBar === 'function')
       ? window._inscritosFilterBar({
-          stateKey: CHAVE, sticky: true, sort: 'order-desc',
+          stateKey: CHAVE, sticky: true, sort: 'order-desc', progressive: true,
           searchId: 'todas-pessoas-search', sortId: 'todas-pessoas-sort',
           genderId: 'todas-pessoas-gender', skillId: 'todas-pessoas-skill',
           onChange: 'window._todasPessoasAplicarFiltro()'

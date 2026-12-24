@@ -17,3 +17,7 @@ Na ficha de torneio, a visão simplificada é o padrão. Cada assunto abre seus 
 ## Verificação
 
 Confira teclado, foco, expansão, retorno, edição antes e depois de recolher, telas estreitas e acesso completo. Verifique o comportamento com dados carregados e erros de validação. Na ficha, use `tests/tournament-form-overview.test.js` e `tests/editor-capacity-save-browser.test.js`. A aplicação do padrão às demais telas requer verificar seus controles e estados próprios.
+
+## Aplicação nas listas e inscrições
+
+Dashboard, exploração de pessoas e listas de torneios e pessoas mantêm a busca visível. Ordenação e filtros ficam em “Filtros e ordem”, com indicação de filtros ativos. As ações usam a mesma barra e o mesmo estado canônicos. No painel de inscritos e vagas, importação e links ficam em uma seção expansível; adicionar e preencher vagas permanecem disponíveis. Controles operacionais de quadra mantêm sua apresentação atual.

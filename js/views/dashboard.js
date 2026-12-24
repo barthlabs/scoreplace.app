@@ -4357,11 +4357,11 @@ function renderDashboard(container) {
   const _dashSportList = Array.isArray(window._dashSportsList) ? window._dashSportsList : [];
   const _dashBarSport = (curSport && curSport !== '__fav__') ? curSport : 'all';
   window._filterBarState = window._filterBarState || {};
-  window._filterBarState['dashTourn'] = { sort: curSort, gender: curGender, sport: _dashBarSport, search: window._dashSearch || '' };
+  window._filterBarState['dashTourn'] = { optionsOpen: !!(window._filterBarState['dashTourn'] || {}).optionsOpen, sort: curSort, gender: curGender, sport: _dashBarSport, search: window._dashSearch || '' };
   window._dashCanonLast = { sort: curSort, gender: curGender, sport: _dashBarSport, search: window._dashSearch || '' };
   const _dashFilterBar = (typeof window._inscritosFilterBar === 'function')
     ? window._inscritosFilterBar({
-        stateKey: 'dashTourn', mode: 'tournaments', sticky: true, fullBleed: true,
+        stateKey: 'dashTourn', mode: 'tournaments', sticky: true, fullBleed: true, progressive: true,
         sportList: _dashSportList, sort: 'order-desc',
         searchId: 'dash-search-input', sortId: 'dash-sort', genderId: 'dash-gender', sportId: 'dash-sport',
         onChange: 'window._dashApplyCanonical()'
