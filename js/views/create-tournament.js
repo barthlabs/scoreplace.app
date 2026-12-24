@@ -7804,9 +7804,12 @@ window._saveTournamentClickHandler = async function(event) {
             return input.value !== '' && Number.isSafeInteger(value) && value >= 0 &&
               (excluded ? value === 0 : value > 0 && maxByCategoryVal[category] === value);
           }));
-        var _saveReadinessIssue = null;
+        var _saveReadinessIssue = null, _saveReadinessTarget = null;
+        function markReadinessIssue(issue, target) {
+          if (!_saveReadinessIssue) { _saveReadinessIssue = issue; _saveReadinessTarget = target; }
+        }
         if (allCapacityCategories.length && !capacityCategories.length) {
-          if (editId) _saveReadinessIssue = 'format_incomplete';
+          if (editId) markReadinessIssue('format_incomplete', 'tournament-optional-categories');
           else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'tournament-optional-categories'); showAlertDialog('Vagas por categoria', 'Reative ao menos uma categoria com um número inteiro maior que zero antes de salvar.', null, { type: 'warning' }); return; }
         }
         if (capacityCategories.length) {
@@ -7823,7 +7826,7 @@ window._saveTournamentClickHandler = async function(event) {
             capacityCategories.every(function(c) { return capacityGuard.categories.indexOf(c) >= 0; });
           if (customCategoryCapacity && validMap) maxPartsVal = expectedCapacity;
           if (!validMap || (!customCategoryCapacity && !validGeneral) || (!preservedLegacyTotal && expectedCapacity !== maxPartsVal)) {
-            if (editId) _saveReadinessIssue = 'format_incomplete';
+            if (editId) markReadinessIssue('format_incomplete', 'tournament-optional-categories');
             else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'tournament-optional-categories'); showAlertDialog('Vagas por categoria', 'Defina números inteiros positivos para todas as categorias. O total deve ser a soma exata das vagas.', null, { type: 'warning' }); return; }
           }
         }
@@ -7836,7 +7839,7 @@ window._saveTournamentClickHandler = async function(event) {
         const waitlistEnabled = !isDrawMode && !!((document.getElementById('waitlist-enabled') || {}).checked);
         const waitlistCapacityVal = waitlistEnabled ? Number((document.getElementById('waitlist-capacity') || {}).value) : 0;
         if (waitlistEnabled && (!Number.isSafeInteger(waitlistCapacityVal) || waitlistCapacityVal < 1 || waitlistCapacityVal > 999 || !maxPartsVal)) {
-          if (editId) _saveReadinessIssue = 'format_incomplete';
+          if (editId) markReadinessIssue('format_incomplete', 'waitlist-config-section');
           else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'waitlist-config-section'); showAlertDialog('Lista de espera', 'Defina as vagas do torneio e um tamanho válido para a lista de espera.', null, { type:'warning' }); return; }
         }
         var _reRaw = document.getElementById('select-result-entry').value || 'organizer';
@@ -7892,7 +7895,7 @@ window._saveTournamentClickHandler = async function(event) {
         // Validação de datas
         if (startDateRaw && endDateRaw) {
           if (!window._isTournamentDateRangeValid(startDateRaw, startTimeRaw, endDateRaw, endTimeRaw)) {
-            if (editId) _saveReadinessIssue = 'schedule_incomplete';
+            if (editId) markReadinessIssue('schedule_incomplete', 'phase-dates-box');
             else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'phase-dates-box'); showAlertDialog(window._t('create.datesInvalid'), window._t('create.datesInvalidMsg'), null, { type: 'warning' }); return; }
           }
         }
@@ -7903,12 +7906,12 @@ window._saveTournamentClickHandler = async function(event) {
           const _regD = new Date(regDateVal);
           const _startD2 = new Date(startDateVal);
           if (_regD >= _startD2) {
-            if (editId) _saveReadinessIssue = 'schedule_incomplete';
+            if (editId) markReadinessIssue('schedule_incomplete', 'phase-dates-box');
             else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'phase-dates-box'); showAlertDialog(window._t('create.deadlineInvalid'), window._t('create.deadlineInvalidMsg'), null, { type: 'warning' }); return; }
           }
         }
         if (regOpenDateRaw && regDateRaw && new Date(regOpenDateVal) >= new Date(regDateVal)) {
-          if (editId) _saveReadinessIssue = 'schedule_incomplete';
+          if (editId) markReadinessIssue('schedule_incomplete', 'registration-settings');
           else { window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'registration-settings'); showAlertDialog('Janela de inscrições inválida', 'A abertura deve ocorrer antes do fechamento das inscrições.', null, { type: 'warning' }); return; }
         }
 
@@ -8202,8 +8205,8 @@ window._saveTournamentClickHandler = async function(event) {
           return;
         }
         if (!_f2cfg) _f2cfg=window._tournamentEditDraftState?.loadedDraft?.fmt2 || editingTournament?.fmt2 || {};
-        async function _saveIncompleteEditorDraft(issue, hint) {
-          window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'fase1-box');
+        async function _saveIncompleteEditorDraft(issue, hint, target) {
+          window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), target || 'fase1-box');
           if (!editId || typeof window._callCF !== 'function') {
             showAlertDialog('Configuração pendente', window._safeHtml(hint), null, {type:'warning'});
             return;
@@ -8253,7 +8256,7 @@ window._saveTournamentClickHandler = async function(event) {
           if (typeof showNotification === 'function') showNotification('Alterações salvas', '', 'success');
         }
         if (_formatReadinessIssue || _saveReadinessIssue) {
-          await _saveIncompleteEditorDraft(_saveReadinessIssue || 'format_incomplete', ''); return;
+          await _saveIncompleteEditorDraft(_saveReadinessIssue || 'format_incomplete', '', _saveReadinessTarget); return;
         }
         if (scheduleIssue) {
           await _saveIncompleteEditorDraft('schedule_incomplete', scheduleIssue); return;
