@@ -10,7 +10,7 @@
     const doc = form.ownerDocument;
     const field = id => form.querySelector('#' + id);
     const value = id => (field(id)?.value || '').trim();
-    const visibility = { public: 'Público', invite: 'Por convite', members: 'Membros', organizer: 'Organização' };
+    const visibility = { public: 'Público', invite: 'Por convite', members: 'Membros', organizers: 'Organização' };
     const items = [
       ['Identidade', 'tourn-name', () => [value('tourn-name') || 'Nome pendente', value('select-sport')].filter(Boolean).join(' · ')],
       ['Visibilidade', 'tournament-visibility-mode', () => visibility[value('tourn-visibility')] || 'Revisar acesso'],

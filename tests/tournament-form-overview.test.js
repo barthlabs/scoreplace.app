@@ -27,12 +27,14 @@ const path = require('node:path');
     // A edição e a montagem de FORMAT2 atribuem valores sem eventos de input.
     await page.evaluate(() => {
       document.getElementById('tourn-name').value = 'Torneio salvo';
+      document.getElementById('tourn-visibility').value = 'organizers';
       document.getElementById('tourn-registration-source').value = 'external';
       document.getElementById('tourn-venue')?.remove();
       window._f2GetConfig = () => ({ classifAtiva:true });
       window.FORMAT2 = { summary: () => 'Classificatória ativa' };
       ScoreplaceFormOverview.refresh(document.querySelector('form'));
     });
+    await page.getByRole('button', { name: /Visibilidade.*Organização/ }).waitFor();
     await page.getByRole('button', { name: /Identidade.*Torneio salvo/ }).waitFor();
     await page.getByRole('button', { name: /Inscrições.*Externas/ }).waitFor();
     await page.getByRole('button', { name: /Formato e pontuação.*Classificatória ativa/ }).waitFor();
