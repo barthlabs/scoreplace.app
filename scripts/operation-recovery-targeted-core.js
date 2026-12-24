@@ -13,10 +13,10 @@ function stable(value) {
   return value;
 }
 function same(a, b) { return JSON.stringify(stable(a)) === JSON.stringify(stable(b)); }
-function targetRows(sourceRows, gate) {
+function targetRows(sourceRows, gate, targets = TARGETS) {
   if (!Array.isArray(sourceRows) || sourceRows.length !== 18 || !Array.isArray(gate?.recovery) || gate.recovery.length !== 4)
     throw new Error('manifestos regionais/gate incompletos');
-  return TARGETS.map(({ name, regional }) => {
+  return targets.map(({ name, regional }) => {
     const source = sourceRows.filter(row => row.name === regional && row.region === REGION);
     const previous = gate.recovery.filter(row => row.name === name);
     if (source.length !== 1 || previous.length !== 1) throw new Error(`linha ausente/duplicada: ${name}`);

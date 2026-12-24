@@ -14,7 +14,8 @@ const root = path.join(__dirname, '..');
 const project = 'scoreplace-app';
 const manifestFile = path.join(root, '.claude/tmp/operation-regions-manifest-v2.json');
 const gateFile = path.join(root, '.claude/tmp/operation-legacy-gate-manifest-v2.json');
-const stateFile = path.join(root, '.claude/tmp/operation-recovery-v2-refresh-state.json');
+const presenceWO = process.argv.includes('--presence-wo');
+const stateFile = path.join(root, presenceWO ? '.claude/tmp/operation-recovery-presence-wo-state.json' : '.claude/tmp/operation-recovery-v2-refresh-state.json');
 const candidateFile = path.join(root, '.claude/tmp/operation-legacy-gate-manifest-v2.recovery-candidate.json');
 const lockFile = path.join(root, '.claude/tmp/operation-recovery-v2-refresh.lock');
 const deploymentEnv = {
@@ -242,7 +243,8 @@ async function main() {
   if (process.argv[2] !== '--deploy') throw new Error('uso: node scripts/refresh-operation-recovery-targeted.js --deploy');
   const source = readJson(manifestFile);
   const gate = readJson(gateFile);
-  const targets = core.targetRows(source, gate);
+  const targets = core.targetRows(source, gate, presenceWO
+    ? [{ name:'presencwo-run-recovery', regional:'sp-op-presence-wo-v2' }] : core.TARGETS);
   let priorState = fs.existsSync(stateFile) ? readJson(stateFile) : null;
   if (priorState?.promoted) {
     runShell(['scripts/deploy-operation-legacy-gate-v2.sh', '--check-live']);
