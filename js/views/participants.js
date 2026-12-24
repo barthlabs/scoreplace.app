@@ -470,22 +470,22 @@ window._uidParaPresenca = function (t, playerName, uid) {
   return '';
 };
 
-window._toggleCheckIn = function (tId, playerName, uid) {
+window._toggleCheckIn = function (tId, playerName, uid, manualId) {
   const t = window._findTournamentById(tId);
   if (!t) return;
   // ⛔ RESOLVE ANTES DE DECIDIR — ver a nota acima. Sem isto, elenco não hidratado grava
   // a presença numa chave-nome que morre no primeiro rename.
-  uid = (typeof window._uidParaPresenca === 'function') ? window._uidParaPresenca(t, playerName, uid) : uid;
+  uid = (!manualId && typeof window._uidParaPresenca === 'function') ? window._uidParaPresenca(t, playerName, uid) : uid;
   const user = window.AppStore && window.AppStore.currentUser;
   // uid only (dono, 18-jul): quando o render passa o uid, a presença é gravada/lida pela
   // chave-UID — homônimos não colidem mais. Sem uid (guest sem conta), cai no nome (exceção
   // canônica). _who é o objeto {uid} que _idMap* usa pra chavear por uid. playerName segue
   // só pro display/self-presence/notificação.
-  const _who = uid ? { uid: uid, displayName: playerName } : playerName;
+  const _who = uid ? { uid: uid, displayName: playerName } : manualId ? { manualParticipantId:manualId, displayName:playerName } : playerName;
 
   // 1) Autoridade (org/co-org/árbitro): controla a presença de todos.
   if (window._canManagePresence && window._canManagePresence(t, user)) {
-    return window._applyCheckInToggle(tId, playerName, uid);
+    return window._applyCheckInToggle(tId, playerName, uid, manualId);
   }
 
   // 2) Autopresença do PRÓPRIO participante (dono, jul/2026): disponível a QUALQUER inscrito —
@@ -1333,6 +1333,7 @@ window._rollCallPresenceCtx = function (t, opts) {
       // pendente = AZUL (o card já rotula os dois como "Ausente"), Confirmado = âmbar.
       var styleExtra = mc ? _sty('present', 'solo') : (blu ? _sty('confirmed', 'solo') : _sty('absent', 'solo'));
       var rowHtml = '';
+      var _manualEsc = String((p && p.manualParticipantId) || '').replace(/'/g, "\\'");
       var _puid = String((p && p.uid) || '').replace(/'/g, "\\'");
       var _woPuid = (p && p.uid) ? ('u:' + p.uid) : ((p && p.manualParticipantId) ? ('m:' + p.manualParticipantId) : '');
       _woPuid = String(_woPuid).replace(/'/g, "\\'");
@@ -1345,7 +1346,7 @@ window._rollCallPresenceCtx = function (t, opts) {
           ? window._woBtnHtml("event.stopPropagation(); window._markAbsent('" + t.id + "', '" + _rcEntry + "', '" + _woPuid + "');", !abs, { label: abs ? 'Reverter' : '', size: 'btn-micro', fontSize: '0.68rem', extraStyle: 'min-height:0;height:24px;line-height:1;' })
           : '';
         rowHtml = '<span style="font-size:0.74rem;font-weight:800;color:' + window._spCor(color, 'color') + ';white-space:nowrap;">' + label + '</span>' +
-          '<label class="toggle-switch toggle-sm" style="--toggle-on-bg:' + _onc + ';--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:' + _onc + ';flex-shrink:0;" onclick="event.stopPropagation();"><input type="checkbox" ' + ((mc || blu) ? 'checked' : '') + ' onclick="event.stopPropagation(); window._toggleCheckIn(\'' + t.id + '\', \'' + _rcEntry + '\', \'' + _puid + '\');"><span class="toggle-slider"></span></label>' + wo;
+          `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:${_onc};--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:${_onc};flex-shrink:0;" onclick="event.stopPropagation();"><input type="checkbox" ${(mc || blu) ? 'checked' : ''} onclick="event.stopPropagation(); window._toggleCheckIn('${t.id}', '${_rcEntry}', '${_puid}', '${_manualEsc}');"><span class="toggle-slider"></span></label>` + wo;
       } else {
         var l2 = mc ? 'Presente' : (blu ? 'Confirmado' : 'Ausente');
         var c2 = mc ? _txt('present', 'solo') : (blu ? _txt('confirmed', 'solo') : _txt('absent', 'solo'));
@@ -1379,7 +1380,7 @@ window._rollCallPresenceCtx = function (t, opts) {
         ? window._woBtnHtml("event.stopPropagation(); window._markAbsent('" + t.id + "', '" + _e + "', '" + _woMUidEsc + "');", !abs, { label: abs ? 'Reverter' : '', size: 'btn-micro', fontSize: '0.66rem', extraStyle: 'min-height:0;height:22px;line-height:1;' })
         : '';
       var word = '<span style="font-size:0.7rem;font-weight:800;color:' + window._spCor(color, 'color') + ';white-space:nowrap;">' + label + '</span>';
-      var toggle = '<label class="toggle-switch toggle-sm" style="--toggle-on-bg:' + _oncM + ';--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:' + _oncM + ';flex-shrink:0;" onclick="event.stopPropagation();"><input type="checkbox" ' + ((mc || blu) ? 'checked' : '') + ' onclick="event.stopPropagation(); window._toggleCheckIn(\'' + t.id + '\', \'' + _e + '\', \'' + _mUidEsc + '\');"><span class="toggle-slider"></span></label>';
+      var toggle = `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:${_oncM};--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:${_oncM};flex-shrink:0;" onclick="event.stopPropagation();"><input type="checkbox" ${(mc || blu) ? 'checked' : ''} onclick="event.stopPropagation(); window._toggleCheckIn('${t.id}', '${_e}', '${_mUidEsc}', '${String((member && member.manualParticipantId) || '').replace(/'/g, "\\'")}');"><span class="toggle-slider"></span></label>`;
       // Estado/toggle ficam sempre na primeira linha, W.O. na segunda. A
       // inversão antiga no lado direito (W.O. antes do toggle) quebrava a linha
       // em cards estreitos e deixava os dois membros desalinhados.
@@ -2800,7 +2801,7 @@ function renderParticipants(container, tournamentId) {
       const isAbsentStandby = isStandby && isAbsent;
       const _woToken = ind.uid ? ('u:' + String(ind.uid)) : (ind.manualParticipantId ? ('m:' + String(ind.manualParticipantId)) : '');
       // v2.7.42: switch e palavra SEPARADOS (pra montar "Ausente [toggle] W.O." numa linha).
-      const _toggleSwitch = `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:#10b981;--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:#10b981;flex-shrink:0;${isAbsentStandby ? 'opacity:0.35;cursor:not-allowed;pointer-events:none;' : ''}" onclick="event.stopPropagation();"><input type="checkbox" ${mc ? 'checked' : ''} ${isAbsentStandby ? 'disabled' : `onclick="event.stopPropagation(); window._toggleCheckIn('${tId}', '${safeName}', '${String(ind.uid || '').replace(/'/g, "\\'")}');"`}><span class="toggle-slider"></span></label>`;
+      const _toggleSwitch = `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:#10b981;--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:#10b981;flex-shrink:0;${isAbsentStandby ? 'opacity:0.35;cursor:not-allowed;pointer-events:none;' : ''}" onclick="event.stopPropagation();"><input type="checkbox" ${mc ? 'checked' : ''} ${isAbsentStandby ? 'disabled' : `onclick="event.stopPropagation(); window._toggleCheckIn('${tId}', '${safeName}', '${String(ind.uid || '').replace(/'/g, "\\'")}','${String(ind.manualParticipantId || '').replace(/'/g, "\\'")}');"`}><span class="toggle-slider"></span></label>`;
       const _presenceWord = `<span style="font-size:0.68rem;font-weight:700;color:${window._spCor(mc ? '#4ade80' : '#94a3b8', 'color')};white-space:nowrap;">${mc ? 'Presente' : 'Ausente'}</span>`;
 
       // W.O. button — marca W.O. / reverte W.O.
