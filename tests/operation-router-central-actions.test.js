@@ -67,6 +67,10 @@ function harness({ noConfig = false, centralError = false, receipt = false, prob
 
 (async () => {
   const headers = { Authorization: 'Bearer test' };
+  const manual = harness();
+  await Promise.all(['a','b'].map(targetManualId => manual.router.call('setTournamentPresenceWithWOSubstitution',
+    {tournamentId:'tour_test',targetName:'Kelly',targetManualId,action:'present'},headers)));
+  assert.deepEqual(manual.calls.filter(c=>c.payload.targetManualId).map(c=>c.payload.targetManualId).sort(),['a','b']);
   const payload = action => ({ tournamentId: 'tour_test', matchId: 'm1', action });
   for (const reason of ['fast8-turn','fast8-wrong-court','fast8-player-busy','fast8-incomplete-draw']) {
     const busy=harness({businessReason:reason});

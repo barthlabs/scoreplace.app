@@ -43,7 +43,7 @@
     catch (_) { throw fail('Armazenamento local indisponível; não é seguro repetir esta ação.', 'failed-precondition'); }
   }
   function intentKey(name, payload) {
-    return [name, String(payload.tournamentId || ''), String(payload.matchId || payload.targetKey || payload.targetUid || payload.targetName || '')].join('|');
+    return [name, String(payload.tournamentId || ''), String(payload.matchId || payload.targetKey || payload.targetUid || (payload.targetManualId ? 'manual:' + payload.targetManualId : '') || payload.targetName || '')].join('|');
   }
   function withoutId(payload) {
     var copy = Object.assign({}, payload); delete copy.operationId; return JSON.stringify(copy);
