@@ -1736,6 +1736,7 @@ const SUITES = [
   // CÂNONE de cores de presença (dono, jul/2026): presente=VERDE, ausente=AZUL; dupla=tom escuro,
   // individual=tom claro. Trava pra não regredir em nenhum renderer.
   'tests/presence-color-canon.test.js',
+  'tests/manual-presence-toggle.test.js',
   // Bug (dono, jul/2026): no meio do sorteio a tela voltava pro detalhe (cards) por baixo do
   // "Sorteando…" — a tela de processamento global faltava na safe-list do _softRefreshView.
   'tests/loading-blocks-softrefresh.test.js',
