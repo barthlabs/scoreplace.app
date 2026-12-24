@@ -2584,21 +2584,26 @@ function renderParticipants(container, tournamentId) {
     // Em qualquer caso, se woHistory.replacedBy diz "Bot 05 substituiu Bot 06",
     // Bot 05 PRECISA ter um card. Se não tem, criamos aqui.
     if (t.woHistory && typeof t.woHistory === 'object') {
-      const _seenAfterDedup = new Set(_dedupedIndividuals.map(i => i.name.toLowerCase().trim()));
+      const _seenAfterDedup = new Set(_dedupedIndividuals.map(i => _individualKey(i.name, i.uid, i.manualParticipantId)));
       Object.keys(t.woHistory).forEach(woName => {
         const meta = t.woHistory[woName];
         if (!meta || typeof meta !== 'object') return;
         const subName = meta.replacedBy;
         if (!subName) return;
-        const subKey = subName.toLowerCase().trim();
-        if (_seenAfterDedup.has(subKey)) return; // já tem card ✓
-        // FALTANDO — adicionar card do substituto.
-        const subTeam = memberToTeam[subName] || null;
-        const subMatch = memberToMatch[subName] || null;
-        const subOpp = memberToOpponent[subName] || null;
-        const subDecided = !!memberToMatchDecided[subName];
+        const matchIndex = meta.matchId ? _allForCheckin.findIndex(m => m && String(m.id) === String(meta.matchId)) : Number(meta.matchNum) - 1;
+        const match = _allForCheckin[matchIndex];
+        if (!match) return;
+        const candidates = ['p1','p2'].flatMap(slot => _matchMembers(match, slot).filter(w => w.name === subName).map(w => ({...w, slot})));
+        if (candidates.length !== 1) return;
+        const sub = candidates[0];
+        const subKey = _individualKey(sub.name, sub.uid, sub.manualParticipantId);
+        if (_seenAfterDedup.has(subKey)) return;
+        const subTeam = memberToTeam[subKey] || null;
+        const subMatch = memberToMatch[subKey] || null;
+        const subOpp = memberToOpponent[subKey] || null;
+        const subDecided = !!memberToMatchDecided[subKey];
         _dedupedIndividuals.push({
-          name: subName,
+          name: subName, uid:sub.uid, manualParticipantId:sub.manualParticipantId,
           teamName: subTeam,
           teamIdx: -1,
           matchNum: subMatch,
