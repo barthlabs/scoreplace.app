@@ -12788,7 +12788,9 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   const officialDisplayNumber = Number(m.officialGameNumber);
   const matchLabel = (Number.isSafeInteger(officialDisplayNumber) && officialDisplayNumber > 0
     ? _t('bracket.matchNum', {n: officialDisplayNumber})
-    : matchNum ? _t('bracket.matchNum', {n: matchNum}) : (m.label || _t('bracket.matchLabel'))) + _seriesSuffix;
+    : matchNum ? _t('bracket.matchNum', {n: matchNum}) : (m.label || _t('bracket.matchLabel'))) + _seriesSuffix +
+    (opts && Number.isInteger(opts.eightRound) && opts.eightRound >= 1 && opts.eightRound <= 7
+      ? ' (' + opts.eightRound + ' de 7)' : '');
   var _phaseAgendaLabel = '';
   if (t && Array.isArray(t.phases) && t.phases.length > 1) {
     var _phaseAgendaIndex = Number(m.phaseIndex) || 0;
@@ -13832,8 +13834,20 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
     window._suppressMatchArrivedBtn = true;
     var matchCards = matches.map(function(m, mi) {
       // v4.4.68: FONTE ÚNICA — m._gameNum, SEM fallback (o stamp carimba as duas cópias por id).
-      return renderMatchCard(m, canEnterResult, t.id, m._gameNum);
+      return renderMatchCard(m, canEnterResult, t.id, m._gameNum, false, null,
+        sg.superEightGroup ? { eightRound:Number(m.round) } : undefined);
     }).join('');
+    if (sg.superEightGroup) {
+      var eightRounds = Array.from(new Set(matches.map(function(m) { return Number(m.round); })))
+        .filter(function(r) { return Number.isInteger(r) && r > 0; }).sort(function(a,b) { return a-b; });
+      if (eightRounds.length) matchCards = eightRounds.map(function(r) {
+        var cards = matches.filter(function(m) { return Number(m.round) === r; }).map(function(m) {
+          return renderMatchCard(m, canEnterResult, t.id, m._gameNum, false, null, { eightRound:r });
+        }).join('');
+        return '<section style="grid-column:1/-1;"><h4>Rodada ' + r + ' (' + r + ' de 7)</h4>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;">' + cards + '</div></section>';
+      }).join('');
+    }
     if (!(opts && opts.standingsOnly)) matchCards += _bracketTieGroupCards(t, sg, _pIdxM);
     window._suppressMatchArrivedBtn = false;
 
