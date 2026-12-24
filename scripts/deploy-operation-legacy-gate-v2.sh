@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:---check}"
-[[ "$mode" == '--deploy' || "$mode" == '--check' || "$mode" == '--refresh' || "$mode" == '--refresh-recovery-only' || "$mode" == '--check-live' ]] || exit 2
+[[ "$mode" == '--deploy' || "$mode" == '--check' || "$mode" == '--refresh' || "$mode" == '--refresh-recovery-only' || "$mode" == '--refresh-presence-wo-recovery-only' || "$mode" == '--check-live' ]] || exit 2
 project=scoreplace-app
 region=us-east1
 source_manifest=.claude/tmp/operation-regions-manifest-v2.json
@@ -17,10 +17,13 @@ normal=(setTournamentPresence applyMatchResult applyQueuedResult assignMatchCour
 # callables normais; o núcleo próprio guarda snapshots, valida métricas/logs,
 # promove o manifesto privado e reverte as duas revisões juntas em caso de erro.
 [[ -z "$(git status --porcelain)" ]] || { echo 'árvore suja' >&2; exit 1; }
-if [[ "$mode" == '--refresh-recovery-only' ]]; then
+if [[ "$mode" == '--refresh-recovery-only' || "$mode" == '--refresh-presence-wo-recovery-only' ]]; then
   source scripts/firebase-credencial-persistente.sh
   sp_preparar_credencial_firebase "$PWD" "$project"
   gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --project="$project" --quiet >/dev/null
+  if [[ "$mode" == '--refresh-presence-wo-recovery-only' ]]; then
+    exec node scripts/refresh-operation-recovery-targeted.js --deploy --presence-wo
+  fi
   exec node scripts/refresh-operation-recovery-targeted.js --deploy
 fi
 

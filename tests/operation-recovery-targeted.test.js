@@ -362,3 +362,15 @@ test('retomada usa a candidata criada mesmo quando latestReady permanece na revi
   assert.deepEqual(routes, [[targets[0].name, 'new-1']]);
   assert.equal(state.services[targets[0].name].newRevision, 'new-1');
 });
+
+test('despacho exclusivo de recovery de presença com W.O.', () => {
+  const source = [{ name:'sp-op-presence-wo-v2', region:'us-east1', image, sourceDigest:digest },
+    ...Array.from({length:17}, (_,i) => ({ name:'other'+i }))];
+  const gate = { recovery:[{name:'presencwo-run-recovery'}] };
+  const woTargets = core.targetRows(source, gate, [{ name:'presencwo-run-recovery', regional:'sp-op-presence-wo-v2' }]);
+  assert.equal(woTargets.length, 1);
+  assert.equal(woTargets[0].name, 'presencwo-run-recovery');
+  const wrapper = fs.readFileSync(path.join(__dirname, '../scripts/deploy-operation-legacy-gate-v2.sh'), 'utf8');
+  assert.ok(wrapper.includes('refresh-operation-recovery-targeted.js --deploy --presence-wo'));
+  assert.ok(wrapper.includes('exec node scripts/refresh-operation-recovery-targeted.js --deploy\n'));
+});
