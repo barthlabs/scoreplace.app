@@ -9,7 +9,7 @@
   ],
   "services": {
     "sp-op-court-v3": {
-      "digest": "42966d1dc2826e6c7c23fe9856a48cf3c797d95194c65c802045e0a58414fa41",
+      "digest": "020864987cc614f63b8301d1548b331f72ca759643976058823c54ef4505dedd",
       "urls": {
         "us-east1": "https://sp-op-court-v3-4f45krjr3a-ue.a.run.app",
         "us-east4": "https://sp-op-court-v3-4f45krjr3a-uk.a.run.app",
