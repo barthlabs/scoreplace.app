@@ -11591,7 +11591,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
     }
     const _avatarHtml = `<img src="${photoSrc}"${_avatarUid} ${onerror} data-player-name="${window._safeHtml(_identityDisplayName)}" class="sp-av" style="--sp-av:${size}">`;
     const _presenceAvatar = !dashboardPresentation && canCheckIn && t && t.id && _presenceIdentityResolved && !_manualNameUnresolved &&
-      (_slotUid || (_slotManualId && !Object.keys(t.absent || {}).length))
+      (_slotUid || _slotManualId)
       ? `<button type="button" class="sp-bracket-presence-button" data-bracket-presence-action data-presence-tid="${window._safeHtml(String(t.id))}" data-presence-uid="${window._safeHtml(_slotUid)}" data-presence-manual-id="${window._safeHtml(_slotManualId)}" data-presence-name="${window._safeHtml(_identityDisplayName)}" aria-label="${_isPresent ? 'Remover presença de ' : 'Marcar presença de '}${window._safeHtml(_identityDisplayName || 'jogador')}" title="${_isPresent ? 'Remover presença' : 'Marcar presença'}">${_avatarHtml}</button>`
       : _avatarHtml;
     const _nameContents = _slotUid

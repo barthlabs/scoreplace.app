@@ -4580,9 +4580,11 @@ exports.setTournamentPresenceWithWOSubstitution = onCall(async (request) => {
   const tId = String(data.tournamentId || '').trim();
   const targetUid = String(data.targetUid || '').trim();
   const targetName = String(data.targetName || '').trim();
+  const targetManualId = String(data.targetManualId || '').trim();
+  if (targetUid && targetManualId) throw new HttpsError('invalid-argument', 'Identidade ambígua.');
   const action = String(data.action || '').trim();
   if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
-  if (!tId || (!targetUid && !targetName)) throw new HttpsError('invalid-argument', 'Torneio e participante são obrigatórios.');
+  if (!tId || (!targetUid && !targetManualId && !targetName)) throw new HttpsError('invalid-argument', 'Torneio e participante são obrigatórios.');
   if (action !== 'present' && action !== 'clear') throw new HttpsError('invalid-argument', 'Ação de presença inválida.');
   if (typeof setPresenceWithWOSubstitutionFn !== 'function' || !drawWindow) {
     throw _drawFail('internal', 'Motor de presença indisponível no servidor.', { tId });
@@ -4592,8 +4594,8 @@ exports.setTournamentPresenceWithWOSubstitution = onCall(async (request) => {
   let receipt = null;
   try {
     if (data.operationId != null) receipt = _operationReceipt.prepare({ operationId: data.operationId,
-      actorUid: uid, parentPath: ref.path, kind: 'presence-wo', target: targetUid || targetName,
-      action, payload: { targetUid, targetName } });
+      actorUid: uid, parentPath: ref.path, kind: 'presence-wo', target: targetUid || (targetManualId ? 'manual:' + targetManualId : targetName),
+      action, payload: { targetUid, targetName, ...(targetManualId ? { targetManualId } : {}) } });
   } catch (e) { throw new HttpsError('invalid-argument', e.message); }
   const receiptRef = receipt ? ref.collection('operationReceipts').doc(receipt.id) : null;
   const pre = await ref.get();
@@ -4624,6 +4626,8 @@ exports.setTournamentPresenceWithWOSubstitution = onCall(async (request) => {
       const found = entries.find((p) => {
         const uids = typeof drawWindow._participantUids === 'function' ? drawWindow._participantUids(p).filter(Boolean) : [];
         if (targetUid) return uids.includes(targetUid);
+        if (targetManualId) return typeof drawWindow._identitySlotsForEntry === 'function' &&
+          drawWindow._identitySlotsForEntry(p).some(slot => slot.manualParticipantId === targetManualId);
         const display = typeof drawWindow._pName === 'function' ? drawWindow._pName(p, '') : String((p && (p.displayName || p.name)) || '');
         return display === targetName || display.split('/').map(x => x.trim()).includes(targetName);
       });
@@ -4631,18 +4635,19 @@ exports.setTournamentPresenceWithWOSubstitution = onCall(async (request) => {
     }
     if (!target) throw _drawFail('not-found', 'Participante não pertence mais ao torneio.', { tId, uid, targetUid, targetName });
 
-    const resolvedUid = targetUid || ((typeof drawWindow._memberUidByName === 'function' && targetName)
+    const resolvedUid = targetUid || (!targetManualId && (typeof drawWindow._memberUidByName === 'function' && targetName)
       ? String(drawWindow._memberUidByName(t, targetName) || '') : '');
     const canonicalName = resolvedUid && typeof drawWindow._memberNameByUid === 'function'
-      ? (drawWindow._memberNameByUid(t, resolvedUid) || targetName) : targetName;
-    const who = resolvedUid ? { uid: resolvedUid, displayName: canonicalName } : canonicalName;
+      ? (drawWindow._memberNameByUid(t, resolvedUid) || targetName) : targetManualId && typeof drawWindow._memberNameByIdentity === 'function'
+      ? (drawWindow._memberNameByIdentity(t, { manualParticipantId: targetManualId }) || targetName) : targetName;
+    const who = resolvedUid ? { uid: resolvedUid, displayName: canonicalName } : targetManualId ? { manualParticipantId: targetManualId, displayName: canonicalName } : canonicalName;
     if (!canonicalName && !resolvedUid) throw _drawFail('not-found', 'Participante não pertence mais ao torneio.', { tId, uid });
     if (action === 'present' && targetIsStandby && typeof drawWindow._idMapHas === 'function' && drawWindow._idMapHas(t, t.absent || {}, who)) {
       throw _drawFail('failed-precondition', 'Use Reverter para reativar este suplente.', { tId, uid, targetUid: resolvedUid });
     }
 
     const before = _antesDoMotor(t);
-    const result = setPresenceWithWOSubstitutionFn(t, { uid: resolvedUid, name: canonicalName, action, at: Date.now() });
+    const result = setPresenceWithWOSubstitutionFn(t, { uid: resolvedUid, manualParticipantId: targetManualId, name: canonicalName, action, at: Date.now() });
     if (!result || !result.ok) return { ok: false, result: result || { reason: 'error' } };
     _reconcileSurplusBeforeWrite(t, tId, before);
     const boundary = _gravaTorneio(tx, ref, t, before, { agoraIso });

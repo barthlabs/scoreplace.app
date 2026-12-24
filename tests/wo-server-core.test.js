@@ -223,3 +223,15 @@ assert.ok(callableSource.includes('regression_confra_paula_promovida_nao_fica_na
   assert.equal(t.standbyParticipants.some(p => p.uid === 'eva'), true, 'W.O. do time não consome suplente');
   assert.equal(t.matches[0].team1Uids.join(','), 'ana,bia', 'o slot perdedor não é substituído');
 }
+
+{
+  const t = tournament({ participants:[
+    {manualParticipantId:'a', displayName:'Kelly'}, {manualParticipantId:'b', displayName:'Kelly'}
+  ], absent:{third:123}, checkedIn:{} });
+  const result = setPresenceWithWOSubstitution(t, {manualParticipantId:'a', name:'Kelly', action:'present', at:456});
+  assert.equal(result.ok,true);
+  assert.equal(t.checkedIn['manual:a'],456);
+  assert.equal(t.checkedIn['manual:b'],undefined);
+  assert.equal(t.checkedIn.Kelly,undefined);
+  assert.equal(t.absent.third,123);
+}

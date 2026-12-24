@@ -714,10 +714,10 @@ window._applyCheckInToggle = function (tId, playerName, uid, manualId) {
   var targetKey = key ? (key.key || key.name || '') : '';
   var legacyKey = key && key.uid && key.name && key.name !== key.uid ? key.name : '';
   var save;
-  if (manualId && hasAbsences) return Promise.resolve(false);
   if (hasAbsences && window.FirestoreDB && typeof window.FirestoreDB._callFn === 'function') {
     save = window.FirestoreDB._callFn('setTournamentPresenceWithWOSubstitution', {
       tournamentId: String(tId), targetUid: String(uid || ''), targetName: String(playerName || ''),
+      ...(manualId ? { targetManualId: manualId } : {}),
       action: wantPresent ? 'present' : 'clear'
     });
   } else {

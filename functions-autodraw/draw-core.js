@@ -1452,7 +1452,7 @@ function setPresenceWithWOSubstitution(t, opts) {
   opts = opts || {};
   const action = opts.action === 'present' ? 'present' : (opts.action === 'clear' ? 'clear' : '');
   if (!action) return { ok: false, reason: 'invalid-action' };
-  const who = opts.uid ? { uid: String(opts.uid), displayName: String(opts.name || '') } : String(opts.name || '');
+  const who = opts.uid ? { uid: String(opts.uid), displayName: String(opts.name || '') } : opts.manualParticipantId ? { manualParticipantId: String(opts.manualParticipantId), displayName: String(opts.name || '') } : String(opts.name || '');
   if (!who || (typeof who === 'string' && !who)) return { ok: false, reason: 'missing-target' };
   if (!t.checkedIn || typeof t.checkedIn !== 'object') t.checkedIn = {};
   if (!t.absent || typeof t.absent !== 'object') t.absent = {};
