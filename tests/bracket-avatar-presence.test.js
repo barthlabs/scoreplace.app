@@ -39,6 +39,15 @@ assert.doesNotMatch(dashboardCalled, /3px solid #22c55e|data-bracket-presence-ac
 assert.match(operationalCalled, /3px solid #22c55e/,
   'o estado de chamada continua colorido na tela operacional');
 
+renderWindow._isConcentratedTournament = () => true;
+renderWindow._isUserAuthority = () => true;
+const upcoming = { id:'dashboard-upcoming', p1:'Ana', p2:'Bia', court:'Quadra 4' };
+const dashboardUpcoming = renderWindow.renderMatchCard(upcoming, false, renderTournament.id, 3,
+  false, null, {dashboardPresentation:true});
+assert.doesNotMatch(dashboardUpcoming, /select[^>]*data-match-id|sp-match-confirm|sp-match-operational/,
+  'dashboard não expõe controles operacionais de quadra');
+renderWindow._isConcentratedTournament = () => false;
+
 (async () => {
   const browser = await chromium.launch();
   try {
