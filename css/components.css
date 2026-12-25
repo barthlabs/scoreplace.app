@@ -4259,3 +4259,17 @@ body.sp-ds-navigation #header-notif-bell { display: none !important; }
   background:#b94343; color:white; font:700 10px/17px var(--ds-font); text-align:center;
 }
 .sp-ds-notif-badge[hidden] { display:none; }
+
+/* A navegação principal e o aviso de notificações pertencem à barra inferior.
+   A regra também cobre os breakpoints que exibiam o cabeçalho antigo. */
+.topbar .hamburger-btn,
+.topbar #header-notif-bell,
+body.sp-ds-navigation .back-hdr-ham {
+  display:none !important;
+}
+.sp-ds-notif-badge {
+  top:7px; left:calc(50% + 8px); width:9px; min-width:9px; height:9px;
+  padding:0; border-radius:50%; background:#ef4444;
+  box-shadow:0 0 0 2px var(--ds-blue-nav);
+  font-size:0; line-height:0;
+}

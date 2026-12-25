@@ -7,6 +7,7 @@ const css = fs.readFileSync(require.resolve('../css/components.css'), 'utf8');
 const dashboard = fs.readFileSync(require.resolve('../js/views/dashboard.js'), 'utf8');
 assert.ok(dashboard.includes("!venuePhotoBg && !_isMoveerFinalsCard ? ' sp-ds-tournament-zone' : ''"),
   'A identidade MOVEER e as capas personalizadas preservam sua superfície');
+const responsive = fs.readFileSync(require.resolve('../css/responsive.css'), 'utf8');
 const router = fs.readFileSync(require.resolve('../js/router.js'), 'utf8');
 const nav = html.match(/<nav id="sp-design-nav"[\s\S]*?<\/nav>/)[0];
 const sync = router.slice(0, router.indexOf('function initRouter()'));
@@ -15,14 +16,18 @@ const sync = router.slice(0, router.indexOf('function initRouter()'));
   try {
     for (const width of [390, 1280]) {
       const page = await browser.newPage({viewport:{width,height:800}});
-      await page.setContent('<header class="topbar"><nav class="topbar-menu">Menu</nav></header><main id="view-container"><div class="hero-box"><button data-ds-action="blue"><span class="sp-ds-action-icon"></span><span>Partida</span></button></div><div class="sp-ds-tournament-zone">Torneio</div><div class="sp-moveer-finals-card">MOVEER</div></main>' + nav);
+      await page.setContent('<header class="topbar"><button class="hamburger-btn">Menu</button><a id="header-notif-bell">Avisos</a><nav class="topbar-menu">Menu</nav></header><button class="back-hdr-ham">Menu interno</button><main id="view-container"><div class="hero-box"><button data-ds-action="blue"><span class="sp-ds-action-icon"></span><span>Partida</span></button></div><div class="sp-ds-tournament-zone">Torneio</div><div class="sp-moveer-finals-card">MOVEER</div></main>' + nav);
       await page.addStyleTag({content:css});
+      await page.addStyleTag({content:responsive});
       await page.evaluate(() => { window.AppStore = {currentUser:null}; });
       await page.addScriptTag({content:sync});
       assert.equal(await page.locator('#sp-design-nav').isVisible(), false);
       await page.evaluate(() => { window.AppStore.currentUser = {uid:'test'}; window._syncDesignNavigation(); });
       assert.equal(await page.locator('#sp-design-nav').isVisible(), true);
       assert.equal(await page.locator('.topbar-menu').isVisible(), false);
+      assert.equal(await page.locator('.topbar .hamburger-btn').isVisible(), false);
+      assert.equal(await page.locator('#header-notif-bell').isVisible(), false);
+      assert.equal(await page.locator('.back-hdr-ham').isVisible(), false);
       assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '#dashboard');
       await page.evaluate(() => { location.hash = 'explore'; window._syncDesignNavigation(); });
       assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '#explore');
@@ -39,6 +44,8 @@ const sync = router.slice(0, router.indexOf('function initRouter()'));
       });
       await page.locator('[data-notification-badge]').waitFor({state:'visible'});
       assert.equal(await page.locator('[data-notification-badge]').textContent(), '9+');
+      assert.equal(await page.locator('[data-notification-badge]').evaluate(el => getComputedStyle(el).width), '9px');
+      assert.equal(await page.locator('[data-notification-badge]').evaluate(el => el.closest('a').getAttribute('href')), '#notifications');
       await page.evaluate(() => {
         window.FirestoreDB.getUnreadNotificationCount = async () => 0;
         window._updateNotificationBadge();
