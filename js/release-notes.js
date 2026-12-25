@@ -1,3 +1,4 @@
+// 2.8.20 — Entrada sem HeroBlock com Novo torneio, Partida casual e Presença. Pessoas e convite em Presença; QR Code, contato e Apoie no Perfil.
 // 2.8.19 — Remove o menu e o sino duplicados do cabeçalho. O ponto vermelho de não lidas fica no menu inferior. Resultados da dashboard preservam as posições de atletas manuais e cadastrados. Organizadores editam pelo nome, sem lápis. Visitantes mantêm acesso à navegação do cabeçalho. O check aparece somente sem o balão de contato e a identificação de organizador permanece junto ao nome.
 // 2.8.18 — Navegação inferior e superfícies de ação e informação conforme a referência visual do Desktop. Capas personalizadas e a identidade MOVEER são preservadas. A navegação mantém o indicador de notificações não lidas.
 // 2.8.17 — Atualização consolidada de produção com as correções validadas desde a última publicação.

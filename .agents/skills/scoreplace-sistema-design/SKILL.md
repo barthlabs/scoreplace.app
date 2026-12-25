@@ -57,3 +57,5 @@ A entrada sem sessão mantém seu fluxo próprio. Superfícies informativas não
 comportamento de botão. Ações usam ícone, texto e superfície própria; estados de
 resultado preservam suas cores semânticas. A migração deve verificar cada tela
 consumidora e não declarar a cobertura completa por aplicar apenas os tokens.
+
+Na entrada autenticada, apresente Novo torneio, Partida casual e Presença sem o HeroBlock. Em Presença mantenha acesso a Pessoas e ao convite. Ler QR Code, contato com o desenvolvedor e Apoie ficam no Perfil, sob demanda. Preserve o fluxo de entrada sem sessão.

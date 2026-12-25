@@ -5135,9 +5135,14 @@ async function simulateLoginSuccess(user) {
     container.innerHTML = hdr;
     var accountActions = document.createElement('div');
     accountActions.className = 'sp-ds-account-actions';
-    accountActions.innerHTML = '<a class="sp-ds-text-action" href="#help">Ajuda</a>' +
+    accountActions.innerHTML = '<button type="button" class="sp-ds-text-action" data-profile-qr>Ler QR Code</button>' +
+      '<button type="button" class="sp-ds-text-action" data-profile-dev>Fale com o desenvolvedor</button>' +
+      '<a class="sp-ds-text-action" href="#support">Apoie</a>' +
+      '<a class="sp-ds-text-action" href="#help">Ajuda</a>' +
       '<button type="button" class="sp-ds-text-action">Sair da conta</button>';
-    accountActions.querySelector('button').addEventListener('click', function () { handleLogout(); });
+    accountActions.querySelector('[data-profile-qr]').addEventListener('click', function () { if (window._openScanQR) window._openScanQR(); });
+    accountActions.querySelector('[data-profile-dev]').addEventListener('click', function () { if (window._openDevWhatsApp) window._openDevWhatsApp(); });
+    accountActions.querySelector('button:last-child').addEventListener('click', function () { handleLogout(); });
     container.appendChild(accountActions);
     var financeSlot = document.createElement('div');
     container.appendChild(financeSlot);

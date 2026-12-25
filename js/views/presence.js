@@ -221,6 +221,10 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:1rem;flex-wrap:wrap;">' +
           '<h2 style="margin:0;font-size:1.45rem;font-weight:800;color:var(--text-bright);flex:1;">📍 Presença no local</h2>' +
         '</div>' +
+        '<nav class="sp-presence-links" aria-label="Pessoas e convidados">' +
+          '<a class="sp-ds-text-action" href="#todas-pessoas">Pessoas</a>' +
+          '<a class="sp-ds-text-action" href="#invite">Convidar pessoa</a>' +
+        '</nav>' +
         '<div id="presence-picker" style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:14px;padding:14px;margin-bottom:14px;"></div>' +
         '<div id="presence-myactive" style="margin-bottom:14px;"></div>' +
         '<div id="presence-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;"></div>' +

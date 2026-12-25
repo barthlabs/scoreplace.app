@@ -56,10 +56,11 @@ ok(!/wa\.me|data-contact-uid|_contactPersonByUid/.test(corpo),
  * nesta leva que uma varredura mede a prosa; por isso agora se tira o comentário antes. */
 const corpoLimpo = corpo.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const iBox = corpoLimpo.lastIndexOf('sp-mc-box');
-const iChip = corpoLimpo.indexOf('_contactPersonIconHtml');
-const entre = corpoLimpo.slice(iBox, iChip);
-ok(iBox !== -1 && iChip > iBox && /<\/span>`\s*\+/.test(entre) && entre.indexOf('</div>') === -1,
-   '① ⭐ o 💬 vem depois do NOME e ANTES de a caixa fechar — dentro dela, colado no nome');
+const markup = corpoLimpo.slice(iBox);
+ok(iBox !== -1 && /sp-person-name-content[\s\S]*?\$\{_nameActionContents\}<\/span>[\s\S]*?_contactIcon \+/.test(markup),
+   '① ⭐ o 💬 vem depois do nome dentro da caixa');
+ok(/_contactIcon \? '' : window\._linkedAccountBadgeHtml/.test(markup),
+   '① o check aparece somente sem balão');
 ok(/dentroDaCaixa: true/.test(corpoLimpo),
    '① e avisa a porta única que está dentro da caixa (flex-shrink, pra não ser espremido)');
 

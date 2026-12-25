@@ -1,0 +1,18 @@
+'use strict';
+const assert = require('assert/strict');
+const fs = require('fs');
+const read = p => fs.readFileSync(p, 'utf8');
+const dashboard = read('js/views/dashboard.js');
+const entry = dashboard.slice(dashboard.indexOf('<section class="sp-dashboard-entry'), dashboard.indexOf('<!-- ⛔ 2.1.13'));
+assert.ok(entry.includes('btn-create-tournament-in-box'));
+assert.ok(entry.includes('btn-casual-match'));
+assert.ok(entry.includes("window.location.hash='#presence'"));
+assert.ok(!entry.includes('hero-box'));
+assert.ok(!entry.includes('btn-scan-qr'));
+assert.ok(!entry.includes('btn-support-pix'));
+const presence = read('js/views/presence.js');
+assert.ok(presence.includes('href="#todas-pessoas"'));
+assert.ok(presence.includes('href="#invite"'));
+const profile = read('js/views/auth.js');
+for (const action of ['data-profile-qr', 'data-profile-dev', 'href="#support"']) assert.ok(profile.includes(action));
+console.log('✓ Entrada simplificada, presença e ações do perfil');

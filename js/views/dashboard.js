@@ -4386,97 +4386,23 @@ function renderDashboard(container) {
   } catch (e) {}
 
   const html = `
-    <!-- Header Hero Box -->
-    <!-- v0.17.31: cores do hero-box agora vêm de --hero-* tokens (style.css)
-         que adaptam ao tema. Light themes ganham gradient suave + texto
-         escuro; dark themes mantêm gradient escuro + texto branco. -->
-    <div class="mb-4 hero-box" style="
-        border-radius: 24px;
-        padding: 2.5rem 2rem;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-        position: relative;
-    ">
-
-      <div style="margin-bottom: 1rem; display: flex; align-items: center; gap: 10px; text-align: left;">
-        <!-- CÂNONE fit-name-to-box DENTRO da escala por área: box de altura FIXA
-             em --sp-u (escala por área) + a fonte encolhe (rem) pra caber nome
-             longo em vez de estourar. Ver window._fitNames (store.js). -->
-        <div style="flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center;">
-          <!-- v1.8.72 (dono): a saudação sai da linha do NOME e vem menor por cima.
-               Numa linha só, "Bem-vindo, Rodrigo!" gastava toda a largura com a
-               saudação e obrigava o ajuste automático a encolher o NOME — que é a
-               única parte que a pessoa quer ler. Separados, o nome fica grande
-               sempre. ⚠️ A caixa de altura FIXA continua sendo o PAI DIRETO do
-               .sp-name-fit (o ajuste mede o parentElement — ver _fitOne no
-               store.js): por isso o nome tem a sua própria caixa aqui dentro,
-               senão ele mediria a altura das DUAS linhas e poderia vazar. -->
-          <!-- v1.8.76 (dono): "o bem-vindo(a) não precisa ser tão pequeno" — 0.95rem
-               → 1.35rem. A saudação continua MENOR que o nome de propósito (a
-               hierarquia da 1.8.72 é o que mantém o nome grande), mas 0.95rem a
-               deixava quase legenda. Ela segue com nowrap + reticência: a variante
-               mais longa ("Bem-vindo(a),") tem que caber ao lado dos botões. -->
-          <div style="font-size:1.35rem; font-weight:600; color:var(--hero-text); opacity:0.85; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">${_t('dashboard.welcomeGreeting', {greeting: (window._welcomeWord ? window._welcomeWord() : 'Bem-vindo')})}</div>
-          <div style="height:calc(var(--sp-u) * 2.5); overflow:hidden; display:flex; align-items:center;">
-            <h2 class="sp-name-fit" data-maxrem="2.3" data-minrem="1.1" style="margin:0; font-size:2.3rem; font-weight:700; color:var(--hero-text); line-height:1.1; white-space:nowrap; max-width:100%;">${_t('dashboard.welcomeName', {name: (window._firstNameOnly ? window._firstNameOnly(userName) : userName)})}${_proBadge}</h2>
-          </div>
-        </div>
-        ${window.AppStore.currentUser ? '<div style="display:flex;flex-direction:column;gap:5px;align-items:stretch;"><button onclick="window.location.hash=\'#trofeus\'" style="background:var(--hero-glass-bg);border:1px solid var(--hero-glass-border);border-radius:12px;padding:6px 12px;cursor:pointer;display:flex;align-items:center;gap:5px;color:var(--hero-text);font-size:0.78rem;font-weight:600;white-space:nowrap;transition:background 0.2s;" onmouseover="this.style.background=\'var(--hero-glass-bg-hover)\'" onmouseout="this.style.background=\'var(--hero-glass-bg)\'"><span style="font-size:1rem;">🏆</span> Conquistas</button><button onclick="if(typeof window._showPlayerStats===\'function\')window._showPlayerStats(window.AppStore.currentUser.displayName||\'\',null,window.AppStore.currentUser.uid)" style="background:var(--hero-glass-bg);border:1px solid var(--hero-glass-border);border-radius:12px;padding:6px 12px;cursor:pointer;display:flex;align-items:center;gap:5px;color:var(--hero-text);font-size:0.78rem;font-weight:600;white-space:nowrap;transition:background 0.2s;" onmouseover="this.style.background=\'var(--hero-glass-bg-hover)\'" onmouseout="this.style.background=\'var(--hero-glass-bg)\'"><span style="font-size:1rem;">📊</span> ' + _t('dashboard.statistics') + '</button></div>' : ''}
-      </div>
-      <!-- A versão saiu daqui (03/set/2026): agora mora sob o wordmark do cabeçalho, que
-           aparece em TODAS as telas — e não só nesta. Ver #header-version no index.html. -->
-
-      <div style="display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 1.5rem;">
-        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:nowrap;width:100%;max-width:min(96%, calc(var(--sp-u) * 46));">
-          <!-- v0.17.45: Row 1 mais alta — min-height 64→80px, ícone 1.4→1.7rem.
-               v0.17.55: white-space:normal explícito no label pra OVERRIDE o
-               white-space:nowrap herdado da classe .btn (components.css:192).
-               Sem isso, o texto não quebrava E era cortado pelo overflow:hidden.
-               Combinação completa: display:block; width:100%; white-space:normal
-               + overflow:hidden no botão (defense-in-depth). -->
-          <button class="btn btn-cta hover-lift" id="btn-casual-match" data-ensina style="background:linear-gradient(135deg,#38bdf8,#0ea5e9); color: #ffffff; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 700; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter=''" onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch();" data-ds-action="blue">
-            <span class="sp-ds-action-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M12 10v10M7 14h2m6 0h2M7 17h2m6 0h2"/></svg></span>
-            <span style="line-height:1.15;text-align:center;width:100%;display:block;white-space:normal;">${_t('dashboard.casualMatch')}</span>
-          </button>
+    <section class="sp-dashboard-entry mb-4" aria-label="Ações principais">
+      <h2 class="sp-dashboard-greeting">${_t('dashboard.welcomeName', {name: (window._firstNameOnly ? window._firstNameOnly(userName) : userName)})}</h2>
+      <div class="sp-dashboard-entry-actions">
           <button class="btn btn-cta hover-lift" id="btn-create-tournament-in-box" data-ensina style="background: #1e40af; color: #ffffff; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 700; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.background='#1e3a8a'" onmouseout="this.style.background='#1e40af'" onclick="if(typeof openModal==='function')openModal('modal-quick-create');" data-ds-action="gold">
             <span class="sp-ds-action-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8m-7-3h6"/></svg></span>
             <span style="line-height:1.15;text-align:center;width:100%;display:block;white-space:normal;">${_t('dashboard.newTournament')}</span>
           </button>
-          <button class="btn btn-cta hover-lift" id="btn-place" data-ensina title="Procure lugares para seus jogos e marque presença" style="background:linear-gradient(135deg,#FFD700,#DAA520); color: #1a0f00; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 800; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter=''" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca'); window.location.hash='#place'" data-ds-action="green">
+          <button class="btn btn-cta hover-lift" id="btn-casual-match" data-ensina style="background:linear-gradient(135deg,#38bdf8,#0ea5e9); color: #ffffff; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 700; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter=''" onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch();" data-ds-action="blue">
+            <span class="sp-ds-action-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M12 10v10M7 14h2m6 0h2M7 17h2m6 0h2"/></svg></span>
+            <span style="line-height:1.15;text-align:center;width:100%;display:block;white-space:normal;">${_t('dashboard.casualMatch')}</span>
+          </button>
+          <button class="btn btn-cta hover-lift" id="btn-place" data-ensina title="Procure lugares para seus jogos e marque presença" style="background:linear-gradient(135deg,#FFD700,#DAA520); color: #1a0f00; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 800; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter=''" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca'); window.location.hash='#presence'" data-ds-action="green">
             <span class="sp-ds-action-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg></span>
             <span style="line-height:1.15;text-align:center;width:100%;display:block;white-space:normal;">Presença</span>
           </button>
-        </div>
-        <!-- v2.3.87: ordem do hero box reorganizada — (1) Convidar + Pessoas,
-             (2) Ler QR Code + Fale com o Desenvolvedor, (3) Apoie. O botão Pro
-             saiu por ora (volta quando reativarmos o plano Pro). -->
-        <!-- Linha: Convidar + Pessoas -->
-        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; align-items: center;">
-          <button id="btn-invite-app" data-ensina class="btn btn-shine hover-lift" title="${_t('invite.appQrTitle')}" style="background: #7c3aed; color: #fff; border: 1px solid var(--sp-b-255-255-255-03,rgba(255,255,255,0.3)); font-size: 0.92rem; font-weight: 600; padding: 0 20px; height: 54px; border-radius: 12px;" onclick="window.location.hash='#invite'">✉️ ${_t('invite.inviteFriends')}</button>
-          <button id="btn-people" data-ensina class="btn btn-shine hover-lift" title="Encontre jogadores e expanda sua rede" style="background: linear-gradient(135deg,#6366f1,#4f46e5); color: #fff; border: 1px solid var(--sp-b-255-255-255-03,rgba(255,255,255,0.3)); font-size: 0.92rem; font-weight: 600; padding: 0 20px; height: 54px; border-radius: 12px;" onclick="window.location.hash='#explore'">👥 ${_t('dashboard.people') || 'Pessoas'}</button>
-        </div>
-        <!-- Linha: Ler QR Code + Fale com o Desenvolvedor -->
-        <div style="display:flex;justify-content:center;gap:10px;width:100%;flex-wrap:wrap;">
-          <button id="btn-scan-qr" data-ensina class="btn btn-shine hover-lift" aria-label="Ler QR Code" title="Leia um QR code para entrar em uma partida casual ou em um torneio" style="background:linear-gradient(135deg,#a855f7,#7c3aed);color:#fff;border:1px solid var(--sp-b-255-255-255-03,rgba(255,255,255,0.3));font-size:0.92rem;font-weight:700;height:58px;padding:0 18px;border-radius:14px;display:inline-flex;align-items:center;gap:9px;letter-spacing:0.01em;" onclick="if(typeof window._openScanQR==='function')window._openScanQR();">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><rect x="3" y="3" width="7" height="7" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="5.4" y="5.4" width="2.2" height="2.2" rx="0.4"/><rect x="14" y="3" width="7" height="7" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="16.4" y="5.4" width="2.2" height="2.2" rx="0.4"/><rect x="3" y="14" width="7" height="7" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="5.4" y="16.4" width="2.2" height="2.2" rx="0.4"/><rect x="13.5" y="13.5" width="2" height="2" rx="0.3"/><rect x="17.5" y="13.5" width="2" height="2" rx="0.3"/><rect x="15.5" y="15.5" width="2" height="2" rx="0.3"/><rect x="19.5" y="15.6" width="1.5" height="1.5" rx="0.3"/><rect x="13.5" y="17.5" width="2" height="2" rx="0.3"/><rect x="17.5" y="17.5" width="2" height="2" rx="0.3"/><rect x="19.5" y="19.5" width="1.5" height="1.5" rx="0.3"/></svg>
-            <span style="display:flex;flex-direction:column;line-height:1.08;text-align:left;white-space:nowrap;"><span>Ler</span><span>QR Code</span></span>
-          </button>
-          ${(typeof window._devWhatsAppBtnHtml === 'function') ? window._devWhatsAppBtnHtml({ twoLine: true, extra: 'height:58px;padding:0 18px;font-size:0.92rem;letter-spacing:0.01em;border:1px solid var(--sp-b-255-255-255-025,rgba(255,255,255,0.25));' }) : ''}
-        </div>
-        <!-- Linha: Apoie -->
-        <!-- 1.9.91 — o "Baixar na App Store" SAIU daqui. Ordem do dono: "na herobox
-             tira tambem esse botao", junto com a virada de estratégia "vamos buscar
-             sempre o nativo agora, nao mais o web".
-             O convite pra baixar passa a viver SÓ na landing, e como SELO OFICIAL da
-             loja (window._storeBadgesHtml). Aqui dentro ele nunca fez muito sentido:
-             quem está no app nativo nem via o botão (ele se esconde sozinho), e quem
-             está na web já entrou — o lugar de convidar pra baixar é a porta, não a
-             sala. Uma linha a menos na tela que o dono já disse ser cheia demais.
-             (Sem crases neste comentário: ele mora DENTRO de um template literal, onde a
-             crase fecha a string e o texto vira código — trava própria pega isso.) -->
-        <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: -2px;">
-          <button id="btn-support-pix" class="btn hover-lift" title="${_t('common.support')}" style="background: #047857; color: #fff; border: 1px solid var(--sp-b-255-255-255-03,rgba(255,255,255,0.3)); font-size: 0.78rem; font-weight: 600; padding: 0 14px; height: 34px; border-radius: 9px; opacity: 0.9;" onclick="window.location.hash='#support'">💚 ${_t('common.support')}</button>
-        </div>
       </div>
+    </section>
 
       <!-- ⛔ 2.1.13 — A SEÇÃO DE NÚMEROS DA HERO BOX SAIU. Ordem do dono (27/ago/2026):
            _"elimine essa sessao. vamos distribuir isso depois - apenas o que for
