@@ -1,3 +1,4 @@
+// 2.8.23 — A entrada organiza próximos jogos, torneios, partida casual e presença em seções responsivas com informação e ações internas.
 // 2.8.22 — A entrada apresenta seções de Torneios, Partida casual e Presença com informações e ações internas.
 // 2.8.21 — Presença concentrada na seção própria. Próximos jogos precedem últimos resultados. Nova skill de divulgação progressiva orienta a simplificação das telas, com retorno contextual dos atalhos de Presença e atualização do cache da interface. A remoção de jogos físicos limpa suas identidades em memória. O nome editável mantém um único controle de foco e abre somente o editor e as dicas acompanham a nova entrada. O estado vazio não repete os atalhos. Os testes de hidratação e da entrada verificam o contrato atualizado.
 // 2.8.20 — Entrada sem HeroBlock com Novo torneio, Partida casual e Presença. Pessoas e convite em Presença; QR Code, contato e Apoie no Perfil.

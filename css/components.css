@@ -4285,7 +4285,7 @@ body.sp-ds-navigation .back-hdr-ham {
 .sp-dashboard-greeting { margin: 0 0 12px; color: var(--text-bright); font-size: 1.35rem; font-weight: 700; }
 .sp-dashboard-entry-sections {
   display:grid;
-  grid-template-columns:repeat(3, minmax(0, 1fr));
+  grid-template-columns:repeat(2, minmax(0, 1fr));
   gap:14px;
 }
 .sp-dashboard-section {
@@ -4294,12 +4294,12 @@ body.sp-ds-navigation .back-hdr-ham {
   align-items:flex-start;
   gap:10px;
   min-width:0;
-  min-height:185px;
-  padding:18px;
+  min-height:190px;
+  padding:20px;
   border:1px solid var(--border-color);
   border-radius:16px;
-  background:var(--ds-surface-soft, var(--bg-card));
-  color:var(--ds-text-primary, var(--text-bright));
+  background:color-mix(in srgb, var(--ds-blue-nav, #19618a) 12%, var(--bg-card));
+  color:var(--text-bright);
 }
 .sp-dashboard-section h3 { margin:0; font-size:1.1rem; font-weight:700; }
 .sp-dashboard-section p { margin:0; color:var(--text-muted); font-size:0.9rem; line-height:1.45; }
@@ -4307,9 +4307,23 @@ body.sp-ds-navigation .back-hdr-ham {
 .sp-dashboard-section-actions .btn { white-space:normal; }
 @media (max-width: 700px) {
   .sp-dashboard-entry-sections { grid-template-columns:1fr; gap:10px; }
-  .sp-dashboard-section { min-height:0; padding:14px; }
+  .sp-dashboard-section { min-height:120px; padding:14px; }
 }
 
 .sp-presence-links { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
 
 .sp-dashboard-section .sp-dashboard-section-status { font-weight:600; color:var(--text-bright); }
+
+.sp-dashboard-section-preview { margin:0; padding-left:1.2rem; color:var(--text-bright); }
+.sp-dashboard-next-section #proximos-jogos-section { width:100%; margin:0 !important; padding:0 !important; background:none !important; border:0 !important; }
+.sp-dashboard-next-section #proximos-jogos-section > h3 { display:none; }
+.sp-dashboard-next-section .sp-dashboard-next-grid { grid-template-columns:minmax(0, 1fr); }
+
+.sp-dashboard-section-actions .btn {
+  min-height:40px;
+  padding:8px 14px;
+  font-size:0.875rem;
+  box-shadow:none;
+}
+.sp-dashboard-section-preview a { color:inherit; text-underline-offset:3px; }
+.sp-dashboard-section:focus-within { border-color:var(--primary-color); }

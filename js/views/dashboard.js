@@ -1841,6 +1841,7 @@ function renderDashboard(container) {
   }
 
   function _buildMyResultsHtml() {
+    var parts = arguments[0];
     function _isDashboardConcentratedSchedule(t) {
       if (!t) return false;
       if (window._isConcentratedTournament && window._isConcentratedTournament(t)) return true;
@@ -1848,7 +1849,7 @@ function renderDashboard(container) {
       return !!(cfg.enabled && cfg.schedule && cfg.schedule.enabled);
     }
     var cu = window.AppStore.currentUser;
-    if (!cu) return '';
+    if (!cu) return parts ? { next: '', rest: '' } : '';
 
     var uid = cu.uid || '';
     var myFullName = cu.displayName || '';
@@ -3527,6 +3528,7 @@ function renderDashboard(container) {
       _novHtml += '</div>'; // fecha #novidades-section
     }
 
+    if (parts) return { next: _upHtml, rest: _novHtml + html };
     return _upHtml + _novHtml + html;
   }
 
@@ -4373,14 +4375,24 @@ function renderDashboard(container) {
     if (_tp > 0) _totalPlataformaHtml = ' <span style="opacity:0.75;font-weight:600;">' + _tp + '</span>';
   } catch (e) {}
 
+  var _dashboardGameSections = _buildMyResultsHtml(true);
+  var _dashTournamentPreview = _dashMyTournaments.slice(0, 2).map(function (t) {
+    var name = window._safeHtml ? window._safeHtml(t.name || 'Torneio') : '';
+    return '<li><a href="#tournaments/' + encodeURIComponent(String(t.id)) + '">' + name + '</a></li>';
+  }).join('');
   const html = `
     <section class="sp-dashboard-entry mb-4" aria-label="Ações principais">
       <h2 class="sp-dashboard-greeting">${_t('dashboard.welcomeName', {name: (window._firstNameOnly ? window._firstNameOnly(userName) : userName)})}</h2>
       <div class="sp-dashboard-entry-sections">
+        <section class="sp-dashboard-section sp-dashboard-next-section" aria-labelledby="dash-next-title">
+          <h3 id="dash-next-title">Próximos jogos</h3>
+          ${_dashboardGameSections.next || '<p>Nenhum próximo jogo disponível na sua lista.</p>'}
+        </section>
         <section class="sp-dashboard-section" aria-labelledby="dash-tournaments-title">
           <h3 id="dash-tournaments-title">🏆 Torneios</h3>
           <p>Organize torneios e acompanhe seus jogos e resultados.</p>
           <p class="sp-dashboard-section-status">${_dashMyTournaments.length} torneio${_dashMyTournaments.length === 1 ? '' : 's'} na sua lista</p>
+          ${_dashTournamentPreview ? '<ul class="sp-dashboard-section-preview">' + _dashTournamentPreview + '</ul>' : ''}
           <div class="sp-dashboard-section-actions">
             <button type="button" class="btn btn-primary" id="btn-create-tournament-in-box" data-ensina onclick="if(typeof openModal==='function')openModal('modal-quick-create')">${_t('dashboard.newTournament')}</button>
           </div>
@@ -4435,7 +4447,7 @@ function renderDashboard(container) {
     ${_buildPendingPairInvitesHtml()}
 
     <!-- Meus Resultados (v1.8.2-beta): pendentes de ação + últimos confirmados -->
-    ${_buildMyResultsHtml()}
+    ${_dashboardGameSections.rest}
 
     <!-- Profile Completion Nudge (dismissible, smart — only when key fields missing).
          v1.0.41-beta: wrapper #dash-profile-nudge-slot pra event listener

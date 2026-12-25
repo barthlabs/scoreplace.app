@@ -16,3 +16,5 @@ A primeira tela mostra somente o necessário para a tarefa atual. A pessoa encon
 Na dashboard, mantenha Presença como destino de presença. Não repita Minha Presença na entrada. Pessoas e convite ficam em Presença; ações auxiliares ficam no Perfil.
 
 Seções da dashboard são superfícies informativas maiores com título, contexto e ações internas. A superfície não recebe clique, papel de botão ou foco. Em telas estreitas, organize as seções verticalmente.
+
+A grade da entrada apresenta próximos jogos, torneios, partida casual e presença em seções informativas. Use as referências em docs/design-references e mantenha controles dentro das seções.

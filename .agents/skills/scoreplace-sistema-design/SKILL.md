@@ -59,3 +59,7 @@ resultado preservam suas cores semânticas. A migração deve verificar cada tel
 consumidora e não declarar a cobertura completa por aplicar apenas os tokens.
 
 Na entrada autenticada, apresente Novo torneio, Partida casual e Presença sem o HeroBlock. Em Presença mantenha acesso a Pessoas e ao convite. Ler QR Code, contato com o desenvolvedor e Apoie ficam no Perfil, sob demanda. Preserve o fluxo de entrada sem sessão.
+
+## Referências visuais da página inicial
+
+Consulte [as referências fornecidas](../../../docs/design-references/README.md). A composição usa seções informativas em uma grade de duas colunas no desktop e uma no celular. Títulos, dados e contexto permitem localizar o assunto. Ações são controles internos, com detalhes sob demanda.

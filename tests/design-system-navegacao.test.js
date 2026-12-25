@@ -54,19 +54,19 @@ const sync = router.slice(0, router.indexOf('function initRouter()'));
       await page.evaluate(() => { window.AppStore.currentUser = null; window._syncDesignNavigation(); });
       assert.equal(await page.locator('#sp-design-nav').isVisible(), false);
       const entrySource = dashboard.slice(dashboard.indexOf('<section class="sp-dashboard-entry'), dashboard.indexOf('<!-- ⛔ 2.1.13'));
-      const entryHtml = new Function('_t', 'userName', 'window', '_dashMyTournaments', 'return \`' + entrySource + '\`;')(
-        (key, args) => args ? args.name : key, 'Ana', { AppStore: { currentUser: null } }, [{id:'t'}]);
+      const entryHtml = new Function('_t', 'userName', 'window', '_dashMyTournaments', '_dashboardGameSections', '_dashTournamentPreview', 'return \`' + entrySource + '\`;')(
+        (key, args) => args ? args.name : key, 'Ana', { AppStore: { currentUser: null } }, [{id:'t'}], {next:'', rest:''}, '');
       await page.setContent(entryHtml);
       await page.addStyleTag({content:css});
       const sections = page.locator('.sp-dashboard-section');
-      assert.equal(await sections.count(), 3);
+      assert.equal(await sections.count(), 4);
       assert.equal(await page.locator('.sp-dashboard-section button').count(), 3);
       assert.equal(await sections.first().getAttribute('role'), null);
       const boxes = await sections.evaluateAll(els => els.map(el => {
         const r = el.getBoundingClientRect();
         return {x:r.x, y:r.y, width:r.width, height:r.height};
       }));
-      assert.ok(boxes.every(b => b.width > 150 && b.height > 80), 'seções têm área para conteúdo');
+      assert.ok(boxes.every(b => b.width > 150 && b.height > 80), 'seções têm área para conteúdo ' + JSON.stringify(boxes));
       if (width <= 700) assert.ok(boxes[1].y > boxes[0].y, 'seções empilhadas no celular');
       else assert.ok(boxes[1].x > boxes[0].x, 'seções lado a lado no desktop');
       await page.close();

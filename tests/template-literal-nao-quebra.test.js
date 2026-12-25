@@ -71,9 +71,9 @@ ok(marca >= 0 && fim > marca, 'entrada simplificada localizada');
 const trecho = DASH.slice(marca, fim);
 let html = null, erro = null;
 try {
-  html = new Function('_t', 'userName', 'window', '_dashMyTournaments', 'return `' + trecho + '`;')(
+  html = new Function('_t', 'userName', 'window', '_dashMyTournaments', '_dashboardGameSections', '_dashTournamentPreview', 'return `' + trecho + '`;')(
     (key, values) => values ? 'Bem-vindo, ' + values.name + '!' : key,
-    'Rodrigo', { _firstNameOnly: n => n, AppStore: { currentUser: null } }, []);
+    'Rodrigo', { _firstNameOnly: n => n, AppStore: { currentUser: null } }, [], {next:'', rest:''}, '');
 } catch (e) { erro = e; }
 ok(!erro, 'template da entrada avalia sem explodir');
 ok(html && /Rodrigo!/.test(html), 'entrada mostra o nome');
