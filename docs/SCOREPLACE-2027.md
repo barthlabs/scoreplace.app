@@ -213,3 +213,14 @@ Cards confirmados reutilizam a fase, o número e a data de Últimos resultados. 
 - `node tests/scoreplace-2027-reversao.test.js` verifica versões divergentes, cache, assets e alterações na lista de arquivos. Integra o runner em qualquer ambiente.
 - `node scripts/scoreplace-2027-reversao-historico.cjs` alterna arquivos extraídos de a1d56f092 e 561aa2700 em diretório temporário. A execução local passou, incluindo hashes e links simbólicos. Sem histórico, informa SKIP.
 - O ensaio não restaura dados, regras ou funções e não executa publicação. A reversão operacional desses serviços exige seus procedimentos próprios.
+
+### Edição de consulta 1.7
+
+Verificação em 25/12/2026 às 21:17 UTC — version.txt público 2.8.29 e origin/main 561aa2700. A versão 2.8.30 estava em preflight, sem publicação confirmada nesse horário. Consultar o domínio e o Git para o estado atual.
+
+<!-- pdf-edicao-1.7 -->
+- **Medição sintética** — O ensaio de jornadas coletou 20 amostras após dois aquecimentos em 32 cenários. O p95 variou de 15,5 a 17 ms para inserção e de 15,6 a 17,5 ms para teclado. Os dados e limites estão em docs/scoreplace-2027-jornadas.json. Não são métricas de campo.
+- **Revisão e resultados** — O gate de revisão cruzada do CLAUDE.md exige APROVADO para plano e diff. Novidades reutiliza número, fase e data dos resultados confirmados. Pendentes e parciais preservam o carimbo relativo.
+- **Reversão estática** — O ensaio alternou arquivos dos commits a1d56f092 e 561aa2700 com hashes verificados. Testes sintéticos cobrem versões, cache e arquivos ausentes. Não restaura dados, regras ou funções.
+- **Estado observado** — Em 25/12/2026 às 21:17 UTC, o domínio servia 2.8.29 e origin/main apontava para 561aa2700. A versão 2.8.30 estava em preflight, sem publicação confirmada. O Markdown registra o estado atual de cada entrega.
+<!-- /pdf-edicao-1.7 -->

@@ -5,6 +5,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Paragraph
 from xml.sax.saxutils import escape
 from pathlib import Path
+import re
 
 out=Path(__file__).resolve().parents[1]/'output'/'pdf'/'ScorePlace-2027.pdf'
 out.parent.mkdir(parents=True,exist_ok=True)
@@ -88,6 +89,11 @@ pages.append(('15','Sistema compartilhado','Tokens e verificação visual',[
 ('Acessibilidade','O ensaio com axe-core verificou Início, Torneios vazio e preenchido e Notificações em 320, 390, 768 e 1440 px. Os 32 cenários dos temas padrão e claro passaram após ajustes de contraste.'),
 ('Catálogo','Capturas das views com dados sintéticos estão em output/scoreplace-2027/catalogo. A revisão manual com teclado, zoom e leitor de tela continua necessária.'),
 ('Continuidade','O piloto técnico favorece a evolução incremental com TypeScript e DOM nativo. Migração das demais jornadas, testes operacionais e publicação continuam pendentes. Consulte o plano central para evidências atuais.')]))
+source=(Path(__file__).resolve().parents[1]/'docs'/'SCOREPLACE-2027.md').read_text()
+edition=source.split('<!-- pdf-edicao-1.7 -->',1)[1].split('<!-- /pdf-edicao-1.7 -->',1)[0]
+blocks=re.findall(r'^- \*\*(.+?)\*\* — (.+)$',edition,re.MULTILINE)
+if len(blocks)!=4: raise ValueError('Bloco da edição 1.7 incompleto')
+pages.append(('16','Medição e operação','Edição 1.7 · estado verificado em 25/12/2026',blocks))
 def para(t,x,y,width,size=11.5,color=ink,leading=17):
     p=Paragraph(escape(t),ParagraphStyle('p',fontName='Helvetica',fontSize=size,leading=leading,textColor=HexColor(color)))
     _,h=p.wrap(width,800); p.drawOn(c,x,y-h); return y-h
@@ -104,7 +110,7 @@ for num,title,sub,blocks in pages:
         y=para(body,49,y-35,W-98)-22
     if y<52: raise RuntimeError(f'Page {num} overflow {y}')
     c.setStrokeColor(HexColor('#CBDCD7')); c.line(44,42,W-44,42)
-    c.setFillColor(HexColor(muted)); c.setFont('Helvetica',9); c.drawString(44,27,'Plano de evolução  |  Edição 1.6'); c.drawRightString(W-44,27,num+' / 15')
+    c.setFillColor(HexColor(muted)); c.setFont('Helvetica',9); c.drawString(44,27,'Plano de evolução  |  Edição 1.7'); c.drawRightString(W-44,27,num+' / 16')
     c.showPage()
 c.save()
 print(out)
