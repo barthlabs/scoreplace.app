@@ -19,12 +19,18 @@ const css=['paleta','style','components','layout','responsive'].map(n=>
    const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce'});
    await page.setContent('<!doctype html><html lang="pt-BR"><body><header class="topbar">ScorePlace</header><main>'+header+'<section style="height:2400px">Notificações</section></main></body></html>');
    await page.addStyleTag({content:css});
+   await page.addStyleTag({content:'*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}'});
+   await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
    const back=page.locator('[data-back-nav]');
    assert.equal(await back.getAttribute('data-back-href'),'#dashboard');
    await page.keyboard.press('Tab');
    assert.equal(await back.evaluate(el=>el===document.activeElement && el.matches(':focus-visible')),true,'foco '+width);
    const before=await back.boundingBox();
    await page.evaluate(()=>window.scrollTo(0,1000));
+   await page.waitForFunction(()=>{
+    const y=scrollY;
+    return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(y>=900 && scrollY===y))));
+   },null,{timeout:5000});
    assert.ok(await page.evaluate(()=>scrollY)>=900,'rolagem efetiva '+width);
    const after=await back.boundingBox();
    assert.ok(before && after && Math.abs(before.y-after.y)<2,'Voltar fixo '+width);
