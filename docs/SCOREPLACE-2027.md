@@ -246,3 +246,11 @@ A coleta manual usa `node scripts/scoreplace-2027-monitoramento.cjs`. A credenci
 O ensaio `node scripts/scoreplace-2027-lab.cjs` serve as views sintéticas e CSS por HTTP local. Cinco pares por view e largura 390/1440 px usam contexto novo no frio e segunda navegação no quente. O JSON [laboratório](scoreplace-2027-lab.json) registra bytes por recurso, LCP, CLS, navegação, erros e versões. O p95 nearest-rank com cinco amostras é o máximo e serve como indicação.
 
 O ensaio não inclui o JavaScript da aplicação no navegador, autenticação, rede móvel ou INP de campo. Os bytes são do documento sintético e CSS. A medição anterior do shell completo permanece em docs/scoreplace-2027-navegador.json. A consulta de descritores customizados do Cloud Monitoring em 25/12/2026 não encontrou métricas de Web Vitals no projeto. A validação de campo permanece aberta.
+
+### Comparação navegável das direções visuais
+
+O protótipo em prototypes/scoreplace-2027/index.html permite alternar Clara e Azul sobre os mesmos dados fictícios. Início preserva as três seções da Hero Box, navegação inferior e retorno nas páginas internas. Torneios permite abrir jogos e resultados e experimentar presets editáveis com categoria opcional. A criação é ilustrativa e não define a ordem do editor de produção.
+
+O comando `node scripts/scoreplace-2027-prototipo-test.cjs` passou em Chromium nas larguras 390 e 1440, nos dois temas e estados normal, vazio, carregando e erro. O ensaio verificou navegação, foco visível no primeiro controle após o seletor de tema, retorno por Escape fora dos campos de edição na criação e na confirmação, ausência de overflow, categoria opcional e axe WCAG A/AA sem violações ou contraste inconclusivo nas páginas e estados percorridos. A checagem de contraste inclui a cor de texto escura sobre rgb(238,233,247). Os cenários são locais e sintéticos.
+
+A avaliação humana permanece pendente. Percorrer criação, lista e resultados com nomes longos em celular e desktop nas duas direções, comparando localização, leitura e densidade. A decisão de identidade geral cabe ao proprietário. Não há medição com usuários reais ou dispositivos físicos neste ensaio.
