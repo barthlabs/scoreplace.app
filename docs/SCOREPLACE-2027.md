@@ -234,3 +234,9 @@ Verificação em 25/12/2026 às 21:47 UTC — version.txt público 2.8.30 e orig
 ### Retorno e teclado
 
 O ensaio Chromium usa HTML real de _renderBackHeader e CSS da aplicação em 320, 390, 640, 768 e 1440 px. Após rolagem o retorno permanece visível e clicável, com foco por Tab. A largura de 640 px aproxima o reflow de 200% em 1280 px, sem simular o zoom real do navegador. Alvos medidos de 44 px nas três larguras menores e 32 px nas maiores. Leitor de tela e avaliação humana seguem pendentes.
+
+### Observação agregada do Firestore
+
+Em 25/12/2026 às 22:08 UTC, a conta de serviço consultou Cloud Monitoring para scoreplace-app na janela móvel de 24h. Foram observadas 265.708 leituras e 361 escritas. A série de exclusões estava indisponível. O resultado é agregado por projeto e pode sofrer atraso de ingestão. Não atribui operações a jornadas, bancos ou coleções e não determina custo exato.
+
+A coleta manual usa `node scripts/scoreplace-2027-monitoramento.cjs`. A credencial de serviço deve estar em GOOGLE_APPLICATION_CREDENTIALS ou no caminho persistente do projeto. A saída contém apenas intervalo, totais e status. O teste usa respostas simuladas, sem rede. A coleta não integra deploy ou hooks.
