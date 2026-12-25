@@ -55,6 +55,15 @@ if (!fs.existsSync(path.join(WWW, 'index.html'))) {
  * No pacote nativo, `version.txt` deliberadamente NÃO entra: o aplicativo instalado precisa
  * consultar a versão remota, nunca a própria cópia local. */
 if (HOSTING) {
+  // Somente a demonstração autocontida, nunca o piloto ou fixtures.
+  const prototypeDir = path.join('prototypes', 'scoreplace-2027');
+  const prototypeOut = path.join(WWW, prototypeDir);
+  fs.mkdirSync(prototypeOut, { recursive: true });
+  for (const file of ['index.html', 'app.js', 'style.css']) {
+    const source = path.join(ROOT, prototypeDir, file);
+    if (!fs.existsSync(source)) throw new Error('Protótipo obrigatório ausente: ' + source);
+    fs.copyFileSync(source, path.join(prototypeOut, file));
+  }
   ['version.txt', 'ext-version.txt', 'native-update-policy.json', 'operation-regions.json', 'favicon.ico'].forEach((file) => {
     const source = path.join(ROOT, file);
     if (!fs.existsSync(source)) {
