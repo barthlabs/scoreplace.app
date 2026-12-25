@@ -4,6 +4,9 @@ const fs = require('node:fs');
 const { chromium } = require('playwright');
 const html = fs.readFileSync(require.resolve('../index.html'), 'utf8');
 const css = fs.readFileSync(require.resolve('../css/components.css'), 'utf8');
+const dashboard = fs.readFileSync(require.resolve('../js/views/dashboard.js'), 'utf8');
+assert.ok(dashboard.includes("!venuePhotoBg && !_isMoveerFinalsCard ? ' sp-ds-tournament-zone' : ''"),
+  'A identidade MOVEER e as capas personalizadas preservam sua superfície');
 const router = fs.readFileSync(require.resolve('../js/router.js'), 'utf8');
 const nav = html.match(/<nav id="sp-design-nav"[\s\S]*?<\/nav>/)[0];
 const sync = router.slice(0, router.indexOf('function initRouter()'));
@@ -12,7 +15,7 @@ const sync = router.slice(0, router.indexOf('function initRouter()'));
   try {
     for (const width of [390, 1280]) {
       const page = await browser.newPage({viewport:{width,height:800}});
-      await page.setContent('<header class="topbar"><nav class="topbar-menu">Menu</nav></header><main id="view-container"><div class="hero-box"><button data-ds-action="blue"><span class="sp-ds-action-icon"></span><span>Partida</span></button></div><div class="sp-ds-tournament-zone">Torneio</div></main>' + nav);
+      await page.setContent('<header class="topbar"><nav class="topbar-menu">Menu</nav></header><main id="view-container"><div class="hero-box"><button data-ds-action="blue"><span class="sp-ds-action-icon"></span><span>Partida</span></button></div><div class="sp-ds-tournament-zone">Torneio</div><div class="sp-moveer-finals-card">MOVEER</div></main>' + nav);
       await page.addStyleTag({content:css});
       await page.evaluate(() => { window.AppStore = {currentUser:null}; });
       await page.addScriptTag({content:sync});

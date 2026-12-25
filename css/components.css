@@ -4214,7 +4214,7 @@ body.sp-ds-navigation #header-notif-bell { display: none !important; }
 .hero-box [data-ds-action="green"] .sp-ds-action-icon { background: #e9f2ed; color: #628b74; }
 .hero-box [data-ds-action]:hover { background: #f1f8fa !important; }
 .hero-box [data-ds-action]:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 3px; }
-.sp-ds-info-zone {
+.sp-ds-tournament-zone .sp-ds-info-zone {
   background: var(--ds-surface-soft) !important;
   color: var(--ds-text-primary) !important;
   border: 0 !important;
