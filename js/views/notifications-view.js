@@ -182,23 +182,42 @@ function renderNotifications(container) {
     }
     // Mesmo payload do digest: no app os sets ficam em colunas, e não como uma
     // sequência ambígua de números. A cor só aparece quando há vencedor proposto.
+    function _notifWinnerSide(b) {
+      if (!b || !b.winner || typeof window._matchWinnerSide !== 'function') return null;
+      var wins = [0, 0];
+      (b.sets || []).forEach(function (set) {
+        if (!set || set.p1 == null || set.p2 == null) return;
+        var a = Number(set.p1), c = Number(set.p2);
+        if (!Number.isFinite(a) || !Number.isFinite(c) || a === c) return;
+        wins[a > c ? 0 : 1]++;
+      });
+      var winner = b.winner === 'p1' ? b.p1 : b.winner === 'p2' ? b.p2 : b.winner;
+      return window._matchWinnerSide(Object.assign({}, b, {
+        winner: winner, setsWonP1: wins[0], setsWonP2: wins[1]
+      }));
+    }
     function _scoreboardHtml(n) {
       var b = n && n.scoreboard;
       if (!b || !Array.isArray(b.sets) || !b.sets.length) return '';
       var safe = window._safeHtml;
-      var heads = b.sets.map(function (s, i) {
-        return '<td style="text-align:center;padding:0 4px 4px;color:var(--text-muted);font-size:.65rem;font-weight:800;text-transform:uppercase;">' + safe((s && s.label) || ((s && s.superTiebreak) ? 'STB' : 'Set ' + (i + 1))) + '</td>';
+      var heads = b.sets.map(function (set, i) {
+        return '<th scope="col">' + safe((set && set.label) || ((set && set.superTiebreak) ? 'STB' : 'Set ' + (i + 1))) + '</th>';
       }).join('');
-      var row = function (name, side, won) {
-        var color = won ? 'var(--success-color)' : (b.winner ? 'var(--danger-color)' : 'var(--text-bright)');
-        return '<tr><td style="padding:5px 8px 5px 0;color:' + color + ';font-size:.8rem;font-weight:700;">' + safe(name || '?') + '</td>' + b.sets.map(function (s) {
-          return '<td style="text-align:center;padding:5px 4px;color:' + color + ';font-size:1rem;font-weight:800;">' + safe(String(s && s[side] != null ? s[side] : '–')) + '</td>';
-        }).join('') + '</tr>';
+      var winnerSide = _notifWinnerSide(b);
+      var row = function (name, side) {
+        var won = winnerSide === (side === 'p1' ? 1 : 2);
+        var cells = b.sets.map(function (set) {
+          var a = set && set.p1, c = set && set.p2;
+          var value = set && set[side];
+          var valid = a != null && c != null && a !== '' && c !== '' && Number.isFinite(Number(a)) && Number.isFinite(Number(c));
+          var state = !valid || Number(a) === Number(c) ? '' :
+            ((side === 'p1' ? Number(a) > Number(c) : Number(c) > Number(a)) ? ' sp-notif-set-win' : ' sp-notif-set-loss');
+          return '<td class="sp-notif-set' + state + '">' + safe(String(value != null ? value : '–')) + '</td>';
+        }).join('');
+        return '<tr><th scope="row" class="sp-notif-team' + (won ? ' sp-notif-team-win' : '') + '"' + (won ? ' aria-label="' + safe(name + ' — vencedor') + '"' : '') + '>' + safe(name || '?') + '</th>' + cells + '</tr>';
       };
-      // Mesma regra canônica do card: nome pode envelhecer depois de uma troca de dupla.
-      // A identidade carimbada e, no legado, o placar resolvem o lado vencedor.
-      var winnerSide = (typeof window._matchWinnerSide === 'function') ? window._matchWinnerSide(b) : null;
-      return '<div style="margin-top:9px;padding:8px 10px;background:rgba(148,163,184,.08);border:1px solid var(--border-color);border-radius:8px;overflow-x:auto;"><table style="border-collapse:collapse;min-width:100%;"><tr><td></td>' + heads + '</tr>' + row(b.p1, 'p1', winnerSide === 1) + row(b.p2, 'p2', winnerSide === 2) + '</table></div>';
+      return '<div class="sp-notif-score"><table><thead><tr><th scope="col" aria-label="Equipe"></th>' +
+        heads + '</tr></thead><tbody>' + row(b.p1, 'p1') + row(b.p2, 'p2') + '</tbody></table></div>';
     }
     function _renderNotifCard(n) {
       var isUnread = !n.read;
@@ -229,30 +248,30 @@ function renderNotifications(container) {
       if (_isRefInvite && _refActionPending) {
         var safeMyUid = String(cu.uid || '').replace(/'/g, "\\'").replace(/\\/g, "\\\\");
         actionHtml = '<div style="display:flex;gap:6px;margin-top:8px;">' +
-          '<button class="btn btn-sm" style="background:transparent;color:var(--danger-color);border:1px solid var(--danger-color);padding:4px 14px;" onclick="event.stopPropagation();window._arbitrosDecline(\'' + safeMyUid + '\',\'' + safeTournamentId + '\')">' + _t('notif.reject') + '</button>' +
-          '<button class="btn btn-sm" style="background:var(--success-color);color:#fff;border:none;padding:4px 14px;" onclick="event.stopPropagation();window._arbitrosSelfConfirm(\'' + safeMyUid + '\',\'' + safeTournamentId + '\')">' + _t('notif.accept') + '</button>' +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--danger" onclick="event.stopPropagation();window._arbitrosDecline(\'' + safeMyUid + '\',\'' + safeTournamentId + '\')">' + _t('notif.reject') + '</button>' +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--success" onclick="event.stopPropagation();window._arbitrosSelfConfirm(\'' + safeMyUid + '\',\'' + safeTournamentId + '\')">' + _t('notif.accept') + '</button>' +
         '</div>';
       } else if (_isInvite && _inviteActionPending) {
         var _invType = n.type === 'host_transfer_invite' ? 'transfer' : 'cohost';
         // Sem _markNotifRead no clique: quem marca lida é o aceite/recusa APLICADO
         // (_markInviteNotifsRead). Se a gravação falhar, o convite continua respondível.
         actionHtml = '<div style="display: flex; gap: 6px; margin-top: 8px;">' +
-          '<button class="btn btn-sm" style="background: transparent; color: var(--danger-color); border: 1px solid var(--danger-color); padding: 4px 14px; font-size: 0.75rem;" onclick="event.stopPropagation(); window._rejectHostInvite(\'' + safeTournamentId + '\',\'' + _invType + '\')">' + _t('notif.reject') + '</button>' +
-          '<button class="btn btn-sm" style="background: var(--success-color); color: #fff; border: none; padding: 4px 14px; font-size: 0.75rem; font-weight: 600;" onclick="event.stopPropagation(); window._acceptHostInvite(\'' + safeTournamentId + '\',\'' + _invType + '\')">' + _t('notif.accept') + '</button>' +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--danger" onclick="event.stopPropagation(); window._rejectHostInvite(\'' + safeTournamentId + '\',\'' + _invType + '\')">' + _t('notif.reject') + '</button>' +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--success" onclick="event.stopPropagation(); window._acceptHostInvite(\'' + safeTournamentId + '\',\'' + _invType + '\')">' + _t('notif.accept') + '</button>' +
         '</div>';
       } else if (_isSent && (_sentPend === true || (_sentPend === null && isUnread))) {
         var _cancelType = n.inviteType || 'cohost';
         actionHtml = '<div style="display: flex; gap: 6px; margin-top: 8px;">' +
-          '<button class="btn btn-sm" style="background: transparent; color: var(--danger-color); border: 1px solid var(--danger-color); padding: 4px 14px; font-size: 0.75rem;" onclick="event.stopPropagation(); window._cancelHostInvite(\'' + safeTournamentId + '\',\'' + _cancelType + '\'); _markNotifRead(\'' + safeNotifId + '\')">' + _t('notif.cancelInvite') + '</button>' +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--danger" onclick="event.stopPropagation(); window._cancelHostInvite(\'' + safeTournamentId + '\',\'' + _cancelType + '\'); _markNotifRead(\'' + safeNotifId + '\')">' + _t('notif.cancelInvite') + '</button>' +
         '</div>';
       } else if (n.type === 'tournament_invite' && n.tournamentId) {
         // Convite não inscreve: a própria pessoa abre a ficha e escolhe
         // Inscrever-se. Isso também funciona depois de marcar o aviso como lido.
-        actionHtml = '<div style="margin-top:8px;"><button class="btn btn-sm" style="background:var(--primary-color);color:#fff;border:none;padding:6px 14px;font-size:0.78rem;font-weight:700;" onclick="event.stopPropagation();window.location.hash=\'#tournaments/' + safeTournamentId + '\';_markNotifRead(\'' + safeNotifId + '\')">' + _t('notif.viewTournamentDecide') + '</button></div>';
+        actionHtml = '<div style="margin-top:8px;"><button class="btn btn-sm sp-notification-action" onclick="event.stopPropagation();window.location.hash=\'#tournaments/' + safeTournamentId + '\';_markNotifRead(\'' + safeNotifId + '\')">' + _t('notif.viewTournamentDecide') + '</button></div>';
       } else if (n.type === 'friend_request' && isUnread) {
         actionHtml = '<div style="display: flex; gap: 6px; margin-top: 8px;">' +
-          '<button class="btn btn-sm" style="background: transparent; color: var(--danger-color); border: 1px solid var(--danger-color); padding: 4px 14px; font-size: 0.75rem;" onclick="event.stopPropagation(); _rejectFriend(\'' + safeFromUid + '\'); _markNotifRead(\'' + safeNotifId + '\')">' + _t('notif.reject') + '</button>' +
-          '<button class="btn btn-sm" style="background: var(--success-color); color: #fff; border: none; padding: 4px 14px; font-size: 0.75rem; font-weight: 600;" onclick="event.stopPropagation(); _acceptFriend(\'' + safeFromUid + '\'); _markNotifRead(\'' + safeNotifId + '\')">' + _t('notif.accept') + '</button>' +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--danger" onclick="event.stopPropagation(); _rejectFriend(\'' + safeFromUid + '\'); _markNotifRead(\'' + safeNotifId + '\')">' + _t('notif.reject') + '</button>' +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--success" onclick="event.stopPropagation(); _acceptFriend(\'' + safeFromUid + '\'); _markNotifRead(\'' + safeNotifId + '\')">' + _t('notif.accept') + '</button>' +
         '</div>';
       } else if (n.type === 'match-pending-approval' && n.tournamentId) {
         // v2.1.18: resultado pendente — botões Confirmar (verde) e Editar/Contestar
@@ -267,10 +286,10 @@ function renderNotifications(container) {
         // mantém os dois, que é o comportamento antigo.
         var _pendRes = _resultStillPending(n);
         var _btnEditar =
-          '<button class="btn btn-sm" style="background:#f59e0b;color:#1a1a2e;border:none;padding:6px 18px;font-size:0.78rem;font-weight:700;" onclick="event.stopPropagation(); window.location.hash=\'#bracket/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">' +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--attention" onclick="event.stopPropagation(); window.location.hash=\'#bracket/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">' +
           (_pendRes === false ? 'Editar' : (_t('notif.editContest') || 'Editar / Contestar')) + ' ' + (window._editPencilHtml?.() || '') + '</button>';
         var _btnConfirmar = (_pendRes === false) ? '' :
-          '<button class="btn btn-sm" style="background:#10b981;color:#fff;border:none;padding:6px 18px;font-size:0.78rem;font-weight:700;" onclick="event.stopPropagation(); window.location.hash=\'#bracket/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">✅ ' + (_t('notif.confirm') || 'Confirmar') + '</button>';
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--success" onclick="event.stopPropagation(); window.location.hash=\'#bracket/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">✅ ' + (_t('notif.confirm') || 'Confirmar') + '</button>';
         // Já resolvido: uma linha diz o que aconteceu, senão o card vira só um
         // botão solto e a pessoa não entende por que os outros sumiram.
         var _jaResolvido = (_pendRes === false)
@@ -283,16 +302,16 @@ function renderNotifications(container) {
         // v2.3.92: inscrição pendente por falta de dado no perfil. Botão principal
         // abre o perfil; secundário leva ao torneio.
         actionHtml = '<div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap:wrap;">' +
-          '<button class="btn btn-sm" style="background:#f59e0b;color:#1a1a2e;border:none;padding:6px 18px;font-size:0.78rem;font-weight:700;" onclick="event.stopPropagation(); window.location.hash=\'#profile\'; _markNotifRead(\'' + safeNotifId + '\')">👤 Abrir meu perfil</button>' +
-          (n.tournamentId ? '<button class="btn btn-sm" style="background: var(--primary-color); color: #fff; border: none; padding: 6px 14px; font-size: 0.78rem; font-weight: 600;" onclick="event.stopPropagation(); window.location.hash=\'#tournaments/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">' + (_t('notif.viewTournament') || 'Ver torneio') + '</button>' : '') +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--attention" onclick="event.stopPropagation(); window.location.hash=\'#profile\'; _markNotifRead(\'' + safeNotifId + '\')">👤 Abrir meu perfil</button>' +
+          (n.tournamentId ? '<button class="btn btn-sm sp-notification-action" onclick="event.stopPropagation(); window.location.hash=\'#tournaments/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">' + (_t('notif.viewTournament') || 'Ver torneio') + '</button>' : '') +
         '</div>';
       } else if (n.type === 'pair_invite' && n.tournamentId && n.pairRequestId) {
         // v2.7.94: convite de dupla — Recusar (vermelho) / Aceitar (verde), botões
         // padrão do app. Clicar faz a ação E pula pro card do usuário no torneio.
         var safePairReq = String(n.pairRequestId).replace(/'/g, "\\'").replace(/\\/g, "\\\\");
         actionHtml = '<div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap:wrap;">' +
-          '<button class="btn btn-sm" style="background: var(--danger-color); color:#fff; border:none; padding:6px 16px; font-size:0.78rem; font-weight:700;" onclick="event.stopPropagation(); if(window._cancelPairRequest)window._cancelPairRequest(\'' + safeTournamentId + '\',\'' + safePairReq + '\'); _markNotifRead(\'' + safeNotifId + '\'); window.location.hash=\'#tournaments/' + safeTournamentId + '\';">❌ Recusar</button>' +
-          '<button class="btn btn-sm" style="background:#10b981; color:#fff; border:none; padding:6px 16px; font-size:0.78rem; font-weight:700;" onclick="event.stopPropagation(); if(window._acceptPairRequest)Promise.resolve(window._acceptPairRequest(\'' + safeTournamentId + '\',\'' + safePairReq + '\')).then(function(ok){if(ok===true){_markNotifRead(\'' + safeNotifId + '\');window.location.hash=\'#tournaments/' + safeTournamentId + '\';}});">✅ Aceitar</button>' +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--danger" onclick="event.stopPropagation(); if(window._cancelPairRequest)window._cancelPairRequest(\'' + safeTournamentId + '\',\'' + safePairReq + '\'); _markNotifRead(\'' + safeNotifId + '\'); window.location.hash=\'#tournaments/' + safeTournamentId + '\';">❌ Recusar</button>' +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--success" onclick="event.stopPropagation(); if(window._acceptPairRequest)Promise.resolve(window._acceptPairRequest(\'' + safeTournamentId + '\',\'' + safePairReq + '\')).then(function(ok){if(ok===true){_markNotifRead(\'' + safeNotifId + '\');window.location.hash=\'#tournaments/' + safeTournamentId + '\';}});">✅ Aceitar</button>' +
         '</div>';
       } else if (n.type === 'wa_group' && n.waGroupLink) {
         // v1.3.17: convite pro grupo de WhatsApp — o botão abre o link direto
@@ -306,18 +325,17 @@ function renderNotifications(container) {
         // é o mesmo do chip — a pessoa lê a mesma frase nos dois lugares.
         var safeWaLink = String(n.waGroupLink).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, '');
         var _waIsMatch = !!n.matchId;
-        var _waBg = _waIsMatch ? '#25D366' : '#3b82f6';
         var _waLbl = _waIsMatch ? '💬 Seu grupo de whats de jogo' : '💬 Entrar no grupo geral oficial do torneio';
         actionHtml = '<div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap:wrap;">' +
-          '<button class="btn btn-sm" style="background:' + window._spCor(_waBg, 'background') + '; color:#fff; border:none; padding:6px 16px; font-size:0.78rem; font-weight:700;" onclick="event.stopPropagation(); window.open(\'' + safeWaLink + '\',\'_blank\'); _markNotifRead(\'' + safeNotifId + '\')">' + _waLbl + '</button>' +
-          (n.tournamentId ? '<button class="btn btn-sm" style="background: var(--primary-color); color: #fff; border: none; padding: 6px 14px; font-size: 0.78rem; font-weight: 600;" onclick="event.stopPropagation(); window.location.hash=\'#tournaments/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">' + (_t('notif.viewTournament') || 'Ver torneio') + '</button>' : '') +
+          '<button class="btn btn-sm sp-notification-action' + (_waIsMatch ? ' sp-notification-action--whatsapp' : '') + '" onclick="event.stopPropagation(); window.open(\'' + safeWaLink + '\',\'_blank\'); _markNotifRead(\'' + safeNotifId + '\')">' + _waLbl + '</button>' +
+          (n.tournamentId ? '<button class="btn btn-sm sp-notification-action" onclick="event.stopPropagation(); window.location.hash=\'#tournaments/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">' + (_t('notif.viewTournament') || 'Ver torneio') + '</button>' : '') +
         '</div>';
       } else if (n.tournamentId && n.type !== 'tournament_deleted') {
         // For draw/result/new_round: navigate to bracket; for others: tournament detail
         var _navTarget = (n.type === 'draw' || n.type === 'new_round' || n.type === 'result' || n.type === 'tournament_finished') ? '#bracket/' : '#tournaments/';
         var _btnLabel = (n.type === 'draw' || n.type === 'new_round' || n.type === 'result' || n.type === 'tournament_finished') ? _t('notif.viewBracket') : _t('notif.viewTournament');
         actionHtml = '<div style="display: flex; gap: 6px; margin-top: 8px;">' +
-          '<button class="btn btn-sm" style="background: var(--primary-color); color: #fff; border: none; padding: 4px 14px; font-size: 0.75rem; font-weight: 600;" onclick="event.stopPropagation(); window.location.hash=\'' + _navTarget + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">' + _btnLabel + '</button>' +
+          '<button class="btn btn-sm sp-notification-action" onclick="event.stopPropagation(); window.location.hash=\'' + _navTarget + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">' + _btnLabel + '</button>' +
         '</div>';
       } else if ((n.type === 'presence_plan' || n.type === 'presence_checkin') && n.placeId) {
         // Amigo planejou/chegou num local — botão leva direto à modal do
@@ -327,21 +345,21 @@ function renderNotifications(container) {
         var safePlaceId = String(n.placeId).replace(/'/g, "\\'").replace(/\\/g, "\\\\");
         var _presLabel = n.type === 'presence_checkin' ? '📡 Vou também' : '🏢 Ver local';
         actionHtml = '<div style="display: flex; gap: 6px; margin-top: 8px;">' +
-          '<button class="btn btn-sm" style="background: var(--primary-color); color: #fff; border: none; padding: 4px 14px; font-size: 0.75rem; font-weight: 600;" onclick="event.stopPropagation(); window.location.hash=\'#venues/' + safePlaceId + '\'; _markNotifRead(\'' + safeNotifId + '\')">' + _presLabel + '</button>' +
+          '<button class="btn btn-sm sp-notification-action" onclick="event.stopPropagation(); window.location.hash=\'#venues/' + safePlaceId + '\'; _markNotifRead(\'' + safeNotifId + '\')">' + _presLabel + '</button>' +
         '</div>';
       } else if (n.type === 'casual_invite' && n.roomCode) {
         // Convite pra partida casual — leva direto pra #casual/<room> que
         // abre o lobby/live scoring conforme o status da partida.
         var safeRoom = String(n.roomCode).replace(/'/g, "\\'").replace(/\\/g, "\\\\").toUpperCase();
         actionHtml = '<div style="display: flex; gap: 6px; margin-top: 8px;">' +
-          '<button class="btn btn-sm" style="background:linear-gradient(135deg,#38bdf8,#0ea5e9); color: #fff; border: none; padding: 4px 14px; font-size: 0.75rem; font-weight: 700;" onclick="event.stopPropagation(); window.location.hash=\'#casual/' + safeRoom + '\'; _markNotifRead(\'' + safeNotifId + '\')">⚡ Entrar na partida</button>' +
+          '<button class="btn btn-sm sp-notification-action" onclick="event.stopPropagation(); window.location.hash=\'#casual/' + safeRoom + '\'; _markNotifRead(\'' + safeNotifId + '\')">⚡ Entrar na partida</button>' +
         '</div>';
       } else if (n.type === 'live_score_started' && n.liveId) {
         // 🔴 Convite pra assistir — vai direto pro placar ao vivo daquele jogo, em modo
         // espectador (#live/<id>). Sem `liveId` não há botão: o aviso vira só texto.
         var safeLive = String(n.liveId).replace(/'/g, "\\'").replace(/\\/g, "\\\\");
         actionHtml = '<div style="display: flex; gap: 6px; margin-top: 8px;">' +
-          '<button class="btn btn-sm" style="background:linear-gradient(135deg,#ef4444,#b91c1c); color: #fff; border: none; padding: 4px 14px; font-size: 0.75rem; font-weight: 700;" onclick="event.stopPropagation(); window.location.hash=\'#live/' + safeLive + '\'; _markNotifRead(\'' + safeNotifId + '\')">👀 Assistir</button>' +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--danger" onclick="event.stopPropagation(); window.location.hash=\'#live/' + safeLive + '\'; _markNotifRead(\'' + safeNotifId + '\')">👀 Assistir</button>' +
         '</div>';
       } else if (n.type === 'casual_link_request' && isUnread && n.casualMatchDocId) {
         // v1.3.33-beta: amigo do usuário sugere que ele jogou esta partida
@@ -357,20 +375,27 @@ function renderNotifications(container) {
           casualSport: n.casualSport || ''
         }).replace(/"/g, '&quot;').replace(/'/g, '\\\'');
         actionHtml = '<div style="display: flex; gap: 6px; margin-top: 8px; flex-wrap:wrap;">' +
-          '<button class="btn btn-sm" style="background: transparent; color: var(--danger-color); border: 1px solid var(--danger-color); padding: 4px 14px; font-size: 0.75rem;" onclick="event.stopPropagation(); var n=JSON.parse(this.getAttribute(\'data-notif\')); if(window._confirmCasualLinkRequest)window._confirmCasualLinkRequest(n,false);" data-notif="' + notifJsonSafe + '">❌ Não, era outra pessoa</button>' +
-          '<button class="btn btn-sm" style="background: var(--success-color); color: #fff; border: none; padding: 4px 14px; font-size: 0.75rem; font-weight: 700;" onclick="event.stopPropagation(); var n=JSON.parse(this.getAttribute(\'data-notif\')); if(window._confirmCasualLinkRequest)window._confirmCasualLinkRequest(n,true);" data-notif="' + notifJsonSafe + '">✅ Sim, era eu</button>' +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--danger" onclick="event.stopPropagation(); var n=JSON.parse(this.getAttribute(\'data-notif\')); if(window._confirmCasualLinkRequest)window._confirmCasualLinkRequest(n,false);" data-notif="' + notifJsonSafe + '">❌ Não, era outra pessoa</button>' +
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--success" onclick="event.stopPropagation(); var n=JSON.parse(this.getAttribute(\'data-notif\')); if(window._confirmCasualLinkRequest)window._confirmCasualLinkRequest(n,true);" data-notif="' + notifJsonSafe + '">✅ Sim, era eu</button>' +
         '</div>';
       } else if ((n.type === 'casual_link_accepted' || n.type === 'casual_link_rejected') && n.casualRoomCode) {
         // Confirmação que veio de volta — botão pra revisar a partida.
         var safeRoomCfm = String(n.casualRoomCode).replace(/'/g, "\\'").replace(/\\/g, "\\\\").toUpperCase();
         actionHtml = '<div style="display: flex; gap: 6px; margin-top: 8px;">' +
-          '<button class="btn btn-sm" style="background:linear-gradient(135deg,#38bdf8,#0ea5e9); color: #fff; border: none; padding: 4px 14px; font-size: 0.75rem; font-weight: 700;" onclick="event.stopPropagation(); window.location.hash=\'#casual/' + safeRoomCfm + '\'; _markNotifRead(\'' + safeNotifId + '\')">📊 Ver partida</button>' +
+          '<button class="btn btn-sm sp-notification-action" onclick="event.stopPropagation(); window.location.hash=\'#casual/' + safeRoomCfm + '\'; _markNotifRead(\'' + safeNotifId + '\')">📊 Ver partida</button>' +
         '</div>';
       }
 
       // Escape HTML in message to prevent XSS — v2.8.37: via window._safeHtml (canônico).
-      var safeMessage = window._safeHtml(n.message || _t('notif.fallback'));
       var scoreboardHtml = _scoreboardHtml(n);
+      // Com tabela estruturada, a primeira linha preserva autoria e contexto.
+      // Sem tabela, a mensagem integral continua disponível.
+      var message = n.message || _t('notif.fallback');
+      if (scoreboardHtml && /^(result|match-pending-approval)$/.test(n.type || '') && String(message).includes('\n')) {
+        var lines = String(message).split('\n');
+        if (lines.length >= 4 && lines.some(function (line) { return /^\s*vs\s*$/i.test(line); })) message = lines[0];
+      }
+      var safeMessage = window._safeHtml(message);
 
       var safeNotifIdOnclick = (n._id || '').replace(/'/g, "\\'").replace(/\\/g, "\\\\");
       // Borda esquerda colorida pela IMPORTÂNCIA (sempre visível, lida ou não).
@@ -406,19 +431,20 @@ function renderNotifications(container) {
       else if (_isSent) _pedeDecisao = (_sentPend !== false);
       else _pedeDecisao = true;
       var _autoRead = isUnread && !_pedeDecisao;
-      return '<div class="card" data-notif-id="' + window._safeHtml(n._id || '') + '"' +
+      return '<div class="card sp-notification-card" data-notif-id="' + window._safeHtml(n._id || '') + '"' +
         (_autoRead ? ' data-notif-autoread="1"' : '') +
-        ' style="padding: 1rem; display: flex; align-items: flex-start; gap: 12px; cursor: pointer; border-left: 4px solid ' + window._spCor(accentColor, 'borda') + ';' +
-        (isUnread ? ' background: rgba(37, 99, 235, 0.05);' : ' opacity: 0.62;') + '" ' +
+        ' style="border-left: 4px solid ' + window._spCor(accentColor, 'borda') + ';' +
+        (isUnread ? ' background: rgba(37, 99, 235, 0.05);' : ' opacity: 1;') + '" ' +
         (isUnread ? 'onclick="_markNotifRead(\'' + safeNotifIdOnclick + '\', this)"' : '') + '>' +
         '<div style="font-size: 1.5rem; flex-shrink: 0; line-height: 1;">' + icon + '</div>' +
-        '<div style="flex: 1; min-width: 0;">' +
+        '<div class="sp-notification-content"><div class="sp-notification-text">' +
           '<div style="font-size: 0.9rem; color: var(--text-bright); font-weight: ' + (isUnread ? '600' : '400') + '; white-space: pre-line;">' + safeMessage + '</div>' + scoreboardHtml +
           '<div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">' +
-            '<span style="display:inline-flex;align-items:center;gap:3px;color:' + window._spCor(accentColor, 'color') + ';font-weight:700;">' + _lvlMeta.emoji + ' ' + _lvlMeta.label + '</span>' +
+            '<span style="display:inline-flex;align-items:center;gap:3px;color:var(--text-bright);font-weight:700;">' + _lvlMeta.emoji + ' ' + _lvlMeta.label + '</span>' +
             '<span style="opacity:0.45;">·</span><span>' + timeAgo + '</span>' +
           '</div>' +
-          actionHtml +
+        '</div>' +
+          (actionHtml ? '<div class="sp-notification-actions">' + actionHtml + '</div>' : '') +
         '</div>' +
         unreadDot +
       '</div>';

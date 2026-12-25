@@ -4376,3 +4376,82 @@ body.sp-ds-navigation .back-hdr-ham {
   .sp-home-actions { gap:6px; }
   .sp-home-action { min-height:72px; padding:8px 3px; border-radius:12px; }
 }
+
+/* Notificações mantêm mensagem, contexto e ação próximos em telas largas. */
+.sp-notification-card {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:10px 12px;
+  cursor:pointer;
+}
+.sp-notification-content {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  flex:1;
+  min-width:0;
+  gap:6px 12px;
+}
+.sp-notification-text { flex:1 1 230px; min-width:0; overflow-wrap:anywhere; }
+.sp-notification-actions { flex:0 1 auto; min-width:0; }
+.sp-notification-actions > div { margin-top:0 !important; }
+.btn.sp-notification-action {
+  background:#174e7c;
+  color:#fff;
+  border:1px solid #8dc9f5;
+  box-shadow:none;
+  font-size:0.85rem;
+  font-weight:700;
+  padding:7px 12px;
+  border-radius:8px;
+}
+.btn.sp-notification-action:not([class*="sp-notification-action--"]):hover { background:#103d63; }
+.btn.sp-notification-action:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+
+/* A faixa de retorno acompanha o fundo da barra principal. */
+.sticky-back-header {
+  padding-top:4px;
+  padding-bottom:4px;
+  background-color:var(--bg-darker);
+  background-image:linear-gradient(180deg, var(--sp-blue-deep), var(--sp-blue-bottom));
+  background-size:100% 100vh;
+  background-position:center -60px;
+  background-repeat:no-repeat;
+  border-bottom:0;
+  box-shadow:none;
+}
+.sticky-back-header::before { background:inherit; background-position:inherit; }
+
+.btn.sp-notification-action--success { background:#116044; color:#fff; }
+.btn.sp-notification-action--danger { background:#912b32; color:#fff; }
+.btn.sp-notification-action--whatsapp { background:#116044; color:#fff; }
+.btn.sp-notification-action--attention { background:#fbbf24; color:#312000; }
+.btn.sp-notification-action--success:hover,
+.btn.sp-notification-action--danger:hover,
+.btn.sp-notification-action--whatsapp:hover,
+.btn.sp-notification-action--attention:hover { filter:brightness(0.9); }
+
+.btn.sp-notification-action--success:hover,
+.btn.sp-notification-action--whatsapp:hover { background:#0e5039; }
+.btn.sp-notification-action--danger:hover { background:#79242a; }
+.btn.sp-notification-action--attention:hover { background:#eab308; color:#312000; }
+
+.sp-notif-score {
+  margin-top:6px;
+  padding:6px 8px;
+  background:#123b58;
+  color:#fff;
+  border:1px solid #49728d;
+  border-radius:8px;
+  overflow-x:auto;
+}
+.sp-notif-score table { width:100%; border-collapse:collapse; }
+.sp-notif-score th, .sp-notif-score td { padding:3px 5px; }
+.sp-notif-score thead th { color:#d5e6f2; font-size:.72rem; text-align:center; }
+.sp-notif-score .sp-notif-team { color:#fff; font-size:.82rem; text-align:left; }
+.sp-notif-score .sp-notif-team-win { color:#86efac; }
+.sp-notif-score .sp-notif-set { color:#fff; font-weight:700; text-align:center; }
+.sp-notif-score .sp-notif-set-win { color:#86efac; }
+.sp-notif-score .sp-notif-set-loss { color:#fda4af; }

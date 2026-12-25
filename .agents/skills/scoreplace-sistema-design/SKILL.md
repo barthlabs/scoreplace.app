@@ -63,3 +63,13 @@ Na entrada autenticada, use a Hero Box com Partida casual, Torneios e Presença.
 ## Referências visuais da página inicial
 
 Consulte [as referências fornecidas](../../../docs/design-references/README.md). A entrada usa a Hero Box com três ações de texto e ícone. Torneios abre a lista própria. O menu global fica no rodapé.
+
+## Legibilidade e densidade
+
+Toda ação deve ter texto legível em repouso, foco e interação. Verifique contraste de pelo menos 4,5:1 para texto normal sobre o fundo efetivo, inclusive gradientes e identidades configuradas. Evite brilho e sombras que reduzam a leitura. Teste as cores efetivas do componente.
+
+Em listas de notificações, mantenha mensagem, contexto e ação próximos. Disponha ação e conteúdo lado a lado quando houver largura; permita quebra em telas estreitas. Use espaçamento compacto, preserve a leitura e o foco e mantenha detalhes extensos na área apropriada. Confira a altura real dos cards com textos longos.
+
+A faixa fixa de retorno usa o fundo do cabeçalho principal e espaçamento vertical compacto, preservando a área clicável e os espaçamentos laterais responsivos.
+
+Quando houver placar estruturado na notificação, mostre autoria e contexto na mensagem e o placar uma única vez na tabela. Preserve a mensagem integral quando não houver tabela válida. Use fundo e cores de texto com contraste verificado para cada set, com o vencedor indicado também por texto acessível. Evite aplicar a cor de importância ao texto pequeno sobre fundos variáveis.
