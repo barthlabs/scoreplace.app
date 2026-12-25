@@ -18,7 +18,7 @@ pages=[
 ('Objetivo','Evoluir o ScorePlace para uma experiência esportiva clara, elegante e confiável. O organizador configura capacidades combináveis. O atleta encontra suas ações com poucos passos. A operação preserva dados e resultados.'),
 ('Ponto de partida','A auditoria estática examinou a versão web 2.8.28 e os contratos locais. Encontrou estilos dispersos, scripts clássicos carregados em conjunto e concentração de lógica em arquivos grandes. A versão atual e as métricas reais precisam ser verificadas antes de executar.'),
 ('Destino','Jornadas consistentes, informação essencial visível, detalhes sob demanda, navegação previsível e componentes verificáveis. A tecnologia deve demonstrar ganho em pilotos comparáveis.'),
-('Estado desta edição','Diagnóstico e recuperação local de conhecimento documentados. Linha de base em produção, protótipos, pilotos e migração permanecem pendentes. Esta edição registra o plano, sem afirmar entrega visual em produção.')]),
+('Como consultar','As páginas 2 a 16 registram o plano e suas etapas históricas. A página 17 traz o estado desta edição. O Markdown no repositório é a referência contínua.')]),
 ('02','Metas e medição','Propostas para validar após a linha de base',[
 ('Experiência','Medir conclusão e tempo de tarefas de criar torneio, consultar jogos e abrir notificações. Meta proposta de ao menos 90% de conclusão nos testes moderados. Registrar amostra, erros e dificuldades.'),
 ('Acessibilidade','Verificar contraste de texto normal de pelo menos 4,5:1, navegação por teclado, foco visível e ampliação. Avaliar critérios WCAG 2.2 aplicáveis, com testes automáticos e revisão manual.'),
@@ -94,6 +94,10 @@ edition=source.split('<!-- pdf-edicao-1.7 -->',1)[1].split('<!-- /pdf-edicao-1.7
 blocks=re.findall(r'^- \*\*(.+?)\*\* — (.+)$',edition,re.MULTILINE)
 if len(blocks)!=4: raise ValueError('Bloco da edição 1.7 incompleto')
 pages.append(('16','Medição e operação','Edição 1.7 · estado verificado em 25/12/2026',blocks))
+edition18=source.split('<!-- pdf-edicao-1.8 -->',1)[1].split('<!-- /pdf-edicao-1.8 -->',1)[0]
+blocks18=re.findall(r'^- \*\*(.+?)\*\* — (.+)$',edition18,re.MULTILINE)
+if len(blocks18)!=4: raise ValueError('Bloco da edição 1.8 incompleto')
+pages.append(('17','Estado do programa','Edição 1.8 · verificação de 25/12/2026',blocks18))
 def para(t,x,y,width,size=11.5,color=ink,leading=17):
     p=Paragraph(escape(t),ParagraphStyle('p',fontName='Helvetica',fontSize=size,leading=leading,textColor=HexColor(color)))
     _,h=p.wrap(width,800); p.drawOn(c,x,y-h); return y-h
@@ -110,7 +114,7 @@ for num,title,sub,blocks in pages:
         y=para(body,49,y-35,W-98)-22
     if y<52: raise RuntimeError(f'Page {num} overflow {y}')
     c.setStrokeColor(HexColor('#CBDCD7')); c.line(44,42,W-44,42)
-    c.setFillColor(HexColor(muted)); c.setFont('Helvetica',9); c.drawString(44,27,'Plano de evolução  |  Edição 1.7'); c.drawRightString(W-44,27,num+' / 16')
+    c.setFillColor(HexColor(muted)); c.setFont('Helvetica',9); c.drawString(44,27,'Plano de evolução  |  Edição 1.8'); c.drawRightString(W-44,27,num+' / '+str(len(pages)))
     c.showPage()
 c.save()
 print(out)

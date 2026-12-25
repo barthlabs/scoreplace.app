@@ -256,3 +256,12 @@ O comando `node scripts/scoreplace-2027-prototipo-test.cjs` passou em Chromium n
 A avaliação humana permanece pendente. Percorrer criação, lista e resultados com nomes longos em celular e desktop nas duas direções, comparando localização, leitura e densidade. A decisão de identidade geral cabe ao proprietário. Não há medição com usuários reais ou dispositivos físicos neste ensaio.
 
 O Hosting inclui a demonstração em [/prototypes/scoreplace-2027/index.html](/prototypes/scoreplace-2027/index.html) com somente index.html, app.js e style.css. O build nativo não inclui a demonstração. A página requer conexão para acesso inicial e não integra o cache offline do aplicativo. Azul é o tema inicial da demonstração e não representa uma decisão visual do proprietário.
+
+### Edição de consulta 1.8
+
+<!-- pdf-edicao-1.8 -->
+- **Publicação verificada** — Em 25/12/2026, origin/main 25f2c1b164b1d396b57544b5e72e643e3cad8ab8 e versão pública 2.8.30. O fluxo oficial passou. Os três arquivos do protótipo público têm SHA-256 iguais às fontes.
+- **Protótipos** — Acesse scoreplace.app/prototypes/scoreplace-2027/index.html. Alterne Azul e Clara para comparar as mesmas tarefas. A direção visual geral depende da decisão do proprietário. A URL sem barra redirecionou com HTTP 301.
+- **Verificações** — Build nativo sem protótipo, build web com 39 verificações, Chromium em dois temas, quatro estados e duas larguras. Axe, contraste e navegação passaram. A demonstração usa dados fictícios e requer conexão para acesso inicial.
+- **Pendências** — Avaliação visual humana, testes em dispositivos reais e métricas de campo e custos por jornada continuam abertos. A migração das demais jornadas não está concluída. O plano central mantém os critérios e o diário.
+<!-- /pdf-edicao-1.8 -->
