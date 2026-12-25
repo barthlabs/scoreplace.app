@@ -240,3 +240,9 @@ O ensaio Chromium usa HTML real de _renderBackHeader e CSS da aplicação em 320
 Em 25/12/2026 às 22:08 UTC, a conta de serviço consultou Cloud Monitoring para scoreplace-app na janela móvel de 24h. Foram observadas 265.708 leituras e 361 escritas. A série de exclusões estava indisponível. O resultado é agregado por projeto e pode sofrer atraso de ingestão. Não atribui operações a jornadas, bancos ou coleções e não determina custo exato.
 
 A coleta manual usa `node scripts/scoreplace-2027-monitoramento.cjs`. A credencial de serviço deve estar em GOOGLE_APPLICATION_CREDENTIALS ou no caminho persistente do projeto. A saída contém apenas intervalo, totais e status. O teste usa respostas simuladas, sem rede. A coleta não integra deploy ou hooks.
+
+### Laboratório de carregamento por jornada
+
+O ensaio `node scripts/scoreplace-2027-lab.cjs` serve as views sintéticas e CSS por HTTP local. Cinco pares por view e largura 390/1440 px usam contexto novo no frio e segunda navegação no quente. O JSON [laboratório](scoreplace-2027-lab.json) registra bytes por recurso, LCP, CLS, navegação, erros e versões. O p95 nearest-rank com cinco amostras é o máximo e serve como indicação.
+
+O ensaio não inclui o JavaScript da aplicação no navegador, autenticação, rede móvel ou INP de campo. Os bytes são do documento sintético e CSS. A medição anterior do shell completo permanece em docs/scoreplace-2027-navegador.json. A consulta de descritores customizados do Cloud Monitoring em 25/12/2026 não encontrou métricas de Web Vitals no projeto. A validação de campo permanece aberta.

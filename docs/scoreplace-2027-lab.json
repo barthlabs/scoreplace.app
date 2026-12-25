@@ -1,0 +1,1710 @@
+{
+  "scope": "Views sintéticas locais, sem autenticação. LCP/CLS de laboratório, sem INP de campo.",
+  "environment": {
+    "chromium": "147.0.7727.15",
+    "playwright": "1.59.1",
+    "os": "darwin",
+    "samples": 5
+  },
+  "method": "Frio em contexto novo, quente segunda navegação no mesmo contexto. p95 nearest-rank com n=5 equivale ao máximo.",
+  "summary": {
+    "inicio@1440-cold": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 5.699999809265137,
+          "p95": 6.200000762939453
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 40,
+          "p95": 72
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 395800,
+          "p95": 395800
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "inicio@1440-warm": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 3.3000001907348633,
+          "p95": 4.199999809265137
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 20,
+          "p95": 20
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 2162,
+          "p95": 2162
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "inicio@390-cold": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 6.09999942779541,
+          "p95": 24.699999809265137
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 44,
+          "p95": 92
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 395800,
+          "p95": 395800
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "inicio@390-warm": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 3.6999998092651367,
+          "p95": 5.800000190734863
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 16,
+          "p95": 20
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 2162,
+          "p95": 2162
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "notificacoes@1440-cold": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 6.100000381469727,
+          "p95": 6.40000057220459
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 44,
+          "p95": 44
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 395977,
+          "p95": 395977
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "notificacoes@1440-warm": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 3.5,
+          "p95": 8.899999618530273
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 20,
+          "p95": 28
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 2339,
+          "p95": 2339
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "notificacoes@390-cold": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 5.699999809265137,
+          "p95": 5.899999618530273
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 36,
+          "p95": 40
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 395977,
+          "p95": 395977
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "notificacoes@390-warm": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 3.6999998092651367,
+          "p95": 4.800000190734863
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 12,
+          "p95": 20
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 2339,
+          "p95": 2339
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "torneios@1440-cold": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 5.800000190734863,
+          "p95": 6.09999942779541
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 76,
+          "p95": 88
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 404175,
+          "p95": 404175
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "torneios@1440-warm": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 3.40000057220459,
+          "p95": 3.8999996185302734
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 20,
+          "p95": 24
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 10537,
+          "p95": 10537
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "torneios@390-cold": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 5.800000190734863,
+          "p95": 5.90000057220459
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 56,
+          "p95": 80
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 404175,
+          "p95": 404175
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "torneios@390-warm": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 3.6000003814697266,
+          "p95": 3.6999998092651367
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 20,
+          "p95": 20
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 10537,
+          "p95": 10537
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "torneiosComDados@1440-cold": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 6.600000381469727,
+          "p95": 7.199999809265137
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 60,
+          "p95": 148
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 407562,
+          "p95": 407562
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "torneiosComDados@1440-warm": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 3.8000001907348633,
+          "p95": 4.800000190734863
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 20,
+          "p95": 24
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 13924,
+          "p95": 13924
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "torneiosComDados@390-cold": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 5.90000057220459,
+          "p95": 7.199999809265137
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 56,
+          "p95": 64
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 407562,
+          "p95": 407562
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    },
+    "torneiosComDados@390-warm": {
+      "metrics": {
+        "navigationMs": {
+          "count": 5,
+          "median": 3.6999998092651367,
+          "p95": 4
+        },
+        "lcpMs": {
+          "count": 5,
+          "median": 20,
+          "p95": 20
+        },
+        "cls": {
+          "count": 5,
+          "median": 0,
+          "p95": 0
+        },
+        "transferBytes": {
+          "count": 5,
+          "median": 13924,
+          "p95": 13924
+        }
+      },
+      "errors": 0,
+      "blocked": 0
+    }
+  },
+  "rows": [
+    {
+      "key": "inicio@390-cold",
+      "samples": [
+        {
+          "navigationMs": 24.699999809265137,
+          "lcpMs": 44,
+          "cls": 0,
+          "transferBytes": 395800,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 6.09999942779541,
+          "lcpMs": 36,
+          "cls": 0,
+          "transferBytes": 395800,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.899999618530273,
+          "lcpMs": 36,
+          "cls": 0,
+          "transferBytes": 395800,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.600000381469727,
+          "lcpMs": 92,
+          "cls": 0,
+          "transferBytes": 395800,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 6.899999618530273,
+          "lcpMs": 44,
+          "cls": 0,
+          "transferBytes": 395800,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "inicio@390-warm",
+      "samples": [
+        {
+          "navigationMs": 5.800000190734863,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 2162,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.6999998092651367,
+          "lcpMs": 16,
+          "cls": 0,
+          "transferBytes": 2162,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.6000003814697266,
+          "lcpMs": 12,
+          "cls": 0,
+          "transferBytes": 2162,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.3000001907348633,
+          "lcpMs": 16,
+          "cls": 0,
+          "transferBytes": 2162,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 4.100000381469727,
+          "lcpMs": 16,
+          "cls": 0,
+          "transferBytes": 2162,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "torneios@390-cold",
+      "samples": [
+        {
+          "navigationMs": 5.800000190734863,
+          "lcpMs": 56,
+          "cls": 0,
+          "transferBytes": 404175,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.90000057220459,
+          "lcpMs": 60,
+          "cls": 0,
+          "transferBytes": 404175,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.699999809265137,
+          "lcpMs": 56,
+          "cls": 0,
+          "transferBytes": 404175,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.600000381469727,
+          "lcpMs": 56,
+          "cls": 0,
+          "transferBytes": 404175,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.800000190734863,
+          "lcpMs": 80,
+          "cls": 0,
+          "transferBytes": 404175,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "torneios@390-warm",
+      "samples": [
+        {
+          "navigationMs": 3.6999998092651367,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 10537,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.59999942779541,
+          "lcpMs": 16,
+          "cls": 0,
+          "transferBytes": 10537,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.6000003814697266,
+          "lcpMs": 16,
+          "cls": 0,
+          "transferBytes": 10537,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.5,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 10537,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.6999998092651367,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 10537,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "torneiosComDados@390-cold",
+      "samples": [
+        {
+          "navigationMs": 7.199999809265137,
+          "lcpMs": 56,
+          "cls": 0,
+          "transferBytes": 407562,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.899999618530273,
+          "lcpMs": 64,
+          "cls": 0,
+          "transferBytes": 407562,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.90000057220459,
+          "lcpMs": 56,
+          "cls": 0,
+          "transferBytes": 407562,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.59999942779541,
+          "lcpMs": 56,
+          "cls": 0,
+          "transferBytes": 407562,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 6.09999942779541,
+          "lcpMs": 60,
+          "cls": 0,
+          "transferBytes": 407562,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "torneiosComDados@390-warm",
+      "samples": [
+        {
+          "navigationMs": 4,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 13924,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.6999998092651367,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 13924,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.6999998092651367,
+          "lcpMs": 16,
+          "cls": 0,
+          "transferBytes": 13924,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.5,
+          "lcpMs": 12,
+          "cls": 0,
+          "transferBytes": 13924,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.90000057220459,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 13924,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "notificacoes@390-cold",
+      "samples": [
+        {
+          "navigationMs": 5.699999809265137,
+          "lcpMs": 36,
+          "cls": 0,
+          "transferBytes": 395977,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.59999942779541,
+          "lcpMs": 36,
+          "cls": 0,
+          "transferBytes": 395977,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.899999618530273,
+          "lcpMs": 36,
+          "cls": 0,
+          "transferBytes": 395977,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.699999809265137,
+          "lcpMs": 36,
+          "cls": 0,
+          "transferBytes": 395977,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.699999809265137,
+          "lcpMs": 40,
+          "cls": 0,
+          "transferBytes": 395977,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "notificacoes@390-warm",
+      "samples": [
+        {
+          "navigationMs": 4.800000190734863,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 2339,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.59999942779541,
+          "lcpMs": 16,
+          "cls": 0,
+          "transferBytes": 2339,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.6999998092651367,
+          "lcpMs": 12,
+          "cls": 0,
+          "transferBytes": 2339,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.40000057220459,
+          "lcpMs": 12,
+          "cls": 0,
+          "transferBytes": 2339,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.6999998092651367,
+          "lcpMs": 12,
+          "cls": 0,
+          "transferBytes": 2339,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "inicio@1440-cold",
+      "samples": [
+        {
+          "navigationMs": 6.200000762939453,
+          "lcpMs": 40,
+          "cls": 0,
+          "transferBytes": 395800,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.600000381469727,
+          "lcpMs": 40,
+          "cls": 0,
+          "transferBytes": 395800,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.800000190734863,
+          "lcpMs": 68,
+          "cls": 0,
+          "transferBytes": 395800,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.199999809265137,
+          "lcpMs": 40,
+          "cls": 0,
+          "transferBytes": 395800,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.699999809265137,
+          "lcpMs": 72,
+          "cls": 0,
+          "transferBytes": 395800,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "inicio@1440-warm",
+      "samples": [
+        {
+          "navigationMs": 3,
+          "lcpMs": 16,
+          "cls": 0,
+          "transferBytes": 2162,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.5,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 2162,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 4.199999809265137,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 2162,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.3000001907348633,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 2162,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.1999998092651367,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 2162,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "torneios@1440-cold",
+      "samples": [
+        {
+          "navigationMs": 5.399999618530273,
+          "lcpMs": 60,
+          "cls": 0,
+          "transferBytes": 404175,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 6.09999942779541,
+          "lcpMs": 88,
+          "cls": 0,
+          "transferBytes": 404175,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.800000190734863,
+          "lcpMs": 76,
+          "cls": 0,
+          "transferBytes": 404175,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.90000057220459,
+          "lcpMs": 56,
+          "cls": 0,
+          "transferBytes": 404175,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.59999942779541,
+          "lcpMs": 88,
+          "cls": 0,
+          "transferBytes": 404175,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "torneios@1440-warm",
+      "samples": [
+        {
+          "navigationMs": 3.8999996185302734,
+          "lcpMs": 16,
+          "cls": 0,
+          "transferBytes": 10537,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.40000057220459,
+          "lcpMs": 16,
+          "cls": 0,
+          "transferBytes": 10537,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.40000057220459,
+          "lcpMs": 24,
+          "cls": 0,
+          "transferBytes": 10537,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.3999996185302734,
+          "lcpMs": 24,
+          "cls": 0,
+          "transferBytes": 10537,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.5,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 10537,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "torneiosComDados@1440-cold",
+      "samples": [
+        {
+          "navigationMs": 6.600000381469727,
+          "lcpMs": 60,
+          "cls": 0,
+          "transferBytes": 407562,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.700000762939453,
+          "lcpMs": 60,
+          "cls": 0,
+          "transferBytes": 407562,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 7.199999809265137,
+          "lcpMs": 148,
+          "cls": 0,
+          "transferBytes": 407562,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.800000190734863,
+          "lcpMs": 116,
+          "cls": 0,
+          "transferBytes": 407562,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 6.899999618530273,
+          "lcpMs": 60,
+          "cls": 0,
+          "transferBytes": 407562,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "torneiosComDados@1440-warm",
+      "samples": [
+        {
+          "navigationMs": 4.800000190734863,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 13924,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 4.199999809265137,
+          "lcpMs": 24,
+          "cls": 0,
+          "transferBytes": 13924,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.700000762939453,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 13924,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.8000001907348633,
+          "lcpMs": 16,
+          "cls": 0,
+          "transferBytes": 13924,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.8000001907348633,
+          "lcpMs": 24,
+          "cls": 0,
+          "transferBytes": 13924,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "notificacoes@1440-cold",
+      "samples": [
+        {
+          "navigationMs": 6.100000381469727,
+          "lcpMs": 44,
+          "cls": 0,
+          "transferBytes": 395977,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 6.40000057220459,
+          "lcpMs": 44,
+          "cls": 0,
+          "transferBytes": 395977,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 6.300000190734863,
+          "lcpMs": 44,
+          "cls": 0,
+          "transferBytes": 395977,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.399999618530273,
+          "lcpMs": 40,
+          "cls": 0,
+          "transferBytes": 395977,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 5.5,
+          "lcpMs": 44,
+          "cls": 0,
+          "transferBytes": 395977,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 393638
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    },
+    {
+      "key": "notificacoes@1440-warm",
+      "samples": [
+        {
+          "navigationMs": 8.899999618530273,
+          "lcpMs": 28,
+          "cls": 0,
+          "transferBytes": 2339,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 7.899999618530273,
+          "lcpMs": 28,
+          "cls": 0,
+          "transferBytes": 2339,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.5,
+          "lcpMs": 16,
+          "cls": 0,
+          "transferBytes": 2339,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.3999996185302734,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 2339,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        },
+        {
+          "navigationMs": 3.5,
+          "lcpMs": 20,
+          "cls": 0,
+          "transferBytes": 2339,
+          "resources": [
+            {
+              "path": "/styles.css",
+              "transferSize": 0
+            }
+          ],
+          "violations": 0,
+          "errors": 0,
+          "blocked": 0
+        }
+      ]
+    }
+  ]
+}
