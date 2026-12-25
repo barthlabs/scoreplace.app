@@ -23,4 +23,7 @@ for (const dest of ['todas-pessoas', 'invite']) {
 }
 const profile = read('js/views/auth.js');
 for (const action of ['data-profile-qr', 'data-profile-dev', 'href="#support"']) assert.ok(profile.includes(action));
+const hub = dashboard.slice(dashboard.indexOf('    ${typeof window._renderBackHeader'), dashboard.indexOf('<!-- ⛔ 2.1.13'));
+assert.ok(hub.includes("_renderBackHeader({ href: '#dashboard' })"));
+assert.ok(hub.includes('Criar novo torneio</button>') && hub.includes("openModal('modal-quick-create')"));
 console.log('✓ Entrada simplificada, presença e ações do perfil');
