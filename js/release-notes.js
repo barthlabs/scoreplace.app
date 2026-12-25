@@ -1,3 +1,4 @@
+// 2.8.17 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.16 — Editor de local com identidade e acesso visíveis; logo, horário e contatos sob demanda. Relatório de inscritos mantém a busca e recolhe filtros e diagnóstico.
 // 2.8.15 — Perfil com identidade e contato visíveis e demais ajustes em seções expansíveis. A validação abre o campo correspondente.
 // 2.8.14 — Busca visível nas listas, filtros e ordenação sob demanda. Importação e links de inscritos ficam em uma seção expansível.
