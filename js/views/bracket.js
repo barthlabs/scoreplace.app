@@ -11498,9 +11498,8 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
     const _canEditAthlete=!!(t?.id && typeof window._souOrganizador==='function' && window._souOrganizador(t));
     const _swapAttrs='';
     const _editIdentityName = _manualNameUnresolved ? '' : name;
-    const _editAthleteButton=_canEditAthlete ? '<button type="button" class="sp-athlete-edit" aria-label="Editar atleta '+window._safeHtml(_editIdentityName || 'da vaga')+'" data-athlete-edit-slot="1" data-tournament="'+window._safeHtml(String(t.id))+'" data-uid="'+window._safeHtml(_slotUid)+'" data-manual-id="'+window._safeHtml(_slotManualId)+'" data-category="'+window._safeHtml(String(_sideObj?.categoryId || m?.categoryId || m?.category || ''))+'" data-name="'+window._safeHtml(_editIdentityName)+'" '+
-      'onclick="event.preventDefault();event.stopPropagation();window._openTournamentAthleteEditor('+[t.id,_slotUid,_slotManualId,_sideObj?.categoryId || m?.categoryId || m?.category || '',_editIdentityName].map(value=>window._safeHtml(JSON.stringify(String(value || '')))).join(',')+')">'+
-      (window._editPencilHtml?window._editPencilHtml():'<span class="sp-edit-pencil">✏️</span>')+'</button>' : '';
+    const _editAthleteAttrs = _canEditAthlete ? ' data-athlete-edit-slot="1" data-tournament="'+window._safeHtml(String(t.id))+'" data-uid="'+window._safeHtml(_slotUid)+'" data-manual-id="'+window._safeHtml(_slotManualId)+'" data-category="'+window._safeHtml(String(_sideObj?.categoryId || m?.categoryId || m?.category || ''))+'" data-name="'+window._safeHtml(_editIdentityName)+'" ' +
+      'onclick="event.preventDefault();event.stopPropagation();window._openTournamentAthleteEditor('+[t.id,_slotUid,_slotManualId,_sideObj?.categoryId || m?.categoryId || m?.category || '',_editIdentityName].map(value=>window._safeHtml(JSON.stringify(String(value || '')))).join(',')+')"' : '';
     // v2.4.65: durante W.O. pendente, o slot do ausente exibe o substituto
     // convidado em amarelo + tag "aguardando resposta" (avatar do convidado).
     const _isPendingSlot = !!(pendingSub && pendingSub.absent && name === pendingSub.absent && pendingSub.invitee);
@@ -11605,7 +11604,17 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
           window._isOrgName(name, window._currentBracketTournament)) ? (' ' + (window._CROWN_MINI || '')) : '')
       : (typeof window._nameWithCrown === 'function' && window._currentBracketTournament
           ? window._nameWithCrown(_identityDisplayName, window._currentBracketTournament) : window._safeHtml(_identityDisplayName));
-    const _nameActionContents = _manualNameUnresolved ? window._safeHtml(name) : _nameContents;
+    const _nameActionContents = _canEditAthlete
+      ? '<button type="button" class="sp-athlete-name-edit" aria-label="Editar '+window._safeHtml(_editIdentityName || 'atleta')+'"'+_editAthleteAttrs+'>' +
+        (_slotUid ? '<span data-uid-name="'+window._safeHtml(_slotUid)+'">'+window._safeHtml(_identityDisplayName)+'</span>' +
+          ((name && typeof window._isOrgName === 'function' && window._currentBracketTournament &&
+            window._isOrgName(name, window._currentBracketTournament)) ? (' ' + (window._CROWN_MINI || '')) : '')
+          : (typeof window._nameWithCrown === 'function' && window._currentBracketTournament
+              ? window._nameWithCrown(_identityDisplayName, window._currentBracketTournament) : window._safeHtml(name))) + '</button>'
+      : (_manualNameUnresolved ? window._safeHtml(name) : _nameContents);
+    const _contactIcon = typeof window._contactPersonIconHtml === 'function' &&
+      !(window._isConcentratedTournament && window._isConcentratedTournament(t))
+      ? window._contactPersonIconHtml(t, _slotUid, _contactIdentityDisplayName, { sameGroup: _souDoJogo, dentroDaCaixa: true }) : '';
     html += `<div class="sp-mc-side">` +
       _presenceDot +
       _presenceAvatar +
@@ -11641,10 +11650,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
        * Agora ele entra DENTRO do span medido — que é exatamente o que o card da tela inicial
        * (`_playerRow`, dashboard.js) já fazia e por isso não cortava. A hidratação do nome vivo
        * continua intacta: ela escreve no `[data-uid-name]` interno, não no span do ajuste. */
-      (typeof window._contactPersonIconHtml === 'function' &&
-        !(window._isConcentratedTournament && window._isConcentratedTournament(t))
-        ? window._contactPersonIconHtml(t, _slotUid, _contactIdentityDisplayName, { sameGroup: _souDoJogo, dentroDaCaixa: true }) : '') +
-      window._linkedAccountBadgeHtml(_slotUid) + _editAthleteButton + `</span></div>` +
+      _contactIcon + (_contactIcon ? '' : window._linkedAccountBadgeHtml(_slotUid)) + `</span></div>` +
     `</div>`;
   });
   if (members.length > 1) html += '</div>';

@@ -66,3 +66,9 @@ O editor da TV mostra a mesma composição e os mesmos dados do renderizador No 
 Na TV No Ar, uma quadra ainda sem chamada mostra apenas o nome da quadra no mesmo cabeçalho, alinhamento e tamanho de fonte da quadra com jogo ativo. Não centralize o título no cartão nem mostre “Aguardando chamada”. Se a opção de mostrar quadra estiver desligada, o cartão vazio fica sem texto. Preserve a marca opcional de outros formatos fora do cabeçalho.
 
 Nos cards de Últimos resultados da dashboard, o cabeçalho identifica o número do jogo e a fase classificatória ou eliminatória. A data efetivamente jogada fica no canto inferior direito, uma única vez. Preserve os demais cards e seus horários operacionais.
+
+Nos cards de jogo, a edição pelo organizador acontece ao tocar no nome. Não exiba lápis.
+Quando o balão de contato estiver disponível, omita o check de conta vinculada. Sem balão,
+o check continua indicando conta cadastrada. Preserve identidades posicionais também
+em jogos lidos exclusivamente do espelho da dashboard, inclusive pares mistos de
+participante manual e conta cadastrada.

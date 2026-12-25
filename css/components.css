@@ -4262,8 +4262,8 @@ body.sp-ds-navigation #header-notif-bell { display: none !important; }
 
 /* A navegação principal e o aviso de notificações pertencem à barra inferior.
    A regra também cobre os breakpoints que exibiam o cabeçalho antigo. */
-.topbar .hamburger-btn,
-.topbar #header-notif-bell,
+body.sp-ds-navigation .topbar .hamburger-btn,
+body.sp-ds-navigation .topbar #header-notif-bell,
 body.sp-ds-navigation .back-hdr-ham {
   display:none !important;
 }
@@ -4273,3 +4273,10 @@ body.sp-ds-navigation .back-hdr-ham {
   box-shadow:0 0 0 2px var(--ds-blue-nav);
   font-size:0; line-height:0;
 }
+
+.sp-athlete-name-edit {
+  display:inline; padding:0; border:0; background:none; color:inherit;
+  font:inherit; text-align:inherit; cursor:pointer; text-decoration:underline;
+  text-decoration-style:dotted; text-underline-offset:3px;
+}
+.sp-athlete-name-edit:focus-visible { outline:2px solid currentColor; outline-offset:2px; }

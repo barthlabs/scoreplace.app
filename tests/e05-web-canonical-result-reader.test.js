@@ -85,6 +85,13 @@ function property(file, name) {
     property('js/store.js', '_applyPhysicalResultOnMatch') + ',' +
     property('js/store.js', '_notifyInvalidPhysicalMatch') + '})',
   { window, showNotification: () => { warnings++; } });
+  const stale = { p1: 'old', team1Obj: { p1Uid: 'old' }, team1Uids: ['old'], unrelated: true };
+  store._matchResultFields = [];
+  store._applyPhysicalResultOnMatch(stale, { p1: 'new' });
+  assert.equal(stale.p1, 'new');
+  assert.equal(stale.team1Obj, undefined);
+  assert.equal(stale.team1Uids, undefined);
+  assert.equal(stale.unrelated, true);
   store.currentUser = { uid: 'u' };
   store.tournaments = [{ id: 't', matches: [{ id: 'm0', scoreP1: 3 }, { id: 'inline', scoreP1: 8 }] }];
   store._matchResultFields = Object.keys(fields);

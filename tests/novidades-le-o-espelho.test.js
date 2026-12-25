@@ -35,6 +35,39 @@ const espelho = {
   scoreP1: 2, scoreP2: 1, updatedAt: '2026-09-12T01:00:00.000Z', tournamentName: 'Confra'
 };
 
+// Regressão do resultado dividido com uma atleta digitada e outra cadastrada.
+const mixedUid = 'aByf1sETT0NCUCzKzT5o8iG5iPG3';
+const mixed = A._jogoDoEspelho('misto', {
+  p1: 'PATRICIA RIOS / Roberta Lima', p2: 'ANDREYA NOVAZZI / MARIANA OLIVEIRA',
+  p1Uid: mixedUid, team1Uids: [mixedUid],
+  team1Obj: { p1Name: 'PATRICIA RIOS', p1ManualId: 'manual-patricia',
+    p2Name: 'Roberta Lima', p2Uid: mixedUid, participants: [
+      { uid: null, name: 'PATRICIA RIOS', manualParticipantId: 'manual-patricia' },
+      { uid: mixedUid, name: 'Roberta Lima' }
+    ] }
+});
+const renderWindow = require('./render-harness').sandbox.window;
+renderWindow._nameForUid = uid => uid === mixedUid ? 'Roberta Lima' : '';
+renderWindow._souOrganizador = () => true;
+renderWindow._contactPersonIconHtml = (_t, uid) => uid ? '<span data-test-contact>💬</span>' : '';
+const roster = { id: 'test', participants: [{ name: 'PATRICIA RIOS', manualParticipantId: 'manual-patricia' }] };
+const ids = renderWindow._slotUidsPositional(mixed, 'p1', roster);
+assert.equal(JSON.stringify(ids), JSON.stringify(['', mixedUid]));
+const rendered = renderWindow._teamAvatarHtml(mixed.p1, null, roster, ids, mixed, 'p1');
+assert.deepEqual(Array.from(rendered.matchAll(/data-player-name="([^"]*)"/g), x => x[1]), ['PATRICIA RIOS', 'Roberta Lima']);
+assert.equal((rendered.match(/data-test-contact/g) || []).length, 1);
+assert.equal((rendered.match(/sp-linked-account-badge/g) || []).length, 0);
+assert.equal((rendered.match(/data-athlete-edit-slot="1"/g) || []).length, 2);
+assert.ok(rendered.includes('sp-athlete-name-edit'));
+assert.ok(!rendered.includes('sp-edit-pencil'));
+renderWindow._currentBracketTournament = roster;
+renderWindow._isOrgName = name => name === 'Roberta Lima';
+renderWindow._CROWN_MINI = '<i data-test-crown></i>';
+const crowned = renderWindow._teamAvatarHtml(mixed.p1, null, roster, ids, mixed, 'p1');
+assert.equal((crowned.match(/data-test-crown/g) || []).length, 1);
+assert.match(crowned, /data-uid-name="[^"]+">Roberta Lima<\/span> <i data-test-crown>/);
+
+
 // ── ① o jogo se monta a partir do espelho ───────────────────────────────────
 const m = A._jogoDoEspelho(espelho.matchId, espelho);
 must(m && m.id === 'match-elim-r2-3', '① o jogo nasce com o id do espelho');

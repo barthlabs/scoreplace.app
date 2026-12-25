@@ -12861,8 +12861,13 @@ window.AppStore = {
     // `playerUids` identifica o jogo, mas não qual é o lado do jogador. Copiar os
     // UIDs DE CADA SLOT torna o card de próximos jogos independente do nome exibido
     // quando o torneio dividido ainda não trouxe `matches`.
+    // O espelho pode ser a única fonte do jogo na dashboard. Os IDs e os
+    // objetos de dupla preservam posições manuais e cadastradas intercaladas.
+    ['team1Obj', 'team2Obj', 'team1SlotIds', 'team2SlotIds', 'team1', 'team2'].forEach(function (k) {
+      if (res[k] != null) m[k] = res[k];
+    });
     ['team1Uids', 'team2Uids'].forEach(function (k) {
-      if (Array.isArray(res[k])) m[k] = res[k].filter(Boolean);
+      if (Array.isArray(res[k])) m[k] = res[k].slice();
     });
     if (res.p1Uid) m.p1Uid = res.p1Uid;
     if (res.p2Uid) m.p2Uid = res.p2Uid;
@@ -12947,6 +12952,13 @@ window.AppStore = {
   // O jogo físico é autoritativo: campo retirado nele também sai do objeto em memória.
   _applyPhysicalResultOnMatch: function (m, result) {
     if (!m || !result) return;
+    // Atualizações físicas de substituição também precisam chegar ao cartão
+    // já aberto, mantendo os campos posicionais do jogo.
+    ['p1', 'p2', 'team1Obj', 'team2Obj', 'team1', 'team2', 'team1Uids', 'team2Uids',
+      'team1SlotIds', 'team2SlotIds', 'p1Uid', 'p2Uid'].forEach(function (k) {
+      if (Object.prototype.hasOwnProperty.call(result, k)) m[k] = result[k];
+      else delete m[k];
+    });
     this._matchResultFields.concat(['winnerUid', 'winnerUids', 'confirmedAt']).forEach(function (k) {
       if (Object.prototype.hasOwnProperty.call(result, k)) m[k] = result[k];
       else delete m[k];
@@ -13056,7 +13068,8 @@ window.AppStore = {
           vivo._results = vivo._results || {};
           var todos = (typeof window._collectAllMatches === 'function') ? window._collectAllMatches(vivo) : [];
           var camposVistos = self._matchResultFields.concat([
-            'p1', 'p2', 'team1Uids', 'team2Uids', 'p1Uid', 'p2Uid', 'playerUids',
+            'p1', 'p2', 'team1Uids', 'team2Uids', 'p1Uid', 'p2Uid', 'team1Obj', 'team2Obj',
+            'team1SlotIds', 'team2SlotIds', 'team1', 'team2', 'playerUids',
             'roundLabel', 'winnerUid', 'winnerUids', 'confirmedAt'
           ]);
           var assinatura = function (result) {
