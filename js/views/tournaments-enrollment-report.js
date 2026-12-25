@@ -901,7 +901,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     // inscrito não tá sendo categorizado. Mostra dados crus do torneio +
     // dados crus por inscrito (uid, profile fetched, gender resolvido,
     // age, effectiveSkills, missing). Só visível quando expandido.
-    var html = '<details style="background:rgba(148,163,184,0.04);border:1px solid rgba(148,163,184,0.15);border-radius:10px;padding:8px 12px;margin-top:14px;font-size:0.72rem;color:var(--text-muted);">';
+    var html = '<details class="sp-disclosure" style="background:rgba(148,163,184,0.04);border:1px solid rgba(148,163,184,0.15);border-radius:10px;padding:8px 12px;margin-top:14px;font-size:0.72rem;color:var(--text-muted);">';
     html += '<summary style="cursor:pointer;font-weight:600;user-select:none;">🔧 Diagnóstico (dados crus do torneio + perfis)</summary>';
     html += '<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">';
     html += '<div><b>Torneio.id:</b> <code>' + _esc(t.id) + '</code></div>';
@@ -5353,7 +5353,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       '<p style="margin:0 0 10px;font-size:0.74rem;color:var(--sp-c-818cf8,#818cf8);font-weight:700;text-transform:uppercase;letter-spacing:1px;">📋 Inscritos <span id="er-inscritos-count" style="color:var(--text-muted);font-weight:600;"></span></p>' +
       (_isOrgList ? '<p style="margin:-4px 0 10px;font-size:0.68rem;color:var(--text-muted);">Edite gênero e categoria de quantos quiser e clique em <b>Salvar alterações</b> no fim.</p>' : '') +
       (typeof window._inscritosFilterBar === 'function'
-        ? window._inscritosFilterBar({ stateKey: 'enrollReport', searchId: 'er-search', sortId: 'er-sort', genderId: 'er-gender', skillId: 'er-skill', onChange: 'window._erRenderInscritos()', skillCategories: (t.skillCategories || []) })
+        ? window._inscritosFilterBar({ stateKey: 'enrollReport', progressive: true, searchId: 'er-search', sortId: 'er-sort', genderId: 'er-gender', skillId: 'er-skill', onChange: 'window._erRenderInscritos()', skillCategories: (t.skillCategories || []) })
         : '') +
       '<div id="er-inscritos-list" style="display:flex;flex-direction:column;gap:6px;"></div>' +
       saveBar +

@@ -44,3 +44,5 @@ Nas listas de descoberta, mantenha a busca visível e use a opção progressiva 
 No perfil, mantenha identidade e contato visíveis e agrupe ajustes de acesso, notificações, privacidade, jogo, aparência e exclusão em seções expansíveis. Preserve os campos e revele erros de validação.
 
 No editor de local, mantenha identidade e acesso visíveis. Recolha logo, horários e contatos em detalhes nativos, preservando os campos.
+
+Em relatórios, mantenha busca e edição disponíveis e recolha filtros e diagnóstico técnico. Preserve os controles operacionais e os valores e aceites financeiros no fluxo principal.

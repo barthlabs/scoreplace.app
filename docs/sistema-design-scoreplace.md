@@ -29,3 +29,7 @@ Identidade e contato permanecem visíveis. Acesso, notificações, privacidade, 
 ## Locais
 
 No editor de local, nome, endereço, política de acesso e ações principais permanecem visíveis. Logo, horário e contatos são expansíveis e conservam os mesmos campos e valores. Cadastro de quadras e exclusão mantêm seus fluxos próprios.
+
+## Relatórios e operação
+
+No relatório de inscritos, a busca e os controles de edição permanecem disponíveis. Filtros e ordenação usam a expansão da barra canônica. Diagnóstico técnico permanece recolhido. Na operação de quadra, placar, presença, chamada e alertas necessários à ação continuam visíveis. A cobrança mantém valores, aceite e pagamento no fluxo principal.

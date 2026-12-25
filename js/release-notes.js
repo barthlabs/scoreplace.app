@@ -1,4 +1,4 @@
-// 2.8.16 — Editor de local com identidade e acesso visíveis. Logo, horário e contatos ficam disponíveis sob demanda.
+// 2.8.16 — Editor de local com identidade e acesso visíveis; logo, horário e contatos sob demanda. Relatório de inscritos mantém a busca e recolhe filtros e diagnóstico.
 // 2.8.15 — Perfil com identidade e contato visíveis e demais ajustes em seções expansíveis. A validação abre o campo correspondente.
 // 2.8.14 — Busca visível nas listas, filtros e ordenação sob demanda. Importação e links de inscritos ficam em uma seção expansível.
 // 2.8.13 — A ficha abre em visão simplificada. Cada assunto pode ser expandido e todas as configurações continuam acessíveis. Erros de validação abrem a seção correspondente, inclusive vagas, lista de espera, janela de inscrições e datas em fases recolhidas.
