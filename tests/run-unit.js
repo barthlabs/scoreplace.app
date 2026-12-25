@@ -151,6 +151,7 @@ const SUITES = [
   'tests/rotation-table-editor-browser.test.js',
   'tests/scoreplace-skills-catalog.test.js',
   'tests/tournament-form-overview.test.js',
+  'tests/profile-disclosures-browser.test.js',
   'tests/progressive-filter-bar.test.js',
   'tests/moveer-tournament-draw.test.js',
   'tests/external-official-draw-core.test.js',

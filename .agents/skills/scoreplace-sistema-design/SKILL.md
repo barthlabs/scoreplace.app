@@ -40,3 +40,5 @@ Ao salvar alterações combinadas, compare a ficha aberta com o rascunho e coord
 O contrato compartilhado está em `docs/sistema-design-scoreplace.md`. Prefira informação essencial e ações principais na primeira visão, com detalhes e verificações avançadas sob demanda. Preserve o rascunho ao recolher e abra a seção pertinente quando houver erro. Na ficha, use a visão simplificada e a opção de mostrar todas as configurações. Aplique `sp-disclosure` a detalhes opcionais compatíveis e verifique teclado, foco e estado.
 
 Nas listas de descoberta, mantenha a busca visível e use a opção progressiva da barra canônica para filtros e ordenação. No painel de inscritos, mantenha adicionar e preencher vagas à vista e recolha importação e links. Preserve controles operacionais de quadra.
+
+No perfil, mantenha identidade e contato visíveis e agrupe ajustes de acesso, notificações, privacidade, jogo, aparência e exclusão em seções expansíveis. Preserve os campos e revele erros de validação.

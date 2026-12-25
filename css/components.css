@@ -4075,3 +4075,8 @@ dialog.sp-native-update::backdrop { background: var(--bg-overlay, rgba(0,0,0,0.6
 .sp-filter-options-panel > div { display:flex; flex-wrap:wrap; gap:6px; }
 .sp-participant-extras { margin-top:10px; }
 .sp-participant-import-actions { display:flex; flex-wrap:wrap; gap:8px; }
+
+.sp-profile-disclosure > summary.pf-card-h {
+  justify-content:space-between;
+}
+.sp-profile-disclosure > summary:focus-visible { outline-offset:-3px; }

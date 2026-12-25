@@ -21,3 +21,7 @@ Confira teclado, foco, expansão, retorno, edição antes e depois de recolher, 
 ## Aplicação nas listas e inscrições
 
 Dashboard, exploração de pessoas e listas de torneios e pessoas mantêm a busca visível. Ordenação e filtros ficam em “Filtros e ordem”, com indicação de filtros ativos. As ações usam a mesma barra e o mesmo estado canônicos. No painel de inscritos e vagas, importação e links ficam em uma seção expansível; adicionar e preencher vagas permanecem disponíveis. Controles operacionais de quadra mantêm sua apresentação atual.
+
+## Perfil
+
+Identidade e contato permanecem visíveis. Acesso, notificações, privacidade, jogo, aparência e exclusão de conta usam seções expansíveis. Os campos permanecem no formulário e a validação nativa abre a seção do campo inválido.

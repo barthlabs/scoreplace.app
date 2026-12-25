@@ -6641,6 +6641,32 @@ window._platformLogoSvg = function (kind) {
   return '<svg viewBox="0 0 24 24" width="14" height="14" fill="#fff" aria-hidden="true"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5z"/></svg>';
 };
 
+// Reutiliza os controles do perfil e seus listeners ao recolher cada assunto.
+function _enableProfileDisclosures(form) {
+  if (!form || form.dataset.disclosuresReady) return;
+  form.dataset.disclosuresReady = '1';
+  form.querySelectorAll('[data-profile-disclosure]').forEach(function(card) {
+    var header = card.querySelector('.pf-card-h');
+    var body = card.querySelector('.pf-card-bd');
+    if (!header || !body) return;
+    var details = form.ownerDocument.createElement('details');
+    details.className = 'sp-disclosure sp-profile-disclosure';
+    var summary = form.ownerDocument.createElement('summary');
+    for (var i = 0; i < header.attributes.length; i++) {
+      var attr = header.attributes[i]; summary.setAttribute(attr.name, attr.value);
+    }
+    while (header.firstChild) summary.appendChild(header.firstChild);
+    card.insertBefore(details, header);
+    details.appendChild(summary);
+    details.appendChild(body);
+    header.remove();
+  });
+  form.addEventListener('invalid', function(event) {
+    for (var el = event.target.parentElement; el && el !== form; el = el.parentElement) {
+      if (el.tagName === 'DETAILS') el.open = true;
+    }
+  }, true);
+}
 window.setupProfileModal = setupProfileModal;
 function setupProfileModal() {
   var _t = window._t || function(k) { return k; };
@@ -6756,7 +6782,7 @@ function setupProfileModal() {
             '</div>' +
               '</div>' +
             '</div>' +
-            '<div class="pf-card" style="--pf-accent:#0a84ff;">' +
+            '<div class="pf-card" data-profile-disclosure style="--pf-accent:#0a84ff;">' +
               '<div class="pf-card-h" style="background:rgba(10,132,255,0.08);">' + '🔑 ' + _t('profile.blockAccess') + '<span class="pf-card-tag">' + _t('profile.blockAccessTag') + '</span>' + '</div>' +
               '<div class="pf-card-bd">' +
           // ── Formas de entrar: provedores federados no MESMO uid ──
@@ -6858,7 +6884,7 @@ function setupProfileModal() {
             '</div>' +
               '</div>' +
             '</div>' +
-            '<div class="pf-card" style="--pf-accent:#f59e0b;">' +
+            '<div class="pf-card" data-profile-disclosure style="--pf-accent:#f59e0b;">' +
               '<div class="pf-card-h" style="background:rgba(245,158,11,0.08);">' + '🔔 ' + _t('profile.blockNotif') + '</div>' +
               '<div class="pf-card-bd">' +
               '<div style="margin-top:6px;">' +
@@ -6874,7 +6900,7 @@ function setupProfileModal() {
               '</div>' +
               '</div>' +
             '</div>' +
-            '<div class="pf-card" style="--pf-accent:#bf5af2;">' +
+            '<div class="pf-card" data-profile-disclosure style="--pf-accent:#bf5af2;">' +
               '<div class="pf-card-h" style="background:rgba(191,90,242,0.08);">' + '🛡️ ' + _t('profile.blockPrivacy') + '</div>' +
               '<div class="pf-card-bd">' +
               (window._toggleSwitch ? window._toggleSwitch({ id: 'profile-accept-friends', label: _t('profile.acceptFriends'), icon: '🤝', checked: true, color: '#3b82f6' }) : '') +
@@ -6950,7 +6976,7 @@ function setupProfileModal() {
             '</div>' +
               '</div>' +
             '</div>' +
-            '<div class="pf-card" style="--pf-accent:#14b8a6;">' +
+            '<div class="pf-card" data-profile-disclosure style="--pf-accent:#14b8a6;">' +
               '<div class="pf-card-h" style="background:rgba(20,184,166,0.08);">' + '🎾 ' + _t('profile.blockGame') + '<span class="pf-card-tag">' + _t('profile.blockGameTag') + '</span>' + '</div>' +
               '<div class="pf-card-bd">' +
             // Row: Sexo + Nascimento (2 colunas)
@@ -7043,7 +7069,7 @@ function setupProfileModal() {
             '</div>' +
               '</div>' +
             '</div>' +
-            '<div class="pf-card" style="--pf-accent:#98989d;">' +
+            '<div class="pf-card" data-profile-disclosure style="--pf-accent:#98989d;">' +
               '<div class="pf-card-h" style="background:rgba(152,152,157,0.10);">' + '🎨 ' + _t('profile.blockLook') + '</div>' +
               '<div class="pf-card-bd">' +
             // v2.1.91: Tamanho da interface (escala global, proporcional + ajustável)
@@ -7099,7 +7125,7 @@ function setupProfileModal() {
               '</div>' +
             '</div>' +
             // ── Zona de risco — exclusão isolada no fim, em card vermelho ──
-            '<div class="pf-card" style="--pf-accent:var(--danger-color);">' +
+            '<div class="pf-card" data-profile-disclosure style="--pf-accent:var(--danger-color);">' +
               '<div class="pf-card-h" style="background:rgba(255,69,58,0.08);">' + '⚠️ ' + _t('profile.blockDanger') + '</div>' +
               '<div class="pf-card-bd" style="text-align:center;">' +
                 '<button type="button" class="btn btn-ghost btn-micro" onclick="window._confirmDeleteAccount()" style="text-decoration:underline;">' + _t('profile.deleteAccountPerm') + '</button>' +
@@ -7110,6 +7136,7 @@ function setupProfileModal() {
       '</div>' +
     '</div>';
     document.body.appendChild(createInteractiveElement(modalHtml));
+    _enableProfileDisclosures(document.getElementById('form-edit-profile'));
 
     // Setup phone mask
     var phoneInput = document.getElementById('profile-edit-phone');
