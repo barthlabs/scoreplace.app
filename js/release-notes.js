@@ -1,3 +1,4 @@
+// 2.8.29 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.28 — Notificações compactas com ações legíveis, placar sem repetição e contraste por set. Cabeçalho de retorno compacto.
 // 2.8.27 — Torneios oferece Criar novo torneio e Voltar fixo no cabeçalho.
 // 2.8.26 — Hero Box restaurada com ações legíveis e navegação global no rodapé.
