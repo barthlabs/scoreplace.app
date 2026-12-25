@@ -195,3 +195,11 @@ Toda entrega do programa exige aprovação explícita do Claude. Antes de editar
 O script registra e confere o fingerprint em `.claude/tmp` conforme `scripts/revisar.sh`. O gate genérico pode aceitar `RESSALVAS`, mas esse veredito não satisfaz a decisão do proprietário para este programa. Falha de login, cota e ausência de resposta não constituem aprovação. O interruptor geral permanece inalterado e não deve dispensar a revisão do programa. Não enviar credenciais ou dados pessoais. Se o revisor estiver indisponível, registrar a dependência e avançar apenas em trabalho independente que possa ser feito com autorização.
 
 O plano desta regra recebeu aprovação do Claude. O diff anterior recebeu aprovação após inclusão do renderer no precache; a presente alteração documental exige nova revisão do diff.
+
+### Medição sintética de jornadas
+
+- Executado `node scripts/scoreplace-2027-jornadas.cjs --measure --axe` em 32 combinações de tela, largura e tema, com Chromium local, escala 1 e movimento reduzido.
+- Cada cenário descarta dois aquecimentos e coleta 20 amostras. Mediana convencional e p95 pelo método nearest-rank. O JSON em [jornadas](scoreplace-2027-jornadas.json) registra o ambiente e os resultados.
+- A inserção mede HTML previamente gerado, layout e dois quadros. O teclado mede do evento até dois quadros. São medidas sintéticas locais e não representam INP de campo ou tempo de geração do template.
+- Nenhuma tentativa de rede externa foi observada. O axe rodou depois das amostras e não encontrou violações graves ou críticas. O ensaio completo fica fora do npm test. O teste rápido de agregação integra o runner.
+- Os p95 observados variaram de 15,5 a 17 ms para inserção e de 15,6 a 17,5 ms para teclado. São resultados deste ambiente, sem limiar de aprovação de tempo.

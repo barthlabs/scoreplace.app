@@ -1,117 +1,688 @@
 {
   "scope": "Views reais, dados sintéticos, sem sessão remota. CSS local.",
+  "measurement": {
+    "browser": "147.0.7727.15",
+    "os": "darwin",
+    "warmup": 2,
+    "samples": 20,
+    "percentile": "nearest-rank",
+    "deviceScaleFactor": 1,
+    "reducedMotion": "reduce",
+    "externalRequests": 0,
+    "limits": "Inserção de HTML pré-gerado e dois quadros; teclado sintético até dois quadros. Não mede INP de campo."
+  },
   "results": [
     {
       "view": "inicio",
+      "theme": "default",
       "width": 320,
       "scroll": 320,
       "text": 49,
-      "buttons": 3
+      "buttons": 3,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.899999618530273,
+          "p95": 16.299999237060547
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.600000381469727,
+          "p95": 16.199999809265137
+        }
+      },
+      "violations": []
     },
     {
       "view": "torneios",
+      "theme": "default",
       "width": 320,
       "scroll": 320,
       "text": 91,
-      "buttons": 4
+      "buttons": 4,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 14.900000095367432,
+          "p95": 15.5
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 14.950000286102295,
+          "p95": 15.600000381469727
+        }
+      },
+      "violations": []
     },
     {
       "view": "torneiosComDados",
+      "theme": "default",
       "width": 320,
       "scroll": 320,
       "text": 168,
-      "buttons": 7
+      "buttons": 7,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.399999618530273,
+          "p95": 16.199999809265137
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.600000381469727,
+          "p95": 16.199999809265137
+        }
+      },
+      "violations": []
     },
     {
       "view": "notificacoes",
+      "theme": "default",
       "width": 320,
       "scroll": 320,
       "text": 153,
-      "buttons": 0
+      "buttons": 0,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.050000190734863,
+          "p95": 16.100000381469727
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.5,
+          "p95": 16.5
+        }
+      },
+      "violations": []
     },
     {
       "view": "inicio",
-      "width": 390,
-      "scroll": 390,
+      "theme": "light",
+      "width": 320,
+      "scroll": 320,
       "text": 49,
-      "buttons": 3
+      "buttons": 3,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.90000057220459,
+          "p95": 16.59999942779541
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.800000190734863,
+          "p95": 16.100000381469727
+        }
+      },
+      "violations": []
     },
     {
       "view": "torneios",
-      "width": 390,
-      "scroll": 390,
+      "theme": "light",
+      "width": 320,
+      "scroll": 320,
       "text": 91,
-      "buttons": 4
+      "buttons": 4,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.099999904632568,
+          "p95": 15.5
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15,
+          "p95": 15.59999942779541
+        }
+      },
+      "violations": []
     },
     {
       "view": "torneiosComDados",
-      "width": 390,
-      "scroll": 390,
+      "theme": "light",
+      "width": 320,
+      "scroll": 320,
       "text": 168,
-      "buttons": 7
+      "buttons": 7,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 14.900000095367432,
+          "p95": 15.699999809265137
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.349999904632568,
+          "p95": 15.699999809265137
+        }
+      },
+      "violations": []
     },
     {
       "view": "notificacoes",
-      "width": 390,
-      "scroll": 390,
+      "theme": "light",
+      "width": 320,
+      "scroll": 320,
       "text": 153,
-      "buttons": 0
+      "buttons": 0,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 16,
+          "p95": 16.199999809265137
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.750000476837158,
+          "p95": 16.200000762939453
+        }
+      },
+      "violations": []
     },
     {
       "view": "inicio",
-      "width": 768,
-      "scroll": 768,
+      "theme": "default",
+      "width": 390,
+      "scroll": 390,
       "text": 49,
-      "buttons": 3
+      "buttons": 3,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.950000286102295,
+          "p95": 16.699999809265137
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.600000381469727,
+          "p95": 15.899999618530273
+        }
+      },
+      "violations": []
     },
     {
       "view": "torneios",
-      "width": 768,
-      "scroll": 768,
+      "theme": "default",
+      "width": 390,
+      "scroll": 390,
       "text": 91,
-      "buttons": 4
+      "buttons": 4,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.400000095367432,
+          "p95": 16.699999809265137
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.599999904632568,
+          "p95": 16.299999237060547
+        }
+      },
+      "violations": []
     },
     {
       "view": "torneiosComDados",
-      "width": 768,
-      "scroll": 768,
+      "theme": "default",
+      "width": 390,
+      "scroll": 390,
       "text": 168,
-      "buttons": 7
+      "buttons": 7,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 14.849999904632568,
+          "p95": 15.699999809265137
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.300000190734863,
+          "p95": 15.899999618530273
+        }
+      },
+      "violations": []
     },
     {
       "view": "notificacoes",
-      "width": 768,
-      "scroll": 768,
+      "theme": "default",
+      "width": 390,
+      "scroll": 390,
       "text": 153,
-      "buttons": 0
+      "buttons": 0,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.900000095367432,
+          "p95": 16.200000762939453
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.899999618530273,
+          "p95": 16.199999809265137
+        }
+      },
+      "violations": []
     },
     {
       "view": "inicio",
-      "width": 1440,
-      "scroll": 1440,
+      "theme": "light",
+      "width": 390,
+      "scroll": 390,
       "text": 49,
-      "buttons": 3
+      "buttons": 3,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.549999713897705,
+          "p95": 16
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.050000190734863,
+          "p95": 16
+        }
+      },
+      "violations": []
     },
     {
       "view": "torneios",
-      "width": 1440,
-      "scroll": 1440,
+      "theme": "light",
+      "width": 390,
+      "scroll": 390,
       "text": 91,
-      "buttons": 4
+      "buttons": 4,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.5,
+          "p95": 16.59999942779541
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.5,
+          "p95": 16.300000190734863
+        }
+      },
+      "violations": []
     },
     {
       "view": "torneiosComDados",
-      "width": 1440,
-      "scroll": 1440,
+      "theme": "light",
+      "width": 390,
+      "scroll": 390,
       "text": 168,
-      "buttons": 7
+      "buttons": 7,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.249999523162842,
+          "p95": 15.699999809265137
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.350000381469727,
+          "p95": 16
+        }
+      },
+      "violations": []
     },
     {
       "view": "notificacoes",
+      "theme": "light",
+      "width": 390,
+      "scroll": 390,
+      "text": 153,
+      "buttons": 0,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.899999618530273,
+          "p95": 16.299999237060547
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.799999713897705,
+          "p95": 17.5
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "inicio",
+      "theme": "default",
+      "width": 768,
+      "scroll": 768,
+      "text": 49,
+      "buttons": 3,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 14.749999523162842,
+          "p95": 16
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.5,
+          "p95": 16.59999942779541
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "torneios",
+      "theme": "default",
+      "width": 768,
+      "scroll": 768,
+      "text": 91,
+      "buttons": 4,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.699999809265137,
+          "p95": 16.600000381469727
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.699999809265137,
+          "p95": 16
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "torneiosComDados",
+      "theme": "default",
+      "width": 768,
+      "scroll": 768,
+      "text": 168,
+      "buttons": 7,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.199999809265137,
+          "p95": 15.5
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.399999618530273,
+          "p95": 15.800000190734863
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "notificacoes",
+      "theme": "default",
+      "width": 768,
+      "scroll": 768,
+      "text": 153,
+      "buttons": 0,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.699999809265137,
+          "p95": 16
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.600000381469727,
+          "p95": 16.700000762939453
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "inicio",
+      "theme": "light",
+      "width": 768,
+      "scroll": 768,
+      "text": 49,
+      "buttons": 3,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 16,
+          "p95": 16.40000057220459
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.799999713897705,
+          "p95": 16
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "torneios",
+      "theme": "light",
+      "width": 768,
+      "scroll": 768,
+      "text": 91,
+      "buttons": 4,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.699999809265137,
+          "p95": 15.800000190734863
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.700000286102295,
+          "p95": 16.199999809265137
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "torneiosComDados",
+      "theme": "light",
+      "width": 768,
+      "scroll": 768,
+      "text": 168,
+      "buttons": 7,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.5,
+          "p95": 15.59999942779541
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.899999618530273,
+          "p95": 16
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "notificacoes",
+      "theme": "light",
+      "width": 768,
+      "scroll": 768,
+      "text": 153,
+      "buttons": 0,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 16,
+          "p95": 16.200000762939453
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.799999713897705,
+          "p95": 16
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "inicio",
+      "theme": "default",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 49,
+      "buttons": 3,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 16,
+          "p95": 17
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.800000190734863,
+          "p95": 16.300000190734863
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "torneios",
+      "theme": "default",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 91,
+      "buttons": 4,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.699999809265137,
+          "p95": 15.800000190734863
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.900000095367432,
+          "p95": 16.699999809265137
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "torneiosComDados",
+      "theme": "default",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 168,
+      "buttons": 7,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.599999904632568,
+          "p95": 16
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.800000190734863,
+          "p95": 16.59999942779541
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "notificacoes",
+      "theme": "default",
       "width": 1440,
       "scroll": 1440,
       "text": 153,
-      "buttons": 0
+      "buttons": 0,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.699999809265137,
+          "p95": 16.199999809265137
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.849999904632568,
+          "p95": 17.299999237060547
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "inicio",
+      "theme": "light",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 49,
+      "buttons": 3,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 16.049999713897705,
+          "p95": 16.899999618530273
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.899999618530273,
+          "p95": 16.299999237060547
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "torneios",
+      "theme": "light",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 91,
+      "buttons": 4,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 16,
+          "p95": 16.800000190734863
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.749999523162842,
+          "p95": 16.40000057220459
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "torneiosComDados",
+      "theme": "light",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 168,
+      "buttons": 7,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.600000381469727,
+          "p95": 15.800000190734863
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.800000190734863,
+          "p95": 16
+        }
+      },
+      "violations": []
+    },
+    {
+      "view": "notificacoes",
+      "theme": "light",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 153,
+      "buttons": 0,
+      "timings": {
+        "renderizacaoDomMs": {
+          "count": 20,
+          "median": 15.949999809265137,
+          "p95": 16.100000381469727
+        },
+        "tecladoSinteticoMs": {
+          "count": 20,
+          "median": 15.800000190734863,
+          "p95": 16.600000381469727
+        }
+      },
+      "violations": []
     }
   ]
 }

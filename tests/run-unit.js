@@ -54,6 +54,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const SUITES = [
+  'tests/scoreplace-2027-statistics.test.js',
   'tests/scoreplace-2027-tokens.test.js',
   'tests/scoreplace-2027-notif-nomes.test.js',
   'tests/scoreplace-2027-knowledge.test.js',
