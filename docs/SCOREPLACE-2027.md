@@ -207,3 +207,9 @@ O plano desta regra recebeu aprovação do Claude. O diff anterior recebeu aprov
 ### Resumo de resultados em Novidades
 
 Cards confirmados reutilizam a fase, o número e a data de Últimos resultados. O torneio de referência acompanha o item, inclusive quando apenas acompanhado ou organizado. Parciais e pendentes mantêm sua apresentação. Sem data de resultado, permanece o carimbo relativo. O teste de renderização cobre os três estados e W.O.
+
+### Ensaio de reversão estática
+
+- `node tests/scoreplace-2027-reversao.test.js` verifica versões divergentes, cache, assets e alterações na lista de arquivos. Integra o runner em qualquer ambiente.
+- `node scripts/scoreplace-2027-reversao-historico.cjs` alterna arquivos extraídos de a1d56f092 e 561aa2700 em diretório temporário. A execução local passou, incluindo hashes e links simbólicos. Sem histórico, informa SKIP.
+- O ensaio não restaura dados, regras ou funções e não executa publicação. A reversão operacional desses serviços exige seus procedimentos próprios.
