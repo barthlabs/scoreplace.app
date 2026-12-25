@@ -65,28 +65,20 @@ ok(suspeitos.length === 0,
 // Não basta a varredura: ela pega a forma conhecida. Aqui o bloco real do
 // arquivo é executado como template, e tem que produzir a saudação e o nome.
 const DASH = fs.readFileSync(path.join(ROOT, 'js', 'views', 'dashboard.js'), 'utf8');
-const marca = DASH.indexOf('a saudação sai da linha do NOME');
-ok(marca !== -1, 'bloco do hero localizado no dashboard.js');
-const janela = DASH.slice(marca - 500, marca + 1600);
-const ini = janela.indexOf('<div style="flex:1');
-const fim = janela.indexOf('</div>', janela.indexOf('</h2>')) + 6;
-ok(ini !== -1 && fim > ini, 'trecho do hero recortado por marcadores');
-const trecho = janela.slice(ini, fim);
-
+const marca = DASH.indexOf('<section class="sp-dashboard-entry');
+const fim = DASH.indexOf('</section>', marca) + 10;
+ok(marca >= 0 && fim > marca, 'entrada simplificada localizada');
+const trecho = DASH.slice(marca, fim);
 let html = null, erro = null;
 try {
-  html = new Function('_t', '_proBadge', 'userName', 'window',
-    'return `' + trecho + '`;'
-  )((k, v) => (k.indexOf('Greeting') !== -1 ? v.greeting + ',' : v.name + '!'),
-    '', 'Rodrigo',
-    { _welcomeWord: () => 'Bem-vindo', _firstNameOnly: (n) => n });
+  html = new Function('_t', 'userName', 'window', 'return `' + trecho + '`;')(
+    (key, values) => values ? 'Bem-vindo, ' + values.name + '!' : key,
+    'Rodrigo', { _firstNameOnly: n => n });
 } catch (e) { erro = e; }
-
-ok(!erro, '🔒 o template do hero AVALIA sem explodir' + (erro ? ' — ' + erro.constructor.name + ': ' + erro.message : ''));
-ok(html && /Bem-vindo,/.test(html), 'o HTML gerado traz a saudação');
-ok(html && /Rodrigo!/.test(html), 'o HTML gerado traz o nome');
-ok(html && html.indexOf('sp-name-fit') !== -1, 'e a classe do ajuste de fonte segue no elemento do nome');
-ok(html && html.length > 400, 'HTML com corpo de verdade (' + (html ? html.length : 0) + ' chars)');
+ok(!erro, 'template da entrada avalia sem explodir');
+ok(html && /Rodrigo!/.test(html), 'entrada mostra o nome');
+ok(html && html.includes('btn-create-tournament-in-box') && html.includes('btn-casual-match') && html.includes('btn-place'), 'entrada mantém as três ações');
+ok(html && html.length > 400, 'HTML com corpo de verdade');
 
 // ── (3) o lembrete de que a sintaxe sozinha não prova nada ────────────────
 // Um arquivo com o bug PASSA no node --check; foi assim que ele chegou em

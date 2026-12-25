@@ -202,6 +202,11 @@ W._activatePlayerProfileLinks(activationRoot);
 ok(profileWrapper.attrs.role === 'button' && profileWrapper.attrs.tabindex === '0' &&
   !nameMarker.attrs.role && !nameMarker.attrs.tabindex,
   'o wrapper é o único botão; o marcador interno continua só para hidratação');
+const editParent = { parentNode: activationRoot, hasAttribute: key => key === 'data-athlete-edit-slot' };
+const editMarker = fixtureElement({ 'data-uid-name': 'u-ana', role: 'button', tabindex: '0', title: 'Ver estatísticas de Ana' }, editParent);
+W._activatePlayerProfileLinks({ querySelectorAll() { return [editMarker]; } });
+ok(editMarker.attrs['data-uid-name'] === 'u-ana' && !editMarker.attrs.role && !editMarker.attrs.tabindex &&
+  !editMarker.attrs.title && !editMarker.classes['sp-person-name-link'], 'nome no editor mantém UID sem controle de perfil aninhado');
 const start = store.indexOf('window._openPlayerProfileFromNameElement = function');
 const end = store.indexOf('\nwindow._profileAvatarUrl', start);
 vm.runInContext(store.slice(start, end), W, { filename: 'player-profile-delegation' });
@@ -217,6 +222,13 @@ listeners.click.fn(click);
 if (!click.stopped) cardOpened++;
 ok(listeners.click.capture === true && opened === 1 && click.prevented && click.stopped && cardOpened === 0,
   'no card de jogo, tocar no nome abre só a ficha e não abre o placar');
+const editButton = { parentNode: card, hasAttribute(key) { return key === 'data-athlete-edit-slot'; } };
+const editName = fixtureElement({ 'data-uid-name': 'u-ana' }, editButton);
+const editClick = { target: editName, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
+listeners.click.fn(editClick);
+ok(opened === 1 && !editClick.stopped && !editClick.prevented,
+  'nome editável de conta não abre perfil nem interrompe o editor');
+
 
 /* ── FIXTURE DE COMPORTAMENTO: abrir o lápis e fechar sem digitar NÃO chama a Function ──
  * ⛔ O campo mostra o nome VIVO do perfil; o `oldName` do pacote é o GRAVADO. Comparar só

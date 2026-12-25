@@ -11,3 +11,5 @@ description: Coordenar pedidos no Scoreplace entre produto, interface, engenhari
 4. Aplique conjuntamente as skills de domínio e `scoreplace-sistema-design` quando houver interface. Reutilize componentes e regras compartilhadas. Um evento serve de exemplo, sem selecionar regras pelo seu ID.
 5. Implemente e execute as verificações pertinentes. Investigue falhas reais até resolver o escopo; registre limites de evidência. Atualize a skill existente quando uma decisão aprovada mudar o padrão reutilizável.
 6. Quando houver publicação autorizada, siga o procedimento do projeto e confirme o resultado efetivo. Comunique de forma breve o que foi feito e qualquer impedimento concreto.
+
+Para mudanças de interface, aplique também scoreplace-divulgacao-progressiva.

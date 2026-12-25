@@ -155,6 +155,8 @@ const SUITES = [
   'tests/venue-owner-disclosures.test.js',
   'tests/progressive-filter-bar.test.js',
   'tests/design-system-navegacao.test.js',
+  'tests/dashboard-entrada-simplificada.test.js',
+  'tests/divulgacao-progressiva-dashboard.test.js',
   'tests/moveer-tournament-draw.test.js',
   'tests/external-official-draw-core.test.js',
   'tests/cult-regulation-html.test.js',

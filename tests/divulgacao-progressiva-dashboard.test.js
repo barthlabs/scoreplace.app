@@ -1,0 +1,10 @@
+'use strict';
+const assert = require('assert/strict');
+const fs = require('fs');
+const read = p => fs.readFileSync(p, 'utf8');
+const dash = read('js/views/dashboard.js');
+assert.ok(!dash.includes('<div id="dashboard-presences-widget"'), 'presença não se repete na entrada');
+assert.ok(dash.includes("window.location.hash='#presence'"), 'acesso a Presença preservado');
+assert.ok(dash.includes('return _upHtml + _novHtml + html;'), 'próximos antes de novidades e resultados');
+assert.ok(read('.agents/skills/scoreplace-divulgacao-progressiva/SKILL.md').includes('próximos jogos antes dos últimos resultados'));
+console.log('✓ Divulgação progressiva da dashboard');

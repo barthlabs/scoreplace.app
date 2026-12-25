@@ -92,6 +92,11 @@ function property(file, name) {
   assert.equal(stale.team1Obj, undefined);
   assert.equal(stale.team1Uids, undefined);
   assert.equal(stale.unrelated, true);
+  store._applyPhysicalResultOnMatch(stale, { p1: 'physical', team1Uids: ['uid'] });
+  store._applyPhysicalResultOnMatch(stale, {});
+  assert.equal(stale.p1, undefined);
+  assert.equal(stale.team1Uids, undefined);
+  assert.equal(stale.unrelated, true);
   store.currentUser = { uid: 'u' };
   store.tournaments = [{ id: 't', matches: [{ id: 'm0', scoreP1: 3 }, { id: 'inline', scoreP1: 8 }] }];
   store._matchResultFields = Object.keys(fields);

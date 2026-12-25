@@ -3955,19 +3955,7 @@ function renderDashboard(container) {
           '<div style="font-size:0.9rem;">Procurando torneios públicos perto de você…</div>' +
         '</div>';
     } else if (_isFreshUser) {
-      filteredHtml =
-        '<div style="grid-column:1/-1;background:linear-gradient(135deg, rgba(99,102,241,0.1), rgba(59,130,246,0.08));border:1px solid rgba(99,102,241,0.25);border-radius:16px;padding:2rem 1.5rem;text-align:center;">' +
-          '<div style="font-size:2.5rem;margin-bottom:8px;">🏆</div>' +
-          '<div style="font-size:1.15rem;font-weight:800;color:var(--text-bright);margin-bottom:6px;">Seja ' + (window._welcomeWord ? window._welcomeWord().toLowerCase() : 'bem-vindo') + ' ao scoreplace!</div>' +
-          '<div style="font-size:0.88rem;color:var(--text-muted);max-width:520px;margin:0 auto 1.25rem auto;line-height:1.5;">Aqui você organiza torneios, joga partidas casuais com placar ao vivo, descobre quadras próximas e marca presença, e acompanha seus amigos. Comece por um dos caminhos abaixo:</div>' +
-          '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:600px;margin:0 auto;">' +
-            '<button class="btn hover-lift" onclick="if(typeof window._openCasualMatch===\'function\')window._openCasualMatch()" style="background:linear-gradient(135deg,#38bdf8,#0ea5e9);color:#fff;border:none;font-weight:700;padding:10px 18px;font-size:0.85rem;border-radius:10px;">⚡ Partida Casual</button>' +
-            '<button class="btn hover-lift" onclick="if(typeof openModal===\'function\')openModal(\'modal-quick-create\')" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;font-weight:700;padding:10px 18px;font-size:0.85rem;border-radius:10px;">🏆 Criar torneio</button>' +
-            '<button class="btn hover-lift" title="Procure lugares para seus jogos e marque presença" onclick="window.location.hash=\'#place\'" style="background:linear-gradient(135deg,#FFD700,#DAA520);color:#1a0f00;border:none;font-weight:800;padding:10px 18px;font-size:0.85rem;border-radius:10px;">📍 Presença</button>' +
-            '<button class="btn hover-lift" onclick="window.location.hash=\'#explore\'" style="background:rgba(99,102,241,0.2);color:var(--sp-c-a5b4fc,#a5b4fc);border:1px solid rgba(99,102,241,0.4);font-weight:700;padding:10px 18px;font-size:0.85rem;border-radius:10px;">👥 Encontrar amigos</button>' +
-          '</div>' +
-          '<div style="margin-top:1.25rem;font-size:0.78rem;color:var(--text-muted);">Dica: se já existe um torneio público na sua cidade, ele vai aparecer aqui automaticamente.</div>' +
-        '</div>';
+      filteredHtml = '<div class="sp-dashboard-empty" style="grid-column:1/-1;padding:1rem 0;color:var(--text-muted);">Nenhum torneio disponível por enquanto.</div>';
     } else {
       filteredHtml = (runningBandHtml || runningBottomHtml || favoritesBandHtml || awaitingStartHtml) ? '' : '<div style="text-align:center;padding:2rem;color:var(--text-muted);opacity:0.6;">' + _t('tournament.emptyState') + '</div>';
     }
@@ -4429,8 +4417,8 @@ function renderDashboard(container) {
          partida ao vivo não há título órfão nem espaço em branco. Ver live-now.js. -->
     <div id="dashboard-live-widget"></div>
 
-    <!-- v3.1.25: Movimento nos seus locais — logo abaixo da hero box (pedido do dono) -->
-    <div id="dashboard-presences-widget" style="margin-bottom:1.25rem;">${window._dashMovementCache || ''}</div>
+    <!-- Presenças ficam na seção Presença. -->
+
 
     <!-- v2.7.85: Convites de dupla pendentes (pro convidado) — banner âmbar prominente -->
     ${_buildPendingPairInvitesHtml()}
@@ -4875,7 +4863,6 @@ function renderDashboard(container) {
 
   // ─── Friends' presences widget (async load) ───
   _hydrateMyActivePresenceWidget();
-  _hydrateFriendsPresenceWidget();
 
   // ─── v1.8.82: previsão do tempo dos cards de torneio ───
   // O slot nasce vazio e é preenchido aqui; ele mesmo se marca como feito, então
@@ -4987,7 +4974,6 @@ function renderDashboard(container) {
   // ocorrer independente do usuário ter que dar refresh na pagina."
   // onSnapshot do Firestore dispara em qualquer write — ms de latência,
   // não 60s. Cleanup quando dashboard sai do DOM.
-  _setupPresenceListeners();
   // v0.17.4: também escuta profile-loaded pra cobrir a race onde o user
   // chega no dashboard antes do profile carregar (cu.friends undefined).
   // Quando profile chega, re-setup garante listeners com friends list correto.

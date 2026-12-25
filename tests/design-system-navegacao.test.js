@@ -16,7 +16,7 @@ const sync = router.slice(0, router.indexOf('function initRouter()'));
   try {
     for (const width of [390, 1280]) {
       const page = await browser.newPage({viewport:{width,height:800}});
-      await page.setContent('<header class="topbar"><button class="hamburger-btn">Menu</button><a id="header-notif-bell">Avisos</a><nav class="topbar-menu">Menu</nav></header><button class="back-hdr-ham">Menu interno</button><main id="view-container"><div class="hero-box"><button data-ds-action="blue"><span class="sp-ds-action-icon"></span><span>Partida</span></button></div><div class="sp-ds-tournament-zone">Torneio</div><div class="sp-moveer-finals-card">MOVEER</div></main>' + nav);
+      await page.setContent('<header class="topbar"><button class="hamburger-btn">Menu</button><a id="header-notif-bell">Avisos</a><nav class="topbar-menu">Menu</nav></header><button class="back-hdr-ham">Menu interno</button><main id="view-container"><div class="sp-dashboard-entry"><button data-ds-action="blue"><span class="sp-ds-action-icon"></span><span>Partida</span></button></div><div class="sp-ds-tournament-zone">Torneio</div><div class="sp-moveer-finals-card">MOVEER</div></main>' + nav);
       await page.addStyleTag({content:css});
       await page.addStyleTag({content:responsive});
       await page.evaluate(() => { window.AppStore = {currentUser:null}; });

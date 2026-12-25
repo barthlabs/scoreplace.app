@@ -1,4 +1,4 @@
-window.SCOREPLACE_VERSION = '2.8.20';
+window.SCOREPLACE_VERSION = '2.8.21';
 
 /* ══ R1.0 · COERÊNCIA DE VERSÃO E DE HIDRATAÇÃO ════════════════════════════════
  *
@@ -6531,7 +6531,12 @@ window._activatePlayerProfileLinks = function (root) {
         // o wrapper abre a ficha, evitando um botão dentro de outro para leitor de tela.
         var parent = el.parentNode;
         var nestedInProfileLink = false;
-        while (parent && parent !== root) {
+        while (parent) {
+            if (parent.hasAttribute && parent.hasAttribute('data-athlete-edit-slot')) {
+                nestedInProfileLink = true;
+                break;
+            }
+            if (parent === root) break;
             if (parent.getAttribute && parent.getAttribute('data-player-profile-uid')) {
                 nestedInProfileLink = true;
                 break;
@@ -6601,11 +6606,13 @@ if (typeof document !== 'undefined' && document.addEventListener && !window._pla
         return true;
     };
     var _profileNameTarget = function (node) {
+        var target = null;
         while (node && node !== document) {
-            if (node.getAttribute && (node.getAttribute('data-player-profile-uid') || node.getAttribute('data-uid-name'))) return node;
+            if (node.hasAttribute && node.hasAttribute('data-athlete-edit-slot')) return null;
+            if (!target && node.getAttribute && (node.getAttribute('data-player-profile-uid') || node.getAttribute('data-uid-name'))) target = node;
             node = node.parentNode;
         }
-        return null;
+        return target;
     };
     document.addEventListener('click', function (ev) {
         if (_openSwapFromName(ev.target, ev)) return;
@@ -12952,8 +12959,6 @@ window.AppStore = {
   // O jogo físico é autoritativo: campo retirado nele também sai do objeto em memória.
   _applyPhysicalResultOnMatch: function (m, result) {
     if (!m || !result) return;
-    // Atualizações físicas de substituição também precisam chegar ao cartão
-    // já aberto, mantendo os campos posicionais do jogo.
     ['p1', 'p2', 'team1Obj', 'team2Obj', 'team1', 'team2', 'team1Uids', 'team2Uids',
       'team1SlotIds', 'team2SlotIds', 'p1Uid', 'p2Uid'].forEach(function (k) {
       if (Object.prototype.hasOwnProperty.call(result, k)) m[k] = result[k];
@@ -13086,7 +13091,7 @@ window.AppStore = {
               delete vivo._results[mid];
               todos.forEach(function (m) {
                 if (!m || String(m.id) !== mid) return;
-                self._matchResultFields.concat(['winnerUid', 'winnerUids', 'confirmedAt']).forEach(function (k) { delete m[k]; });
+                self._applyPhysicalResultOnMatch(m, {});
               });
               alterouResultado = true;
               return;
