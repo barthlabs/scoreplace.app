@@ -4,9 +4,9 @@ const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
 const { verificar, hashes, alternar } = require('../scripts/scoreplace-2027-reversao.cjs');
-const root = fs.mkdtempSync(path.join(os.tmpdir(),'sp-reversao-'));
+const sandboxDir = fs.mkdtempSync(path.join(os.tmpdir(),'sp-reversao-'));
 function fixture(nome,v) {
-  const dir = path.join(root,nome);
+  const dir = path.join(sandboxDir,nome);
   fs.mkdirSync(path.join(dir,'js'),{recursive:true});
   for (const [p,s] of Object.entries({
     'version.txt':v, 'js/store.js':"SCOREPLACE_VERSION = '" + v + "';",
@@ -64,5 +64,5 @@ try {
   assert.equal(hashes(a),initial);
   fs.unlinkSync(path.join(a,'js/store.js'));
   assert.notEqual(hashes(a),initial);
-} finally { fs.rmSync(root,{recursive:true,force:true}); }
+} finally { fs.rmSync(sandboxDir,{recursive:true,force:true}); }
 console.log('✓ reversão estática isolada e mutações verificadas');
