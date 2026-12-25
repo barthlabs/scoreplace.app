@@ -1,0 +1,43 @@
+{
+  "commit": "6138f7e09",
+  "scripts_referenciados": 153,
+  "arquivos_locais_distintos": 146,
+  "bytes_fontes": 13619640,
+  "gzip_individual_fontes_bytes": 4040301,
+  "maiores_scripts": [
+    [
+      "js/views/bracket.js",
+      1184104
+    ],
+    [
+      "js/store.js",
+      1079253
+    ],
+    [
+      "js/views/bracket-ui.js",
+      947848
+    ],
+    [
+      "js/views/create-tournament.js",
+      769424
+    ],
+    [
+      "js/views/auth.js",
+      615140
+    ],
+    [
+      "js/views/bracket-logic.js",
+      503438
+    ],
+    [
+      "js/views/tournaments-draw.js",
+      479052
+    ],
+    [
+      "js/views/tournaments.js",
+      448793
+    ]
+  ],
+  "versao": "2.8.28",
+  "limite": "Fontes locais distintas. Não mede distribuição minificada, cache, rede, execução ou produção."
+}

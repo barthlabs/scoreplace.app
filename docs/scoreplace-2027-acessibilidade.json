@@ -1,0 +1,293 @@
+{
+  "scope": "Views reais, dados sintéticos, sem sessão remota. CSS local.",
+  "results": [
+    {
+      "view": "inicio",
+      "theme": "default",
+      "width": 320,
+      "scroll": 320,
+      "text": 49,
+      "buttons": 3,
+      "violations": []
+    },
+    {
+      "view": "torneios",
+      "theme": "default",
+      "width": 320,
+      "scroll": 320,
+      "text": 91,
+      "buttons": 4,
+      "violations": []
+    },
+    {
+      "view": "torneiosComDados",
+      "theme": "default",
+      "width": 320,
+      "scroll": 320,
+      "text": 168,
+      "buttons": 7,
+      "violations": []
+    },
+    {
+      "view": "notificacoes",
+      "theme": "default",
+      "width": 320,
+      "scroll": 320,
+      "text": 153,
+      "buttons": 0,
+      "violations": []
+    },
+    {
+      "view": "inicio",
+      "theme": "light",
+      "width": 320,
+      "scroll": 320,
+      "text": 49,
+      "buttons": 3,
+      "violations": []
+    },
+    {
+      "view": "torneios",
+      "theme": "light",
+      "width": 320,
+      "scroll": 320,
+      "text": 91,
+      "buttons": 4,
+      "violations": []
+    },
+    {
+      "view": "torneiosComDados",
+      "theme": "light",
+      "width": 320,
+      "scroll": 320,
+      "text": 168,
+      "buttons": 7,
+      "violations": []
+    },
+    {
+      "view": "notificacoes",
+      "theme": "light",
+      "width": 320,
+      "scroll": 320,
+      "text": 153,
+      "buttons": 0,
+      "violations": []
+    },
+    {
+      "view": "inicio",
+      "theme": "default",
+      "width": 390,
+      "scroll": 390,
+      "text": 49,
+      "buttons": 3,
+      "violations": []
+    },
+    {
+      "view": "torneios",
+      "theme": "default",
+      "width": 390,
+      "scroll": 390,
+      "text": 91,
+      "buttons": 4,
+      "violations": []
+    },
+    {
+      "view": "torneiosComDados",
+      "theme": "default",
+      "width": 390,
+      "scroll": 390,
+      "text": 168,
+      "buttons": 7,
+      "violations": []
+    },
+    {
+      "view": "notificacoes",
+      "theme": "default",
+      "width": 390,
+      "scroll": 390,
+      "text": 153,
+      "buttons": 0,
+      "violations": []
+    },
+    {
+      "view": "inicio",
+      "theme": "light",
+      "width": 390,
+      "scroll": 390,
+      "text": 49,
+      "buttons": 3,
+      "violations": []
+    },
+    {
+      "view": "torneios",
+      "theme": "light",
+      "width": 390,
+      "scroll": 390,
+      "text": 91,
+      "buttons": 4,
+      "violations": []
+    },
+    {
+      "view": "torneiosComDados",
+      "theme": "light",
+      "width": 390,
+      "scroll": 390,
+      "text": 168,
+      "buttons": 7,
+      "violations": []
+    },
+    {
+      "view": "notificacoes",
+      "theme": "light",
+      "width": 390,
+      "scroll": 390,
+      "text": 153,
+      "buttons": 0,
+      "violations": []
+    },
+    {
+      "view": "inicio",
+      "theme": "default",
+      "width": 768,
+      "scroll": 768,
+      "text": 49,
+      "buttons": 3,
+      "violations": []
+    },
+    {
+      "view": "torneios",
+      "theme": "default",
+      "width": 768,
+      "scroll": 768,
+      "text": 91,
+      "buttons": 4,
+      "violations": []
+    },
+    {
+      "view": "torneiosComDados",
+      "theme": "default",
+      "width": 768,
+      "scroll": 768,
+      "text": 168,
+      "buttons": 7,
+      "violations": []
+    },
+    {
+      "view": "notificacoes",
+      "theme": "default",
+      "width": 768,
+      "scroll": 768,
+      "text": 153,
+      "buttons": 0,
+      "violations": []
+    },
+    {
+      "view": "inicio",
+      "theme": "light",
+      "width": 768,
+      "scroll": 768,
+      "text": 49,
+      "buttons": 3,
+      "violations": []
+    },
+    {
+      "view": "torneios",
+      "theme": "light",
+      "width": 768,
+      "scroll": 768,
+      "text": 91,
+      "buttons": 4,
+      "violations": []
+    },
+    {
+      "view": "torneiosComDados",
+      "theme": "light",
+      "width": 768,
+      "scroll": 768,
+      "text": 168,
+      "buttons": 7,
+      "violations": []
+    },
+    {
+      "view": "notificacoes",
+      "theme": "light",
+      "width": 768,
+      "scroll": 768,
+      "text": 153,
+      "buttons": 0,
+      "violations": []
+    },
+    {
+      "view": "inicio",
+      "theme": "default",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 49,
+      "buttons": 3,
+      "violations": []
+    },
+    {
+      "view": "torneios",
+      "theme": "default",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 91,
+      "buttons": 4,
+      "violations": []
+    },
+    {
+      "view": "torneiosComDados",
+      "theme": "default",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 168,
+      "buttons": 7,
+      "violations": []
+    },
+    {
+      "view": "notificacoes",
+      "theme": "default",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 153,
+      "buttons": 0,
+      "violations": []
+    },
+    {
+      "view": "inicio",
+      "theme": "light",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 49,
+      "buttons": 3,
+      "violations": []
+    },
+    {
+      "view": "torneios",
+      "theme": "light",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 91,
+      "buttons": 4,
+      "violations": []
+    },
+    {
+      "view": "torneiosComDados",
+      "theme": "light",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 168,
+      "buttons": 7,
+      "violations": []
+    },
+    {
+      "view": "notificacoes",
+      "theme": "light",
+      "width": 1440,
+      "scroll": 1440,
+      "text": 153,
+      "buttons": 0,
+      "violations": []
+    }
+  ]
+}

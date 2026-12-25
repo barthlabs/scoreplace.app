@@ -1,5 +1,17 @@
 # scoreplace.app - Projeto de Contexto
 
+## ScorePlace 2027
+
+Para execução continuada do programa, aplique `.agents/skills/scoreplace-continuidade-2027/SKILL.md`. Após cada entrega verificável, avance para a próxima entrega autorizada sem aguardar novo comando de rotina.
+
+Para trabalho de arquitetura, design ou continuidade do programa, leia
+`docs/SCOREPLACE-2027.md` e confira o estado do Git. Consulte fontes relevantes
+com `node scripts/scoreplace-2027-knowledge.js "consulta"` e confirme os trechos
+nos arquivos de origem. O guia está em `docs/scoreplace-2027-conhecimento.md`.
+Atualize estado, evidências e diário ao concluir uma entrega do programa.
+O arquivo AGENTS.md aponta para este documento. Preserve as instruções específicas
+de cada tarefa e não trate propostas como decisões aprovadas.
+
 ## Direção permanente de produto e interface
 
 O objetivo do Scoreplace é dar ao organizador capacidades combináveis para configurar torneios válidos por conta própria. CULT, CONFRA, MOVEER e outros eventos são exemplos e possíveis presets editáveis, não modos fechados nem seletores de regras por nome ou ID. Um ajuste geral descoberto num evento deve ser acessível também a outros organizadores por configuração. A engenharia reversa deve separar o contrato de domínio observado da intenção aprovada; a ordem das decisões no editor não pode ser deduzida só do código.

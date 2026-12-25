@@ -4091,6 +4091,7 @@ dialog.sp-native-update::backdrop { background: var(--bg-overlay, rgba(0,0,0,0.6
    Fonte: protótipo azul de 26/10/2026. Não altera o app em produção.
    Tokens de contraste --ds-text-secondary e --ds-focus são propostas de
    implementação; os demais valores reproduzem o conceito visual. */
+/* SCOREPLACE TOKENS BEGIN */
 :root {
   --ds-font: "Avenir Next", "Helvetica Neue", Arial, sans-serif;
   --ds-blue-top: #348dbb;
@@ -4136,7 +4137,37 @@ dialog.sp-native-update::backdrop { background: var(--bg-overlay, rgba(0,0,0,0.6
   --ds-icon-size: 20px;
   --ds-icon-stroke: 1.8;
   --ds-canvas: radial-gradient(ellipse 52% 90% at 50% 30%, #c6e8f044 0%, transparent 90%), linear-gradient(180deg, var(--ds-blue-top) 0%, var(--ds-blue-mid) 38%, var(--ds-blue-deep) 70%, var(--ds-blue-bottom) 100%);
+  --ds-notification-action-bg: #174e7c;
+  --ds-notification-action-text: #fff;
+  --ds-notification-action-border: #8dc9f5;
+  --ds-notification-action-hover: #103d63;
+  --ds-score-surface: #123b58;
+  --ds-score-border: #49728d;
+  --ds-score-text: #fff;
+  --ds-score-win: #86efac;
+  --ds-score-loss: #fda4af;
+  --ds-score-label: #d5e6f2;
+  --ds-score-number-size: clamp(1.15rem,4vw,1.6rem);
+  --ds-score-name-size: clamp(.78rem,2.7vw,1rem);
+  --ds-score-name-long-size: clamp(.76rem,2.4vw,.92rem);
+  --ds-score-name-very-long-size: clamp(.74rem,2.2vw,.84rem);
+  --ds-nav-text: #c0dce8;
+  --ds-nav-text-active: #fff;
+  --ds-home-casual-bg: #08759a;
+  --ds-home-casual-text: #fff;
+  --ds-home-tournaments-bg: #1e40af;
+  --ds-home-tournaments-text: #fff;
+  --ds-home-presence-bg: #f4c44f;
+  --ds-home-presence-text: #241800;
+  --ds-action-success-bg: #116044;
+  --ds-action-danger-bg: #912b32;
+  --ds-action-attention-bg: #fbbf24;
+  --ds-action-attention-text: #312000;
+  --ds-action-success-hover: #0e5039;
+  --ds-action-danger-hover: #79242a;
+  --ds-action-attention-hover: #eab308;
 }
+/* SCOREPLACE TOKENS END */
 
 body.sp-ds-navigation {
   background-image: var(--ds-canvas);
@@ -4167,13 +4198,13 @@ body.sp-ds-navigation #header-notif-bell { display: none !important; }
   align-content: center;
   gap: 3px;
   min-height: 56px;
-  color: #c0dce8;
+  color: var(--ds-nav-text);
   text-decoration: none;
   font-size: 12px;
   font-weight: 500;
 }
 .sp-ds-nav-item svg { width: 21px; height: 21px; }
-.sp-ds-nav-item[aria-current="page"] { color: #fff; font-weight: 700; }
+.sp-ds-nav-item[aria-current="page"] { color: var(--ds-nav-text-active); font-weight: 700; }
 .sp-ds-nav-item:focus-visible { outline: 2px solid white; outline-offset: -3px; border-radius: 8px; }
 
 .sp-dashboard-entry [data-ds-action] {
@@ -4366,9 +4397,9 @@ body.sp-ds-navigation .back-hdr-ham {
   font-weight:700; line-height:1.2; text-align:center; text-decoration:none; cursor:pointer;
 }
 .sp-home-action svg { width:25px; height:25px; flex-shrink:0; }
-.sp-home-casual { background:#08759a; color:#fff; }
-.sp-home-tournaments { background:#1e40af; color:#fff; }
-.sp-home-presence { background:#f4c44f; color:#241800; }
+.sp-home-casual { background:var(--ds-home-casual-bg); color:var(--ds-home-casual-text); }
+.sp-home-tournaments, .sp-home-tournaments:hover, .sp-home-tournaments:focus-visible { background:var(--ds-home-tournaments-bg); color:var(--ds-home-tournaments-text); }
+.sp-home-presence, .sp-home-presence:hover, .sp-home-presence:focus-visible { background:var(--ds-home-presence-bg); color:var(--ds-home-presence-text); }
 .sp-home-action:hover { filter:brightness(1.08); }
 .sp-home-action:focus-visible { outline:3px solid var(--hero-text); outline-offset:3px; }
 @media (max-width:420px) {
@@ -4398,16 +4429,16 @@ body.sp-ds-navigation .back-hdr-ham {
 .sp-notification-actions { flex:0 1 auto; min-width:0; }
 .sp-notification-actions > div { margin-top:0 !important; }
 .btn.sp-notification-action {
-  background:#174e7c;
-  color:#fff;
-  border:1px solid #8dc9f5;
+  background:var(--ds-notification-action-bg);
+  color:var(--ds-notification-action-text);
+  border:1px solid var(--ds-notification-action-border);
   box-shadow:none;
   font-size:0.85rem;
   font-weight:700;
   padding:7px 12px;
   border-radius:8px;
 }
-.btn.sp-notification-action:not([class*="sp-notification-action--"]):hover { background:#103d63; }
+.btn.sp-notification-action:not([class*="sp-notification-action--"]):hover { background:var(--ds-notification-action-hover); }
 .btn.sp-notification-action:focus-visible { outline:2px solid #fff; outline-offset:2px; }
 
 /* A faixa de retorno acompanha o fundo da barra principal. */
@@ -4424,34 +4455,47 @@ body.sp-ds-navigation .back-hdr-ham {
 }
 .sticky-back-header::before { background:inherit; background-position:inherit; }
 
-.btn.sp-notification-action--success { background:#116044; color:#fff; }
-.btn.sp-notification-action--danger { background:#912b32; color:#fff; }
-.btn.sp-notification-action--whatsapp { background:#116044; color:#fff; }
-.btn.sp-notification-action--attention { background:#fbbf24; color:#312000; }
+.btn.sp-notification-action--success { background:var(--ds-action-success-bg); color:var(--ds-notification-action-text); }
+.btn.sp-notification-action--danger { background:var(--ds-action-danger-bg); color:var(--ds-notification-action-text); }
+.btn.sp-notification-action--whatsapp { background:var(--ds-action-success-bg); color:var(--ds-notification-action-text); }
+.btn.sp-notification-action--attention { background:var(--ds-action-attention-bg); color:var(--ds-action-attention-text); }
 .btn.sp-notification-action--success:hover,
 .btn.sp-notification-action--danger:hover,
 .btn.sp-notification-action--whatsapp:hover,
 .btn.sp-notification-action--attention:hover { filter:brightness(0.9); }
 
 .btn.sp-notification-action--success:hover,
-.btn.sp-notification-action--whatsapp:hover { background:#0e5039; }
-.btn.sp-notification-action--danger:hover { background:#79242a; }
-.btn.sp-notification-action--attention:hover { background:#eab308; color:#312000; }
+.btn.sp-notification-action--whatsapp:hover { background:var(--ds-action-success-hover); }
+.btn.sp-notification-action--danger:hover { background:var(--ds-action-danger-hover); }
+.btn.sp-notification-action--attention:hover { background:var(--ds-action-attention-hover); color:var(--ds-action-attention-text); }
 
 .sp-notif-score {
   margin-top:6px;
   padding:6px 8px;
-  background:#123b58;
-  color:#fff;
-  border:1px solid #49728d;
+  background:var(--ds-score-surface);
+  color:var(--ds-score-text);
+  border:1px solid var(--ds-score-border);
   border-radius:8px;
   overflow-x:auto;
 }
 .sp-notif-score table { width:100%; border-collapse:collapse; }
 .sp-notif-score th, .sp-notif-score td { padding:3px 5px; }
-.sp-notif-score thead th { color:#d5e6f2; font-size:.72rem; text-align:center; }
-.sp-notif-score .sp-notif-team { color:#fff; font-size:.82rem; text-align:left; }
-.sp-notif-score .sp-notif-team-win { color:#86efac; }
-.sp-notif-score .sp-notif-set { color:#fff; font-weight:700; text-align:center; }
-.sp-notif-score .sp-notif-set-win { color:#86efac; }
-.sp-notif-score .sp-notif-set-loss { color:#fda4af; }
+.sp-notif-score thead th { color:var(--ds-score-label); font-size:.72rem; text-align:center; }
+.sp-notif-score .sp-notif-team { color:var(--ds-score-text); font-size:.82rem; text-align:left; }
+.sp-notif-score .sp-notif-team-win { color:var(--ds-score-win); }
+.sp-notif-score .sp-notif-set { color:var(--ds-score-text); font-weight:700; text-align:center; }
+.sp-notif-score .sp-notif-set-win { color:var(--ds-score-win); }
+.sp-notif-score .sp-notif-set-loss { color:var(--ds-score-loss); }
+
+/* Nomes de parceiros em linhas próprias e placares com hierarquia numérica. */
+.sp-notif-score .sp-notif-player { display:block; line-height:1.3; overflow-wrap:anywhere; }
+.sp-notif-score .sp-notif-player + .sp-notif-player { margin-top:3px; }
+.sp-notif-score .sp-notif-team { font-size:var(--ds-score-name-size); font-weight:600; }
+.sp-notif-score .sp-notif-set { font-size:var(--ds-score-number-size); font-variant-numeric:tabular-nums; }
+.sp-notif-score thead th { white-space:nowrap; }
+
+.sp-notif-score .sp-notif-team-long { font-size:var(--ds-score-name-long-size); }
+.sp-notif-score .sp-notif-team-very-long { font-size:var(--ds-score-name-very-long-size); }
+
+/* Ação principal da tela de torneios mantém contraste em todos os estados. */
+#btn-create-tournament-in-box, #btn-create-tournament-in-box:hover, #btn-create-tournament-in-box:focus-visible { background:var(--ds-home-tournaments-bg); color:var(--ds-home-tournaments-text); }

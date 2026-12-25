@@ -1,0 +1,35 @@
+{
+  "scope": "Chromium local, produção minificada, placar sintético, 7 lotes de 100 montagens com layout. Bundles isolados sem cache ou app completo.",
+  "equivalentDom": true,
+  "reactVersion": "19.3.1",
+  "results": {
+    "vanilla": {
+      "bundleBytes": 2034,
+      "gzipBytes": 1079,
+      "medianMountRenderUnmountMs": 0.078,
+      "samplesMs": [
+        0.125,
+        0.08199999809265136,
+        0.07800000190734863,
+        0.07699999809265137,
+        0.07800000190734863,
+        0.07699999809265137,
+        0.075
+      ]
+    },
+    "react": {
+      "bundleBytes": 223955,
+      "gzipBytes": 69648,
+      "medianMountRenderUnmountMs": 0.103,
+      "samplesMs": [
+        0.205,
+        0.10300000190734863,
+        0.1,
+        0.10199999809265137,
+        0.0990000057220459,
+        0.11,
+        0.11299999237060547
+      ]
+    }
+  }
+}

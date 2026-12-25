@@ -1,0 +1,8 @@
+{
+  "scope": "Paridade de HTML em fixtures sintéticas; não mede desempenho do app.",
+  "cases": 154,
+  "winningSides": 3,
+  "legacyBytes": 2273,
+  "typescriptBytes": 2442,
+  "compiledScriptBytes": 2203
+}

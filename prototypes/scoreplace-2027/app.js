@@ -1,0 +1,16 @@
+const main=document.querySelector('main'), back=document.querySelector('.backbar');
+let stack=['inicio'];
+const views={
+ inicio:()=>`<h1>Início</h1><div class="grid"><section class="card"><h2>Partida casual</h2><p>Organize uma partida avulsa.</p><p><button class="primary" data-go="casual">Criar partida</button></p></section><section class="card"><h2>Torneios</h2><p>Consulte seus torneios e resultados.</p><p><button data-go="torneios">Ver torneios</button></p></section><section class="card wide row"><div><h2>Presença</h2><p>Pessoas confirmadas e convidados.</p></div><button data-go="presenca">Ver presença</button></section></div>`,
+ torneios:()=>`<div class="row"><h1>Torneios</h1><button class="primary" data-go="novo">Criar novo torneio</button></div><section class="card"><h2>Seus torneios</h2><div class="entry row"><div><h3>Super 8</h3><small>Em andamento · 8 participantes</small></div><button data-go="super8">Abrir</button></div><div class="entry row"><div><h3>Ranking social</h3><small>Encerrado</small></div><button data-go="ranking">Abrir</button></div></section>`,
+ notificacoes:()=>`<h1>Notificações</h1><section class="card stack"><div class="row"><h2>Recentes</h2><small>1 não lida</small></div><article class="entry"><h3>Resultado confirmado</h3><div class="score"><div class="names">Renata Esberard<br>Adriana Xu</div><span class="points">6</span><div class="names">Mariana Ciocci<br>Arnaldo Menezes</div><span class="points">5</span></div><div class="row"><button data-go="ranking">Ver chaves</button><small>21/10/2026</small></div></article></section>`,
+ super8:()=>`<h1>Super 8</h1><section class="card"><h2>Fase de grupos</h2><div class="rounds">${[
+ [['Andreya Novazzi','Mariana Oliveira','Juliana Dal Sasso','Luciana Marinho',6,0],['Roberta Lima','Paula Mendes','Claudia Kohl','Larissa Garcia',2,6]],
+ [['Roberta Lima','Claudia Kohl','Andreya Novazzi','Paula Mendes',5,6],['Juliana Dal Sasso','Larissa Garcia','Mariana Oliveira','Luciana Marinho',6,4]]
+ ].map((games,r)=>`<section class="round"><h3>Rodada ${r+1}</h3>${games.map((g,i)=>`<article class="entry"><small>Jogo ${r*2+i+1} · Classificatória</small><div class="score"><div class="names">${g[0]}<br>${g[1]}</div><span class="points">${g[4]}</span><div class="names">${g[2]}<br>${g[3]}</div><span class="points">${g[5]}</span></div></article>`).join('')}</section>`).join('')}</div></section>`
+};
+for(const [key,title] of Object.entries({casual:'Criar partida casual',presenca:'Presença',novo:'Criar novo torneio',ranking:'Ranking social'})) views[key]=()=>`<h1>${title}</h1><section class="card"><p>Prévia de navegação do protótipo.</p></section>`;
+function render(){const page=stack.at(-1);main.innerHTML=views[page]();back.hidden=stack.length===1;document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='back'){if(stack.length>1)stack.pop()}else if(b.dataset.page){stack=[b.dataset.page]}else if(b.dataset.go){stack.push(b.dataset.go)}else return;render();main.focus();window.scrollTo(0,0)});
+document.querySelector('#theme').addEventListener('change',e=>document.body.dataset.theme=e.target.value);
+render();

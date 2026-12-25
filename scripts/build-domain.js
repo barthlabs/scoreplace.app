@@ -12,6 +12,7 @@ const ts = require('typescript');
 const ROOT = path.join(__dirname, '..');
 const CHECK = process.argv.includes('--check');
 const entries = [
+  { source: 'src/domain/notification-score.ts', output: 'js/domain/notification-score.js' },
   { source: 'src/domain/round-bounds.ts', output: 'js/domain/round-bounds.js' },
   { source: 'src/domain/participant-identity.ts', output: 'js/domain/participant-identity.js' },
   { source: 'src/domain/waitlist.ts', output: 'js/domain/waitlist.js' },

@@ -172,6 +172,7 @@ var STATIC_ASSETS = [
   '/js/views/participants.js',
   '/js/views/rules.js',
   '/js/views/explore.js',
+  '/js/domain/notification-score.js',
   '/js/views/notifications-view.js',
   '/js/views/auth.js',
   '/js/views/host-transfer.js',

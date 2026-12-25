@@ -1,0 +1,115 @@
+{
+  "scope": "Local, cache frio por contexto, rede externa bloqueada. Inicialização apenas; sem autenticação ou dados remotos.",
+  "samples": [
+    {
+      "width": 390,
+      "run": 1,
+      "loadMs": 106.30000019073486,
+      "transferBytes": 14184128,
+      "lcpMs": 64,
+      "cls": 0.11043023689113655,
+      "blocked": 8039,
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "width": 390,
+      "run": 2,
+      "loadMs": 96.80000019073486,
+      "transferBytes": 14184128,
+      "lcpMs": 64,
+      "cls": 0.11039991482565878,
+      "blocked": 8074,
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "width": 390,
+      "run": 3,
+      "loadMs": 98.20000076293945,
+      "transferBytes": 14184128,
+      "lcpMs": 64,
+      "cls": 0.11039991482565878,
+      "blocked": 8224,
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "width": 390,
+      "run": 4,
+      "loadMs": 97.80000019073486,
+      "transferBytes": 14184128,
+      "lcpMs": 64,
+      "cls": 0.11043023689113655,
+      "blocked": 8403,
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "width": 390,
+      "run": 5,
+      "loadMs": 96.30000019073486,
+      "transferBytes": 14184128,
+      "lcpMs": 68,
+      "cls": 0.11043023689113655,
+      "blocked": 8260,
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "width": 1440,
+      "run": 1,
+      "loadMs": 100.89999961853027,
+      "transferBytes": 14184128,
+      "lcpMs": 68,
+      "cls": 0.0838400364650707,
+      "blocked": 8449,
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "width": 1440,
+      "run": 2,
+      "loadMs": 101.39999961853027,
+      "transferBytes": 14184128,
+      "lcpMs": 68,
+      "cls": 0.06841284958916292,
+      "blocked": 8137,
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "width": 1440,
+      "run": 3,
+      "loadMs": 101.60000038146973,
+      "transferBytes": 14184128,
+      "lcpMs": 72,
+      "cls": 0.06841284958916292,
+      "blocked": 8322,
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "width": 1440,
+      "run": 4,
+      "loadMs": 102.30000019073486,
+      "transferBytes": 14184128,
+      "lcpMs": 68,
+      "cls": 0.06852684358085682,
+      "blocked": 8094,
+      "errors": 0,
+      "failure": null
+    },
+    {
+      "width": 1440,
+      "run": 5,
+      "loadMs": 98.89999961853027,
+      "transferBytes": 14184128,
+      "lcpMs": 76,
+      "cls": 0.06841284958916292,
+      "blocked": 8475,
+      "errors": 0,
+      "failure": null
+    }
+  ]
+}
