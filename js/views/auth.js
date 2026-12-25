@@ -814,6 +814,7 @@ if (typeof firebase !== 'undefined' && firebase.auth) {
     try { localStorage.removeItem('scoreplace_authCache'); } catch(e) {}
     if (window.AppStore) {
       window.AppStore.currentUser = null;
+      if (window._syncDesignNavigation) window._syncDesignNavigation();
       if (window.AppStore.stopRealtimeListener) window.AppStore.stopRealtimeListener();
       // Visitor mode — no background fetch. Before v0.14.59 we started a
       // listener on every public tournament for anonymous users, which
@@ -1837,6 +1838,7 @@ window._abortIncompleteProfileLogin = async function (uid, reason) {
   window._simulateLoginInProgressUid = '';
   if (window.AppStore && window.AppStore.currentUser && String(window.AppStore.currentUser.uid || '') === String(uid || '')) {
     window.AppStore.currentUser = null;
+    if (window._syncDesignNavigation) window._syncDesignNavigation();
   }
   try {
     var cached = JSON.parse(localStorage.getItem('scoreplace_authCache') || 'null');
@@ -4003,6 +4005,7 @@ async function simulateLoginSuccess(user) {
     if (inProgressUid && newUid && inProgressUid !== newUid) {
       window._warn('[scoreplace-auth] uid diferente durante login ativo — limpando currentUser para prevenir contaminação de dados (LGPD)');
       window.AppStore.currentUser = null;
+      if (window._syncDesignNavigation) window._syncDesignNavigation();
       // Não retornar — deixa prosseguir com o novo usuário
     } else {
       window._log('[scoreplace-auth] simulateLoginSuccess: skipping — fresh in-progress (' + (now - inProgressAt) + 'ms ago)');
@@ -4173,6 +4176,7 @@ async function simulateLoginSuccess(user) {
   window.AppStore.currentUser = sameUser
     ? Object.assign({}, existingUser, user)
     : Object.assign({}, user);
+  if (window._syncDesignNavigation) window._syncDesignNavigation();
   try { if (typeof window._limparLoginEmCurso === 'function') window._limparLoginEmCurso(); } catch (_lc2) {}
   // E-mail sintético de conta de celular NUNCA é identidade visível: trata como
   // "sem e-mail" no currentUser (perfil mostra o campo de adicionar e-mail).
@@ -5129,6 +5133,12 @@ async function simulateLoginSuccess(user) {
       : '';
 
     container.innerHTML = hdr;
+    var accountActions = document.createElement('div');
+    accountActions.className = 'sp-ds-account-actions';
+    accountActions.innerHTML = '<a class="sp-ds-text-action" href="#help">Ajuda</a>' +
+      '<button type="button" class="sp-ds-text-action">Sair da conta</button>';
+    accountActions.querySelector('button').addEventListener('click', function () { handleLogout(); });
+    container.appendChild(accountActions);
     var financeSlot = document.createElement('div');
     container.appendChild(financeSlot);
     if (typeof window._renderTournamentFinanceAdminEntry === 'function') {
@@ -6018,6 +6028,7 @@ function handleLogout() {
   // Stop real-time listener and clear AppStore state
   if (window.AppStore.stopRealtimeListener) window.AppStore.stopRealtimeListener();
   window.AppStore.currentUser = null;
+  if (window._syncDesignNavigation) window._syncDesignNavigation();
   window.AppStore.tournaments = [];
   window.AppStore.viewMode = 'participant';
 

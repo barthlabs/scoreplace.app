@@ -1,3 +1,20 @@
+// Navegação principal conforme design-system-scoreplace/NAVIGATION.md.
+window._syncDesignNavigation = function () {
+  var nav = document.getElementById('sp-design-nav');
+  if (!nav || !document.body) return;
+  var view = (window.location.hash || '#dashboard').slice(1).split(/[/?]/)[0];
+  var signedIn = !!(window.AppStore && window.AppStore.currentUser);
+  nav.hidden = !signedIn;
+  document.body.classList.toggle('sp-ds-navigation', signedIn);
+  var section = ['explore','tournaments','todos-torneios','todas-pessoas','venues','my-venues','place'].indexOf(view) >= 0 ? 'explore' :
+    view === 'notifications' ? 'notifications' : view === 'profile' ? 'profile' : view === 'dashboard' ? 'dashboard' : '';
+  nav.querySelectorAll('[data-ds-route]').forEach(function (link) {
+    if (link.dataset.dsRoute === section) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  if (signedIn && typeof window._closeHamburger === 'function' &&
+      document.body.classList.contains('hamburger-open')) window._closeHamburger();
+};
 function initRouter() {
   // Disable browser scroll restoration — we manage scroll ourselves. Without
   // this, bfcache + hashchange combinations let the browser repopulate scrollY
@@ -54,6 +71,7 @@ function initRouter() {
     const hashPath = hash.substring(1);
     const parts = hashPath.split('/');
     const view = parts[0];
+    window._syncDesignNavigation();
     const param = parts[1] || null;
 
     // --- Preserve ?ref= invite referrer (hash OU query string) ---

@@ -46,3 +46,14 @@ No perfil, mantenha identidade e contato visíveis e agrupe ajustes de acesso, n
 No editor de local, mantenha identidade e acesso visíveis. Recolha logo, horários e contatos em detalhes nativos, preservando os campos.
 
 Em relatórios, mantenha busca e edição disponíveis e recolha filtros e diagnóstico técnico. Preserve os controles operacionais e os valores e aceites financeiros no fluxo principal.
+
+
+## Referência visual e navegação do Desktop
+
+A referência visual está em `design-system-scoreplace` no Desktop, especialmente
+`src/tokens.css`, `NAVIGATION.md` e `EXAMPLES.md`. O menu principal fica embaixo
+com Início, Explorar, Notificações e Perfil. Preserve acesso a ajuda e conta no perfil.
+A entrada sem sessão mantém seu fluxo próprio. Superfícies informativas não recebem
+comportamento de botão. Ações usam ícone, texto e superfície própria; estados de
+resultado preservam suas cores semânticas. A migração deve verificar cada tela
+consumidora e não declarar a cobertura completa por aplicar apenas os tokens.

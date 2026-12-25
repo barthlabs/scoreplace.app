@@ -226,10 +226,10 @@ window._buildAnalyticsSection = function _buildAnalyticsSection(organizados) {
     '<div style="margin-top:8px;padding:16px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;">' +
       // Stat cards row
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px;">' +
-        '<div class="stat-box"><div style="font-size:calc(var(--sp-u) * 1.6);font-weight:800;color:var(--sp-c-var-primary-color-,var(--primary-color));">' + total + '</div><div style="font-size:0.78rem;color:var(--text-muted);">' + t('analytics.totalTournaments') + '</div></div>' +
-        '<div class="stat-box"><div style="font-size:calc(var(--sp-u) * 1.6);font-weight:800;color:var(--sp-c-var-primary-color-,var(--primary-color));">' + uniqueCount + '</div><div style="font-size:0.78rem;color:var(--text-muted);">' + t('analytics.uniqueParticipants') + '</div></div>' +
-        '<div class="stat-box"><div style="font-size:calc(var(--sp-u) * 1.6);font-weight:800;color:var(--sp-c-var-primary-color-,var(--primary-color));">' + avgParts + '</div><div style="font-size:0.78rem;color:var(--text-muted);">' + t('analytics.avgParticipants') + '</div></div>' +
-        '<div class="stat-box"><div style="font-size:calc(var(--sp-u) * 1.6);font-weight:800;color:var(--sp-c-var-primary-color-,var(--primary-color));">' + bestMonthLabel + '</div><div style="font-size:0.78rem;color:var(--text-muted);">' + t('analytics.bestMonth') + '</div></div>' +
+        '<div class="stat-box sp-ds-info-zone"><div style="font-size:calc(var(--sp-u) * 1.6);font-weight:800;color:var(--sp-c-var-primary-color-,var(--primary-color));">' + total + '</div><div style="font-size:0.78rem;color:var(--text-muted);">' + t('analytics.totalTournaments') + '</div></div>' +
+        '<div class="stat-box sp-ds-info-zone"><div style="font-size:calc(var(--sp-u) * 1.6);font-weight:800;color:var(--sp-c-var-primary-color-,var(--primary-color));">' + uniqueCount + '</div><div style="font-size:0.78rem;color:var(--text-muted);">' + t('analytics.uniqueParticipants') + '</div></div>' +
+        '<div class="stat-box sp-ds-info-zone"><div style="font-size:calc(var(--sp-u) * 1.6);font-weight:800;color:var(--sp-c-var-primary-color-,var(--primary-color));">' + avgParts + '</div><div style="font-size:0.78rem;color:var(--text-muted);">' + t('analytics.avgParticipants') + '</div></div>' +
+        '<div class="stat-box sp-ds-info-zone"><div style="font-size:calc(var(--sp-u) * 1.6);font-weight:800;color:var(--sp-c-var-primary-color-,var(--primary-color));">' + bestMonthLabel + '</div><div style="font-size:0.78rem;color:var(--text-muted);">' + t('analytics.bestMonth') + '</div></div>' +
       '</div>' +
       // Bar charts
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">' +
@@ -939,7 +939,7 @@ function renderDashboard(container) {
       : (_isLight ? '#f1f5f9' : '#111827');
 
     // Card text color adapts to theme
-    var _cardTextColor = _isLight ? '#1f2937' : 'white';
+    var _cardTextColor = '#203d4c';
 
     // Capa configurada do torneio; foto do local nunca entra neste card.
     var overlayGrad = isOrg
@@ -1034,7 +1034,7 @@ function renderDashboard(container) {
     const _pReadBd = _rb ? _rb.border : 'rgba(255,255,255,0.12)';
     const _isMoveerFinalsCard = String(t.id) === 'tour_1795032904592_b767e74d477070775d1086045c6bfe12';
     return `
-        <div class="card mb-3${venuePhotoBg ? ' card-has-photo' : ''}${_isMoveerFinalsCard ? ' sp-moveer-finals-card' : ''}"${vphotoAttrs}${_isOpenEnrollment(t) ? ' data-open-enrollment="1"' : ''}${isParticipating === true ? ' data-dashboard-enrolled="1"' : ''} data-search-blob="${window._safeHtml(window._tournamentSearchBlob ? window._tournamentSearchBlob(t) : '')}" style="position: relative; overflow: hidden; ${venuePhotoBg ? venuePhotoBg : 'background: ' + window._spCor(bgGradient, 'background') + ';'} color: ${window._spCor(_cardTextColor, 'color')}; border: 1px solid ${_isLight ? 'rgba(0,0,0,0.08)' : 'transparent'}; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,${_isLight ? '0.06' : '0.1'}); cursor: pointer; transition: transform 0.2s;" onclick="window._dashCardClick(event, '${t.id}')" >
+        <div class="card mb-3${!venuePhotoBg ? ' sp-ds-tournament-zone' : ''}${venuePhotoBg ? ' card-has-photo' : ''}${_isMoveerFinalsCard ? ' sp-moveer-finals-card' : ''}"${vphotoAttrs}${_isOpenEnrollment(t) ? ' data-open-enrollment="1"' : ''}${isParticipating === true ? ' data-dashboard-enrolled="1"' : ''} data-search-blob="${window._safeHtml(window._tournamentSearchBlob ? window._tournamentSearchBlob(t) : '')}" style="position: relative; overflow: hidden; ${venuePhotoBg ? venuePhotoBg : 'background: ' + window._spCor(bgGradient, 'background') + ';'} color: ${window._spCor(_cardTextColor, 'color')}; border: 1px solid ${_isLight ? 'rgba(0,0,0,0.08)' : 'transparent'}; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,${_isLight ? '0.06' : '0.1'}); cursor: inherit;" >
           ${isOrg ? `
              <div style="position: absolute; bottom: 6px; right: 8px; opacity: 0.9; pointer-events: none;" title="${window._genderWord ? window._genderWord(window.AppStore && window.AppStore.currentUser, 'Organizador', 'Organizadora') : 'Organizador'}">
                <svg width="28" height="28" viewBox="0 0 24 24" fill="rgba(251,191,36,0.95)"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
@@ -1085,7 +1085,7 @@ function renderDashboard(container) {
                         usam a mesma classe fluida, com quebra apenas entre palavras. */''}
                   <h4 class="tournament-card-title${String(t.name || '').trim().length <= 12 ? ' tournament-card-title--short' : ''}"
                       style="margin:0;font-weight:800;color:white;flex:1;min-width:0;">
-                    ${window._safeHtml(t.name)}
+                    <a class="sp-ds-tournament-title" href="#tournaments/${encodeURIComponent(t.id)}">${window._safeHtml(t.name)}</a>
                   </h4>
                   <span data-fav-id="${t.id}" onclick="window._toggleFavorite('${t.id}', event)" title="${_isFav ? _t('fav.remove') : _t('fav.add')}" style="font-size:1.4rem;cursor:pointer;flex-shrink:0;color:${window._spCor(_isFav ? '#f43f5e' : 'rgba(255,255,255,0.4)', 'color')};transition:color 0.2s;line-height:1;margin-top:2px;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">${_isFav ? '❤️' : '♡'}</span>
                 </div>
@@ -1112,7 +1112,7 @@ function renderDashboard(container) {
                <!-- Stats Column -->
                <div style="display: flex; flex-direction: column; gap: 8px; width: 100%;">
                    <div style="display: flex; flex-direction: row; gap: 8px; flex-wrap: wrap; align-items: flex-start;">
-                       <div class="stat-box" style="flex-direction: column;${_pReadBg ? 'background:' + window._spCor(_pReadBg, 'background')+';color:'+_pReadFg+' !important;border:1px solid ' + window._spCor(_pReadBd, 'borda')+';' : ''}">
+                       <div class="stat-box sp-ds-info-zone" style="flex-direction: column;${_pReadBg ? 'background:' + window._spCor(_pReadBg, 'background')+';color:'+_pReadFg+' !important;border:1px solid ' + window._spCor(_pReadBd, 'borda')+';' : ''}">
                           <div style="display: flex; align-items: center; gap: 4px;">
                              <span style="font-size: 1.1rem;">👤</span>
                              <span style="font-size: 1.4rem; font-weight: 800; line-height: 1; opacity: 0.95;">${window._dashNum(individualCount, t, _ccDash.confiavel)}</span>
@@ -1120,7 +1120,7 @@ function renderDashboard(container) {
                           <span style="font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1px; margin-top: 3px; opacity: 0.8;">${_t('dashboard.statEnrolled')}</span>
                        </div>
                        ${teamCount > 0 ? `
-                       <div class="stat-box" style="flex-direction: column;${_pReadBg ? 'background:' + window._spCor(_pReadBg, 'background')+';color:'+_pReadFg+' !important;border:1px solid ' + window._spCor(_pReadBd, 'borda')+';' : ''}">
+                       <div class="stat-box sp-ds-info-zone" style="flex-direction: column;${_pReadBg ? 'background:' + window._spCor(_pReadBg, 'background')+';color:'+_pReadFg+' !important;border:1px solid ' + window._spCor(_pReadBd, 'borda')+';' : ''}">
                           <div style="display: flex; align-items: center; gap: 4px;">
                              <span style="font-size: 1.1rem;">👥</span>
                              <span style="font-size: 1.4rem; font-weight: 800; line-height: 1; opacity: 0.95;">${window._dashNum(teamCount, t, _ccDash.confiavel)}</span>
@@ -1141,7 +1141,7 @@ function renderDashboard(container) {
                              tarja escura. Opacidade 0.8→0.95: o branco dos irmãos aguenta 0.8, o
                              âmbar rebaixado não. */''}
                        ${_standbyCount > 0 ? `
-                       <div class="stat-box" style="flex-direction: column; border-color: rgba(251,191,36,0.45);${_pReadBg ? 'background:' + window._spCor(_pReadBg, 'background')+';color:'+_pReadFg+' !important;' : ''}">
+                       <div class="stat-box sp-ds-info-zone" style="flex-direction: column; border-color: rgba(251,191,36,0.45);${_pReadBg ? 'background:' + window._spCor(_pReadBg, 'background')+';color:'+_pReadFg+' !important;' : ''}">
                           <div style="display: flex; align-items: center; gap: 4px;">
                              <span style="font-size: 1.1rem;">⏱️</span>
                              <span class="stat-accent" style="font-size: 1.4rem; font-weight: 800; line-height: 1;">${window._dashNum(_standbyCount, t, true)}</span>
@@ -4433,16 +4433,16 @@ function renderDashboard(container) {
                Sem isso, o texto não quebrava E era cortado pelo overflow:hidden.
                Combinação completa: display:block; width:100%; white-space:normal
                + overflow:hidden no botão (defense-in-depth). -->
-          <button class="btn btn-cta hover-lift" id="btn-casual-match" data-ensina style="background:linear-gradient(135deg,#38bdf8,#0ea5e9); color: #ffffff; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 700; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter=''" onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch();">
-            <span style="font-size:calc(var(--sp-u) * 1.9);line-height:1;">⚡</span>
+          <button class="btn btn-cta hover-lift" id="btn-casual-match" data-ensina style="background:linear-gradient(135deg,#38bdf8,#0ea5e9); color: #ffffff; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 700; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter=''" onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch();" data-ds-action="blue">
+            <span class="sp-ds-action-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M12 10v10M7 14h2m6 0h2M7 17h2m6 0h2"/></svg></span>
             <span style="line-height:1.15;text-align:center;width:100%;display:block;white-space:normal;">${_t('dashboard.casualMatch')}</span>
           </button>
-          <button class="btn btn-cta hover-lift" id="btn-create-tournament-in-box" data-ensina style="background: #1e40af; color: #ffffff; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 700; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.background='#1e3a8a'" onmouseout="this.style.background='#1e40af'" onclick="if(typeof openModal==='function')openModal('modal-quick-create');">
-            <span style="font-size:calc(var(--sp-u) * 1.9);line-height:1;">🏆</span>
+          <button class="btn btn-cta hover-lift" id="btn-create-tournament-in-box" data-ensina style="background: #1e40af; color: #ffffff; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 700; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.background='#1e3a8a'" onmouseout="this.style.background='#1e40af'" onclick="if(typeof openModal==='function')openModal('modal-quick-create');" data-ds-action="gold">
+            <span class="sp-ds-action-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8m-7-3h6"/></svg></span>
             <span style="line-height:1.15;text-align:center;width:100%;display:block;white-space:normal;">${_t('dashboard.newTournament')}</span>
           </button>
-          <button class="btn btn-cta hover-lift" id="btn-place" data-ensina title="Procure lugares para seus jogos e marque presença" style="background:linear-gradient(135deg,#FFD700,#DAA520); color: #1a0f00; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 800; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter=''" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca'); window.location.hash='#place'">
-            <span style="font-size:calc(var(--sp-u) * 1.9);line-height:1;">📍</span>
+          <button class="btn btn-cta hover-lift" id="btn-place" data-ensina title="Procure lugares para seus jogos e marque presença" style="background:linear-gradient(135deg,#FFD700,#DAA520); color: #1a0f00; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 800; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter=''" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca'); window.location.hash='#place'" data-ds-action="green">
+            <span class="sp-ds-action-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg></span>
             <span style="line-height:1.15;text-align:center;width:100%;display:block;white-space:normal;">Presença</span>
           </button>
         </div>

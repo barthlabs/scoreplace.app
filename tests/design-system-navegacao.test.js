@@ -1,0 +1,34 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { chromium } = require('playwright');
+const html = fs.readFileSync(require.resolve('../index.html'), 'utf8');
+const css = fs.readFileSync(require.resolve('../css/components.css'), 'utf8');
+const router = fs.readFileSync(require.resolve('../js/router.js'), 'utf8');
+const nav = html.match(/<nav id="sp-design-nav"[\s\S]*?<\/nav>/)[0];
+const sync = router.slice(0, router.indexOf('function initRouter()'));
+(async () => {
+  const browser = await chromium.launch({headless:true});
+  try {
+    for (const width of [390, 1280]) {
+      const page = await browser.newPage({viewport:{width,height:800}});
+      await page.setContent('<header class="topbar"><nav class="topbar-menu">Menu</nav></header><main id="view-container"><div class="hero-box"><button data-ds-action="blue"><span class="sp-ds-action-icon"></span><span>Partida</span></button></div><div class="sp-ds-tournament-zone">Torneio</div></main>' + nav);
+      await page.addStyleTag({content:css});
+      await page.evaluate(() => { window.AppStore = {currentUser:null}; });
+      await page.addScriptTag({content:sync});
+      assert.equal(await page.locator('#sp-design-nav').isVisible(), false);
+      await page.evaluate(() => { window.AppStore.currentUser = {uid:'test'}; window._syncDesignNavigation(); });
+      assert.equal(await page.locator('#sp-design-nav').isVisible(), true);
+      assert.equal(await page.locator('.topbar-menu').isVisible(), false);
+      assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '#dashboard');
+      await page.evaluate(() => { location.hash = 'explore'; window._syncDesignNavigation(); });
+      assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '#explore');
+      assert.equal(await page.locator('[data-ds-action]').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(231, 241, 244)');
+      assert.equal(await page.locator('.sp-ds-tournament-zone').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(240, 248, 250)');
+      await page.evaluate(() => { window.AppStore.currentUser = null; window._syncDesignNavigation(); });
+      assert.equal(await page.locator('#sp-design-nav').isVisible(), false);
+      await page.close();
+    }
+    console.log('✓ design system: navegação, sessão e superfícies em desktop e mobile');
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });

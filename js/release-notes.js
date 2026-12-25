@@ -1,3 +1,4 @@
+// 2.8.18 — Navegação inferior e superfícies de ação e informação conforme a referência visual do Desktop.
 // 2.8.17 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.16 — Editor de local com identidade e acesso visíveis; logo, horário e contatos sob demanda. Relatório de inscritos mantém a busca e recolhe filtros e diagnóstico.
 // 2.8.15 — Perfil com identidade e contato visíveis e demais ajustes em seções expansíveis. A validação abre o campo correspondente.
