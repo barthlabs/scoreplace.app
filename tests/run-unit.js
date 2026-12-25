@@ -152,6 +152,7 @@ const SUITES = [
   'tests/scoreplace-skills-catalog.test.js',
   'tests/tournament-form-overview.test.js',
   'tests/profile-disclosures-browser.test.js',
+  'tests/venue-owner-disclosures.test.js',
   'tests/progressive-filter-bar.test.js',
   'tests/moveer-tournament-draw.test.js',
   'tests/external-official-draw-core.test.js',

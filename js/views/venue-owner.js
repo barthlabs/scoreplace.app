@@ -751,8 +751,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         '</div>' +
 
         // ── Logo do Local (espelha a seção do torneio) ──
-        '<div id="vlogo-section" style="background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.15);border-radius:12px;padding:1rem;margin-bottom:12px;">' +
-          '<p style="margin:0 0 0.75rem;font-size:0.8rem;color:var(--sp-c-a5b4fc,#a5b4fc);font-weight:600;text-transform:uppercase;letter-spacing:1px;">Logo do local</p>' +
+        '<details class="sp-disclosure sp-venue-options"><summary>Logo do local</summary><div id="vlogo-section" style="background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.15);border-radius:12px;padding:1rem;margin-bottom:12px;">' +
           '<div style="display:flex;align-items:flex-start;gap:1rem;flex-wrap:wrap;">' +
             '<div id="vlogo-preview" style="width:80px;height:80px;border-radius:16px;border:2px dashed rgba(99,102,241,0.3);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;background:var(--sp-g-0-0-0-02,rgba(0,0,0,0.2));">' +
               '<span style="font-size:0.7rem;color:var(--text-muted);text-align:center;padding:4px;">Sem logo</span>' +
@@ -779,7 +778,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
             '<input type="hidden" id="vlogo-shape" value="' + _safe(ex.logoShape || 'square') + '">' +
             '<input type="hidden" id="vlogo-radius" value="' + (ex.logoRadius != null ? ex.logoRadius : 14) + '">' +
           '</div>' +
-        '</div>' +
+        '</div></details>' +
 
         // ── Política de acesso ──
         '<label style="display:block;font-size:0.76rem;font-weight:600;color:var(--text-muted);margin-bottom:12px;">🔐 Política de acesso' +
@@ -792,13 +791,12 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         '</label>' +
 
         // ── Horário de funcionamento (7×24 grid) ──
-        '<div style="margin-bottom:14px;">' +
-          '<div style="font-size:0.76rem;font-weight:600;color:var(--text-muted);margin-bottom:6px;">🕐 Horário de funcionamento</div>' +
+        '<details class="sp-disclosure sp-venue-options"><summary>Horário de funcionamento</summary>' +
           _buildHoursGridHtml(hoursGrid) +
-        '</div>' +
+        '</details>' +
 
         // ── Contatos ──
-        '<div style="font-size:0.76rem;font-weight:600;color:var(--text-muted);margin-bottom:6px;">📞 Contatos</div>' +
+        '<details class="sp-disclosure sp-venue-options"><summary>Contatos</summary>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">' +
           '<input type="tel" id="venue-owner-phone" value="' + _safe((ex.contact && ex.contact.phone) || '') + '" placeholder="📞 Telefone" style="padding:10px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border-color);color:var(--text-bright);font-size:0.88rem;">' +
           '<input type="tel" id="venue-owner-whatsapp" value="' + _safe((ex.contact && ex.contact.whatsapp) || '') + '" placeholder="💬 WhatsApp" style="padding:10px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border-color);color:var(--text-bright);font-size:0.88rem;">' +
@@ -811,6 +809,8 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
           '<input type="url" id="venue-owner-website" value="' + _safe((ex.contact && ex.contact.website) || '') + '" placeholder="🌐 Site" style="padding:10px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border-color);color:var(--text-bright);font-size:0.88rem;">' +
           '<input type="email" id="venue-owner-email" value="' + _safe((ex.contact && ex.contact.email) || '') + '" placeholder="✉️ E-mail" style="padding:10px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border-color);color:var(--text-bright);font-size:0.88rem;">' +
         '</div>' +
+
+        '</details>' +
 
         // ── Botões de ação principal ──
         '<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">' +

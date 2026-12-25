@@ -42,3 +42,5 @@ O contrato compartilhado está em `docs/sistema-design-scoreplace.md`. Prefira i
 Nas listas de descoberta, mantenha a busca visível e use a opção progressiva da barra canônica para filtros e ordenação. No painel de inscritos, mantenha adicionar e preencher vagas à vista e recolha importação e links. Preserve controles operacionais de quadra.
 
 No perfil, mantenha identidade e contato visíveis e agrupe ajustes de acesso, notificações, privacidade, jogo, aparência e exclusão em seções expansíveis. Preserve os campos e revele erros de validação.
+
+No editor de local, mantenha identidade e acesso visíveis. Recolha logo, horários e contatos em detalhes nativos, preservando os campos.

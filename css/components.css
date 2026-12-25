@@ -4080,3 +4080,7 @@ dialog.sp-native-update::backdrop { background: var(--bg-overlay, rgba(0,0,0,0.6
   justify-content:space-between;
 }
 .sp-profile-disclosure > summary:focus-visible { outline-offset:-3px; }
+
+.sp-venue-options { margin:0 0 12px; border:1px solid var(--border-color); border-radius:12px; padding:0 12px; }
+.sp-venue-options > summary { font-weight:600; color:var(--text-bright); }
+.sp-venue-options[open] > summary { margin-bottom:8px; }

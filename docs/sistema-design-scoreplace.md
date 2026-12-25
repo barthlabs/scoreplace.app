@@ -25,3 +25,7 @@ Dashboard, exploração de pessoas e listas de torneios e pessoas mantêm a busc
 ## Perfil
 
 Identidade e contato permanecem visíveis. Acesso, notificações, privacidade, jogo, aparência e exclusão de conta usam seções expansíveis. Os campos permanecem no formulário e a validação nativa abre a seção do campo inválido.
+
+## Locais
+
+No editor de local, nome, endereço, política de acesso e ações principais permanecem visíveis. Logo, horário e contatos são expansíveis e conservam os mesmos campos e valores. Cadastro de quadras e exclusão mantêm seus fluxos próprios.

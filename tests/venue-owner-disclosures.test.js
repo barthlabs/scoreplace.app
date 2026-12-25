@@ -1,0 +1,15 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const source = fs.readFileSync(require.resolve('../js/views/venue-owner.js'),'utf8');
+const start = source.indexOf('// ── Logo do Local');
+const end = source.indexOf('// ── Botões de ação principal',start);
+assert.ok(start > 0 && end > start);
+const section = source.slice(start,end);
+assert.match(section,/<details class="sp-disclosure sp-venue-options"><summary>Logo do local<\/summary><div id="vlogo-section"/);
+assert.match(section,/<\/div><\/details>.*?Política de acesso/s);
+assert.match(section,/<summary>Horário de funcionamento<\/summary>' \+\s*_buildHoursGridHtml\(hoursGrid\) \+\s*'<\/details>/);
+assert.match(section,/<summary>Contatos<\/summary>/);
+assert.match(section,/<select id="venue-owner-access"/);
+for (const id of ['vlogo-data','vlogo-radius','venue-owner-phone','venue-owner-email']) assert.ok(section.includes('id="'+id+'"'));
+console.log('✓ local: acesso visível e opções de logo, horário e contato expansíveis');
