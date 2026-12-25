@@ -230,3 +230,7 @@ Verificação em 25/12/2026 às 21:47 UTC — version.txt público 2.8.30 e orig
 - Consulta pública em 25/12/2026 às 21:47 UTC confirmou version.txt 2.8.30, dashboard.js com HTTP 200 e cache-control no-cache. Uma requisição ao JS transferiu 198.847 bytes em 0,785 s. A amostra isolada não representa percentis nem experiência autenticada.
 - O preflight de 1.437 suítes passou e o fluxo oficial verificou a versão publicada. O backup ficou alinhado a 31b902190.
 - Custos, leituras e escritas por jornada em produção e métricas de campo seguem indisponíveis nesta revisão. Não foram estimados como zero. A validação visual humana abrangente e a migração das demais jornadas seguem abertas.
+
+### Retorno e teclado
+
+O ensaio Chromium usa HTML real de _renderBackHeader e CSS da aplicação em 320, 390, 640, 768 e 1440 px. Após rolagem o retorno permanece visível e clicável, com foco por Tab. A largura de 640 px aproxima o reflow de 200% em 1280 px, sem simular o zoom real do navegador. Alvos medidos de 44 px nas três larguras menores e 32 px nas maiores. Leitor de tela e avaliação humana seguem pendentes.
