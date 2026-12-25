@@ -4348,3 +4348,31 @@ body.sp-ds-navigation .back-hdr-ham {
   .sp-dashboard-section-header .btn { margin-left:auto; padding:5px 8px; font-size:0.75rem; }
   .sp-dashboard-tournament-list a { padding:7px 8px; font-size:0.82rem; }
 }
+
+/* Hero da entrada autenticada. A navegação global permanece no rodapé. */
+.sp-home-hero {
+  border-radius:24px;
+  padding:clamp(20px, 4vw, 40px);
+  box-shadow:0 4px 12px rgba(0,0,0,.05);
+}
+.sp-home-greeting { color:var(--hero-text); margin-bottom:22px; }
+.sp-home-greeting > div { font-size:1.15rem; font-weight:600; }
+.sp-home-greeting h2 { margin:3px 0 0; font-size:clamp(1.65rem, 4vw, 2.3rem); line-height:1.15; color:var(--hero-text); }
+.sp-home-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; max-width:700px; margin:auto; }
+.sp-home-action {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:7px; min-height:80px; padding:10px 6px; border-radius:14px;
+  border:1px solid rgba(255,255,255,.3); font-size:clamp(.78rem, 2.6vw, 1rem);
+  font-weight:700; line-height:1.2; text-align:center; text-decoration:none; cursor:pointer;
+}
+.sp-home-action svg { width:25px; height:25px; flex-shrink:0; }
+.sp-home-casual { background:#08759a; color:#fff; }
+.sp-home-tournaments { background:#1e40af; color:#fff; }
+.sp-home-presence { background:#f4c44f; color:#241800; }
+.sp-home-action:hover { filter:brightness(1.08); }
+.sp-home-action:focus-visible { outline:3px solid var(--hero-text); outline-offset:3px; }
+@media (max-width:420px) {
+  .sp-home-hero { padding:16px; }
+  .sp-home-actions { gap:6px; }
+  .sp-home-action { min-height:72px; padding:8px 3px; border-radius:12px; }
+}

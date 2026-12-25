@@ -59,17 +59,16 @@ const sync = router.slice(0, router.indexOf('function initRouter()'));
       const entryHtml = new Function('window', 'return ' + entrySource + ';')({AppStore:{currentUser:{displayName:'Ana'}}});
       await page.setContent(entryHtml);
       await page.addStyleTag({content:css});
-      const sections = page.locator('.sp-dashboard-section');
-      assert.equal(await sections.count(), 3);
-      assert.equal(await page.locator('.sp-dashboard-section button, .sp-dashboard-section a').count(), 4);
-      assert.equal(await sections.first().getAttribute('role'), null);
-      const boxes = await sections.evaluateAll(els => els.map(el => {
+      assert.equal(await page.locator('.sp-home-hero').count(), 1);
+      const actions = page.locator('.sp-home-action');
+      assert.equal(await actions.count(), 3);
+      const boxes = await actions.evaluateAll(els => els.map(el => {
         const r = el.getBoundingClientRect();
         return {x:r.x, y:r.y, width:r.width, height:r.height};
       }));
-      assert.ok(boxes.every(b => b.width > 150 && b.height > 80), 'seções têm área para conteúdo ' + JSON.stringify(boxes));
-      assert.ok(boxes[1].x > boxes[0].x && boxes[1].y === boxes[0].y, 'partida casual à esquerda e torneios à direita');
-      assert.ok(boxes[2].y > boxes[0].y, 'presença abaixo');
+      assert.ok(boxes.every(b => b.width > 70 && b.height >= 60), 'ações legíveis');
+      assert.ok(boxes[0].x < boxes[1].x && boxes[1].x < boxes[2].x, 'ações na mesma linha');
+      assert.equal(await page.locator('.sp-home-hero .hamburger-btn, .sp-home-hero #header-notif-bell').count(), 0);
       await page.close();
     }
     console.log('✓ design system: navegação, sessão e superfícies em desktop e mobile');

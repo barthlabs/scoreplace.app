@@ -65,7 +65,7 @@ ok(suspeitos.length === 0,
 // Não basta a varredura: ela pega a forma conhecida. Aqui o bloco real do
 // arquivo é executado como template, e tem que produzir a saudação e o nome.
 const DASH = fs.readFileSync(path.join(ROOT, 'js', 'views', 'dashboard.js'), 'utf8');
-const marca = DASH.indexOf('<section class="sp-dashboard-entry');
+const marca = DASH.indexOf('<section class="hero-box sp-home-hero');
 const fim = DASH.indexOf('</section>`;', marca) + '</section>'.length;
 ok(marca >= 0 && fim > marca, 'entrada simplificada localizada');
 const trecho = DASH.slice(marca, fim);
@@ -76,7 +76,7 @@ try {
     'Rodrigo', { _t: (key, values) => values ? 'Bem-vindo, ' + values.name + '!' : key, _firstNameOnly: n => n, AppStore: { currentUser: {displayName:'Rodrigo'} } }, [], {next:'', rest:''}, '');
 } catch (e) { erro = e; }
 ok(!erro, 'template da entrada avalia sem explodir');
-ok(html && /Rodrigo!/.test(html), 'entrada mostra o nome');
+ok(html && /Rodrigo/.test(html), 'entrada mostra o nome');
 ok(html && html.includes('#meus-torneios') && html.includes('_openCasualMatch') && html.includes('#presence'), 'entrada mantém as três ações');
 ok(html && html.length > 400, 'HTML com corpo de verdade');
 

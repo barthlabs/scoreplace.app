@@ -58,8 +58,8 @@ comportamento de botão. Ações usam ícone, texto e superfície própria; esta
 resultado preservam suas cores semânticas. A migração deve verificar cada tela
 consumidora e não declarar a cobertura completa por aplicar apenas os tokens.
 
-Na entrada autenticada, apresente Novo torneio, Partida casual e Presença sem o HeroBlock. Em Presença mantenha acesso a Pessoas e ao convite. Ler QR Code, contato com o desenvolvedor e Apoie ficam no Perfil, sob demanda. Preserve o fluxo de entrada sem sessão.
+Na entrada autenticada, use a Hero Box com Partida casual, Torneios e Presença. A navegação global permanece no menu inferior. Em Presença mantenha acesso a Pessoas e ao convite. Ler QR Code, contato com o desenvolvedor e Apoie ficam no Perfil, sob demanda. Preserve o fluxo de entrada sem sessão.
 
 ## Referências visuais da página inicial
 
-Consulte [as referências fornecidas](../../../docs/design-references/README.md). A composição usa três seções informativas em duas colunas no topo, com Partida casual à esquerda e Torneios à direita, e Presença abaixo. Títulos, dados e contexto permitem localizar o assunto. Ações são controles internos, com detalhes sob demanda.
+Consulte [as referências fornecidas](../../../docs/design-references/README.md). A entrada usa a Hero Box com três ações de texto e ícone. Torneios abre a lista própria. O menu global fica no rodapé.

@@ -1,4 +1,4 @@
-window.SCOREPLACE_VERSION = '2.8.25';
+window.SCOREPLACE_VERSION = '2.8.26';
 
 /* ══ R1.0 · COERÊNCIA DE VERSÃO E DE HIDRATAÇÃO ════════════════════════════════
  *
@@ -4738,7 +4738,7 @@ window._softRefreshView = function() {
   // A contagem se atualiza cirurgicamente via _refreshCount no callback. Mesmo padrão do
   // novo-torneio (form page não re-renderiza em soft-refresh).
   if (_currentView === 'participantes') return;
-  // v2.8.25/60: a DASHBOARD não faz soft-refresh a cada snapshot (rebuild constante do
+  // v2.8.26/60: a DASHBOARD não faz soft-refresh a cada snapshot (rebuild constante do
   // innerHTML = "travada no scroll"). MAS quando o CONJUNTO de torneios muda de verdade
   // (dados que chegaram async do listener — torneios que "não apareciam até navegar"),
   // re-renderiza UMA vez preservando scroll. Gate por assinatura (ids + count) evita o
