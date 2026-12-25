@@ -521,6 +521,32 @@ window._dashNum = function (n, t, fonteConfirmada) {
   return '…';
 };
 
+// Prévia da seção Torneios, limitada às participações da conta.
+window._dashboardParticipatedTournamentsHtml = function () {
+  var store = window.AppStore;
+  var items = store && typeof store.getMyParticipations === 'function' ? store.getMyParticipations() : [];
+  var seen = new Set();
+  var date = function (t) {
+    var value = t.finishedAt || t.startDate || t.endDate;
+    var ms = value && typeof value.toMillis === 'function' ? value.toMillis() : new Date(value || 0).getTime();
+    return Number.isFinite(ms) ? ms : 0;
+  };
+  var escape = function (value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c];
+    });
+  };
+  var recent = (items || []).filter(function (t) {
+    if (!t || !t.id || seen.has(String(t.id))) return false;
+    seen.add(String(t.id)); return true;
+  }).sort(function (a, b) { return date(b) - date(a); }).slice(0, 5);
+  if (!recent.length) return '<p class="sp-dashboard-section-empty">Você ainda não participou de torneios.</p>';
+  return '<ul class="sp-dashboard-tournament-list">' + recent.map(function (t) {
+    return '<li><a href="#tournaments/' + encodeURIComponent(String(t.id)) + '">' +
+      escape(t.name || 'Torneio') + '</a></li>';
+  }).join('') + '</ul>';
+};
+
 function renderDashboard(container) {
   var _hubRoute = (window.location.hash || '').split(/[/?]/)[0] === '#meus-torneios';
   if (!_hubRoute) {
@@ -528,18 +554,22 @@ function renderDashboard(container) {
       <section class="sp-dashboard-entry mb-4" aria-label="Início">
         <h2 class="sp-dashboard-greeting">${(window._t || function(k){return k;})('dashboard.welcomeName', {name: window._firstNameOnly ? window._firstNameOnly((window.AppStore.currentUser || {}).displayName || '') : (window.AppStore.currentUser || {}).displayName || ''})}</h2>
         <div class="sp-dashboard-entry-sections">
-          <section class="sp-dashboard-section" aria-labelledby="dash-tournaments-title">
-            <h3 id="dash-tournaments-title">🏆 Torneios</h3>
-            <p>Consulte seus torneios e resultados recentes.</p>
-            <div class="sp-dashboard-section-actions"><a class="btn btn-primary" href="#meus-torneios">Ver torneios</a><button type="button" class="btn" id="btn-create-tournament-in-box" onclick="if(typeof openModal==='function')openModal('modal-quick-create')">Novo torneio</button></div>
-          </section>
-          <section class="sp-dashboard-section" aria-labelledby="dash-casual-title">
+          <section class="sp-dashboard-section sp-dashboard-casual" aria-labelledby="dash-casual-title">
             <h3 id="dash-casual-title">⚡ Partida casual</h3>
             <p>Abra o placar de uma partida avulsa e convide seus parceiros.</p>
             ${window.AppStore.currentUser && window.AppStore.currentUser.activeCasualRoom ? '<p class="sp-dashboard-section-status">Partida em andamento</p>' : ''}
             <div class="sp-dashboard-section-actions"><button type="button" class="btn btn-primary" onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch()">Abrir partida</button></div>
           </section>
-          <section class="sp-dashboard-section" aria-labelledby="dash-presence-title">
+          <section class="sp-dashboard-section sp-dashboard-tournaments" aria-labelledby="dash-tournaments-title">
+            <header class="sp-dashboard-section-header">
+              <h3 id="dash-tournaments-title">🏆 Torneios</h3>
+              <button type="button" class="btn" id="btn-create-tournament-in-box" onclick="if(typeof openModal==='function')openModal('modal-quick-create')">Novo torneio</button>
+            </header>
+            <p>Participações recentes</p>
+            ${window._dashboardParticipatedTournamentsHtml ? window._dashboardParticipatedTournamentsHtml() : ''}
+            <div class="sp-dashboard-section-actions"><a class="btn btn-primary" href="#meus-torneios">Ver torneios</a></div>
+          </section>
+          <section class="sp-dashboard-section sp-dashboard-presence" aria-labelledby="dash-presence-title">
             <h3 id="dash-presence-title">📍 Presença</h3>
             <p>Marque onde está e veja quem está no local.</p>
             <div class="sp-dashboard-section-actions"><a class="btn btn-primary" href="#presence" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca');">Abrir presença</a></div>

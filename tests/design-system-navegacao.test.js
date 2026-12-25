@@ -68,8 +68,8 @@ const sync = router.slice(0, router.indexOf('function initRouter()'));
         return {x:r.x, y:r.y, width:r.width, height:r.height};
       }));
       assert.ok(boxes.every(b => b.width > 150 && b.height > 80), 'seções têm área para conteúdo ' + JSON.stringify(boxes));
-      if (width <= 700) assert.ok(boxes[1].y > boxes[0].y, 'seções empilhadas no celular');
-      else assert.ok(boxes[1].x > boxes[0].x, 'seções lado a lado no desktop');
+      assert.ok(boxes[1].x > boxes[0].x && boxes[1].y === boxes[0].y, 'partida casual à esquerda e torneios à direita');
+      assert.ok(boxes[2].y > boxes[0].y, 'presença abaixo');
       await page.close();
     }
     console.log('✓ design system: navegação, sessão e superfícies em desktop e mobile');

@@ -4285,7 +4285,7 @@ body.sp-ds-navigation .back-hdr-ham {
 .sp-dashboard-greeting { margin: 0 0 12px; color: var(--text-bright); font-size: 1.35rem; font-weight: 700; }
 .sp-dashboard-entry-sections {
   display:grid;
-  grid-template-columns:repeat(3, minmax(0, 1fr));
+  grid-template-columns:repeat(2, minmax(0, 1fr));
   gap:14px;
 }
 .sp-dashboard-section {
@@ -4330,3 +4330,21 @@ body.sp-ds-navigation .back-hdr-ham {
 
 .sp-dashboard-hub-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 18px; }
 .sp-dashboard-hub-header h2 { margin:0; }
+
+.sp-dashboard-presence { grid-column:1 / -1; }
+.sp-dashboard-section-header { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; }
+.sp-dashboard-section-header .btn { min-height:36px; padding:6px 12px; font-size:0.85rem; }
+.sp-dashboard-tournament-list { display:flex; flex-direction:column; gap:6px; list-style:none; padding:0; margin:0; width:100%; }
+.sp-dashboard-tournament-list a { display:block; padding:9px 12px; border:1px solid var(--border-color); border-radius:9px; color:var(--text-bright); text-decoration:none; background:var(--bg-card); overflow-wrap:anywhere; }
+.sp-dashboard-tournament-list a:hover, .sp-dashboard-tournament-list a:focus-visible { border-color:var(--primary-color); text-decoration:underline; }
+@media (max-width:700px) {
+  .sp-dashboard-presence { grid-column:1; }
+}
+@media (max-width:700px) {
+  .sp-dashboard-entry-sections { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
+  .sp-dashboard-section { padding:10px; gap:8px; }
+  .sp-dashboard-section h3 { font-size:1rem; }
+  .sp-dashboard-section-header { flex-wrap:wrap; }
+  .sp-dashboard-section-header .btn { margin-left:auto; padding:5px 8px; font-size:0.75rem; }
+  .sp-dashboard-tournament-list a { padding:7px 8px; font-size:0.82rem; }
+}

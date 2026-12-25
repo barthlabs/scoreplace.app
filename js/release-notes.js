@@ -1,3 +1,4 @@
+// 2.8.25 — Partida casual à esquerda, Torneios à direita e Presença abaixo. Torneios mostra participações recentes e criação no cabeçalho.
 // 2.8.24 — Início com Torneios, Partida casual e Presença. Torneios abre a lista, com os dez encerrados mais recentes.
 // 2.8.23 — A entrada organiza próximos jogos, torneios, partida casual e presença em seções responsivas com informação e ações internas.
 // 2.8.22 — A entrada apresenta seções de Torneios, Partida casual e Presença com informações e ações internas.
