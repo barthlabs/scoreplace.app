@@ -656,6 +656,13 @@ window._updateNotificationBadge = function() {
       }
     }
 
+    document.querySelectorAll('[data-notification-badge]').forEach(function (indicator) {
+      indicator.textContent = count > 9 ? '9+' : String(count);
+      indicator.hidden = !(count > 0);
+      var link = indicator.closest('a');
+      if (link) link.setAttribute('aria-label', count > 0 ? 'Notificações, ' + count + ' não lidas' : 'Notificações');
+    });
+
     // Update the header bell dot (visible in hamburger mode)
     var headerDot = document.getElementById('header-notif-dot');
     if (headerDot) {

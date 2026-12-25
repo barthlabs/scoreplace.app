@@ -28,6 +28,22 @@ const sync = router.slice(0, router.indexOf('function initRouter()'));
       assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '#explore');
       assert.equal(await page.locator('[data-ds-action]').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(231, 241, 244)');
       assert.equal(await page.locator('.sp-ds-tournament-zone').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(240, 248, 250)');
+      const notifications = fs.readFileSync(require.resolve('../js/views/notifications-view.js'), 'utf8');
+      const badgeStart = notifications.indexOf('window._updateNotificationBadge = function');
+      const badgeEnd = notifications.indexOf('\n};', badgeStart) + 3;
+      await page.addScriptTag({content:notifications.slice(badgeStart, badgeEnd)});
+      await page.evaluate(async () => {
+        window.AppStore.currentUser = {uid:'test'};
+        window.FirestoreDB = {getUnreadNotificationCount: async () => 12};
+        window._updateNotificationBadge();
+      });
+      await page.locator('[data-notification-badge]').waitFor({state:'visible'});
+      assert.equal(await page.locator('[data-notification-badge]').textContent(), '9+');
+      await page.evaluate(() => {
+        window.FirestoreDB.getUnreadNotificationCount = async () => 0;
+        window._updateNotificationBadge();
+      });
+      await page.locator('[data-notification-badge]').waitFor({state:'hidden'});
       await page.evaluate(() => { window.AppStore.currentUser = null; window._syncDesignNavigation(); });
       assert.equal(await page.locator('#sp-design-nav').isVisible(), false);
       await page.close();

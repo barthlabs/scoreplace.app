@@ -4251,3 +4251,11 @@ body.sp-ds-navigation #header-notif-bell { display: none !important; }
 .sp-ds-tournament-title:hover { text-decoration:underline; text-underline-offset:3px; }
 .sp-ds-tournament-title:focus-visible { outline:3px solid var(--ds-focus); outline-offset:3px; }
 .sp-ds-tournament-zone .sp-ds-info-zone .stat-accent { color:#775611 !important; }
+
+.sp-ds-nav-item { position:relative; }
+.sp-ds-notif-badge {
+  position:absolute; top:3px; left:calc(50% + 7px);
+  min-width:17px; height:17px; padding:0 3px; border-radius:9px;
+  background:#b94343; color:white; font:700 10px/17px var(--ds-font); text-align:center;
+}
+.sp-ds-notif-badge[hidden] { display:none; }
