@@ -340,8 +340,19 @@ ok(posS1 !== -1 && posS2 !== -1 && posS1 < posS2,
 // que ser 1 por jogo; a linha de cima carrega só o "quando", que o card não tem.
 ok(contar(NOV, 'Jogo 1') === 1,
   'C3b. o "Jogo N" aparece uma vez só — quem o mostra é o card, não a linha acima — vi ' + contar(NOV, 'Jogo 1'));
-ok(contar(NOV, 'data-nov-quando="1"') === 5,
-  'C3c. cada card mantém o carimbo de tempo, que é o que varia entre jogos do mesmo grupo');
+// Cada card mantém uma referência temporal. Confirmados com data exibem o
+// rodapé; parciais e pendentes mantêm o carimbo relativo acima do card.
+ok(contar(NOV, 'data-nov-quando="1"') === 2 && contar(NOV, 'sp-result-date') === 3,
+  'C3c. três confirmados têm data no rodapé e parcial/pendente mantêm carimbo');
+for (const id of ['m-S1','m-S2','m-S3','m-U1','m-T1']) {
+  const i = NOV.indexOf('id="card-' + id + '"');
+  const j = NOV.indexOf('id="card-', i + 1);
+  const trecho = i < 0 ? '' : NOV.slice(i, j < 0 ? undefined : j);
+  // O carimbo relativo precede o card. Para parciais e pendentes, a contagem
+  // acima garante ambos os carimbos e aqui se proíbe data de resultado final.
+  if (id === 'm-U1' || id === 'm-T1') ok(!trecho.includes('sp-result-date'), 'C3d. ' + id + ' não tem data final');
+  else ok(trecho.includes('sp-result-date'), 'C3e. ' + id + ' tem data final');
+}
 
 // o carimbo do pendente é o proposedAt — sem isso ele cairia pro fim com at=0
 ok(NOV.indexOf('há 5min') !== -1 || NOV.indexOf('agora há pouco') !== -1,
