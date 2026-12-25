@@ -203,3 +203,7 @@ O plano desta regra recebeu aprovação do Claude. O diff anterior recebeu aprov
 - A inserção mede HTML previamente gerado, layout e dois quadros. O teclado mede do evento até dois quadros. São medidas sintéticas locais e não representam INP de campo ou tempo de geração do template.
 - Nenhuma tentativa de rede externa foi observada. O axe rodou depois das amostras e não encontrou violações graves ou críticas. O ensaio completo fica fora do npm test. O teste rápido de agregação integra o runner.
 - Os p95 observados variaram de 15,5 a 17 ms para inserção e de 15,6 a 17,5 ms para teclado. São resultados deste ambiente, sem limiar de aprovação de tempo.
+
+### Resumo de resultados em Novidades
+
+Cards confirmados reutilizam a fase, o número e a data de Últimos resultados. O torneio de referência acompanha o item, inclusive quando apenas acompanhado ou organizado. Parciais e pendentes mantêm sua apresentação. Sem data de resultado, permanece o carimbo relativo. O teste de renderização cobre os três estados e W.O.

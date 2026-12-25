@@ -2251,7 +2251,7 @@ function renderDashboard(container) {
           var _pendente = !!_pnd && (_pnd.scoreP1 != null || (Array.isArray(_pnd.sets) && _pnd.sets.length) || !!_pnd.winner);
           if (!_tEncerrado && (_confirmado || _parcial || _pendente)) {
             othersResults.push({
-              tId: t.id, tName: t.name || '', m: m, pendente: _pendente,
+              tId: t.id, tName: t.name || '', tRef: t, m: m, pendente: _pendente,
               // MEDIDO em produção: `resultAt` é o carimbo do lançamento (7 de 8 jogos
               // do "Duplas Mistas" o têm), mas torneio antigo (BT Corpus Christi) não
               // tem carimbo NENHUM — daí a cadeia + o desempate por rodada/nº do jogo,
@@ -3321,9 +3321,15 @@ function renderDashboard(container) {
         // "alguns não entendem isso". Quem vê o quê é a régua de papel do próprio card
         // (adversário / organizador / proponente / em disputa); pra quem não pode agir,
         // nada muda. O resto do card segue em somente-leitura.
+        var _final = !!(it.m && !it.pendente && (it.m.winner || it.m.wo));
+        var _phase = _final ? _dashboardResultPhase(it.tRef, it.m, it.tRef ? _elabFaseLabel(it.tRef, it.m) : '') : '';
+        var _hasDate = _final && typeof window._matchCardResultTimestamp === 'function' &&
+          !!window._matchCardResultTimestamp(it.m);
         var _card = (typeof window.renderMatchCard === 'function')
-          ? window.renderMatchCard(it.m, false, it.tId, (it.m && it.m._gameNum != null) ? it.m._gameNum : null, false, null, { readOnly: true, dashConsensus: true, dashboardPresentation:true })
+          ? window.renderMatchCard(it.m, false, it.tId, (it.m && it.m._gameNum != null) ? it.m._gameNum : null, false, null,
+              { readOnly: true, dashConsensus: true, dashboardPresentation:true, resultSummary:_final, resultPhase:_phase })
           : '';
+        if (_hasDate) _quando = '';
         return '<div data-nov-card="1"' + _spCard() + ' style="min-width:0;">' +
           (cabecalhoInline || '') +
           (_quando

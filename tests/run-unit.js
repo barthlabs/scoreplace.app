@@ -59,6 +59,7 @@ const SUITES = [
   'tests/scoreplace-2027-notif-nomes.test.js',
   'tests/scoreplace-2027-knowledge.test.js',
   'tests/dashboard-result-header.test.js',
+  'tests/dashboard-novidades-resumo.test.js',
   // Executa o build reproduzível antes de qualquer emulador ou suíte pesada: ele monta
   // `www/` três vezes e pode demorar quando o host já está sob carga.
   'tests/build-www-deterministico.test.js',
