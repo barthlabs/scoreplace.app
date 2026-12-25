@@ -13,10 +13,10 @@ Este é o plano central. O código e os testes comprovam o estado implementado. 
 ## Estado atual
 
 - Fase atual — sistema compartilhado e migração incremental em andamento. A linha de base de campo continua pendente.
-- Concluído — inventário estático inicial e relatórios de design e arquitetura.
+- Concluído — inventário estático inicial, relatórios de design e arquitetura e medições locais sintéticas.
 - Concluído — recuperação local de conhecimento para agentes, com teste de origem, atualização e isolamento de arquivos.
-- Concluídos localmente — pilotos comparáveis, decisão técnica incremental, tokens e catálogo inicial. Pendentes — validação de campo, revisão visual abrangente, migrações e publicação.
-- Versão web observada no diagnóstico — 2.8.28. Verificar a versão e o Git em cada sessão.
+- Concluídos localmente — pilotos comparáveis, decisão técnica incremental, tokens e catálogo inicial. Publicadas as entregas incrementais de tokens, placares e resultados. Permanecem a revisão visual humana abrangente, a validação de campo e a migração das jornadas restantes.
+- Versão pública verificada em 25/12/2026 às 21:47 UTC — 2.8.30, commit 31b902190. Verificar a versão e o Git em cada sessão.
 
 ## Fontes
 
@@ -37,41 +37,41 @@ Este é o plano central. O código e os testes comprovam o estado implementado. 
 
 ## Etapas
 
-### 1. Linha de base — pendente
+### 1. Linha de base — parcial
 
 - Inventariar jornadas e restrições com origem, justificativa e impacto.
 - Medir dispositivos representativos, rede, bytes transferidos, LCP, INP, CLS, erros, latência p95 e custos por jornada.
 - Levantar consultas, listeners, contenção e recuperação de operações.
 - Entrega — inventário e métricas reproduzíveis, com lacunas explícitas.
 
-### 2. Protótipos — pendente
+### 2. Protótipos — parcial
 
 - Comparar Início, Torneios e Notificações em duas direções visuais.
 - Usar nomes longos, placares, estados vazios e erros. Cada atleta ocupa sua linha no placar de notificações e os números têm destaque.
 - Validar contraste, teclado, zoom, largura estreita e navegação.
 - Entrega — protótipos navegáveis e registro da decisão visual do proprietário antes de alterar a identidade geral.
 
-### 3. Pilotos técnicos — pendente
+### 3. Pilotos técnicos — concluídos para o escopo do piloto
 
 - Comparar frontend modular TypeScript e uma alternativa de componentes, incluindo React quando útil, com os mesmos cenários.
 - Medir tamanho transferido, tempo de interação, acessibilidade, testes e manutenção.
 - Entrega — decisão registrada com resultados, custo, riscos e reversão. Preservar Firebase e Capacitor durante o piloto.
 
-### 4. Sistema compartilhado — pendente
+### 4. Sistema compartilhado — parcial
 
 - Definir tokens semânticos, componentes e estados a partir do piloto aprovado.
 - Criar catálogo visual, capturas de referência com Playwright e verificações axe-core, com revisão manual.
 - Definir regras de densidade, contraste, foco, textos longos e apresentação de placares.
 - Entrega — componentes testados em telas reais e documentação conectada ao código.
 
-### 5. Migração por jornada — pendente
+### 5. Migração por jornada — parcial
 
 - Migrar uma jornada por vez, com paridade funcional e compatibilidade de clientes.
 - Verificar operações concorrentes, offline, permissões e atualização de cache.
 - Publicar pelo processo existente após os gates do projeto. Registrar versão e verificação pública.
 - Entrega — evidências por jornada e caminho de reversão testado.
 
-### 6. Revisão operacional — pendente
+### 6. Revisão operacional — parcial
 
 - Comparar métricas com a linha de base, custos e incidentes.
 - Investigar gargalos antes de considerar PostgreSQL ou outra infraestrutura.
@@ -216,11 +216,17 @@ Cards confirmados reutilizam a fase, o número e a data de Últimos resultados. 
 
 ### Edição de consulta 1.7
 
-Verificação em 25/12/2026 às 21:17 UTC — version.txt público 2.8.29 e origin/main 561aa2700. A versão 2.8.30 estava em preflight, sem publicação confirmada nesse horário. Consultar o domínio e o Git para o estado atual.
+Verificação em 25/12/2026 às 21:47 UTC — version.txt público 2.8.30 e origin/main 31b902190. O preflight completo passou e o fluxo oficial confirmou a publicação. Consultar o domínio e o Git para o estado atual.
 
 <!-- pdf-edicao-1.7 -->
 - **Medição sintética** — O ensaio de jornadas coletou 20 amostras após dois aquecimentos em 32 cenários. O p95 variou de 15,5 a 17 ms para inserção e de 15,6 a 17,5 ms para teclado. Os dados e limites estão em docs/scoreplace-2027-jornadas.json. Não são métricas de campo.
 - **Revisão e resultados** — O gate de revisão cruzada do CLAUDE.md exige APROVADO para plano e diff. Novidades reutiliza número, fase e data dos resultados confirmados. Pendentes e parciais preservam o carimbo relativo.
 - **Reversão estática** — O ensaio alternou arquivos dos commits a1d56f092 e 561aa2700 com hashes verificados. Testes sintéticos cobrem versões, cache e arquivos ausentes. Não restaura dados, regras ou funções.
-- **Estado observado** — Em 25/12/2026 às 21:17 UTC, o domínio servia 2.8.29 e origin/main apontava para 561aa2700. A versão 2.8.30 estava em preflight, sem publicação confirmada. O Markdown registra o estado atual de cada entrega.
+- **Estado observado** — Em 25/12/2026 às 21:47 UTC, o domínio servia 2.8.30 e origin/main apontava para 31b902190. O preflight completo passou. O Markdown registra o estado atual de cada entrega.
 <!-- /pdf-edicao-1.7 -->
+
+### Revisão operacional da publicação 2.8.30
+
+- Consulta pública em 25/12/2026 às 21:47 UTC confirmou version.txt 2.8.30, dashboard.js com HTTP 200 e cache-control no-cache. Uma requisição ao JS transferiu 198.847 bytes em 0,785 s. A amostra isolada não representa percentis nem experiência autenticada.
+- O preflight de 1.437 suítes passou e o fluxo oficial verificou a versão publicada. O backup ficou alinhado a 31b902190.
+- Custos, leituras e escritas por jornada em produção e métricas de campo seguem indisponíveis nesta revisão. Não foram estimados como zero. A validação visual humana abrangente e a migração das demais jornadas seguem abertas.
