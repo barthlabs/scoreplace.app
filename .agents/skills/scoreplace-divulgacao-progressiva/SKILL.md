@@ -14,3 +14,5 @@ A primeira tela mostra somente o necessário para a tarefa atual. A pessoa encon
 5. Verifique os caminhos de acesso e os estados em celular e desktop. Confira que a redução de informação não oculta ações essenciais ou impede tarefas.
 
 Na dashboard, mantenha Presença como destino de presença. Não repita Minha Presença na entrada. Pessoas e convite ficam em Presença; ações auxiliares ficam no Perfil.
+
+Seções da dashboard são superfícies informativas maiores com título, contexto e ações internas. A superfície não recebe clique, papel de botão ou foco. Em telas estreitas, organize as seções verticalmente.

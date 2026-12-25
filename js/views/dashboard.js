@@ -4376,19 +4376,30 @@ function renderDashboard(container) {
   const html = `
     <section class="sp-dashboard-entry mb-4" aria-label="Ações principais">
       <h2 class="sp-dashboard-greeting">${_t('dashboard.welcomeName', {name: (window._firstNameOnly ? window._firstNameOnly(userName) : userName)})}</h2>
-      <div class="sp-dashboard-entry-actions">
-          <button class="btn btn-cta hover-lift" id="btn-create-tournament-in-box" data-ensina style="background: #1e40af; color: #ffffff; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 700; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.background='#1e3a8a'" onmouseout="this.style.background='#1e40af'" onclick="if(typeof openModal==='function')openModal('modal-quick-create');" data-ds-action="gold">
-            <span class="sp-ds-action-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8m-7-3h6"/></svg></span>
-            <span style="line-height:1.15;text-align:center;width:100%;display:block;white-space:normal;">${_t('dashboard.newTournament')}</span>
-          </button>
-          <button class="btn btn-cta hover-lift" id="btn-casual-match" data-ensina style="background:linear-gradient(135deg,#38bdf8,#0ea5e9); color: #ffffff; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 700; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter=''" onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch();" data-ds-action="blue">
-            <span class="sp-ds-action-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M12 10v10M7 14h2m6 0h2M7 17h2m6 0h2"/></svg></span>
-            <span style="line-height:1.15;text-align:center;width:100%;display:block;white-space:normal;">${_t('dashboard.casualMatch')}</span>
-          </button>
-          <button class="btn btn-cta hover-lift" id="btn-place" data-ensina title="Procure lugares para seus jogos e marque presença" style="background:linear-gradient(135deg,#FFD700,#DAA520); color: #1a0f00; flex:1;min-width:0; min-height: calc(var(--sp-u) * 5.6); font-size: calc(var(--sp-u) * 1.05); font-weight: 800; border-radius: 14px; border: 1px solid var(--sp-b-255-255-255-035,rgba(255,255,255,0.35)); letter-spacing: 0.02em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;overflow:hidden;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter=''" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca'); window.location.hash='#presence'" data-ds-action="green">
-            <span class="sp-ds-action-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg></span>
-            <span style="line-height:1.15;text-align:center;width:100%;display:block;white-space:normal;">Presença</span>
-          </button>
+      <div class="sp-dashboard-entry-sections">
+        <section class="sp-dashboard-section" aria-labelledby="dash-tournaments-title">
+          <h3 id="dash-tournaments-title">🏆 Torneios</h3>
+          <p>Organize torneios e acompanhe seus jogos e resultados.</p>
+          <p class="sp-dashboard-section-status">${_dashMyTournaments.length} torneio${_dashMyTournaments.length === 1 ? '' : 's'} na sua lista</p>
+          <div class="sp-dashboard-section-actions">
+            <button type="button" class="btn btn-primary" id="btn-create-tournament-in-box" data-ensina onclick="if(typeof openModal==='function')openModal('modal-quick-create')">${_t('dashboard.newTournament')}</button>
+          </div>
+        </section>
+        <section class="sp-dashboard-section" aria-labelledby="dash-casual-title">
+          <h3 id="dash-casual-title">⚡ Partida casual</h3>
+          <p>Abra o placar de uma partida avulsa e convide seus parceiros.</p>
+          ${window.AppStore.currentUser && window.AppStore.currentUser.activeCasualRoom ? '<p class="sp-dashboard-section-status">Partida em andamento</p>' : ''}
+          <div class="sp-dashboard-section-actions">
+            <button type="button" class="btn btn-primary" id="btn-casual-match" data-ensina onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch()">Abrir partida</button>
+          </div>
+        </section>
+        <section class="sp-dashboard-section" aria-labelledby="dash-presence-title">
+          <h3 id="dash-presence-title">📍 Presença</h3>
+          <p>Marque onde está, planeje sua ida e veja quem está no local.</p>
+          <div class="sp-dashboard-section-actions">
+            <button type="button" class="btn btn-primary" id="btn-place" data-ensina onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca'); window.location.hash='#presence'">Abrir presença</button>
+          </div>
+        </section>
       </div>
     </section>
 
