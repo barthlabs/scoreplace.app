@@ -62,4 +62,4 @@ Na entrada autenticada, apresente Novo torneio, Partida casual e Presença sem o
 
 ## Referências visuais da página inicial
 
-Consulte [as referências fornecidas](../../../docs/design-references/README.md). A composição usa seções informativas em uma grade de duas colunas no desktop e uma no celular. Títulos, dados e contexto permitem localizar o assunto. Ações são controles internos, com detalhes sob demanda.
+Consulte [as referências fornecidas](../../../docs/design-references/README.md). A composição usa três seções informativas em uma grade de três colunas no desktop e uma no celular. Títulos, dados e contexto permitem localizar o assunto. Ações são controles internos, com detalhes sob demanda.

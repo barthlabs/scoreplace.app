@@ -29,6 +29,8 @@ const sync = router.slice(0, router.indexOf('function initRouter()'));
       assert.equal(await page.locator('#header-notif-bell').isVisible(), false);
       assert.equal(await page.locator('.back-hdr-ham').isVisible(), false);
       assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '#dashboard');
+      await page.evaluate(() => { location.hash = 'meus-torneios'; window._syncDesignNavigation(); });
+      assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '#dashboard');
       await page.evaluate(() => { location.hash = 'explore'; window._syncDesignNavigation(); });
       assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '#explore');
       assert.equal(await page.locator('[data-ds-action]').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(231, 241, 244)');
@@ -53,14 +55,13 @@ const sync = router.slice(0, router.indexOf('function initRouter()'));
       await page.locator('[data-notification-badge]').waitFor({state:'hidden'});
       await page.evaluate(() => { window.AppStore.currentUser = null; window._syncDesignNavigation(); });
       assert.equal(await page.locator('#sp-design-nav').isVisible(), false);
-      const entrySource = dashboard.slice(dashboard.indexOf('<section class="sp-dashboard-entry'), dashboard.indexOf('<!-- ⛔ 2.1.13'));
-      const entryHtml = new Function('_t', 'userName', 'window', '_dashMyTournaments', '_dashboardGameSections', '_dashTournamentPreview', 'return \`' + entrySource + '\`;')(
-        (key, args) => args ? args.name : key, 'Ana', { AppStore: { currentUser: null } }, [{id:'t'}], {next:'', rest:''}, '');
+      const entrySource = dashboard.slice(dashboard.indexOf('container.innerHTML = \x60') + 'container.innerHTML = '.length, dashboard.indexOf('\x60;', dashboard.indexOf('container.innerHTML = \x60')) + 1);
+      const entryHtml = new Function('window', 'return ' + entrySource + ';')({AppStore:{currentUser:{displayName:'Ana'}}});
       await page.setContent(entryHtml);
       await page.addStyleTag({content:css});
       const sections = page.locator('.sp-dashboard-section');
-      assert.equal(await sections.count(), 4);
-      assert.equal(await page.locator('.sp-dashboard-section button').count(), 3);
+      assert.equal(await sections.count(), 3);
+      assert.equal(await page.locator('.sp-dashboard-section button, .sp-dashboard-section a').count(), 4);
       assert.equal(await sections.first().getAttribute('role'), null);
       const boxes = await sections.evaluateAll(els => els.map(el => {
         const r = el.getBoundingClientRect();

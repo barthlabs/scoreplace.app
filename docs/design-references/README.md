@@ -7,7 +7,7 @@ Na tela inicial, cada seção ocupa uma área da grade e apresenta seu assunto e
 ## Pesquisa e decisões
 
 - [Material 3 — layouts canônicos](https://m3.material.io/foundations/layout/canonical-layouts) apresenta visão geral, lista e detalhe e painéis adaptáveis. A entrada usa uma grade responsiva; detalhes ficam nos destinos.
-- [Apple — layout](https://developer.apple.com/design/human-interface-guidelines/layout) recomenda hierarquia e alinhamento para facilitar a leitura. A ordem começa pelos próximos jogos.
+- [Apple — layout](https://developer.apple.com/design/human-interface-guidelines/layout) recomenda hierarquia e alinhamento para facilitar a leitura. A entrada reúne Torneios, Partida casual e Presença.
 - [USWDS — cards](https://designsystem.digital.gov/components/card/) recomenda agrupar conteúdo relacionado e evitar cartões usados apenas como chamadas de ação. Cada seção resume seu assunto.
 - [Carbon — tiles](https://www.carbondesignsystem.com/building-blocks/core/components/tile/guidelines) distingue superfícies informativas e interativas. A seção não recebe foco ou clique; seus controles são independentes.
 - [GOV.UK — details](https://design-system.service.gov.uk/components/details/) reserva a expansão para conteúdo que só parte das pessoas precisa consultar.

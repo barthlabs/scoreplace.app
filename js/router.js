@@ -7,7 +7,7 @@ window._syncDesignNavigation = function () {
   nav.hidden = !signedIn;
   document.body.classList.toggle('sp-ds-navigation', signedIn);
   var section = ['explore','tournaments','todos-torneios','todas-pessoas','venues','my-venues','place'].indexOf(view) >= 0 ? 'explore' :
-    view === 'notifications' ? 'notifications' : view === 'profile' ? 'profile' : view === 'dashboard' ? 'dashboard' : '';
+    view === 'notifications' ? 'notifications' : view === 'profile' ? 'profile' : (view === 'dashboard' || view === 'meus-torneios') ? 'dashboard' : '';
   nav.querySelectorAll('[data-ds-route]').forEach(function (link) {
     if (link.dataset.dsRoute === section) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -225,9 +225,9 @@ function initRouter() {
     // singular ele limpava o quadro pronto e a guarda abaixo desenhava o spinner
     // pequeno sem fim enquanto o documento completo ainda era buscado.
     var _origemPrincipal = (_viewAnterior === 'tournament' || _viewAnterior === 'tournaments')
-      ? 'tournament' : (_viewAnterior === 'dashboard' ? 'dashboard' : '');
+      ? 'tournament' : ((_viewAnterior === 'dashboard' || _viewAnterior === 'meus-torneios') ? 'dashboard' : '');
     var _destinoPrincipal = (view === 'tournament' || view === 'tournaments')
-      ? 'tournament' : ((view === '' || view === 'dashboard') ? 'dashboard' : '');
+      ? 'tournament' : ((view === '' || view === 'dashboard' || view === 'meus-torneios') ? 'dashboard' : '');
     var _trocaPrincipal = !!viewContainer.firstElementChild &&
       ((_origemPrincipal === 'dashboard' && _destinoPrincipal === 'tournament') ||
        (_origemPrincipal === 'tournament' && _destinoPrincipal === 'dashboard'));
@@ -540,6 +540,9 @@ function initRouter() {
             if (window._medirTrecho) window._medirTrecho('rota-dash', function () { renderDashboard(viewContainer); }); else renderDashboard(viewContainer);
           } finally { _finalizarTrocaPrincipal(); }
         }
+        break;
+      case 'meus-torneios':
+        renderDashboard(viewContainer);
         break;
       case 'phase-preview':
         if (!cleanParam || !/^[^/]+$/.test(cleanParam) ||

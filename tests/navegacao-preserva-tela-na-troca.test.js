@@ -21,6 +21,7 @@ ok(start >= 0, 'a troca dashboard ↔ torneio tem um gate próprio');
 ok(/_viewAnterior/.test(gate) && /_trocaPrincipal/.test(gate), 'o gate compara origem e destino');
 ok(/dashboard/.test(gate) && /tournaments/.test(gate) && /tournament/.test(gate),
   'o gate cobre os dois sentidos e os aliases tournament/tournaments');
+ok(/_viewAnterior === 'meus-torneios'/.test(gate), 'lista de torneios preserva a tela ao abrir um detalhe');
 ok(/_origemPrincipal/.test(gate) && /_destinoPrincipal/.test(gate),
   'o gate normaliza os aliases antes de decidir se preserva a tela');
 ok(!/classList\.add\('sp-route-transitioning'\)/.test(gate), 'a tela anterior continua interativa durante a troca');

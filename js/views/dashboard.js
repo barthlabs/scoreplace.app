@@ -428,7 +428,7 @@ window._dashPedirRepintura = function (motivo) {
   window._dashRepinturaTimer = setTimeout(function () {
     window._dashRepinturaTimer = null;
     var _hash = window.location.hash || '';
-    var _naDash = (_hash === '' || _hash === '#' || _hash.indexOf('#dashboard') === 0);
+    var _naDash = (_hash === '' || _hash === '#' || _hash.indexOf('#dashboard') === 0 || _hash.split(/[/?]/)[0] === '#meus-torneios');
     if (!_naDash) return;                                  // saiu da tela: não repinta nada
     window._dashRepinturas++;
     _reRenderDashKeepScroll();
@@ -522,6 +522,33 @@ window._dashNum = function (n, t, fonteConfirmada) {
 };
 
 function renderDashboard(container) {
+  var _hubRoute = (window.location.hash || '').split(/[/?]/)[0] === '#meus-torneios';
+  if (!_hubRoute) {
+    container.innerHTML = `
+      <section class="sp-dashboard-entry mb-4" aria-label="Início">
+        <h2 class="sp-dashboard-greeting">${(window._t || function(k){return k;})('dashboard.welcomeName', {name: window._firstNameOnly ? window._firstNameOnly((window.AppStore.currentUser || {}).displayName || '') : (window.AppStore.currentUser || {}).displayName || ''})}</h2>
+        <div class="sp-dashboard-entry-sections">
+          <section class="sp-dashboard-section" aria-labelledby="dash-tournaments-title">
+            <h3 id="dash-tournaments-title">🏆 Torneios</h3>
+            <p>Consulte seus torneios e resultados recentes.</p>
+            <div class="sp-dashboard-section-actions"><a class="btn btn-primary" href="#meus-torneios">Ver torneios</a><button type="button" class="btn" id="btn-create-tournament-in-box" onclick="if(typeof openModal==='function')openModal('modal-quick-create')">Novo torneio</button></div>
+          </section>
+          <section class="sp-dashboard-section" aria-labelledby="dash-casual-title">
+            <h3 id="dash-casual-title">⚡ Partida casual</h3>
+            <p>Abra o placar de uma partida avulsa e convide seus parceiros.</p>
+            ${window.AppStore.currentUser && window.AppStore.currentUser.activeCasualRoom ? '<p class="sp-dashboard-section-status">Partida em andamento</p>' : ''}
+            <div class="sp-dashboard-section-actions"><button type="button" class="btn btn-primary" onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch()">Abrir partida</button></div>
+          </section>
+          <section class="sp-dashboard-section" aria-labelledby="dash-presence-title">
+            <h3 id="dash-presence-title">📍 Presença</h3>
+            <p>Marque onde está e veja quem está no local.</p>
+            <div class="sp-dashboard-section-actions"><a class="btn btn-primary" href="#presence" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca');">Abrir presença</a></div>
+          </section>
+        </div>
+      </section>`;
+    if (window.__dashLiveUnsub) { window.__dashLiveUnsub(); window.__dashLiveUnsub = null; }
+    return;
+  }
   // v2.8.40: torneios ocultados pelo usuário somem de TODAS as seções (filtro na
   // fonte) e reaparecem só na seção "Torneios ocultados" no fim.
   const _hidIds = (typeof window._getHidden === 'function') ? window._getHidden() : [];
@@ -2337,7 +2364,7 @@ function renderDashboard(container) {
       window._dashPendingGameLoads[t.id] = 'loading';
       window._ensureTournamentLoaded(t.id, function(loaded) {
         window._dashPendingGameLoads[t.id] = loaded ? 'done' : '';
-        if (loaded && window.location.hash === '#dashboard' && typeof window._softRefreshView === 'function') window._softRefreshView();
+        if (loaded && ['#dashboard', '#meus-torneios'].includes(window.location.hash.split(/[/?]/)[0]) && typeof window._softRefreshView === 'function') window._softRefreshView();
       });
     }
     recentConfirmed.concat(othersResults).forEach(function(item) {
@@ -3794,19 +3821,10 @@ function renderDashboard(container) {
   // Aqui vira UMA regra só, aplicada ANTES de qualquer ramo de render: quem está
   // encerrado sai de `filtered` e vai para a seção própria. A única exceção é o filtro
   // "encerrados" — ali a lista É de encerrados, e extraí-los esvaziaria a tela.
-  const _isRecentlyFinished = function (t) {
-    // Encerrado há menos de 12h continua na lista principal de propósito (v2.1.48):
-    // é a janela em que todo mundo quer ver o resultado/pódio fresco. Sem `finishedAt`
-    // (dado legado) trata como antigo — na dúvida, vai pra seção.
-    if (!t || t.status !== 'finished') return false;
-    var fa = t.finishedAt ? new Date(t.finishedAt).getTime() : 0;
-    if (!fa || isNaN(fa)) return false;
-    return (Date.now() - fa) < 12 * 60 * 60 * 1000;
-  };
   let _encerradosExtraidos = [];
   if (curFilter !== 'encerrados') {
     _encerradosExtraidos = filtered.filter(function (t) {
-      return t && t.status === 'finished' && !_isRecentlyFinished(t);
+      return t && t.status === 'finished';
     });
     if (_encerradosExtraidos.length) {
       var _encSet = new Set(_encerradosExtraidos.map(function (t) { return String(t.id); }));
@@ -3816,7 +3834,7 @@ function renderDashboard(container) {
   }
 
   // Pagination — show N items initially, with "load more" button
-  const PAGE_SIZE = 12;
+  const PAGE_SIZE = _hubRoute ? 10 : 12;
   const pageNum = window._dashPage || 1;
   const totalFiltered = filtered.length;
 
@@ -3838,11 +3856,12 @@ function renderDashboard(container) {
       // pago se o bloco abrir. Antes o `finishedCards` já vinha pronto e o adiamento
       // teria economizado só a inserção, que é a parte barata.
       var _abertoEnc = (typeof window._spDobraAberta === 'function')
-        ? window._spDobraAberta('dash-encerrados', false)
-        : _dashDetailsAberto('scoreplace_dash_finished_open', false);
+        ? window._spDobraAberta('dash-encerrados', true)
+        : _dashDetailsAberto('scoreplace_dash_finished_open', true);
       var _montaEnc = function () {
       var _cu = window.AppStore.currentUser;
-        var myFinished = finishedList.filter(function(t) {
+        var visibleFinished = finishedList.slice(0, 10);
+        var myFinished = visibleFinished.filter(function(t) {
           if (!_cu) return false;
           if (_cu.uid && t.creatorUid && t.creatorUid === _cu.uid) return true;
           // ⛔ e-mail não identifica organizador (cânone do dono) — só o uid, acima.
@@ -3852,7 +3871,7 @@ function renderDashboard(container) {
           if (typeof window._isUserEnrolledInTournament === 'function') return window._isUserEnrolledInTournament(_cu, t);
           return false;
         });
-        var otherFinished = finishedList.filter(function(t) { return myFinished.indexOf(t) === -1; });
+        var otherFinished = visibleFinished.filter(function(t) { return myFinished.indexOf(t) === -1; });
         /* ⭐ 2.1.45 — ENCERRADO SAI EM LISTA, SEMPRE. Ordem do dono: _"a seção de torneios
          * encerrados poderia listar em modo lista e usar o ver mais/ver menos, para não ser
          * essa linha que poucos notam"_.
@@ -3869,6 +3888,7 @@ function renderDashboard(container) {
           if (myFinished.length > 0) finishedCards += '<div style="font-size:0.72rem;font-weight:600;color:var(--text-muted);margin-bottom:8px;opacity:0.7;">' + _t('dashboard.otherFinished', {count: otherFinished.length}) + '</div>';
           finishedCards += _buildCompactList(otherFinished);
         }
+        if (finishedList.length > 10) finishedCards += '<button type="button" class="btn" onclick="window._applyDashFilter(\'encerrados\')">Ver todos os encerrados</button>';
         return finishedCards;
       };
       /* ⛔ A LINHA QUE POUCOS NOTAM ERA UM `<summary>` — texto apagado, sem affordance
@@ -3908,7 +3928,7 @@ function renderDashboard(container) {
     const activeList = filtered;
     const visibleActive = activeList.slice(0, pageNum * PAGE_SIZE);
     filteredHtml = visibleActive.length > 0
-      ? visibleActive.map(t => renderTournamentCard(t, '')).join('')
+      ? (_hubRoute ? _buildCompactList(visibleActive) : visibleActive.map(t => renderTournamentCard(t, '')).join(''))
       : _vazioHtml;
     if (activeList.length > visibleActive.length) {
       filteredHtml += '<div style="grid-column:1/-1;text-align:center;padding:1rem;"><button onclick="window._dashPage=(window._dashPage||1)+1;window._dashRerender();" class="btn hover-lift" style="background:rgba(99,102,241,0.15);color:var(--sp-c-a5b4fc,#a5b4fc);border:1px solid rgba(99,102,241,0.3);border-radius:12px;padding:10px 28px;font-weight:600;font-size:0.85rem;cursor:pointer;">' + _t('dashboard.loadMore', {count: activeList.length - visibleActive.length}) + '</button></div>';
@@ -4054,7 +4074,7 @@ function renderDashboard(container) {
   // lista compacta quando _dashView==='compact', senão grid de cards. Usado por
   // TODAS as bandas (Em andamento/Favoritos/Aguardando/Encerrados) + lista principal.
   function _renderTGroup(items) {
-    if (window._dashView === 'compact') return '<div class="compact-list">' + _buildCompactList(items) + '</div>';
+    if (_hubRoute || window._dashView === 'compact') return '<div class="compact-list">' + _buildCompactList(items) + '</div>';
     return '<div class="cards-grid">' + (items || []).map(function(t) { return renderTournamentCard(t, ''); }).join('') + '</div>';
   }
 
@@ -4375,45 +4395,11 @@ function renderDashboard(container) {
     if (_tp > 0) _totalPlataformaHtml = ' <span style="opacity:0.75;font-weight:600;">' + _tp + '</span>';
   } catch (e) {}
 
-  var _dashboardGameSections = _buildMyResultsHtml(true);
-  var _dashTournamentPreview = _dashMyTournaments.slice(0, 2).map(function (t) {
-    var name = window._safeHtml ? window._safeHtml(t.name || 'Torneio') : '';
-    return '<li><a href="#tournaments/' + encodeURIComponent(String(t.id)) + '">' + name + '</a></li>';
-  }).join('');
   const html = `
-    <section class="sp-dashboard-entry mb-4" aria-label="Ações principais">
-      <h2 class="sp-dashboard-greeting">${_t('dashboard.welcomeName', {name: (window._firstNameOnly ? window._firstNameOnly(userName) : userName)})}</h2>
-      <div class="sp-dashboard-entry-sections">
-        <section class="sp-dashboard-section sp-dashboard-next-section" aria-labelledby="dash-next-title">
-          <h3 id="dash-next-title">Próximos jogos</h3>
-          ${_dashboardGameSections.next || '<p>Nenhum próximo jogo disponível na sua lista.</p>'}
-        </section>
-        <section class="sp-dashboard-section" aria-labelledby="dash-tournaments-title">
-          <h3 id="dash-tournaments-title">🏆 Torneios</h3>
-          <p>Organize torneios e acompanhe seus jogos e resultados.</p>
-          <p class="sp-dashboard-section-status">${_dashMyTournaments.length} torneio${_dashMyTournaments.length === 1 ? '' : 's'} na sua lista</p>
-          ${_dashTournamentPreview ? '<ul class="sp-dashboard-section-preview">' + _dashTournamentPreview + '</ul>' : ''}
-          <div class="sp-dashboard-section-actions">
-            <button type="button" class="btn btn-primary" id="btn-create-tournament-in-box" data-ensina onclick="if(typeof openModal==='function')openModal('modal-quick-create')">${_t('dashboard.newTournament')}</button>
-          </div>
-        </section>
-        <section class="sp-dashboard-section" aria-labelledby="dash-casual-title">
-          <h3 id="dash-casual-title">⚡ Partida casual</h3>
-          <p>Abra o placar de uma partida avulsa e convide seus parceiros.</p>
-          ${window.AppStore.currentUser && window.AppStore.currentUser.activeCasualRoom ? '<p class="sp-dashboard-section-status">Partida em andamento</p>' : ''}
-          <div class="sp-dashboard-section-actions">
-            <button type="button" class="btn btn-primary" id="btn-casual-match" data-ensina onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch()">Abrir partida</button>
-          </div>
-        </section>
-        <section class="sp-dashboard-section" aria-labelledby="dash-presence-title">
-          <h3 id="dash-presence-title">📍 Presença</h3>
-          <p>Marque onde está, planeje sua ida e veja quem está no local.</p>
-          <div class="sp-dashboard-section-actions">
-            <button type="button" class="btn btn-primary" id="btn-place" data-ensina onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca'); window.location.hash='#presence'">Abrir presença</button>
-          </div>
-        </section>
-      </div>
-    </section>
+    <header class="sp-dashboard-hub-header">
+      <h2>Torneios</h2>
+      <button type="button" class="btn btn-primary" id="btn-create-tournament-in-box" data-ensina onclick="if(typeof openModal==='function')openModal('modal-quick-create')">${_t('dashboard.newTournament')}</button>
+    </header>
 
       <!-- ⛔ 2.1.13 — A SEÇÃO DE NÚMEROS DA HERO BOX SAIU. Ordem do dono (27/ago/2026):
            _"elimine essa sessao. vamos distribuir isso depois - apenas o que for
@@ -4447,7 +4433,7 @@ function renderDashboard(container) {
     ${_buildPendingPairInvitesHtml()}
 
     <!-- Meus Resultados (v1.8.2-beta): pendentes de ação + últimos confirmados -->
-    ${_dashboardGameSections.rest}
+    ${_buildMyResultsHtml(true).rest}
 
     <!-- Profile Completion Nudge (dismissible, smart — only when key fields missing).
          v1.0.41-beta: wrapper #dash-profile-nudge-slot pra event listener
@@ -4534,7 +4520,7 @@ function renderDashboard(container) {
       ${runningBottomHtml}
       ${awaitingStartHtml}
       ${favoritesBandHtml}
-      ${(window._dashView === 'compact')
+      ${(_hubRoute || window._dashView === 'compact')
         ? (filtered.length ? '<div class="compact-list">' + _buildCompactList(filtered) + '</div>' : _vazioHtml)
         : '<div class="cards-grid">' + filteredHtml + '</div>'}
     </div>
@@ -4933,7 +4919,7 @@ function renderDashboard(container) {
         // dashboard já mostrada, torneios novos da descoberta só apareciam ao navegar
         // ou ciclar o filtro (bug reportado). Agora re-renderiza também com a dashboard
         // visível, mas SÓ quando o count muda (raro) e preservando scroll → sem trava.
-        var _onDash = (window.location.hash === '' || window.location.hash === '#' || window.location.hash.indexOf('#dashboard') === 0);
+        var _onDash = (window.location.hash === '' || window.location.hash === '#' || window.location.hash.indexOf('#dashboard') === 0 || window.location.hash.split(/[/?]/)[0] === '#meus-torneios');
         if (_onDash && newLen !== _curLen) {
           window._dashPedirRepintura('descoberta');
         }
@@ -4979,7 +4965,7 @@ function renderDashboard(container) {
     // de pé. Frescor continua garantido pelo tempo real.
     setInterval(function() {
       var _h = window.location.hash || '';
-      var _onDash = _h === '' || _h === '#' || _h.indexOf('#dashboard') === 0;
+      var _onDash = _h === '' || _h === '#' || _h.indexOf('#dashboard') === 0 || _h.split(/[/?]/)[0] === '#meus-torneios';
       if (!_onDash) return;
       if (!window.AppStore || typeof window.AppStore.loadPublicDiscovery !== 'function') return;
       if (!window.AppStore.currentUser) return;

@@ -66,18 +66,18 @@ ok(suspeitos.length === 0,
 // arquivo é executado como template, e tem que produzir a saudação e o nome.
 const DASH = fs.readFileSync(path.join(ROOT, 'js', 'views', 'dashboard.js'), 'utf8');
 const marca = DASH.indexOf('<section class="sp-dashboard-entry');
-const fim = DASH.indexOf('<!-- ⛔ 2.1.13', marca);
+const fim = DASH.indexOf('</section>`;', marca) + '</section>'.length;
 ok(marca >= 0 && fim > marca, 'entrada simplificada localizada');
 const trecho = DASH.slice(marca, fim);
 let html = null, erro = null;
 try {
   html = new Function('_t', 'userName', 'window', '_dashMyTournaments', '_dashboardGameSections', '_dashTournamentPreview', 'return `' + trecho + '`;')(
     (key, values) => values ? 'Bem-vindo, ' + values.name + '!' : key,
-    'Rodrigo', { _firstNameOnly: n => n, AppStore: { currentUser: null } }, [], {next:'', rest:''}, '');
+    'Rodrigo', { _t: (key, values) => values ? 'Bem-vindo, ' + values.name + '!' : key, _firstNameOnly: n => n, AppStore: { currentUser: {displayName:'Rodrigo'} } }, [], {next:'', rest:''}, '');
 } catch (e) { erro = e; }
 ok(!erro, 'template da entrada avalia sem explodir');
 ok(html && /Rodrigo!/.test(html), 'entrada mostra o nome');
-ok(html && html.includes('btn-create-tournament-in-box') && html.includes('btn-casual-match') && html.includes('btn-place'), 'entrada mantém as três ações');
+ok(html && html.includes('#meus-torneios') && html.includes('_openCasualMatch') && html.includes('#presence'), 'entrada mantém as três ações');
 ok(html && html.length > 400, 'HTML com corpo de verdade');
 
 // ── (3) o lembrete de que a sintaxe sozinha não prova nada ────────────────

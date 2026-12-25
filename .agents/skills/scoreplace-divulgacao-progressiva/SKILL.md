@@ -17,4 +17,4 @@ Na dashboard, mantenha Presença como destino de presença. Não repita Minha Pr
 
 Seções da dashboard são superfícies informativas maiores com título, contexto e ações internas. A superfície não recebe clique, papel de botão ou foco. Em telas estreitas, organize as seções verticalmente.
 
-A grade da entrada apresenta próximos jogos, torneios, partida casual e presença em seções informativas. Use as referências em docs/design-references e mantenha controles dentro das seções.
+A entrada apresenta somente Torneios, Partida casual e Presença em seções informativas. A seção Torneios abre a lista, incluindo os dez encerrados mais recentes. Use as referências em docs/design-references e mantenha controles dentro das seções.

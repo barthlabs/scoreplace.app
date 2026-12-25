@@ -1,4 +1,4 @@
-window.SCOREPLACE_VERSION = '2.8.23';
+window.SCOREPLACE_VERSION = '2.8.24';
 
 /* ══ R1.0 · COERÊNCIA DE VERSÃO E DE HIDRATAÇÃO ════════════════════════════════
  *
@@ -4738,12 +4738,12 @@ window._softRefreshView = function() {
   // A contagem se atualiza cirurgicamente via _refreshCount no callback. Mesmo padrão do
   // novo-torneio (form page não re-renderiza em soft-refresh).
   if (_currentView === 'participantes') return;
-  // v2.8.23/60: a DASHBOARD não faz soft-refresh a cada snapshot (rebuild constante do
+  // v2.8.24/60: a DASHBOARD não faz soft-refresh a cada snapshot (rebuild constante do
   // innerHTML = "travada no scroll"). MAS quando o CONJUNTO de torneios muda de verdade
   // (dados que chegaram async do listener — torneios que "não apareciam até navegar"),
   // re-renderiza UMA vez preservando scroll. Gate por assinatura (ids + count) evita o
   // re-render constante; só dispara quando o conteúdo realmente mudou.
-  if (_currentView === '' || _currentView === 'dashboard') {
+  if (_currentView === '' || _currentView === 'dashboard' || _currentView === 'meus-torneios') {
     try {
       var _dts = (window.AppStore && window.AppStore.tournaments) || [];
       if (typeof window._dashDataSigFor !== 'function') return;   // bundle misto: não arrisca laço de re-render
@@ -10106,6 +10106,7 @@ window._navTorneioComAvisoAgora = function (tournamentId, evento) {
   // Navegar não pode criar um overlay full-screen: se a hidratação falhar, ele
   // interceptava todos os cliques até o timeout. O realce do card já dá feedback
   // imediato e a tela atual fica disponível enquanto o destino é preparado.
+  _sairDaDashboard = _sairDaDashboard || String(window.location.hash || '').split('/')[0] === '#meus-torneios';
   if (!_sairDaDashboard) {
     window._spLoadingOwnedByNav = false;
     try { setTimeout(window._limpaRealceAbrindo, 240); } catch (e) {}
@@ -13813,7 +13814,7 @@ window.AppStore = {
           if (!store.currentUser) return;
           store.loadPublicDiscovery().then(function() {
             var h = window.location.hash || '';
-            if (!(h === '' || h === '#' || h.indexOf('#dashboard') === 0)) return;
+            if (!(h === '' || h === '#' || h.indexOf('#dashboard') === 0 || h.split(/[/?]/)[0] === '#meus-torneios')) return;
             // v2.8.83: só re-renderiza se o SET de discovery mudou de fato — evita
             // o flash da seção "Movimento" (e o pulo do que está abaixo) a cada
             // update irrelevante de outros torneios públicos. E usa _dashRerender

@@ -223,9 +223,8 @@ if (codPools && codCont) {
   ok(extras === 0, 'a segunda extração (v2.2.7, de organizados/participando) foi removida — não há duas cópias da regra');
   ok(!/_finishedSubSection/.test(dash), 'a variável da segunda seção sumiu junto (nada de decoy)');
 
-  // 3. o recém-encerrado (<12h) CONTINUA na lista, de propósito
-  ok(/_isRecentlyFinished\(t\)/.test(dash) && /12 \* 60 \* 60 \* 1000/.test(dash),
-    'quem encerrou há menos de 12h segue na lista principal (janela do pódio fresco)');
+  // 3. Encerrados recentes também entram na lista de encerrados.
+  ok(/return t && t.status === 'finished';/.test(dash), 'todos os encerrados entram na lista própria');
 
   // 4. comportamento: roda a regra REAL extraída do arquivo
   const ini = dash.indexOf('  let _encerradosExtraidos = [];');
@@ -238,7 +237,7 @@ if (codPools && codCont) {
         { id: 'a1', status: 'active' },
         { id: 'e1', status: 'finished', finishedAt: new Date(agora - 40 * 24 * 3600e3).toISOString() },
         { id: 'o1', status: 'open' },
-        { id: 'e2', status: 'finished', finishedAt: new Date(agora - 2 * 3600e3).toISOString() } // 2h → fica
+        { id: 'e2', status: 'finished', finishedAt: new Date(agora - 2 * 3600e3).toISOString() } // 2h → encerrado
       ];
       const _isRecentlyFinished = function (t) {
         if (!t || t.status !== 'finished') return false;
@@ -252,10 +251,10 @@ if (codPools && codCont) {
       return { lista: filtered.map(t => t.id).join(','), secao: _encerradosExtraidos.map(t => t.id).join(',') };
     }
     const r = roda('todos');
-    ok(r.lista === 'a1,o1,e2', 'na lista sobram os ativos + o recém-encerrado (deu: ' + r.lista + ')');
-    ok(r.secao === 'e1', 'o encerrado antigo vai pra seção (deu: ' + r.secao + ')');
+    ok(r.lista === 'a1,o1', 'na lista sobram os ativos (deu: ' + r.lista + ')');
+    ok(r.secao === 'e1,e2', 'todos os encerrados vão para a seção (deu: ' + r.secao + ')');
     const rOrg = roda('organizados');
-    ok(rOrg.secao === 'e1', 'em "organizados" a regra vale igual — era o gate que faltava lá');
+    ok(rOrg.secao === 'e1,e2', 'em "organizados" a regra vale igual — era o gate que faltava lá');
     const rEnc = roda('encerrados');
     ok(rEnc.lista.indexOf('e1') !== -1 && rEnc.secao === '',
       'no filtro "encerrados" NADA é extraído — senão a tela ficaria vazia');

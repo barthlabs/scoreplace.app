@@ -19,6 +19,7 @@ const vm = require('vm');
 const HARNESS = require('./render-harness');
 const _R = require('./recorte.js');   // recorta pelo CONSTRUTO, nunca por tamanho fixo
 const W = HARNESS.window;
+W.location.hash = "#meus-torneios";
 
 ['views/tournaments-categories.js', 'views/schedule-poll.js', 'views/wa-group.js', 'views/dashboard.js']
   .forEach(function (f) {
