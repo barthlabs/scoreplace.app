@@ -190,9 +190,6 @@
     var st = String(t.status || '');
     var b = _balde(t);
     var andando = (t.tournamentStarted || st === 'in_progress');
-    var cor = (b === ENCERRADO) ? '#94a3b8'
-      : (b === ABERTAS) ? '#60a5fa'
-      : (andando ? '#4ade80' : '#fca5a5');
     var rot = (b === ENCERRADO) ? _t('status.finished')
       : (b === ABERTAS) ? _t('status.open')
       : (andando ? _t('status.active') : _t('status.closed'));
@@ -211,16 +208,14 @@
     if (data) meta.push('📅 ' + _esc(data));
     if (fmt) meta.push('🏆 ' + _esc(fmt));
     if (n != null) meta.push('👥 ' + n);
-    return '<button type="button" onclick="window._todosTornAbrir(\'' + _esc(String(t.id)) + '\')" ' +
-      'style="width:100%;text-align:left;display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:10px;cursor:pointer;' +
-      'background:' + window._spCor('rgba(255,255,255,0.03)', 'background') + ';' +
-      'border:1px solid ' + window._spCor('rgba(255,255,255,0.10)', 'borda') + ';">' +
-      '<span style="flex:1;min-width:0;">' +
-        '<span style="display:block;font-weight:800;font-size:0.92rem;color:var(--text-bright);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc(t.name || 'Torneio') + '</span>' +
-        '<span style="display:block;margin-top:3px;font-size:0.72rem;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + meta.join(' · ') + '</span>' +
+    return '<button type="button" class="sp-tournament-list-row" onclick="window._todosTornAbrir(\'' + _esc(String(t.id)) + '\')">' +
+      '<span class="sp-tournament-list-main">' +
+        '<span class="sp-tournament-list-name">' + _esc(t.name || 'Torneio') + '</span>' +
+        (meta.length ? '<span class="sp-tournament-list-meta">' + meta.map(function(m) {
+          return '<span>' + m + '</span>';
+        }).join('') + '</span>' : '') +
       '</span>' +
-      '<span style="flex-shrink:0;font-size:0.62rem;font-weight:800;padding:3px 8px;border-radius:6px;white-space:nowrap;' +
-        'background:' + window._spCor('rgba(255,255,255,0.06)', 'background') + ';color:' + window._spCor(cor, 'color') + ';">' + _esc(rot) + '</span>' +
+      '<span class="sp-tournament-list-status">' + _esc(rot) + '</span>' +
     '</button>';
   }
 

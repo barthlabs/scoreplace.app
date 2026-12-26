@@ -4499,3 +4499,58 @@ body.sp-ds-navigation .back-hdr-ham {
 
 /* Ação principal da tela de torneios mantém contraste em todos os estados. */
 #btn-create-tournament-in-box, #btn-create-tournament-in-box:hover, #btn-create-tournament-in-box:focus-visible { background:var(--ds-home-tournaments-bg); color:var(--ds-home-tournaments-text); }
+
+
+/* Lista de torneios da plataforma */
+.sp-tournament-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--text-bright);
+  text-align: left;
+  cursor: pointer;
+}
+.sp-tournament-list-row:focus-visible {
+  outline: 2px solid var(--text-bright);
+  outline-offset: 2px;
+}
+.sp-tournament-list-main { flex: 1; min-width: 0; }
+.sp-tournament-list-name {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.sp-tournament-list-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  color: var(--text-main);
+  font-size: .875rem;
+  line-height: 1.4;
+}
+.sp-tournament-list-meta > span { min-width: 0; overflow-wrap: anywhere; }
+.sp-tournament-list-status {
+  flex: 0 0 auto;
+  max-width: 40%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--bg-darker);
+  color: var(--text-bright);
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .sp-tournament-list-row { align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }
+  .sp-tournament-list-main { flex-basis: 100%; }
+  .sp-tournament-list-status { max-width: 100%; }
+}

@@ -57,6 +57,7 @@ const SUITES = [
   'tests/scoreplace-2027-statistics.test.js',
   'tests/scoreplace-2027-tokens.test.js',
   'tests/scoreplace-2027-notif-nomes.test.js',
+  'tests/todos-torneios-legibilidade.test.js',
   'tests/scoreplace-obscura-fetch.test.js',
   'tests/scoreplace-2027-knowledge.test.js',
   'tests/dashboard-result-header.test.js',

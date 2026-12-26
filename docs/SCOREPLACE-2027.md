@@ -314,3 +314,9 @@ As ações de operação do torneio permanecem visíveis. Ferramentas complement
 Em 26/12/2026 UTC, a versão pública 2.8.36 foi confirmada em version.txt, js/views/tournaments.js e js/i18n-pt.js. O fluxo oficial concluiu com preflight verde e backup alinhado ao main 05d7604fc naquele momento.
 
 Os testes organizer-progressive-tools, avancar-de-fase-e-um-botao-so e torneio-abandonado passaram. O primeiro também passou em Chromium a 390 px. A frequência de uso das ferramentas ainda não foi medida com organizadores.
+
+### Legibilidade da exploração de torneios
+
+A lista preserva nomes completos e permite quebra dos metadados. O status continua textual. A consulta, os filtros e a navegação mantêm as regras existentes. O teste tests/todos-torneios-legibilidade.test.js cobre renderização, escape, filtro e navegação com dados sintéticos.
+
+Em Chromium, a comparação antes e depois usou 320, 390 e 1440 px nos temas claro e escuro. Não houve transbordamento horizontal da página. O contraste computado dos metadados foi de pelo menos 6,27:1 e o do status de pelo menos 7,88:1. A verificação é sintética e não cobre a sessão autenticada.
