@@ -266,9 +266,10 @@ window.PresenceDB = {
   // Load a single user's own active presences (check-in still running OR any
   // planned presence in the future). Used by dashboard to show "you're checked
   // in at X" and by the presence view to avoid duplicate check-ins.
-  async loadMyActive(uid) {
+  async loadMyActive(uid, strict = false) {
     if (!this.db || !uid) {
       window._log('[loadMyActive v0.16.79] short-circuit: hasDb=' + !!this.db + ' uid=' + uid);
+      if (strict && !this.db) throw new Error('Presence database unavailable');
       return [];
     }
     try {
@@ -317,6 +318,7 @@ window.PresenceDB = {
           (!e || e.code !== 'permission-denied')) {
         window._captureException(e, { area: 'loadMyActive', code: e && e.code });
       }
+      if (strict) throw e;
       return [];
     }
   },
@@ -324,9 +326,10 @@ window.PresenceDB = {
   // Load presences from a set of uids (friends feed). Chunked in groups of 10
   // to stay within Firestore's `in` operator limit. Filters to currently-active
   // or upcoming presences within the next 48h.
-  async loadForFriends(uids, windowMs) {
+  async loadForFriends(uids, windowMs, strict = false) {
     if (!this.db || !Array.isArray(uids) || uids.length === 0) {
       window._log('[loadForFriends v0.16.47] short-circuit:', { hasDb: !!this.db, uidsLen: (uids||[]).length });
+      if (strict && !this.db) throw new Error('Presence database unavailable');
       return [];
     }
     var win = windowMs || (48 * 60 * 60 * 1000);
@@ -371,6 +374,7 @@ window.PresenceDB = {
       return all;
     } catch (e) {
       window._error('[loadForFriends v0.16.47] erro:', e);
+      if (strict && (!e || e.code !== 'permission-denied')) throw e;
       return [];
     }
   },

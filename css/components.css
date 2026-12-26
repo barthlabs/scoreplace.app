@@ -4382,72 +4382,90 @@ body.sp-ds-navigation .back-hdr-ham {
 
 /* Hero da entrada autenticada. A navegação global permanece no rodapé. */
 .sp-home-hero {
-  border-radius:24px;
-  padding:clamp(20px, 4vw, 40px);
-  box-shadow:0 4px 12px rgba(0,0,0,.05);
+  padding:clamp(12px,2vw,24px);
+  background:transparent !important;
+  box-shadow:none;
+  border:0;
 }
-.sp-home-greeting { color:var(--hero-text); margin-bottom:22px; }
-.sp-home-greeting > div { font-size:1.15rem; font-weight:600; }
-.sp-home-greeting h2 { margin:3px 0 0; font-size:clamp(1.65rem, 4vw, 2.3rem); line-height:1.15; color:var(--hero-text); }
-/* Superfícies da entrada, derivadas dos azuis oficiais da marca. */
+.sp-home-greeting { color:var(--text-bright); margin-bottom:16px; }
+.sp-home-greeting h2 { margin:0; font-size:clamp(1.8rem,6vw,2.8rem); line-height:1.12; color:inherit; font-weight:800; }
+.sp-home-greeting p { margin:5px 0 0; font-size:1rem; color:inherit; }
 .sp-home-sections {
-  --home-blue-start:#104d79;
-  --home-blue-end:#145584;
+  --home-blue-start:#1c6590;
+  --home-blue-end:#194f77;
+  --home-blue-3:#205c82;
+  --home-presence-start:#246d94;
+  --home-presence-end:#205f85;
   --home-ink:#f3fbfd;
   --home-accent:#ffc500;
+  --home-on-accent:#172638;
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:12px;
+  gap:10px;
 }
 .sp-home-section {
   display:flex;
   flex-direction:column;
-  align-items:flex-start;
-  gap:9px;
+  gap:12px;
   min-width:0;
-  padding:clamp(14px,2vw,22px);
-  border:1px solid #527d9b;
+  min-height:205px;
+  padding:clamp(12px,2vw,22px);
   border-radius:16px;
-  background:linear-gradient(145deg,var(--home-blue-start),var(--home-blue-end));
+  background:linear-gradient(145deg,var(--home-blue-start),var(--home-blue-3));
   color:var(--home-ink);
   overflow-wrap:anywhere;
 }
+.sp-home-tournaments { background:linear-gradient(145deg,var(--home-blue-3),var(--home-blue-end)); }
+.sp-home-wide { grid-column:1 / -1; background:linear-gradient(145deg,var(--home-presence-start),var(--home-presence-end)); min-height:180px; }
 .sp-home-section h3 {
   display:flex;
-  align-items:center;
-  gap:9px;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:5px;
   margin:0;
   color:var(--home-ink);
-  font-size:clamp(1rem,2.5vw,1.25rem);
+  font-size:clamp(1.45rem,4vw,2rem);
+  font-weight:750;
+  line-height:1.15;
 }
-.sp-home-section h3 svg { width:22px; height:22px; flex-shrink:0; color:var(--home-accent); }
-.sp-home-section p { margin:0; color:var(--home-ink); font-size:.9rem; line-height:1.45; }
-.sp-home-wide { grid-column:1 / -1; }
-.sp-home-section .sp-home-link {
+.sp-home-section h3 svg { width:22px; height:22px; flex-shrink:0; color:#d5deeb; }
+.sp-home-tournaments h3 svg { color:var(--home-accent); }
+.sp-home-detail { color:var(--home-ink); }
+.sp-home-detail strong { display:block; font-size:1.08rem; }
+.sp-home-detail p { margin:4px 0 0; color:var(--home-ink); font-size:.94rem; line-height:1.45; }
+.sp-home-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-top:auto; }
+.sp-home-actions .sp-home-control, .sp-home-actions .sp-home-text {
   display:inline-flex;
   align-items:center;
-  gap:8px;
+  justify-content:center;
   min-height:44px;
-  margin-top:auto;
-  padding:4px 0;
-  border:0;
-  background:transparent;
-  color:var(--home-ink);
-  font:inherit;
+  padding:7px 10px;
+  font-size:.9rem;
   font-weight:700;
-  text-decoration:underline;
-  text-underline-offset:3px;
+  color:var(--home-ink);
   cursor:pointer;
 }
-.sp-home-link:focus-visible { outline:2px solid var(--home-accent); outline-offset:3px; }
+.sp-home-actions .sp-home-control {
+  background:var(--home-blue-end);
+  border:1px solid #8fb8d1;
+  border-radius:9px;
+  text-decoration:none;
+}
+.sp-home-actions a.sp-home-control { color:var(--home-ink); }
+.sp-home-actions a.sp-home-primary {
+  background:var(--home-accent);
+  border-color:var(--home-accent);
+  color:var(--home-on-accent);
+}
+.sp-home-actions a.sp-home-primary:hover { color:var(--home-on-accent); }
+.sp-home-actions .sp-home-text { background:transparent; border:0; text-decoration:underline; text-underline-offset:3px; }
+.sp-home-actions :focus-visible { outline:2px solid var(--home-accent); outline-offset:3px; }
 @media (max-width:360px) {
-  .sp-home-hero { padding:12px; }
   .sp-home-sections { gap:8px; }
   .sp-home-section { padding:10px; }
+  .sp-home-section h3 { flex-wrap:wrap; }
 }
-@media (max-width:300px) {
-  .sp-home-sections { grid-template-columns:1fr; }
-}
+@media (max-width:300px) { .sp-home-sections { grid-template-columns:1fr; } }
 /* Notificações mantêm mensagem, contexto e ação próximos em telas largas. */
 .sp-notification-card {
   display:flex;

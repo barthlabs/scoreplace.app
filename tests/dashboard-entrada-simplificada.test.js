@@ -10,6 +10,7 @@ assert.ok(entry.includes('href="#presence"'));
 assert.equal((entry.match(/class="sp-home-section(?: |")/g) || []).length, 3);
 assert.equal((entry.match(/<svg /g) || []).length, 3);
 assert.ok(entry.includes('sp-home-wide') && entry.indexOf('home-casual-title') < entry.indexOf('home-tournaments-title') && entry.indexOf('home-tournaments-title') < entry.indexOf('home-presence-title'));
+assert.ok(entry.includes('sp-home-primary') && entry.includes('data-home-presence'));
 assert.ok(!entry.includes('hamburger') && !entry.includes('notif-bell'));
 // Texto das superfícies azuis precisa manter contraste nos dois temas.
 const css = read('css/components.css');
@@ -19,7 +20,7 @@ const luminance = hex => {
   return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722;
 };
 const token = name => css.match(new RegExp('--home-' + name + ':(#[0-9a-f]{6})', 'i'))[1].slice(1);
-for (const background of ['blue-start', 'blue-end']) {
+for (const background of ['blue-start', 'blue-end', 'blue-3', 'presence-start', 'presence-end']) {
   const a = luminance(token('ink')), b = luminance(token(background));
   assert.ok((Math.max(a,b) + .05) / (Math.min(a,b) + .05) >= 4.5, 'contraste do texto');
 }
@@ -40,3 +41,36 @@ const hub = dashboard.slice(dashboard.indexOf('    ${typeof window._renderBackHe
 assert.ok(hub.includes("_renderBackHeader({ href: '#dashboard' })"));
 assert.ok(hub.includes('Criar novo torneio</button>') && hub.includes("openModal('modal-quick-create')"));
 console.log('✓ Entrada simplificada, presença e ações do perfil');
+
+// Exercita o carregamento real da presença sem depender de rede ou relógio real.
+const presenceStart = dashboard.indexOf('var _spHomePresenceEntries');
+const presenceEnd = dashboard.indexOf('window._spHomeJoin', presenceStart);
+async function checkHomePresence() {
+  for (const mode of ['failure', 'timeout', 'success', 'detached', 'ready']) {
+    const target = {isConnected:true, textContent:'', innerHTML:''};
+    const root = {querySelector:() => target};
+    const user = {uid:'u'};
+    let timeout;
+    const win = {location:{hash:'#dashboard'}, AppStore:{currentUser:user},
+      _safeHtml:String, addEventListener() {}, PresenceDB:{db:{}, loadMyActive:() => {
+        if (mode === 'failure') return Promise.reject(new Error('offline'));
+        if (mode === 'timeout' || mode === 'detached') return new Promise(() => {});
+        const now = Date.now();
+        return Promise.resolve([{uid:'u',placeId:'p',venueName:'Quadra',type:'checkin',startsAt:now-1000,endsAt:now+10000}]);
+      }}};
+    const run = new Function('window','_t','setTimeout','clearTimeout',
+      dashboard.slice(presenceStart,presenceEnd) + '; return _spHomeLoadPresence;');
+    const load = run(win, k => k, fn => { timeout = fn; return 1; }, () => {});
+    if (mode === 'ready') delete win.PresenceDB.db;
+    load(root,user);
+    if (mode === 'ready') { win.PresenceDB.db = {}; timeout(); }
+    await new Promise(resolve => setImmediate(resolve));
+    if (mode === 'detached') target.isConnected = false;
+    if (mode === 'timeout' || mode === 'detached') timeout();
+    await new Promise(resolve => setImmediate(resolve));
+    if (mode === 'failure' || mode === 'timeout') assert.equal(target.textContent,'home2027.unavailable');
+    if (mode === 'success' || mode === 'ready') assert.match(target.innerHTML,/Quadra/);
+    if (mode === 'detached') assert.equal(target.textContent,'home2027.loading');
+  }
+}
+checkHomePresence().catch(err => { console.error(err); process.exit(1); });

@@ -521,36 +521,142 @@ window._dashNum = function (n, t, fonteConfirmada) {
   return '…';
 };
 
-function renderDashboard(container) {
-  var _hubRoute = (window.location.hash || '').split(/[/?]/)[0] === '#meus-torneios';
-  if (!_hubRoute) {
+// Cache exclusivo da entrada. Leituras de presença não alteram o cache do hub.
+var _spHomePresenceEntries = new Map();
+var _spHomePresenceRoute = typeof window !== 'undefined' && window.location ? window.location.hash : '';
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('hashchange', function () {
+  if ((_spHomePresenceRoute || '').split(/[/?]/)[0] === '#presence') _spHomePresenceEntries.clear();
+  _spHomePresenceRoute = window.location.hash;
+});
+function _spHomeLoadPresence(root, user) {
+  var target = root.querySelector('[data-home-presence]');
+  if (!target) return;
+  var esc = window._safeHtml;
+  function text(key) { return esc(_t('home2027.' + key)); }
+  if (!user || !user.uid) { target.textContent = _t('home2027.unavailable'); return; }
+  if (Number(user.presenceMuteUntil || 0) > Date.now()) {
+    target.textContent = _t('home2027.muted'); return;
+  }
+  if (!window.PresenceDB || !window.PresenceDB.db) {
+    var waitingRoute = window.location.hash, waitingUid = String(user.uid);
+    target.textContent = _t('home2027.loading');
+    var deadline = Date.now() + 8000;
+    function retryReady() {
+      if (!target.isConnected || window.location.hash !== waitingRoute ||
+          String((window.AppStore.currentUser || {}).uid || '') !== waitingUid) return;
+      if (window.PresenceDB && window.PresenceDB.db) { _spHomeLoadPresence(root, user); return; }
+      if (Date.now() >= deadline) { target.textContent = _t('home2027.unavailable'); return; }
+      setTimeout(retryReady, 250);
+    }
+    setTimeout(retryReady, 250);
+    return;
+  }
+  var uid = String(user.uid);
+  var friends = Array.from(new Set((Array.isArray(user.friends) ? user.friends : [])
+    .filter(function (u) { return typeof u === 'string' && u && u !== uid && u.indexOf('@') === -1; }))).sort();
+  var key = JSON.stringify([uid, friends]), entry = _spHomePresenceEntries.get(key);
+  var route = window.location.hash;
+  if (!entry || (entry.expires && entry.expires < Date.now())) {
+    entry = { expires: 0 };
+    _spHomePresenceEntries.set(key, entry);
+    var timer;
+    var reads = Promise.all([
+      Promise.resolve().then(function () { return window.PresenceDB.loadMyActive(uid, true); }),
+      friends.length ? Promise.resolve().then(function () { return window.PresenceDB.loadForFriends(friends, 48*60*60*1000, true); }) : Promise.resolve([])
+    ]);
+    entry.promise = Promise.race([reads, new Promise(function (_, reject) {
+      timer = setTimeout(function () { reject(new Error('Presence timeout')); }, 8000);
+    })]).then(function (data) {
+      clearTimeout(timer);
+      if (_spHomePresenceEntries.get(key) === entry) entry.expires = Date.now() + 60000;
+      return data;
+    }, function (err) {
+      clearTimeout(timer);
+      if (_spHomePresenceEntries.get(key) === entry) _spHomePresenceEntries.delete(key);
+      throw err;
+    });
+  }
+  function visible() {
+    return target.isConnected && window.location.hash === route &&
+      String((window.AppStore.currentUser || {}).uid || '') === uid;
+  }
+  function current() { return visible() && _spHomePresenceEntries.get(key) === entry; }
+  target.textContent = _t('home2027.loading');
+  entry.promise.then(function (data) {
+    if (!current()) return;
+    var now = Date.now(), seen = new Set();
+    var active = (data[0] || []).concat(data[1] || []).filter(function (p) {
+      if (!p || !p.uid || !p.placeId || p.cancelled || p.type !== 'checkin' ||
+          !(p.startsAt <= now && p.endsAt > now) || seen.has(p.uid)) return false;
+      seen.add(p.uid); return true;
+    });
+    if (!active.length) { target.textContent = _t('home2027.noPresence'); return; }
+    var place = active[0].placeId;
+    var atPlace = active.filter(function (p) { return p.placeId === place; });
+    var first = atPlace[0], sports = Array.isArray(first.sports) ? first.sports.join(' · ') : '';
+    var names = atPlace.map(function (p) { return p.displayName || p.name || ''; }).filter(Boolean);
+    target.innerHTML = '<strong>' + esc(first.venueName || '') + '</strong><p>' +
+      atPlace.length + ' ' + text('present') + (sports ? ' · ' + esc(sports) : '') + '</p>' +
+      (names.length ? '<p class="sp-home-people">' + esc(names.join(', ')) + '</p>' : '');
+  }, function () { if (visible() && !_spHomePresenceEntries.has(key)) target.textContent = _t('home2027.unavailable'); });
+}
+window._spHomeJoin = async function () {
+  if (typeof window._openCasualMatch !== 'function') return;
+  await Promise.resolve(window._openCasualMatch());
+  var field = document.querySelector('#casual-match-overlay #casual-join-code');
+  if (field) field.focus();
+};
+function _spHomeRender(container) {
+    var user = window.AppStore.currentUser || {};
+    var esc = window._safeHtml;
+    var tr = function (key) { return esc(_t('home2027.' + key)); };
+    var last = null;
+    try {
+      var history = JSON.parse(localStorage.getItem('scoreplace_casual_history_v2') || '[]');
+      if (Array.isArray(history)) last = history.filter(function (r) {
+        return r && r.matchType === 'casual' && r.finishedAt && r.scoreSummary &&
+          Array.isArray(r.playerUids) && r.playerUids.includes(user.uid);
+      }).sort(function (a, b) { return new Date(b.finishedAt) - new Date(a.finishedAt); })[0];
+    } catch (e) {}
+    var tours = [], seen = new Set();
+    if (user.uid) (window.AppStore.getMyParticipations() || []).concat(window.AppStore.getMyOrganized() || [])
+      .filter(function (t) { if (!t || seen.has(String(t.id))) return false; seen.add(String(t.id)); return true; })
+      .forEach(function (t) { tours.push(t); });
+    tours.sort(function (a,b) {
+      var rank = function (t) { return t.status === 'finished' ? 2 : t.status === 'active' || t.tournamentStarted ? 0 : 1; };
+      return rank(a) - rank(b) || (Date.parse(b.startDate) || 0) - (Date.parse(a.startDate) || 0);
+    });
+    var tour = tours[0], status = tour && (tour.status === 'finished' ? 'finished' : tour.status === 'active' || tour.tournamentStarted ? 'inProgress' : 'scheduled');
+    var count = tour && typeof window._cardCompetidores === 'function' ? window._cardCompetidores(tour) : null;
+    var people = count && typeof window._dashNum === 'function' ? window._dashNum(count.people, tour, count.confiavel) : null;
     container.innerHTML = `
-      <section class="hero-box sp-home-hero mb-4" aria-label="Início">
-        <div class="sp-home-greeting">
-          <div>${window._welcomeWord ? window._welcomeWord() : 'Bem-vindo'}</div>
-          <h2>${window._firstNameOnly ? window._firstNameOnly((window.AppStore.currentUser || {}).displayName || '') : (window.AppStore.currentUser || {}).displayName || ''}</h2>
-        </div>
+      <section class="hero-box sp-home-hero mb-4" aria-label="${tr('subtitle')}">
+        <div class="sp-home-greeting"><h2>${tr('greeting')}${user.displayName ? ', ' + esc(window._firstNameOnly ? window._firstNameOnly(user.displayName) : user.displayName) : ''}</h2><p>${tr('subtitle')}</p></div>
         <div class="sp-home-sections">
-          <section class="sp-home-section" aria-labelledby="home-casual-title">
-            <h3 id="home-casual-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M12 10v10"/></svg>Partida casual</h3>
-            <p>Organize uma partida avulsa com seus parceiros.</p>
-            <button type="button" class="sp-home-link" onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch()">Abrir partida <span aria-hidden="true">→</span></button>
+          <section class="sp-home-section sp-home-casual" aria-labelledby="home-casual-title">
+            <h3 id="home-casual-title">${tr('casual')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 5v14M16 5v14M2 12h20"/></svg></h3>
+            <div class="sp-home-detail">${last ? '<strong>' + tr('lastMatch') + ' · ' + esc(last.scoreSummary) + '</strong><p>' + esc(last.sport || '') + '</p>' : '<p>' + tr('noMatch') + '</p>'}</div>
+            <div class="sp-home-actions"><button type="button" class="sp-home-control" onclick="if(window._openCasualMatch)window._openCasualMatch()">${tr('createMatch')}</button><button type="button" class="sp-home-text" onclick="window._spHomeJoin()">${tr('join')}</button></div>
           </section>
-          <section class="sp-home-section" aria-labelledby="home-tournaments-title">
-            <h3 id="home-tournaments-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8"/></svg>Torneios</h3>
-            <p>Acompanhe seus torneios, jogos e resultados.</p>
-            <a class="sp-home-link" href="#meus-torneios">Ver torneios <span aria-hidden="true">→</span></a>
+          <section class="sp-home-section sp-home-tournaments" aria-labelledby="home-tournaments-title">
+            <h3 id="home-tournaments-title">${tr('tournaments')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8"/></svg></h3>
+            <div class="sp-home-detail">${tour ? '<strong>' + esc(tour.name || '') + '</strong><p>' + (typeof people === 'number' ? people + ' ' + tr('participants') + ' · ' : '') + tr(status) + '</p>' : '<p>' + tr('noTournament') + '</p>'}</div>
+            <div class="sp-home-actions"><a class="sp-home-control sp-home-primary" href="#meus-torneios">${tr('viewTournaments')}</a><button type="button" class="sp-home-text" onclick="if(typeof openModal==='function')openModal('modal-quick-create')">${tr('newTournament')}</button></div>
           </section>
           <section class="sp-home-section sp-home-wide" aria-labelledby="home-presence-title">
-            <h3 id="home-presence-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg>Presença</h3>
-            <p>Veja pessoas e convidados nos locais de jogo.</p>
-            <a class="sp-home-link" href="#presence" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca')">Ver presença <span aria-hidden="true">→</span></a>
+            <h3 id="home-presence-title">${tr('presence')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 10c0 4-7 11-7 11S5 14 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg></h3>
+            <div class="sp-home-detail" data-home-presence aria-live="polite">${tr('loading')}</div>
+            <div class="sp-home-actions"><a class="sp-home-control" href="#presence" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca')">${tr('viewPresence')}</a></div>
           </section>
         </div>
       </section><!-- sp-home-end -->`;
+    _spHomeLoadPresence(container, user);
     if (window.__dashLiveUnsub) { window.__dashLiveUnsub(); window.__dashLiveUnsub = null; }
-    return;
-  }
+}
+function renderDashboard(container) {
+  var _hubRoute = (window.location.hash || '').split(/[/?]/)[0] === '#meus-torneios';
+  if (!_hubRoute) return _spHomeRender(container);
+
   // v2.8.40: torneios ocultados pelo usuário somem de TODAS as seções (filtro na
   // fonte) e reaparecem só na seção "Torneios ocultados" no fim.
   const _hidIds = (typeof window._getHidden === 'function') ? window._getHidden() : [];
