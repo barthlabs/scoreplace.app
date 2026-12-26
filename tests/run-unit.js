@@ -62,6 +62,7 @@ const SUITES = [
   'tests/venues-disclosure.test.js',
   'tests/scoreplace-obscura-fetch.test.js',
   'tests/scoreplace-2027-knowledge.test.js',
+  'tests/scoreplace-fs-jornada.test.js',
   'tests/scoreplace-formatos-conhecimento.test.js',
   'tests/dashboard-result-header.test.js',
   'tests/scoreplace-2027-lab-summary.test.js',

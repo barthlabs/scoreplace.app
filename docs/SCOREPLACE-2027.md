@@ -370,3 +370,7 @@ Em 26/12/2026 UTC, version.txt confirmou 2.8.42, commit fd92aa753. O fluxo ofici
 - **Ficha** — O salvamento conjunto está em worktree local e não foi publicado. A revisão do corte apontou risco de arquivos órfãos no Storage. A decisão sobre a política permanece pendente.
 - **Pendências** — Identidade visual geral, testes com pessoas e dispositivos reais, métricas de campo e custos por jornada continuam abertos. A matriz registra evidências parciais.
 <!-- /pdf-edicao-2.2 -->
+
+### Diagnóstico local por jornada
+
+O diagnóstico opcional agrega snapshots instrumentados por rota e origem sem persistência ou rede. O teste tests/scoreplace-fs-jornada.test.js verifica isolamento e rótulos. Consulte [protocolo e limites](scoreplace-2027-diagnostico-jornada.md). Cobrança real e custos por jornada permanecem sem comprovação.

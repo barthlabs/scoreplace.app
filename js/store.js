@@ -3961,10 +3961,34 @@ window._devWhatsAppBtnHtml = function (opts) {
   // ignora o burst único de abertura, mas ainda pega loop descontrolado — que é
   // SUSTENTADO e muito maior (milhares), não um pico único que cai sozinho.
   var RATE_THRESHOLD = 25; // leituras/s no cliente (acima do alerta GCP de 10/s)
+  // Diagnóstico explícito em memória. Contagens de snapshots não são faturamento.
+  var _journeyRoutes = new Set(["dashboard", "meus-torneios", "phase-preview", "tournament", "tournaments", "pair", "cohost", "role-invite", "bracket", "match", "formato", "participants", "rules", "explore", "todos-torneios", "todas-pessoas", "notifications", "live", "casual", "presence", "venues", "place", "my-venues", "profile", "analise", "categorias", "comunicados", "participantes", "help", "novo-torneio", "support", "invite", "claim-registration", "tournament-claim", "privacy", "terms", "delete-account", "trofeus", "arbitros", "historico", "importar-letzplay", "fase-final"]);
+  var _journeyLabels = new Set(["load-all-tourns", "meus-torneios-resumo", "meus-torneios-completo", "busca-torneios", "load-all-public-resumo", "load-all-public", "load-all-tourns2", "abrir-torneio-subcolecao", "historico-completo", "rt-dashboard-matches", "rt-tournaments", "rt-tournament-summaries", "rt-tournaments-fallback", "rt-discovery", "rt-snap", "todos-torneios"]);
+  var _journeyCounts = null;
+  function _journeySnapshot() {
+    return _journeyCounts ? Object.assign({}, _journeyCounts) : {};
+  }
+  window._startFsJourney = function() { _journeyCounts = Object.create(null); };
+  window._endFsJourney = function() {
+    var result = _journeySnapshot();
+    _journeyCounts = null;
+    return result;
+  };
+  function _countFsJourney(n, label) {
+    if (!_journeyCounts) return;
+    var route = String(window.location.hash || '').replace(/^#/, '').split(/[/?]/)[0];
+    route = !route ? 'dashboard' : (_journeyRoutes.has(route) ? route : 'outra');
+    var source = _journeyLabels.has(label) ? label : 'outro';
+    var key = route + ':' + source;
+    // O teto é independente da quantidade de rotas e rótulos conhecidos.
+    if (!Object.prototype.hasOwnProperty.call(_journeyCounts, key) && Object.keys(_journeyCounts).length >= 255) key = 'outra:outro';
+    _journeyCounts[key] = (_journeyCounts[key] || 0) + n;
+  }
   window._noteFsReads = function(n, label) {
     try {
       n = parseInt(n, 10) || 0;
       if (n <= 0) return;
+      try { _countFsJourney(n, label); } catch (_journeyError) {}
       var now = Date.now();
       _reads.push({ t: now, n: n, label: label || 'read' });
       var cutoff = now - WINDOW_MS;
