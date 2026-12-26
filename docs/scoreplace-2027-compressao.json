@@ -1,0 +1,2669 @@
+{
+  "scope": "Soma por arquivo dos scripts locais do HTML. Build Vite reconstruído. Não mede rede ou execução.",
+  "esbuild": "0.28.2",
+  "gzipLevel": 9,
+  "brotliQuality": 11,
+  "source": {
+    "raw": 13621249,
+    "gzip": 4041105,
+    "br": 3323888
+  },
+  "build": {
+    "raw": 7682819,
+    "gzip": 2033111,
+    "br": 1729975
+  },
+  "alternative": {
+    "raw": 7830452,
+    "gzip": 2053068,
+    "br": 1737993
+  },
+  "rows": [
+    {
+      "file": "js/theme.js",
+      "source": {
+        "raw": 4113,
+        "gzip": 2079,
+        "br": 1841
+      },
+      "build": {
+        "raw": 1072,
+        "gzip": 545,
+        "br": 451
+      },
+      "alternative": {
+        "raw": 1150,
+        "gzip": 569,
+        "br": 483
+      }
+    },
+    {
+      "file": "js/sentry-init.js",
+      "source": {
+        "raw": 18766,
+        "gzip": 7418,
+        "br": 6533
+      },
+      "build": {
+        "raw": 7233,
+        "gzip": 2890,
+        "br": 2490
+      },
+      "alternative": {
+        "raw": 7435,
+        "gzip": 2913,
+        "br": 2494
+      }
+    },
+    {
+      "file": "js/logger.js",
+      "source": {
+        "raw": 4926,
+        "gzip": 2191,
+        "br": 1978
+      },
+      "build": {
+        "raw": 1500,
+        "gzip": 686,
+        "br": 589
+      },
+      "alternative": {
+        "raw": 1538,
+        "gzip": 693,
+        "br": 602
+      }
+    },
+    {
+      "file": "js/analytics.js",
+      "source": {
+        "raw": 7900,
+        "gzip": 2878,
+        "br": 2527
+      },
+      "build": {
+        "raw": 3183,
+        "gzip": 1113,
+        "br": 993
+      },
+      "alternative": {
+        "raw": 3299,
+        "gzip": 1126,
+        "br": 1006
+      }
+    },
+    {
+      "file": "js/i18n.js",
+      "source": {
+        "raw": 9363,
+        "gzip": 3208,
+        "br": 2788
+      },
+      "build": {
+        "raw": 4205,
+        "gzip": 1446,
+        "br": 1235
+      },
+      "alternative": {
+        "raw": 4475,
+        "gzip": 1458,
+        "br": 1241
+      }
+    },
+    {
+      "file": "js/i18n-pt.js",
+      "source": {
+        "raw": 149400,
+        "gzip": 43321,
+        "br": 37570
+      },
+      "build": {
+        "raw": 140895,
+        "gzip": 41174,
+        "br": 36030
+      },
+      "alternative": {
+        "raw": 136175,
+        "gzip": 41004,
+        "br": 35720
+      }
+    },
+    {
+      "file": "js/i18n-en.js",
+      "source": {
+        "raw": 136318,
+        "gzip": 38847,
+        "br": 33014
+      },
+      "build": {
+        "raw": 124466,
+        "gzip": 36854,
+        "br": 31485
+      },
+      "alternative": {
+        "raw": 123661,
+        "gzip": 36865,
+        "br": 31425
+      }
+    },
+    {
+      "file": "js/notification-catalog.js",
+      "source": {
+        "raw": 11680,
+        "gzip": 4069,
+        "br": 3579
+      },
+      "build": {
+        "raw": 4782,
+        "gzip": 1100,
+        "br": 945
+      },
+      "alternative": {
+        "raw": 4534,
+        "gzip": 1121,
+        "br": 934
+      }
+    },
+    {
+      "file": "js/domain/participant-slot-core.js",
+      "source": {
+        "raw": 9365,
+        "gzip": 3114,
+        "br": 2829
+      },
+      "build": {
+        "raw": 7826,
+        "gzip": 2734,
+        "br": 2509
+      },
+      "alternative": {
+        "raw": 7938,
+        "gzip": 2754,
+        "br": 2517
+      }
+    },
+    {
+      "file": "js/domain/participant-identity.js",
+      "source": {
+        "raw": 13856,
+        "gzip": 3962,
+        "br": 3632
+      },
+      "build": {
+        "raw": 6152,
+        "gzip": 1796,
+        "br": 1674
+      },
+      "alternative": {
+        "raw": 6614,
+        "gzip": 1862,
+        "br": 1726
+      }
+    },
+    {
+      "file": "js/domain/registration-roster.js",
+      "source": {
+        "raw": 9628,
+        "gzip": 2907,
+        "br": 2600
+      },
+      "build": {
+        "raw": 5645,
+        "gzip": 1840,
+        "br": 1674
+      },
+      "alternative": {
+        "raw": 5810,
+        "gzip": 1880,
+        "br": 1694
+      }
+    },
+    {
+      "file": "js/views/identity-core.js",
+      "source": {
+        "raw": 46597,
+        "gzip": 15398,
+        "br": 13903
+      },
+      "build": {
+        "raw": 20436,
+        "gzip": 5450,
+        "br": 5022
+      },
+      "alternative": {
+        "raw": 21274,
+        "gzip": 5492,
+        "br": 5057
+      }
+    },
+    {
+      "file": "js/views/dobra-core.js",
+      "source": {
+        "raw": 7490,
+        "gzip": 3378,
+        "br": 3040
+      },
+      "build": {
+        "raw": 2101,
+        "gzip": 833,
+        "br": 697
+      },
+      "alternative": {
+        "raw": 2157,
+        "gzip": 850,
+        "br": 713
+      }
+    },
+    {
+      "file": "js/domain/round-bounds.js",
+      "source": {
+        "raw": 6052,
+        "gzip": 2011,
+        "br": 1784
+      },
+      "build": {
+        "raw": 3555,
+        "gzip": 1239,
+        "br": 1115
+      },
+      "alternative": {
+        "raw": 3650,
+        "gzip": 1249,
+        "br": 1109
+      }
+    },
+    {
+      "file": "js/views/round-bounds-core.js",
+      "source": {
+        "raw": 12276,
+        "gzip": 4926,
+        "br": 4389
+      },
+      "build": {
+        "raw": 5915,
+        "gzip": 2402,
+        "br": 2115
+      },
+      "alternative": {
+        "raw": 6052,
+        "gzip": 2426,
+        "br": 2135
+      }
+    },
+    {
+      "file": "js/views/user-vivo-core.js",
+      "source": {
+        "raw": 9576,
+        "gzip": 3959,
+        "br": 3612
+      },
+      "build": {
+        "raw": 2958,
+        "gzip": 1181,
+        "br": 1087
+      },
+      "alternative": {
+        "raw": 3069,
+        "gzip": 1189,
+        "br": 1085
+      }
+    },
+    {
+      "file": "js/views/persist-core.js",
+      "source": {
+        "raw": 9638,
+        "gzip": 4254,
+        "br": 3822
+      },
+      "build": {
+        "raw": 2699,
+        "gzip": 944,
+        "br": 844
+      },
+      "alternative": {
+        "raw": 2808,
+        "gzip": 958,
+        "br": 853
+      }
+    },
+    {
+      "file": "js/domain/waitlist.js",
+      "source": {
+        "raw": 28859,
+        "gzip": 7511,
+        "br": 6672
+      },
+      "build": {
+        "raw": 15194,
+        "gzip": 3894,
+        "br": 3557
+      },
+      "alternative": {
+        "raw": 16093,
+        "gzip": 4015,
+        "br": 3653
+      }
+    },
+    {
+      "file": "js/views/waitlist-core.js",
+      "source": {
+        "raw": 41623,
+        "gzip": 13435,
+        "br": 12115
+      },
+      "build": {
+        "raw": 16397,
+        "gzip": 4124,
+        "br": 3775
+      },
+      "alternative": {
+        "raw": 17247,
+        "gzip": 4150,
+        "br": 3788
+      }
+    },
+    {
+      "file": "js/domain/standings.js",
+      "source": {
+        "raw": 19422,
+        "gzip": 5815,
+        "br": 5273
+      },
+      "build": {
+        "raw": 8500,
+        "gzip": 2533,
+        "br": 2351
+      },
+      "alternative": {
+        "raw": 8875,
+        "gzip": 2603,
+        "br": 2402
+      }
+    },
+    {
+      "file": "js/domain/team-competition.js",
+      "source": {
+        "raw": 27211,
+        "gzip": 7247,
+        "br": 6503
+      },
+      "build": {
+        "raw": 14569,
+        "gzip": 3958,
+        "br": 3580
+      },
+      "alternative": {
+        "raw": 15139,
+        "gzip": 4025,
+        "br": 3647
+      }
+    },
+    {
+      "file": "js/domain/realtime-freshness.js",
+      "source": {
+        "raw": 1596,
+        "gzip": 736,
+        "br": 675
+      },
+      "build": {
+        "raw": 732,
+        "gzip": 291,
+        "br": 254
+      },
+      "alternative": {
+        "raw": 746,
+        "gzip": 297,
+        "br": 245
+      }
+    },
+    {
+      "file": "js/views/standings-core.js",
+      "source": {
+        "raw": 2906,
+        "gzip": 924,
+        "br": 814
+      },
+      "build": {
+        "raw": 1974,
+        "gzip": 647,
+        "br": 568
+      },
+      "alternative": {
+        "raw": 2032,
+        "gzip": 663,
+        "br": 617
+      }
+    },
+    {
+      "file": "js/views/gender-ratio-core.js",
+      "source": {
+        "raw": 26388,
+        "gzip": 9570,
+        "br": 8541
+      },
+      "build": {
+        "raw": 9925,
+        "gzip": 3389,
+        "br": 3025
+      },
+      "alternative": {
+        "raw": 10331,
+        "gzip": 3427,
+        "br": 3049
+      }
+    },
+    {
+      "file": "js/paleta-tabela.js",
+      "source": {
+        "raw": 8628,
+        "gzip": 2054,
+        "br": 1605
+      },
+      "build": {
+        "raw": 6326,
+        "gzip": 1441,
+        "br": 1067
+      },
+      "alternative": {
+        "raw": 6343,
+        "gzip": 1444,
+        "br": 1068
+      }
+    },
+    {
+      "file": "js/views/tournament-split-core.js",
+      "source": {
+        "raw": 46870,
+        "gzip": 15978,
+        "br": 14376
+      },
+      "build": {
+        "raw": 14334,
+        "gzip": 4224,
+        "br": 3903
+      },
+      "alternative": {
+        "raw": 14881,
+        "gzip": 4255,
+        "br": 3912
+      }
+    },
+    {
+      "file": "js/views/phase-games-read-core.js",
+      "source": {
+        "raw": 4578,
+        "gzip": 1521,
+        "br": 1365
+      },
+      "build": {
+        "raw": 3479,
+        "gzip": 1302,
+        "br": 1183
+      },
+      "alternative": {
+        "raw": 3592,
+        "gzip": 1316,
+        "br": 1190
+      }
+    },
+    {
+      "file": "js/lojas-config.js",
+      "source": {
+        "raw": 4246,
+        "gzip": 2281,
+        "br": 2045
+      },
+      "build": {
+        "raw": 342,
+        "gzip": 234,
+        "br": 230
+      },
+      "alternative": {
+        "raw": 347,
+        "gzip": 236,
+        "br": 226
+      }
+    },
+    {
+      "file": "js/store.js",
+      "source": {
+        "raw": 1079253,
+        "gzip": 360404,
+        "br": 285253
+      },
+      "build": {
+        "raw": 430007,
+        "gzip": 121001,
+        "br": 100642
+      },
+      "alternative": {
+        "raw": 444084,
+        "gzip": 122272,
+        "br": 101130
+      }
+    },
+    {
+      "file": "js/views/tournament-date-card.js",
+      "source": {
+        "raw": 12239,
+        "gzip": 3897,
+        "br": 3505
+      },
+      "build": {
+        "raw": 9275,
+        "gzip": 3195,
+        "br": 2898
+      },
+      "alternative": {
+        "raw": 9467,
+        "gzip": 3242,
+        "br": 2928
+      }
+    },
+    {
+      "file": "js/views/sport-rules.js",
+      "source": {
+        "raw": 10438,
+        "gzip": 3424,
+        "br": 3097
+      },
+      "build": {
+        "raw": 4363,
+        "gzip": 1028,
+        "br": 924
+      },
+      "alternative": {
+        "raw": 4483,
+        "gzip": 1045,
+        "br": 952
+      }
+    },
+    {
+      "file": "js/operation-router.js",
+      "source": {
+        "raw": 25381,
+        "gzip": 7079,
+        "br": 6221
+      },
+      "build": {
+        "raw": 17949,
+        "gzip": 5326,
+        "br": 4737
+      },
+      "alternative": {
+        "raw": 18214,
+        "gzip": 5372,
+        "br": 4751
+      }
+    },
+    {
+      "file": "js/firebase-db.js",
+      "source": {
+        "raw": 259312,
+        "gzip": 81629,
+        "br": 68531
+      },
+      "build": {
+        "raw": 99822,
+        "gzip": 24905,
+        "br": 22287
+      },
+      "alternative": {
+        "raw": 102556,
+        "gzip": 25118,
+        "br": 22408
+      }
+    },
+    {
+      "file": "js/domain/roster-provenance.js",
+      "source": {
+        "raw": 2658,
+        "gzip": 1149,
+        "br": 1031
+      },
+      "build": {
+        "raw": 2137,
+        "gzip": 1043,
+        "br": 935
+      },
+      "alternative": {
+        "raw": 2163,
+        "gzip": 1058,
+        "br": 940
+      }
+    },
+    {
+      "file": "js/presence-db.js",
+      "source": {
+        "raw": 19120,
+        "gzip": 6100,
+        "br": 5369
+      },
+      "build": {
+        "raw": 8891,
+        "gzip": 2727,
+        "br": 2474
+      },
+      "alternative": {
+        "raw": 9162,
+        "gzip": 2737,
+        "br": 2474
+      }
+    },
+    {
+      "file": "js/presence-geo.js",
+      "source": {
+        "raw": 30458,
+        "gzip": 10008,
+        "br": 8882
+      },
+      "build": {
+        "raw": 16753,
+        "gzip": 5578,
+        "br": 4986
+      },
+      "alternative": {
+        "raw": 17193,
+        "gzip": 5643,
+        "br": 5025
+      }
+    },
+    {
+      "file": "js/venue-db.js",
+      "source": {
+        "raw": 23004,
+        "gzip": 7313,
+        "br": 6425
+      },
+      "build": {
+        "raw": 10967,
+        "gzip": 3093,
+        "br": 2842
+      },
+      "alternative": {
+        "raw": 11237,
+        "gzip": 3103,
+        "br": 2838
+      }
+    },
+    {
+      "file": "js/notifications.js",
+      "source": {
+        "raw": 36708,
+        "gzip": 10438,
+        "br": 9082
+      },
+      "build": {
+        "raw": 23874,
+        "gzip": 5574,
+        "br": 4925
+      },
+      "alternative": {
+        "raw": 24140,
+        "gzip": 5592,
+        "br": 4911
+      }
+    },
+    {
+      "file": "js/email-templates.js",
+      "source": {
+        "raw": 15961,
+        "gzip": 5059,
+        "br": 4278
+      },
+      "build": {
+        "raw": 10708,
+        "gzip": 3480,
+        "br": 3010
+      },
+      "alternative": {
+        "raw": 10522,
+        "gzip": 3509,
+        "br": 2991
+      }
+    },
+    {
+      "file": "js/ui.js",
+      "source": {
+        "raw": 15659,
+        "gzip": 6531,
+        "br": 5762
+      },
+      "build": {
+        "raw": 5993,
+        "gzip": 2304,
+        "br": 2004
+      },
+      "alternative": {
+        "raw": 6217,
+        "gzip": 2337,
+        "br": 2011
+      }
+    },
+    {
+      "file": "js/views/landing.js",
+      "source": {
+        "raw": 17362,
+        "gzip": 5852,
+        "br": 5058
+      },
+      "build": {
+        "raw": 11345,
+        "gzip": 3650,
+        "br": 3113
+      },
+      "alternative": {
+        "raw": 11310,
+        "gzip": 3677,
+        "br": 3100
+      }
+    },
+    {
+      "file": "js/views/privacy.js",
+      "source": {
+        "raw": 5970,
+        "gzip": 1557,
+        "br": 1283
+      },
+      "build": {
+        "raw": 3713,
+        "gzip": 764,
+        "br": 598
+      },
+      "alternative": {
+        "raw": 3727,
+        "gzip": 765,
+        "br": 600
+      }
+    },
+    {
+      "file": "js/views/terms.js",
+      "source": {
+        "raw": 5680,
+        "gzip": 1283,
+        "br": 1071
+      },
+      "build": {
+        "raw": 4032,
+        "gzip": 866,
+        "br": 691
+      },
+      "alternative": {
+        "raw": 4040,
+        "gzip": 875,
+        "br": 693
+      }
+    },
+    {
+      "file": "js/views/delete-account.js",
+      "source": {
+        "raw": 6036,
+        "gzip": 2294,
+        "br": 1997
+      },
+      "build": {
+        "raw": 4106,
+        "gzip": 1707,
+        "br": 1505
+      },
+      "alternative": {
+        "raw": 4024,
+        "gzip": 1717,
+        "br": 1485
+      }
+    },
+    {
+      "file": "js/views/terms-acceptance.js",
+      "source": {
+        "raw": 12955,
+        "gzip": 4410,
+        "br": 3832
+      },
+      "build": {
+        "raw": 6240,
+        "gzip": 2099,
+        "br": 1708
+      },
+      "alternative": {
+        "raw": 6283,
+        "gzip": 2124,
+        "br": 1712
+      }
+    },
+    {
+      "file": "js/domain/next-match.js",
+      "source": {
+        "raw": 4347,
+        "gzip": 1475,
+        "br": 1300
+      },
+      "build": {
+        "raw": 3235,
+        "gzip": 1149,
+        "br": 1013
+      },
+      "alternative": {
+        "raw": 3325,
+        "gzip": 1159,
+        "br": 1041
+      }
+    },
+    {
+      "file": "js/domain/effective-schedule-slot.js",
+      "source": {
+        "raw": 4281,
+        "gzip": 1219,
+        "br": 1078
+      },
+      "build": {
+        "raw": 3333,
+        "gzip": 1097,
+        "br": 960
+      },
+      "alternative": {
+        "raw": 3481,
+        "gzip": 1113,
+        "br": 979
+      }
+    },
+    {
+      "file": "js/domain/group-alternation.js",
+      "source": {
+        "raw": 18178,
+        "gzip": 5197,
+        "br": 4707
+      },
+      "build": {
+        "raw": 14713,
+        "gzip": 4497,
+        "br": 4109
+      },
+      "alternative": {
+        "raw": 15124,
+        "gzip": 4561,
+        "br": 4141
+      }
+    },
+    {
+      "file": "js/domain/phase-call-order.js",
+      "source": {
+        "raw": 20220,
+        "gzip": 5804,
+        "br": 5232
+      },
+      "build": {
+        "raw": 13977,
+        "gzip": 4255,
+        "br": 3868
+      },
+      "alternative": {
+        "raw": 14345,
+        "gzip": 4289,
+        "br": 3906
+      }
+    },
+    {
+      "file": "js/domain/phase-grid-plan.js",
+      "source": {
+        "raw": 113440,
+        "gzip": 29291,
+        "br": 25626
+      },
+      "build": {
+        "raw": 92163,
+        "gzip": 25237,
+        "br": 22455
+      },
+      "alternative": {
+        "raw": 93431,
+        "gzip": 25479,
+        "br": 22562
+      }
+    },
+    {
+      "file": "js/domain/scheduled-elimination-preview.js",
+      "source": {
+        "raw": 3461,
+        "gzip": 1333,
+        "br": 1159
+      },
+      "build": {
+        "raw": 2545,
+        "gzip": 1128,
+        "br": 1004
+      },
+      "alternative": {
+        "raw": 2653,
+        "gzip": 1156,
+        "br": 1015
+      }
+    },
+    {
+      "file": "js/views/dashboard.js",
+      "source": {
+        "raw": 408296,
+        "gzip": 130151,
+        "br": 105414
+      },
+      "build": {
+        "raw": 198847,
+        "gzip": 54321,
+        "br": 46029
+      },
+      "alternative": {
+        "raw": 203332,
+        "gzip": 54991,
+        "br": 46290
+      }
+    },
+    {
+      "file": "js/views/presence.js",
+      "source": {
+        "raw": 73917,
+        "gzip": 21056,
+        "br": 18071
+      },
+      "build": {
+        "raw": 45300,
+        "gzip": 12517,
+        "br": 11175
+      },
+      "alternative": {
+        "raw": 46270,
+        "gzip": 12587,
+        "br": 11102
+      }
+    },
+    {
+      "file": "js/views/venues.js",
+      "source": {
+        "raw": 286636,
+        "gzip": 79573,
+        "br": 63719
+      },
+      "build": {
+        "raw": 160636,
+        "gzip": 39034,
+        "br": 32154
+      },
+      "alternative": {
+        "raw": 163329,
+        "gzip": 39381,
+        "br": 32143
+      }
+    },
+    {
+      "file": "js/domain/match-day.js",
+      "source": {
+        "raw": 2375,
+        "gzip": 946,
+        "br": 843
+      },
+      "build": {
+        "raw": 1773,
+        "gzip": 805,
+        "br": 722
+      },
+      "alternative": {
+        "raw": 1820,
+        "gzip": 809,
+        "br": 721
+      }
+    },
+    {
+      "file": "js/domain/monarch-series-group.js",
+      "source": {
+        "raw": 2587,
+        "gzip": 1016,
+        "br": 895
+      },
+      "build": {
+        "raw": 1897,
+        "gzip": 803,
+        "br": 692
+      },
+      "alternative": {
+        "raw": 1976,
+        "gzip": 812,
+        "br": 699
+      }
+    },
+    {
+      "file": "js/views/tournaments-utils.js",
+      "source": {
+        "raw": 251986,
+        "gzip": 79880,
+        "br": 66734
+      },
+      "build": {
+        "raw": 114154,
+        "gzip": 30672,
+        "br": 27130
+      },
+      "alternative": {
+        "raw": 117399,
+        "gzip": 31001,
+        "br": 27306
+      }
+    },
+    {
+      "file": "js/views/weather.js",
+      "source": {
+        "raw": 22484,
+        "gzip": 7539,
+        "br": 6756
+      },
+      "build": {
+        "raw": 12676,
+        "gzip": 4095,
+        "br": 3691
+      },
+      "alternative": {
+        "raw": 12815,
+        "gzip": 4143,
+        "br": 3713
+      }
+    },
+    {
+      "file": "js/views/tournaments-sharing.js",
+      "source": {
+        "raw": 103593,
+        "gzip": 32073,
+        "br": 27652
+      },
+      "build": {
+        "raw": 66101,
+        "gzip": 19334,
+        "br": 16933
+      },
+      "alternative": {
+        "raw": 67070,
+        "gzip": 19462,
+        "br": 16989
+      }
+    },
+    {
+      "file": "js/views/tournament-sumula.js",
+      "source": {
+        "raw": 81699,
+        "gzip": 24018,
+        "br": 21529
+      },
+      "build": {
+        "raw": 62219,
+        "gzip": 20175,
+        "br": 18358
+      },
+      "alternative": {
+        "raw": 63527,
+        "gzip": 20376,
+        "br": 18473
+      }
+    },
+    {
+      "file": "js/views/tournaments-analytics.js",
+      "source": {
+        "raw": 143284,
+        "gzip": 39378,
+        "br": 33652
+      },
+      "build": {
+        "raw": 88369,
+        "gzip": 23904,
+        "br": 21327
+      },
+      "alternative": {
+        "raw": 89779,
+        "gzip": 24101,
+        "br": 21371
+      }
+    },
+    {
+      "file": "js/views/tournaments-organizer.js",
+      "source": {
+        "raw": 113649,
+        "gzip": 34773,
+        "br": 29922
+      },
+      "build": {
+        "raw": 60927,
+        "gzip": 16897,
+        "br": 14989
+      },
+      "alternative": {
+        "raw": 61839,
+        "gzip": 17024,
+        "br": 15075
+      }
+    },
+    {
+      "file": "js/views/host-transfer.js",
+      "source": {
+        "raw": 53382,
+        "gzip": 12818,
+        "br": 10907
+      },
+      "build": {
+        "raw": 38789,
+        "gzip": 9638,
+        "br": 8465
+      },
+      "alternative": {
+        "raw": 39392,
+        "gzip": 9717,
+        "br": 8437
+      }
+    },
+    {
+      "file": "js/views/tournaments-categories.js",
+      "source": {
+        "raw": 200799,
+        "gzip": 52022,
+        "br": 43705
+      },
+      "build": {
+        "raw": 114461,
+        "gzip": 26762,
+        "br": 23003
+      },
+      "alternative": {
+        "raw": 117246,
+        "gzip": 26879,
+        "br": 23064
+      }
+    },
+    {
+      "file": "js/domain/referee-roster.js",
+      "source": {
+        "raw": 6065,
+        "gzip": 1791,
+        "br": 1572
+      },
+      "build": {
+        "raw": 3802,
+        "gzip": 1239,
+        "br": 1119
+      },
+      "alternative": {
+        "raw": 3935,
+        "gzip": 1279,
+        "br": 1173
+      }
+    },
+    {
+      "file": "js/domain/regulation-upload-policy.js",
+      "source": {
+        "raw": 695,
+        "gzip": 393,
+        "br": 321
+      },
+      "build": {
+        "raw": 483,
+        "gzip": 306,
+        "br": 243
+      },
+      "alternative": {
+        "raw": 520,
+        "gzip": 320,
+        "br": 249
+      }
+    },
+    {
+      "file": "js/views/tournament-billing.js",
+      "source": {
+        "raw": 23661,
+        "gzip": 6289,
+        "br": 5543
+      },
+      "build": {
+        "raw": 18758,
+        "gzip": 5616,
+        "br": 5041
+      },
+      "alternative": {
+        "raw": 18702,
+        "gzip": 5611,
+        "br": 4986
+      }
+    },
+    {
+      "file": "js/domain/pix-brcode.js",
+      "source": {
+        "raw": 1864,
+        "gzip": 864,
+        "br": 751
+      },
+      "build": {
+        "raw": 1483,
+        "gzip": 782,
+        "br": 708
+      },
+      "alternative": {
+        "raw": 1500,
+        "gzip": 785,
+        "br": 701
+      }
+    },
+    {
+      "file": "js/views/tournament-registration-payment.js",
+      "source": {
+        "raw": 15890,
+        "gzip": 4442,
+        "br": 3868
+      },
+      "build": {
+        "raw": 12568,
+        "gzip": 3984,
+        "br": 3495
+      },
+      "alternative": {
+        "raw": 12554,
+        "gzip": 3972,
+        "br": 3477
+      }
+    },
+    {
+      "file": "js/views/tournaments.js",
+      "source": {
+        "raw": 448793,
+        "gzip": 128900,
+        "br": 103739
+      },
+      "build": {
+        "raw": 257991,
+        "gzip": 65327,
+        "br": 54322
+      },
+      "alternative": {
+        "raw": 263659,
+        "gzip": 66095,
+        "br": 54657
+      }
+    },
+    {
+      "file": "js/views/tournaments-enrollment.js",
+      "source": {
+        "raw": 116658,
+        "gzip": 35602,
+        "br": 30663
+      },
+      "build": {
+        "raw": 55899,
+        "gzip": 15688,
+        "br": 13881
+      },
+      "alternative": {
+        "raw": 57046,
+        "gzip": 15812,
+        "br": 13923
+      }
+    },
+    {
+      "file": "js/views/tournaments-org-tools.js",
+      "source": {
+        "raw": 41276,
+        "gzip": 12029,
+        "br": 10639
+      },
+      "build": {
+        "raw": 28999,
+        "gzip": 8410,
+        "br": 7484
+      },
+      "alternative": {
+        "raw": 29600,
+        "gzip": 8504,
+        "br": 7507
+      }
+    },
+    {
+      "file": "js/views/tournaments-import-parser.js",
+      "source": {
+        "raw": 7070,
+        "gzip": 2422,
+        "br": 2156
+      },
+      "build": {
+        "raw": 5592,
+        "gzip": 2023,
+        "br": 1844
+      },
+      "alternative": {
+        "raw": 5689,
+        "gzip": 2044,
+        "br": 1846
+      }
+    },
+    {
+      "file": "js/views/tournaments-import-allocation.js",
+      "source": {
+        "raw": 3614,
+        "gzip": 1449,
+        "br": 1286
+      },
+      "build": {
+        "raw": 2937,
+        "gzip": 1249,
+        "br": 1121
+      },
+      "alternative": {
+        "raw": 2947,
+        "gzip": 1254,
+        "br": 1114
+      }
+    },
+    {
+      "file": "js/views/tournaments-import.js",
+      "source": {
+        "raw": 20950,
+        "gzip": 6279,
+        "br": 5538
+      },
+      "build": {
+        "raw": 17253,
+        "gzip": 5643,
+        "br": 5058
+      },
+      "alternative": {
+        "raw": 17376,
+        "gzip": 5684,
+        "br": 5063
+      }
+    },
+    {
+      "file": "js/views/tournaments-claim.js",
+      "source": {
+        "raw": 23315,
+        "gzip": 5238,
+        "br": 4578
+      },
+      "build": {
+        "raw": 19389,
+        "gzip": 4655,
+        "br": 4133
+      },
+      "alternative": {
+        "raw": 19474,
+        "gzip": 4645,
+        "br": 4106
+      }
+    },
+    {
+      "file": "js/views/tournament-role-invite.js",
+      "source": {
+        "raw": 3083,
+        "gzip": 1287,
+        "br": 1096
+      },
+      "build": {
+        "raw": 2523,
+        "gzip": 1173,
+        "br": 984
+      },
+      "alternative": {
+        "raw": 2541,
+        "gzip": 1174,
+        "br": 984
+      }
+    },
+    {
+      "file": "js/views/tournaments-enrollment-report.js",
+      "source": {
+        "raw": 438978,
+        "gzip": 142204,
+        "br": 114735
+      },
+      "build": {
+        "raw": 212443,
+        "gzip": 61119,
+        "br": 51670
+      },
+      "alternative": {
+        "raw": 215877,
+        "gzip": 61515,
+        "br": 51683
+      }
+    },
+    {
+      "file": "js/views/opinion-poll.js",
+      "source": {
+        "raw": 77643,
+        "gzip": 20938,
+        "br": 18300
+      },
+      "build": {
+        "raw": 50277,
+        "gzip": 12786,
+        "br": 11407
+      },
+      "alternative": {
+        "raw": 50882,
+        "gzip": 12859,
+        "br": 11402
+      }
+    },
+    {
+      "file": "js/views/schedule-poll.js",
+      "source": {
+        "raw": 185166,
+        "gzip": 53601,
+        "br": 46001
+      },
+      "build": {
+        "raw": 108102,
+        "gzip": 29825,
+        "br": 26301
+      },
+      "alternative": {
+        "raw": 110552,
+        "gzip": 30102,
+        "br": 26478
+      }
+    },
+    {
+      "file": "js/views/schedule-organizer.js",
+      "source": {
+        "raw": 40003,
+        "gzip": 12553,
+        "br": 11223
+      },
+      "build": {
+        "raw": 27434,
+        "gzip": 8676,
+        "br": 7858
+      },
+      "alternative": {
+        "raw": 27934,
+        "gzip": 8735,
+        "br": 7887
+      }
+    },
+    {
+      "file": "js/views/organizer-distribution.js",
+      "source": {
+        "raw": 24866,
+        "gzip": 7341,
+        "br": 6585
+      },
+      "build": {
+        "raw": 22284,
+        "gzip": 6791,
+        "br": 6093
+      },
+      "alternative": {
+        "raw": 22455,
+        "gzip": 6840,
+        "br": 6116
+      }
+    },
+    {
+      "file": "js/views/wa-group.js",
+      "source": {
+        "raw": 61259,
+        "gzip": 20790,
+        "br": 18489
+      },
+      "build": {
+        "raw": 27723,
+        "gzip": 8524,
+        "br": 7724
+      },
+      "alternative": {
+        "raw": 28217,
+        "gzip": 8587,
+        "br": 7697
+      }
+    },
+    {
+      "file": "js/views/tournaments-draw-prep.js",
+      "source": {
+        "raw": 250319,
+        "gzip": 63047,
+        "br": 50662
+      },
+      "build": {
+        "raw": 161156,
+        "gzip": 35719,
+        "br": 29917
+      },
+      "alternative": {
+        "raw": 162972,
+        "gzip": 35961,
+        "br": 29863
+      }
+    },
+    {
+      "file": "js/views/tournaments-draw.js",
+      "source": {
+        "raw": 479052,
+        "gzip": 138676,
+        "br": 112149
+      },
+      "build": {
+        "raw": 249729,
+        "gzip": 63979,
+        "br": 53669
+      },
+      "alternative": {
+        "raw": 255375,
+        "gzip": 64425,
+        "br": 53902
+      }
+    },
+    {
+      "file": "js/views/draw-decisions.js",
+      "source": {
+        "raw": 35604,
+        "gzip": 11957,
+        "br": 10822
+      },
+      "build": {
+        "raw": 13497,
+        "gzip": 3963,
+        "br": 3627
+      },
+      "alternative": {
+        "raw": 13834,
+        "gzip": 3971,
+        "br": 3606
+      }
+    },
+    {
+      "file": "js/views/venue-geo-core.js",
+      "source": {
+        "raw": 12854,
+        "gzip": 4864,
+        "br": 4386
+      },
+      "build": {
+        "raw": 6279,
+        "gzip": 2213,
+        "br": 2056
+      },
+      "alternative": {
+        "raw": 6478,
+        "gzip": 2241,
+        "br": 2048
+      }
+    },
+    {
+      "file": "js/tv-layout-core.js",
+      "source": {
+        "raw": 17270,
+        "gzip": 5295,
+        "br": 4707
+      },
+      "build": {
+        "raw": 13209,
+        "gzip": 4560,
+        "br": 4122
+      },
+      "alternative": {
+        "raw": 13417,
+        "gzip": 4573,
+        "br": 4134
+      }
+    },
+    {
+      "file": "js/tv-content-density-core.js",
+      "source": {
+        "raw": 1242,
+        "gzip": 576,
+        "br": 483
+      },
+      "build": {
+        "raw": 1015,
+        "gzip": 515,
+        "br": 439
+      },
+      "alternative": {
+        "raw": 1031,
+        "gzip": 522,
+        "br": 432
+      }
+    },
+    {
+      "file": "js/views/tournament-form-overview.js",
+      "source": {
+        "raw": 9420,
+        "gzip": 3046,
+        "br": 2637
+      },
+      "build": {
+        "raw": 7320,
+        "gzip": 2755,
+        "br": 2420
+      },
+      "alternative": {
+        "raw": 7503,
+        "gzip": 2794,
+        "br": 2457
+      }
+    },
+    {
+      "file": "js/views/create-tournament.js",
+      "source": {
+        "raw": 769424,
+        "gzip": 189236,
+        "br": 146730
+      },
+      "build": {
+        "raw": 562701,
+        "gzip": 127830,
+        "br": 100976
+      },
+      "alternative": {
+        "raw": 584333,
+        "gzip": 132091,
+        "br": 104068
+      }
+    },
+    {
+      "file": "js/views/phase-grid-editor.js",
+      "source": {
+        "raw": 124884,
+        "gzip": 29724,
+        "br": 25841
+      },
+      "build": {
+        "raw": 107267,
+        "gzip": 26192,
+        "br": 22995
+      },
+      "alternative": {
+        "raw": 108529,
+        "gzip": 26319,
+        "br": 23029
+      }
+    },
+    {
+      "file": "js/views/format2.js",
+      "source": {
+        "raw": 124373,
+        "gzip": 34726,
+        "br": 29804
+      },
+      "build": {
+        "raw": 70143,
+        "gzip": 17049,
+        "br": 15424
+      },
+      "alternative": {
+        "raw": 71440,
+        "gzip": 17193,
+        "br": 15538
+      }
+    },
+    {
+      "file": "js/views/tournament-titles.js",
+      "source": {
+        "raw": 23148,
+        "gzip": 5738,
+        "br": 5182
+      },
+      "build": {
+        "raw": 16973,
+        "gzip": 4695,
+        "br": 4304
+      },
+      "alternative": {
+        "raw": 17292,
+        "gzip": 4727,
+        "br": 4318
+      }
+    },
+    {
+      "file": "js/views/super-eight-core.js",
+      "source": {
+        "raw": 11300,
+        "gzip": 3820,
+        "br": 3446
+      },
+      "build": {
+        "raw": 7999,
+        "gzip": 3034,
+        "br": 2769
+      },
+      "alternative": {
+        "raw": 8182,
+        "gzip": 3085,
+        "br": 2796
+      }
+    },
+    {
+      "file": "js/views/format2-ui.js",
+      "source": {
+        "raw": 235278,
+        "gzip": 63426,
+        "br": 52569
+      },
+      "build": {
+        "raw": 169885,
+        "gzip": 43883,
+        "br": 37247
+      },
+      "alternative": {
+        "raw": 171459,
+        "gzip": 44068,
+        "br": 37230
+      }
+    },
+    {
+      "file": "js/views/crossovers-editor.js",
+      "source": {
+        "raw": 15030,
+        "gzip": 4403,
+        "br": 3872
+      },
+      "build": {
+        "raw": 14106,
+        "gzip": 4181,
+        "br": 3719
+      },
+      "alternative": {
+        "raw": 14162,
+        "gzip": 4221,
+        "br": 3725
+      }
+    },
+    {
+      "file": "js/views/official-groups-editor.js",
+      "source": {
+        "raw": 10904,
+        "gzip": 3559,
+        "br": 3141
+      },
+      "build": {
+        "raw": 9835,
+        "gzip": 3365,
+        "br": 2974
+      },
+      "alternative": {
+        "raw": 9985,
+        "gzip": 3387,
+        "br": 2987
+      }
+    },
+    {
+      "file": "js/views/bracket-logic.js",
+      "source": {
+        "raw": 503438,
+        "gzip": 154369,
+        "br": 125758
+      },
+      "build": {
+        "raw": 242031,
+        "gzip": 61717,
+        "br": 54015
+      },
+      "alternative": {
+        "raw": 248842,
+        "gzip": 62318,
+        "br": 54179
+      }
+    },
+    {
+      "file": "js/views/bracket-model.js",
+      "source": {
+        "raw": 130597,
+        "gzip": 44074,
+        "br": 38536
+      },
+      "build": {
+        "raw": 46928,
+        "gzip": 14112,
+        "br": 13022
+      },
+      "alternative": {
+        "raw": 48667,
+        "gzip": 14291,
+        "br": 13096
+      }
+    },
+    {
+      "file": "js/domain/match-timing.js",
+      "source": {
+        "raw": 3343,
+        "gzip": 1167,
+        "br": 1063
+      },
+      "build": {
+        "raw": 2416,
+        "gzip": 955,
+        "br": 864
+      },
+      "alternative": {
+        "raw": 2500,
+        "gzip": 974,
+        "br": 884
+      }
+    },
+    {
+      "file": "js/domain/court-occupancy.js",
+      "source": {
+        "raw": 2676,
+        "gzip": 973,
+        "br": 852
+      },
+      "build": {
+        "raw": 1959,
+        "gzip": 796,
+        "br": 696
+      },
+      "alternative": {
+        "raw": 2018,
+        "gzip": 811,
+        "br": 704
+      }
+    },
+    {
+      "file": "js/views/bracket.js",
+      "source": {
+        "raw": 1184104,
+        "gzip": 346008,
+        "br": 266010
+      },
+      "build": {
+        "raw": 691666,
+        "gzip": 173420,
+        "br": 138055
+      },
+      "alternative": {
+        "raw": 706610,
+        "gzip": 175156,
+        "br": 138635
+      }
+    },
+    {
+      "file": "js/views/tournament-phase-preview.js",
+      "source": {
+        "raw": 4710,
+        "gzip": 1563,
+        "br": 1333
+      },
+      "build": {
+        "raw": 3493,
+        "gzip": 1358,
+        "br": 1147
+      },
+      "alternative": {
+        "raw": 3564,
+        "gzip": 1365,
+        "br": 1158
+      }
+    },
+    {
+      "file": "js/views/live-now.js",
+      "source": {
+        "raw": 27099,
+        "gzip": 9082,
+        "br": 8127
+      },
+      "build": {
+        "raw": 13587,
+        "gzip": 4657,
+        "br": 4194
+      },
+      "alternative": {
+        "raw": 13895,
+        "gzip": 4723,
+        "br": 4225
+      }
+    },
+    {
+      "file": "js/views/bracket-ui.js",
+      "source": {
+        "raw": 947848,
+        "gzip": 284042,
+        "br": 218808
+      },
+      "build": {
+        "raw": 469778,
+        "gzip": 118543,
+        "br": 95385
+      },
+      "alternative": {
+        "raw": 480701,
+        "gzip": 119704,
+        "br": 95696
+      }
+    },
+    {
+      "file": "js/domain/tv-result-visibility.js",
+      "source": {
+        "raw": 2913,
+        "gzip": 1224,
+        "br": 1061
+      },
+      "build": {
+        "raw": 2258,
+        "gzip": 1019,
+        "br": 885
+      },
+      "alternative": {
+        "raw": 2315,
+        "gzip": 1043,
+        "br": 895
+      }
+    },
+    {
+      "file": "js/views/tv-live.js",
+      "source": {
+        "raw": 291329,
+        "gzip": 66613,
+        "br": 56995
+      },
+      "build": {
+        "raw": 240288,
+        "gzip": 55769,
+        "br": 48379
+      },
+      "alternative": {
+        "raw": 243080,
+        "gzip": 56062,
+        "br": 48576
+      }
+    },
+    {
+      "file": "js/views/tv-layout-editor.js",
+      "source": {
+        "raw": 69246,
+        "gzip": 17222,
+        "br": 15027
+      },
+      "build": {
+        "raw": 56641,
+        "gzip": 15398,
+        "br": 13799
+      },
+      "alternative": {
+        "raw": 57280,
+        "gzip": 15497,
+        "br": 13801
+      }
+    },
+    {
+      "file": "js/pwa-migrate-banner.js",
+      "source": {
+        "raw": 7577,
+        "gzip": 3338,
+        "br": 2887
+      },
+      "build": {
+        "raw": 3948,
+        "gzip": 1817,
+        "br": 1521
+      },
+      "alternative": {
+        "raw": 3963,
+        "gzip": 1837,
+        "br": 1519
+      }
+    },
+    {
+      "file": "js/watch-bridge.js",
+      "source": {
+        "raw": 19259,
+        "gzip": 6972,
+        "br": 6185
+      },
+      "build": {
+        "raw": 6356,
+        "gzip": 1993,
+        "br": 1773
+      },
+      "alternative": {
+        "raw": 6591,
+        "gzip": 2012,
+        "br": 1797
+      }
+    },
+    {
+      "file": "js/views/chaves.js",
+      "source": {
+        "raw": 45110,
+        "gzip": 15616,
+        "br": 14262
+      },
+      "build": {
+        "raw": 10577,
+        "gzip": 3749,
+        "br": 3552
+      },
+      "alternative": {
+        "raw": 10905,
+        "gzip": 3801,
+        "br": 3590
+      }
+    },
+    {
+      "file": "js/views/chaves-adapter.js",
+      "source": {
+        "raw": 84142,
+        "gzip": 28402,
+        "br": 25396
+      },
+      "build": {
+        "raw": 27667,
+        "gzip": 8530,
+        "br": 7896
+      },
+      "alternative": {
+        "raw": 28543,
+        "gzip": 8624,
+        "br": 7970
+      }
+    },
+    {
+      "file": "js/views/phases-engine.js",
+      "source": {
+        "raw": 293912,
+        "gzip": 88773,
+        "br": 73946
+      },
+      "build": {
+        "raw": 152206,
+        "gzip": 41114,
+        "br": 36107
+      },
+      "alternative": {
+        "raw": 155072,
+        "gzip": 41411,
+        "br": 36190
+      }
+    },
+    {
+      "file": "js/views/team-formation.js",
+      "source": {
+        "raw": 6873,
+        "gzip": 2190,
+        "br": 1973
+      },
+      "build": {
+        "raw": 3720,
+        "gzip": 1187,
+        "br": 1079
+      },
+      "alternative": {
+        "raw": 3900,
+        "gzip": 1180,
+        "br": 1060
+      }
+    },
+    {
+      "file": "js/views/wo-log.js",
+      "source": {
+        "raw": 13024,
+        "gzip": 4961,
+        "br": 4513
+      },
+      "build": {
+        "raw": 5460,
+        "gzip": 1711,
+        "br": 1589
+      },
+      "alternative": {
+        "raw": 5653,
+        "gzip": 1733,
+        "br": 1600
+      }
+    },
+    {
+      "file": "js/views/liga-substitution.js",
+      "source": {
+        "raw": 162515,
+        "gzip": 47953,
+        "br": 40084
+      },
+      "build": {
+        "raw": 76960,
+        "gzip": 17878,
+        "br": 15775
+      },
+      "alternative": {
+        "raw": 78700,
+        "gzip": 18069,
+        "br": 15853
+      }
+    },
+    {
+      "file": "js/views/wo-claim.js",
+      "source": {
+        "raw": 84148,
+        "gzip": 23039,
+        "br": 20230
+      },
+      "build": {
+        "raw": 51590,
+        "gzip": 12952,
+        "br": 11720
+      },
+      "alternative": {
+        "raw": 52212,
+        "gzip": 13050,
+        "br": 11731
+      }
+    },
+    {
+      "file": "js/views/wo-core.js",
+      "source": {
+        "raw": 66731,
+        "gzip": 20503,
+        "br": 18288
+      },
+      "build": {
+        "raw": 33599,
+        "gzip": 8983,
+        "br": 8273
+      },
+      "alternative": {
+        "raw": 34998,
+        "gzip": 9131,
+        "br": 8410
+      }
+    },
+    {
+      "file": "js/views/participants.js",
+      "source": {
+        "raw": 258266,
+        "gzip": 82308,
+        "br": 66710
+      },
+      "build": {
+        "raw": 132472,
+        "gzip": 35476,
+        "br": 29935
+      },
+      "alternative": {
+        "raw": 136528,
+        "gzip": 36117,
+        "br": 30368
+      }
+    },
+    {
+      "file": "js/views/rules.js",
+      "source": {
+        "raw": 47729,
+        "gzip": 13619,
+        "br": 11951
+      },
+      "build": {
+        "raw": 39528,
+        "gzip": 11719,
+        "br": 10509
+      },
+      "alternative": {
+        "raw": 39863,
+        "gzip": 11830,
+        "br": 10509
+      }
+    },
+    {
+      "file": "js/views/explore.js",
+      "source": {
+        "raw": 115806,
+        "gzip": 33044,
+        "br": 27848
+      },
+      "build": {
+        "raw": 65973,
+        "gzip": 15247,
+        "br": 13448
+      },
+      "alternative": {
+        "raw": 67447,
+        "gzip": 15376,
+        "br": 13494
+      }
+    },
+    {
+      "file": "js/views/todos-torneios.js",
+      "source": {
+        "raw": 17568,
+        "gzip": 7058,
+        "br": 6275
+      },
+      "build": {
+        "raw": 7467,
+        "gzip": 3074,
+        "br": 2705
+      },
+      "alternative": {
+        "raw": 7636,
+        "gzip": 3137,
+        "br": 2750
+      }
+    },
+    {
+      "file": "js/views/todas-pessoas.js",
+      "source": {
+        "raw": 11684,
+        "gzip": 4660,
+        "br": 4129
+      },
+      "build": {
+        "raw": 5956,
+        "gzip": 2347,
+        "br": 2060
+      },
+      "alternative": {
+        "raw": 6090,
+        "gzip": 2395,
+        "br": 2100
+      }
+    },
+    {
+      "file": "js/domain/notification-score.js",
+      "source": {
+        "raw": 2294,
+        "gzip": 943,
+        "br": 826
+      },
+      "build": {
+        "raw": 1596,
+        "gzip": 763,
+        "br": 679
+      },
+      "alternative": {
+        "raw": 1679,
+        "gzip": 789,
+        "br": 692
+      }
+    },
+    {
+      "file": "js/views/notifications-view.js",
+      "source": {
+        "raw": 46677,
+        "gzip": 14607,
+        "br": 12706
+      },
+      "build": {
+        "raw": 23569,
+        "gzip": 6289,
+        "br": 5573
+      },
+      "alternative": {
+        "raw": 23948,
+        "gzip": 6326,
+        "br": 5576
+      }
+    },
+    {
+      "file": "js/views/venue-owner.js",
+      "source": {
+        "raw": 86130,
+        "gzip": 23578,
+        "br": 20194
+      },
+      "build": {
+        "raw": 57268,
+        "gzip": 15157,
+        "br": 13415
+      },
+      "alternative": {
+        "raw": 57636,
+        "gzip": 15182,
+        "br": 13266
+      }
+    },
+    {
+      "file": "js/views/passkey.js",
+      "source": {
+        "raw": 21996,
+        "gzip": 7383,
+        "br": 6615
+      },
+      "build": {
+        "raw": 8652,
+        "gzip": 2801,
+        "br": 2481
+      },
+      "alternative": {
+        "raw": 8957,
+        "gzip": 2806,
+        "br": 2469
+      }
+    },
+    {
+      "file": "js/views/auth.js",
+      "source": {
+        "raw": 615140,
+        "gzip": 176091,
+        "br": 136502
+      },
+      "build": {
+        "raw": 337533,
+        "gzip": 82538,
+        "br": 64963
+      },
+      "alternative": {
+        "raw": 341293,
+        "gzip": 83101,
+        "br": 65026
+      }
+    },
+    {
+      "file": "js/views/letzplay-profile.js",
+      "source": {
+        "raw": 45698,
+        "gzip": 14967,
+        "br": 13404
+      },
+      "build": {
+        "raw": 24302,
+        "gzip": 7637,
+        "br": 6855
+      },
+      "alternative": {
+        "raw": 24824,
+        "gzip": 7736,
+        "br": 6912
+      }
+    },
+    {
+      "file": "js/views/letzplay-placement-core.js",
+      "source": {
+        "raw": 19131,
+        "gzip": 7088,
+        "br": 6455
+      },
+      "build": {
+        "raw": 7506,
+        "gzip": 2611,
+        "br": 2469
+      },
+      "alternative": {
+        "raw": 7748,
+        "gzip": 2629,
+        "br": 2478
+      }
+    },
+    {
+      "file": "js/letzplay-model.js",
+      "source": {
+        "raw": 13373,
+        "gzip": 5486,
+        "br": 4962
+      },
+      "build": {
+        "raw": 3664,
+        "gzip": 1437,
+        "br": 1327
+      },
+      "alternative": {
+        "raw": 3775,
+        "gzip": 1463,
+        "br": 1355
+      }
+    },
+    {
+      "file": "js/views/letzplay-history-write.js",
+      "source": {
+        "raw": 7160,
+        "gzip": 3129,
+        "br": 2819
+      },
+      "build": {
+        "raw": 2776,
+        "gzip": 1211,
+        "br": 1074
+      },
+      "alternative": {
+        "raw": 2820,
+        "gzip": 1222,
+        "br": 1082
+      }
+    },
+    {
+      "file": "js/views/letzplay-bridge.js",
+      "source": {
+        "raw": 10410,
+        "gzip": 4062,
+        "br": 3632
+      },
+      "build": {
+        "raw": 5034,
+        "gzip": 1850,
+        "br": 1628
+      },
+      "alternative": {
+        "raw": 5093,
+        "gzip": 1868,
+        "br": 1620
+      }
+    },
+    {
+      "file": "js/views/match-history.js",
+      "source": {
+        "raw": 36682,
+        "gzip": 12607,
+        "br": 11275
+      },
+      "build": {
+        "raw": 20968,
+        "gzip": 7312,
+        "br": 6600
+      },
+      "alternative": {
+        "raw": 21432,
+        "gzip": 7391,
+        "br": 6629
+      }
+    },
+    {
+      "file": "js/views/match-replay.js",
+      "source": {
+        "raw": 11548,
+        "gzip": 4741,
+        "br": 4296
+      },
+      "build": {
+        "raw": 3556,
+        "gzip": 1364,
+        "br": 1258
+      },
+      "alternative": {
+        "raw": 3630,
+        "gzip": 1385,
+        "br": 1269
+      }
+    },
+    {
+      "file": "js/views/letzplay-onboarding.js",
+      "source": {
+        "raw": 50797,
+        "gzip": 17124,
+        "br": 15160
+      },
+      "build": {
+        "raw": 27089,
+        "gzip": 8479,
+        "br": 7640
+      },
+      "alternative": {
+        "raw": 27118,
+        "gzip": 8534,
+        "br": 7659
+      }
+    },
+    {
+      "file": "js/casual-stats-core.js",
+      "source": {
+        "raw": 3386,
+        "gzip": 1283,
+        "br": 1136
+      },
+      "build": {
+        "raw": 2196,
+        "gzip": 889,
+        "br": 775
+      },
+      "alternative": {
+        "raw": 2263,
+        "gzip": 900,
+        "br": 786
+      }
+    },
+    {
+      "file": "js/trophy-catalog.js",
+      "source": {
+        "raw": 30485,
+        "gzip": 7444,
+        "br": 6613
+      },
+      "build": {
+        "raw": 17318,
+        "gzip": 4198,
+        "br": 3809
+      },
+      "alternative": {
+        "raw": 17246,
+        "gzip": 4259,
+        "br": 3755
+      }
+    },
+    {
+      "file": "js/trophies.js",
+      "source": {
+        "raw": 46836,
+        "gzip": 13636,
+        "br": 12221
+      },
+      "build": {
+        "raw": 21314,
+        "gzip": 6102,
+        "br": 5567
+      },
+      "alternative": {
+        "raw": 22001,
+        "gzip": 6165,
+        "br": 5623
+      }
+    },
+    {
+      "file": "js/views/trophies-view.js",
+      "source": {
+        "raw": 33699,
+        "gzip": 8916,
+        "br": 7855
+      },
+      "build": {
+        "raw": 21929,
+        "gzip": 6516,
+        "br": 5794
+      },
+      "alternative": {
+        "raw": 22246,
+        "gzip": 6584,
+        "br": 5825
+      }
+    },
+    {
+      "file": "js/views/arbitros.js",
+      "source": {
+        "raw": 16382,
+        "gzip": 5054,
+        "br": 4417
+      },
+      "build": {
+        "raw": 9830,
+        "gzip": 3117,
+        "br": 2720
+      },
+      "alternative": {
+        "raw": 9936,
+        "gzip": 3151,
+        "br": 2714
+      }
+    },
+    {
+      "file": "js/router.js",
+      "source": {
+        "raw": 72422,
+        "gzip": 22072,
+        "br": 19116
+      },
+      "build": {
+        "raw": 28452,
+        "gzip": 6754,
+        "br": 5989
+      },
+      "alternative": {
+        "raw": 29185,
+        "gzip": 6820,
+        "br": 6024
+      }
+    },
+    {
+      "file": "js/main.js",
+      "source": {
+        "raw": 211069,
+        "gzip": 58043,
+        "br": 48981
+      },
+      "build": {
+        "raw": 167249,
+        "gzip": 45014,
+        "br": 38602
+      },
+      "alternative": {
+        "raw": 161424,
+        "gzip": 44754,
+        "br": 38297
+      }
+    },
+    {
+      "file": "js/native-update-policy-core.js",
+      "source": {
+        "raw": 2149,
+        "gzip": 840,
+        "br": 713
+      },
+      "build": {
+        "raw": 1656,
+        "gzip": 753,
+        "br": 636
+      },
+      "alternative": {
+        "raw": 1725,
+        "gzip": 763,
+        "br": 642
+      }
+    },
+    {
+      "file": "js/native-update.js",
+      "source": {
+        "raw": 4764,
+        "gzip": 1824,
+        "br": 1518
+      },
+      "build": {
+        "raw": 3752,
+        "gzip": 1510,
+        "br": 1276
+      },
+      "alternative": {
+        "raw": 3818,
+        "gzip": 1508,
+        "br": 1243
+      }
+    },
+    {
+      "file": "js/deep-link.js",
+      "source": {
+        "raw": 4344,
+        "gzip": 1928,
+        "br": 1708
+      },
+      "build": {
+        "raw": 1347,
+        "gzip": 615,
+        "br": 514
+      },
+      "alternative": {
+        "raw": 1390,
+        "gzip": 624,
+        "br": 512
+      }
+    }
+  ]
+}

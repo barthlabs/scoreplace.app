@@ -294,3 +294,9 @@ Os cartões de inscritos deixam de renderizar um seletor oculto para categorias 
 ### Acessibilidade da Central de Ajuda
 
 Os assuntos usam botões de expansão com estado acessível sincronizado na busca. As notas de versão preservam o carregamento sob demanda. O teste tests/ajuda-teclado.test.js verifica a estrutura e, com SP_HELP_BROWSER=1, teclado, busca e notas em Chromium.
+
+### Compressão do build
+
+O [ensaio reproduzível](scoreplace-2027-compressao.json) compara 147 scripts locais do HTML com o build Vite atual e uma alternativa esbuild sem minificação de sintaxe. Executar `node scripts/scoreplace-2027-compressao.cjs` reconstrói o Hosting localmente e imprime JSON. O build atual soma 2.033.111 bytes gzip e 1.729.975 Brotli por arquivo. A alternativa soma 2.053.068 e 1.737.993, respectivamente. Manter o build atual. Os totais usam gzip 9 e Brotli 11 e não representam transferência real.
+
+Uma comparação pontual do shell em Chromium, em 390 e 1440 px, observou DOM resumido igual e nenhum erro de página nas duas variantes. A rede externa foi bloqueada e houve milhares de tentativas bloqueadas. O ensaio não cobre autenticação, interações completas, dispositivos reais ou equivalência semântica geral. Não foi publicada alteração de runtime para esta comparação.
