@@ -9225,7 +9225,7 @@ window._inscritosFilterBar = function (opts) {
 // A ficha está dentro de um card com padding. Mede o espaço real até as bordas
 // do documento para a barra alcançar toda a largura, inclusive sob o zoom do body.
 window._fitInscritosBarToViewport = function () {
-    document.querySelectorAll('#fbwrap-inscritos[data-full-bleed="1"], #fbwrap-dashTourn[data-full-bleed="1"], #fbwrap-chaves[data-full-bleed="1"]').forEach(function (bar) {
+    document.querySelectorAll('#fbwrap-explorePeople[data-full-bleed="1"], #fbwrap-inscritos[data-full-bleed="1"], #fbwrap-dashTourn[data-full-bleed="1"], #fbwrap-chaves[data-full-bleed="1"]').forEach(function (bar) {
         if (bar.id === 'fbwrap-chaves' && bar.closest('#inline-bracket-container')) {
             bar.style.width = '100%';
             bar.style.marginLeft = '0';

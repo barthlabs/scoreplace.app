@@ -1,7 +1,8 @@
 // ─── Portuguese (pt-BR) translations ────────────────────────────────────────
 window._translations['pt'] = {
   "home2027.greeting": "Olá",
-  "home2027.subtitle": "Seu espaço de jogo",
+  "home2027.subtitle": "Jogue em outro nível",
+  "home2027.team": "Equipe",
   "home2027.casual": "Partida casual",
   "home2027.tournaments": "Torneios",
   "home2027.presence": "Presença",

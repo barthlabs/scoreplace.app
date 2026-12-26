@@ -108,7 +108,7 @@ function renderExplore(container) {
   // dele (via --topbar-h/--hamburger-dd-h/--backheader-h). onChange →
   // _exploreApplyFilter (filtra/ordena TODAS as seções).
   var _exploreFilterBar = window._inscritosFilterBar({
-    stateKey: 'explorePeople', progressive: true,
+    stateKey: 'explorePeople', fullBleed: true,
     searchId: 'explore-search-input',
     sortId: 'explore-sort',
     genderId: 'explore-gender',
@@ -121,34 +121,6 @@ function renderExplore(container) {
     sticky: true,
     onChange: 'window._exploreApplyFilter()'
   });
-  // ⭐ 2.1.14 — BOTÃO EXPLORAR, irmão do de torneios. O número é o total que a tela
-  // #todas-pessoas apurou e guardou; antes da 1ª visita fica SEM número — mesmo desenho
-  // (e mesma honestidade) da 2.1.11: melhor calar do que exibir um total de outra fonte.
-  var _totalPessoasHtml = '';
-  try {
-    if (!localStorage.getItem('scoreplace_discovery_cache_migrated_v1')) {
-      localStorage.removeItem('scoreplace_invitable_v1');
-      localStorage.removeItem('scoreplace_totalPessoas');
-      localStorage.setItem('scoreplace_discovery_cache_migrated_v1', '1');
-    }
-  } catch (_) {}
-  var _temTotal = false;
-  try {
-    var _tp = parseInt(localStorage.getItem('scoreplace_totalPessoas_' + String(cu.uid || '')), 10);
-    if (_tp > 0) { _totalPessoasHtml = ' <span data-total-pessoas>' + _tp + '</span>'; _temTotal = true; }
-  } catch (e) {}
-  if (!_temTotal) _totalPessoasHtml = ' <span data-total-pessoas></span>';
-  var _btnExplorar =
-    '<div style="display:flex;justify-content:flex-start;margin-bottom:0.75rem;">' +
-      '<button type="button" onclick="window.location.hash = \'#todas-pessoas\'" ' +
-        'title="Ver todas as pessoas do scoreplace" ' +
-        'style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;cursor:pointer;' +
-        'font-size:0.8rem;font-weight:700;white-space:nowrap;' +
-        'border:1px solid ' + window._spCor('rgba(255,255,255,0.18)', 'borda') + ';' +
-        'background:' + window._spCor('rgba(255,255,255,0.06)', 'background') + ';color:var(--text-main);">' +
-        '🔎 Explorar<span style="opacity:0.75;font-weight:600;">' + _totalPessoasHtml + '</span>' +
-      '</button>' +
-    '</div>';
   container.innerHTML =
     window._renderBackHeader({
       href: '#dashboard'
@@ -158,9 +130,8 @@ function renderExplore(container) {
     // grid daria 2 colunas numa tela e 3 na outra — e o dono pediu que as listas de pessoa
     // se dividissem igual. Grid igual só produz colunas iguais se o container for igual.
     '<div style="max-width: 900px; margin: 0 auto;">' +
-      '<h2 style="font-size: 1.4rem; font-weight: 700; margin-bottom: 1rem; color: var(--text-bright);">' + _t('explore.title') + '</h2>' +
-      _btnExplorar +
       _exploreFilterBar +
+      '<h2 style="font-size: 1.4rem; font-weight: 700; margin-bottom: 1rem; color: var(--text-bright);">' + _t('explore.title') + '</h2>' +
 
       // ⭐ 2.1.14 — A ORDEM DAS SEÇÕES MUDOU: amigos PRIMEIRO, convites ABAIXO.
       // Ordem do dono: _"apenas os amigos em ordem alfabetica por padrao e abaixo os
@@ -184,7 +155,10 @@ function renderExplore(container) {
       '<div id="explore-results" style="display:none;"></div>' +
     '</div>';
 
-  // Amigos primeiro (é a lista da pessoa), convites depois.
+  (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(function () {
+    if (window._fitInscritosBarToViewport) window._fitInscritosBarToViewport();
+  });
+  // Amigos primeiro, convites depois.
   // ⛔ os convites passam pela rede: quem já é amigo NUNCA aparece como pendente.
   _renderMyFriends(myUid, myFriends);
   window._renderLegacyFriendships(document.getElementById('explore-legacy'));
@@ -199,35 +173,6 @@ function renderExplore(container) {
   window._exploreLastSearch = _fbSt.search || '';
   window._otrosSortMode = (window._exploreLastSort.indexOf('name') === 0 ? 'alpha' : 'date') + (window._exploreLastSort.indexOf('-desc') >= 0 ? '-desc' : '-asc');
 
-  // ⭐ 2.1.15 — O NÚMERO DO BOTÃO APARECE NA PRIMEIRA VISITA. Relato do dono: _"cliquei
-  // no exlorar (em pessoas) e nao tinha o numero ali… e dai apareceu o numero"_. O total
-  // só existia depois de a outra tela ter aberto uma vez, e um botão que ganha número
-  // sozinho depois parece defeito — com razão.
-  // ⚠️ TRADE-OFF DECLARADO: isto traz de volta o scan da coleção `users`, que a 2.1.14
-  // tinha tirado desta tela. Mas SÓ quando ainda não há total guardado (uma vez por
-  // aparelho, na prática) e em SEGUNDO PLANO — a tela já pintou, ninguém espera. E o scan
-  // tem cache de 5min em listInvitableUsers, então clicar em Explorar logo depois não
-  // custa nada a mais: é a mesma leitura que aconteceria de qualquer jeito.
-  if (!_temTotal && window.FirestoreDB && typeof window.FirestoreDB.listInvitableUsers === 'function') {
-    window.FirestoreDB.listInvitableUsers().then(function (todos) {
-      var meu = String(cu.uid || '');
-      var n = (todos || []).filter(function (u) {
-        var uid = String((u && (u._docId || u.uid)) || '');
-        return uid && uid !== meu;
-      }).length;
-      if (!n) return;
-      try { localStorage.setItem('scoreplace_totalPessoas_' + String(cu.uid || ''), String(n)); } catch (e) {}
-      // pinta só o número — re-renderizar a tela inteira por causa dele tiraria a pessoa
-      // do lugar onde ela já está lendo.
-      var el = document.querySelector('[data-total-pessoas]');
-      if (el && (window.location.hash || '').indexOf('#explore') === 0) el.textContent = ' ' + n;
-    }).catch(function () {});
-  }
-
-  // ⛔ 2.1.14 — NÃO CARREGA MAIS "outros usuários" AQUI. Era um scan de até 2000 docs da
-  // coleção `users` toda vez que a tela abria, pra montar uma seção que o dono tirou desta
-  // tela ("apenas os amigos... e abaixo os convites"). Quem explora agora é
-  // #todas-pessoas, e o scan acontece lá — quando a pessoa pede.
   // O filtro segue funcionando: _exploreFilterAllSections varre as seções que restaram.
   if (typeof window._exploreFilterAllSections === 'function') window._exploreFilterAllSections();
 
@@ -674,20 +619,14 @@ function _performUserSearch(query, myUid, myFriends, mySent, myReceived) {
   var resultsDiv = document.getElementById('explore-results');
   if (!resultsDiv) return;
   var _t = window._t || function(k) { return k; };
-  resultsDiv.innerHTML = '<div style="text-align: center; padding: 1rem; color: var(--text-muted);">' + _t('explore.searching') + '</div>';
+  resultsDiv.style.display = '';
+  resultsDiv.innerHTML = '<div style="text-align:center;padding:1rem;color:var(--text-muted);">' + _t('explore.searching') + '</div>';
 
   // Empty search box — lean on "recently active users" so the page never feels
   // like a dead-end. User can expand the window via the button rendered below.
   var q = String(query || '').trim();
   if (!q) {
-    var days = window._exploreRecentDays || 7;
-    window.FirestoreDB.listRecentUsers(days, 30).then(function(users) {
-      users = _dedupeAgainstRelationships(users, myUid, myFriends, mySent, myReceived);
-      _renderSearchResults(resultsDiv, users, '', days);
-    }).catch(function(err) {
-      resultsDiv.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--danger-color);">' + _t('explore.searchError') + ': ' + window._safeHtml(err.message || err.toString()) + '</div>';
-    });
-    return;
+    resultsDiv.innerHTML = ''; resultsDiv.style.display = 'none'; return;
   }
 
   // Busca por SUBSTRING sobre todos que aceitam pedido de amizade (toggle do
@@ -705,6 +644,7 @@ function _performUserSearch(query, myUid, myFriends, mySent, myReceived) {
     return hay.indexOf(_qLower) !== -1;
   }
   function _renderFromList(users) {
+    if (!resultsDiv.isConnected || String(((window._filterBarState || {}).explorePeople || {}).search || '').trim() !== q) return;
     users = _dedupeAgainstRelationships(users, myUid, myFriends, mySent, myReceived);
     _continueSearchRender(users, query, resultsDiv, _t);
   }
@@ -744,6 +684,7 @@ function _performUserSearch(query, myUid, myFriends, mySent, myReceived) {
       window.FirestoreDB.searchUsers(query).then(function(users) {
         _renderFromList(users);
       }).catch(function(e2) {
+        if (!resultsDiv.isConnected || String(((window._filterBarState || {}).explorePeople || {}).search || '').trim() !== q) return;
         resultsDiv.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--danger-color);">' + _t('explore.searchError') + ': ' + window._safeHtml((err && err.message) || String(err)) + '</div>';
       });
     });
@@ -839,7 +780,7 @@ function _renderOtrosCards(resultsDiv, users) {
     '</div>';
   }
   function _renderCardGrid(groupUsers) {
-    var inner = '<div style="display:flex;flex-direction:column;gap:6px;">';
+    var inner = '<div style="' + _GRID_PESSOAS + '">';
     groupUsers.forEach(function(u) {
       var uid = u._docId || u.uid || '';
       window._exploreProfileCache = window._exploreProfileCache || {};

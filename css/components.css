@@ -4684,3 +4684,22 @@ body.sp-ds-navigation .back-hdr-ham {
   font-weight:700;
 }
 .sp-presence-sport:focus-visible { outline:2px solid var(--border-focus); outline-offset:2px; }
+
+/* Cada seção da entrada é uma única área de navegação. */
+.sp-home-section { text-decoration:none; cursor:pointer; }
+.sp-home-section:focus-visible { outline:3px solid var(--home-accent); outline-offset:3px; }
+.sp-home-section:hover { filter:brightness(1.07); }
+.sp-home-score { display:flex; align-items:baseline; flex-wrap:wrap; gap:5px; margin-top:6px; font-weight:600; }
+.sp-home-winner { color:#94ffc1; }
+.sp-home-loser { color:#ffe1e3; }
+.sp-home-points { display:block; font-size:clamp(1.5rem,4vw,2.4rem); font-variant-numeric:tabular-nums; }
+#fbwrap-explorePeople { margin-top:0; border-radius:0; }
+#fbwrap-explorePeople > div { min-width:0; }
+.sp-notification-has-score { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; }
+.sp-notification-has-score .sp-notification-text { width:100%; }
+.sp-notification-has-score .sp-notification-actions { justify-self:end; }
+.sp-notification-context { font-size:.9rem; font-weight:700; color:var(--text-bright); }
+.sp-notification-has-score .sp-notif-score { min-width:0; width:100%; }
+.sp-notif-score table { table-layout:auto; }
+.sp-notif-score .sp-notif-team { width:100%; overflow-wrap:normal; word-break:normal; }
+.sp-notif-score .sp-notif-set, .sp-notif-score thead th:not(:first-child) { width:1%; white-space:nowrap; }

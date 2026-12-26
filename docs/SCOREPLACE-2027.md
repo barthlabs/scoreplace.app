@@ -404,3 +404,6 @@ O corte 0b4556dc publicou a correção da função de avisos e alinhou o backup.
 ### Placar compartilhado na ficha de jogo
 
 A ficha usa o componente de placar para sets, com nomes em linhas e números destacados. Tiebreaks são preservados. W.O. mantém a apresentação que identifica ausentes. O teste tests/match-route-cold-depth.test.js cobre dados e navegação. O ensaio scripts/scoreplace-2027-placar-ficha.cjs verificou contraste e largura em Chromium em dois temas e três larguras. Dados sintéticos, validação autenticada pendente.
+
+### Entrada, busca e notificações
+A revisão local cobre seções clicáveis sem ações aninhadas, último confronto com nomes e resultado, slogan oficial, controles de busca e ordenação e contexto de torneio e rodada nas notificações. O teste de entrada verifica contraste mínimo de 4,5:1 das cores de resultado nos fundos azuis. Publicação e validação autenticada permanecem pendentes.

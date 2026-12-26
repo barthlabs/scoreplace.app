@@ -10,7 +10,17 @@ assert.ok(entry.includes('href="#presence"'));
 assert.equal((entry.match(/class="sp-home-section(?: |")/g) || []).length, 3);
 assert.equal((entry.match(/<svg /g) || []).length, 3);
 assert.ok(entry.includes('sp-home-wide') && entry.indexOf('home-casual-title') < entry.indexOf('home-tournaments-title') && entry.indexOf('home-tournaments-title') < entry.indexOf('home-presence-title'));
-assert.ok(entry.includes('sp-home-primary') && entry.includes('data-home-presence'));
+assert.ok(entry.includes('sp-home-score') && entry.includes('data-home-presence'));
+assert.ok(!entry.includes('sp-home-actions') && entry.includes('href="#presence"'));
+assert.ok(!entry.includes('<button') && !entry.includes('sp-home-actions'));
+assert.ok(entry.includes('sp-home-winner') && entry.includes('sp-home-loser') && entry.includes('last.players'));
+assert.match(read('js/i18n-pt.js'), /"home2027.subtitle": "Jogue em outro nível"/);
+const explore = read('js/views/explore.js');
+assert.ok(explore.includes("stateKey: 'explorePeople', fullBleed: true") && explore.includes('sticky: true'));
+assert.ok(!explore.includes('_btnExplorar +') && explore.includes("resultsDiv.style.display = ''"));
+const notification = read('js/views/notifications-view.js');
+assert.ok(notification.includes('sp-notification-context') && notification.includes('Revisar resultado'));
+assert.ok(!notification.includes('_btnConfirmar +'));
 assert.ok(!entry.includes('hamburger') && !entry.includes('notif-bell'));
 // Texto das superfícies azuis precisa manter contraste nos dois temas.
 const css = read('css/components.css');
@@ -74,3 +84,14 @@ async function checkHomePresence() {
   }
 }
 checkHomePresence().catch(err => { console.error(err); process.exit(1); });
+for (const kind of ['winner', 'loser']) {
+  const color = css.match(new RegExp('\\.sp-home-' + kind + '\\s*\\{\\s*color:#([0-9a-f]{6})', 'i'))[1];
+  for (const background of ['blue-start', 'blue-end', 'blue-3']) {
+    const a = luminance(color), b = luminance(token(background));
+    assert.ok((Math.max(a,b) + .05) / (Math.min(a,b) + .05) >= 4.5, 'contraste do resultado');
+  }
+}
+
+for (const section of dashboard.matchAll(/<a class="sp-home-section[\s\S]*?<\/a>/g)) {
+  assert.equal((section[0].match(/<a\s/g) || []).length, 1, 'seção sem links aninhados');
+}

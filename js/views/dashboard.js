@@ -633,21 +633,22 @@ function _spHomeRender(container) {
       <section class="hero-box sp-home-hero mb-4" aria-label="${tr('subtitle')}">
         <div class="sp-home-greeting"><h2>${tr('greeting')}${user.displayName ? ', ' + esc(window._firstNameOnly ? window._firstNameOnly(user.displayName) : user.displayName) : ''}</h2><p>${tr('subtitle')}</p></div>
         <div class="sp-home-sections">
-          <section class="sp-home-section sp-home-casual" aria-labelledby="home-casual-title">
+          <section class="sp-home-section sp-home-casual" role="button" tabindex="0" aria-labelledby="home-casual-title" onclick="if(window._openCasualMatch)window._openCasualMatch()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
             <h3 id="home-casual-title">${tr('casual')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 5v14M16 5v14M2 12h20"/></svg></h3>
-            <div class="sp-home-detail">${last ? '<strong>' + tr('lastMatch') + ' · ' + esc(last.scoreSummary) + '</strong><p>' + esc(last.sport || '') + '</p>' : '<p>' + tr('noMatch') + '</p>'}</div>
-            <div class="sp-home-actions"><button type="button" class="sp-home-control" onclick="if(window._openCasualMatch)window._openCasualMatch()">${tr('createMatch')}</button><button type="button" class="sp-home-text" onclick="window._spHomeJoin()">${tr('join')}</button></div>
+            <div class="sp-home-detail">${last ? '<strong>' + tr('lastMatch') + '</strong><div class="sp-home-score">' +
+              [1,2].map(function (team) {
+                var names = (Array.isArray(last.players) ? last.players : []).filter(function (p) { return p && Number(p.team) === team && p.name; }).map(function (p) { return p.name; }).join(' / ');
+                return '<span class="' + (Number(last.winnerTeam) === team ? 'sp-home-winner' : Number(last.winnerTeam) ? 'sp-home-loser' : '') + '">' + esc(names || (tr('team') + ' ' + team)) + '</span>';
+              }).join('<small> × </small>') + '</div><b class="sp-home-points">' + esc(last.scoreSummary) + '</b><p>' + esc(last.sport || '') + '</p>' : '<p>' + tr('noMatch') + '</p>'}</div>
           </section>
-          <section class="sp-home-section sp-home-tournaments" aria-labelledby="home-tournaments-title">
+          <a class="sp-home-section sp-home-tournaments" href="#meus-torneios" aria-labelledby="home-tournaments-title">
             <h3 id="home-tournaments-title">${tr('tournaments')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8"/></svg></h3>
             <div class="sp-home-detail">${tour ? '<strong>' + esc(tour.name || '') + '</strong><p>' + (typeof people === 'number' ? people + ' ' + tr('participants') + ' · ' : '') + tr(status) + '</p>' : '<p>' + tr('noTournament') + '</p>'}</div>
-            <div class="sp-home-actions"><a class="sp-home-control sp-home-primary" href="#meus-torneios">${tr('viewTournaments')}</a><button type="button" class="sp-home-text" onclick="if(typeof openModal==='function')openModal('modal-quick-create')">${tr('newTournament')}</button></div>
-          </section>
-          <section class="sp-home-section sp-home-wide" aria-labelledby="home-presence-title">
+          </a>
+          <a class="sp-home-section sp-home-wide" href="#presence" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca')" aria-labelledby="home-presence-title">
             <h3 id="home-presence-title">${tr('presence')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 10c0 4-7 11-7 11S5 14 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg></h3>
             <div class="sp-home-detail" data-home-presence aria-live="polite">${tr('loading')}</div>
-            <div class="sp-home-actions"><a class="sp-home-control" href="#presence" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca')">${tr('viewPresence')}</a></div>
-          </section>
+          </a>
         </div>
       </section><!-- sp-home-end -->`;
     _spHomeLoadPresence(container, user);

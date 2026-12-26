@@ -268,19 +268,8 @@ function renderNotifications(container) {
         // é sempre possível. `null` = não sei (torneio/jogo não carregado) →
         // mantém os dois, que é o comportamento antigo.
         var _pendRes = _resultStillPending(n);
-        var _btnEditar =
-          '<button class="btn btn-sm sp-notification-action sp-notification-action--attention" onclick="event.stopPropagation(); window.location.hash=\'#bracket/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">' +
-          (_pendRes === false ? 'Editar' : (_t('notif.editContest') || 'Editar / Contestar')) + ' ' + (window._editPencilHtml?.() || '') + '</button>';
-        var _btnConfirmar = (_pendRes === false) ? '' :
-          '<button class="btn btn-sm sp-notification-action sp-notification-action--success" onclick="event.stopPropagation(); window.location.hash=\'#bracket/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">✅ ' + (_t('notif.confirm') || 'Confirmar') + '</button>';
-        // Já resolvido: uma linha diz o que aconteceu, senão o card vira só um
-        // botão solto e a pessoa não entende por que os outros sumiram.
-        var _jaResolvido = (_pendRes === false)
-          ? '<div style="margin-top:8px;font-size:0.74rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;"><span>✅</span><span>Resultado já confirmado</span></div>'
-          : '';
-        actionHtml = _jaResolvido + '<div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap:wrap;">' +
-          _btnEditar + _btnConfirmar +
-        '</div>';
+        actionHtml = '<button class="btn btn-sm sp-notification-action" onclick="event.stopPropagation();window.location.hash=\'#bracket/' + safeTournamentId + '\';_markNotifRead(\'' + safeNotifId + '\')">' +
+          (_pendRes === false ? 'Ver resultado' : 'Revisar resultado') + '</button>';
       } else if (n.type === 'category-data-request') {
         // v2.3.92: inscrição pendente por falta de dado no perfil. Botão principal
         // abre o perfil; secundário leva ao torneio.
@@ -378,6 +367,22 @@ function renderNotifications(container) {
         var lines = String(message).split('\n');
         if (lines.length >= 4 && lines.some(function (line) { return /^\s*vs\s*$/i.test(line); })) message = lines[0];
       }
+      var matchContext = '';
+      if (n.tournamentId) {
+        var tour = (window.AppStore.tournaments || []).find(function (t) { return String(t.id) === String(n.tournamentId); });
+        var matches = tour && (typeof window._collectAllMatches === 'function' ? window._collectAllMatches(tour) : (tour.matches || []));
+        var match = n.matchId && (matches || []).find(function (m) { return m && String(m.id) === String(n.matchId); });
+        var tourName = n.tournamentName || (tour && tour.name);
+        var round = n.matchRound || (match && (match.round || match.roundNumber));
+        var label = n.matchLabel || (match && match.label);
+        matchContext = [tourName, label || (round ? 'Rodada ' + round : '')].filter(Boolean).join(' · ');
+      }
+      if (scoreboardHtml && /^(result|match-pending-approval)$/.test(n.type || '')) {
+        var firstLine = String(message).split('\n')[0];
+        if (/confirmou o resultado/i.test(firstLine)) message = 'Resultado confirmado';
+        else if (/lançou/i.test(firstLine)) message = 'Resultado lançado';
+        else message = firstLine;
+      }
       var safeMessage = window._safeHtml(message);
 
       var safeNotifIdOnclick = (n._id || '').replace(/'/g, "\\'").replace(/\\/g, "\\\\");
@@ -420,8 +425,9 @@ function renderNotifications(container) {
         (isUnread ? ' background: rgba(37, 99, 235, 0.05);' : ' opacity: 1;') + '" ' +
         (isUnread ? 'onclick="_markNotifRead(\'' + safeNotifIdOnclick + '\', this)"' : '') + '>' +
         '<div style="font-size: 1.5rem; flex-shrink: 0; line-height: 1;">' + icon + '</div>' +
-        '<div class="sp-notification-content"><div class="sp-notification-text">' +
+        '<div class="sp-notification-content' + (scoreboardHtml ? ' sp-notification-has-score' : '') + '"><div class="sp-notification-text">' +
           '<div class="sp-notification-heading">' +
+            (matchContext ? '<div class="sp-notification-context">' + window._safeHtml(matchContext) + '</div>' : '') +
             '<div class="sp-notification-message" style="font-weight: ' + (isUnread ? '600' : '400') + ';">' + safeMessage + '</div>' +
             '<div class="sp-notification-meta"><span class="sp-notification-level">' + _lvlMeta.emoji + ' ' + _lvlMeta.label + '</span>' +
             '<span aria-hidden="true">·</span><span>' + timeAgo + '</span></div>' +

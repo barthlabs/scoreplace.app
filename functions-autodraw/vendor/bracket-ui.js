@@ -652,6 +652,8 @@ function _notifyPendingApproval(t, m, proposerName) {
              (m.p2 || '?') + ' ' + sB,
     tournamentId: t.id,
     tournamentName: t.name,
+    matchRound: m.round || m.roundNumber || null,
+    matchLabel: m.label || null,
     matchId: m.id,
     level: 'fundamental',
     timestamp: Date.now()
