@@ -308,3 +308,9 @@ O gráfico de movimento do dia fica em expansão opcional. Local, modalidades, a
 ### Ferramentas do organizador
 
 As ações de operação do torneio permanecem visíveis. Ferramentas complementares ficam em Mais ferramentas, com estado preservado ao redesenhar o mesmo torneio. O ramo exclusivo de reabertura permanece visível. O teste tests/organizer-progressive-tools.test.js renderiza papéis e estados sintéticos. A frequência de uso das ferramentas ainda precisa de validação humana.
+
+### Publicação das ferramentas do organizador
+
+Em 26/12/2026 UTC, a versão pública 2.8.36 foi confirmada em version.txt, js/views/tournaments.js e js/i18n-pt.js. O fluxo oficial concluiu com preflight verde e backup alinhado ao main 05d7604fc naquele momento.
+
+Os testes organizer-progressive-tools, avancar-de-fase-e-um-botao-so e torneio-abandonado passaram. O primeiro também passou em Chromium a 390 px. A frequência de uso das ferramentas ainda não foi medida com organizadores.
