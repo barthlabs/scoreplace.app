@@ -357,3 +357,7 @@ A mensagem e os metadados compartilham a linha quando há espaço. Ações prese
 ### Modalidades da Presença
 
 O seletor mostra a seleção no resumo e abre opções sob demanda. A seleção mantém ao menos uma modalidade. O teclado preserva foco e estado aberto após alternar. O teste tests/presence-modalidades-browser.test.js cobre três larguras e dois temas. Os testes de presença e contraste passaram. A sessão autenticada permanece pendente.
+
+### Publicações de notificações e Presença
+
+Em 26/12/2026 UTC, version.txt confirmou 2.8.42, commit fd92aa753. O fluxo oficial concluiu e o backup ficou alinhado. A versão 2.8.41 publicou os metadados compactos das notificações. A 2.8.42 publicou a seleção progressiva de modalidades da Presença. A matriz registra os testes sintéticos das duas jornadas. A validação autenticada e de campo continua pendente.

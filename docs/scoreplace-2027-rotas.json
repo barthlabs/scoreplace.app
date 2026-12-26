@@ -121,9 +121,9 @@
   {
     "route": "notifications",
     "area": "conta",
-    "validacao": "Auditoria específica da jornada pendente",
+    "validacao": "Cabeçalho compacto e ações testados em Chromium sintético; sessão autenticada pendente",
     "orientacaoProposta": "Identidade ou ação principal visível; detalhes por assunto",
-    "evidenciaGeral": "tests/contraste-nos-dois-temas.test.js"
+    "evidenciaGeral": "tests/notificacoes-densidade-browser.test.js"
   },
   {
     "route": "live",
@@ -142,9 +142,9 @@
   {
     "route": "presence",
     "area": "operacao",
-    "validacao": "Auditoria específica da jornada pendente",
+    "validacao": "Seleção progressiva testada em Chromium sintético; sessão autenticada pendente",
     "orientacaoProposta": "Manter ações e estado operacional visíveis",
-    "evidenciaGeral": null
+    "evidenciaGeral": "tests/presence-modalidades-browser.test.js"
   },
   {
     "route": "venues",
