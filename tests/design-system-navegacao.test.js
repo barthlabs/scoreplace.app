@@ -11,6 +11,88 @@ const responsive = fs.readFileSync(require.resolve('../css/responsive.css'), 'ut
 const router = fs.readFileSync(require.resolve('../js/router.js'), 'utf8');
 const nav = html.match(/<nav id="sp-design-nav"[\s\S]*?<\/nav>/)[0];
 const sync = router.slice(0, router.indexOf('function initRouter()'));
+const baseCss = fs.readFileSync(require.resolve('../css/style.css'), 'utf8');
+const logo = fs.readFileSync(require.resolve('../icons/logo-podium.svg'), 'utf8');
+const podiumColors = [...logo.matchAll(/<rect x="(\d+)"[^>]* fill="(#[\da-f]{6})"/gi)]
+  .sort((a, b) => Number(a[1]) - Number(b[1])).map(rect => rect[2].toLowerCase());
+assert.equal(podiumColors.length, 3);
+
+function luminance(rgb) {
+  const [r,g,b] = rgb.map(value => value / 255).map(value => value <= 0.04045
+    ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return r * 0.2126 + g * 0.7152 + b * 0.0722;
+}
+function contrast(a,b) {
+  const values = [luminance(a),luminance(b)].sort((x,y) => y-x);
+  return (values[0] + 0.05) / (values[1] + 0.05);
+}
+
+async function checkPodium(page, theme) {
+  const { renderHome } = require('./helpers-dashboard-home-render');
+  const winner = 'Alexandre Ribeiro de Albuquerque e Silva';
+  const match = { players: [{ name:winner, team:1 },{ name:'Bia', team:2 }], winnerTeam:1, scoreSummary:'101 × 99' };
+  await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><style>' + baseCss + css +
+    '</style><main id="view-container">' + renderHome('Ana', match) + '</main>');
+  await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+  const sections = page.locator('.sp-home-section');
+  assert.equal(await sections.nth(0).getAttribute('aria-describedby'),'home-casual-result');
+  assert.equal(await page.locator('#home-casual-result').textContent(), winner + ' venceu!');
+  assert.equal(await sections.nth(0).locator('.sp-home-winner [aria-hidden="true"]').textContent(), '✓');
+  assert.equal(await sections.nth(1).getAttribute('href'), '#meus-torneios');
+  assert.equal(await sections.nth(2).getAttribute('href'), '#presence');
+  const bySection = [podiumColors[0], podiumColors[1], podiumColors[2]];
+  let worst = Infinity;
+  for (let i = 0; i < bySection.length; i++) {
+    const section = sections.nth(i);
+    await page.keyboard.press('Tab');
+    assert.ok(await section.evaluate(el => el.matches(':focus-visible')));
+    const measure = () => section.evaluate(el => {
+      const paint = getComputedStyle(el);
+      const parse = color => {
+        const numbers = color.match(/[\d.]+/g).slice(0,3).map(Number);
+        return color.startsWith('color(srgb ') ? numbers.map(value => value * 255) : numbers;
+      };
+      const ends = paint.backgroundImage.match(/(?:rgba?|color)\([^)]+\)/g).map(parse);
+      const middle = ends[0].map((value,index) => (value + ends[1][index]) / 2);
+      const palette = paint.backgroundColor.match(/\d+/g).slice(0,3).map(Number);
+      return {
+        metal: '#' + palette.map(value => value.toString(16).padStart(2,'0')).join(''),
+        background: [...ends,middle],
+        ink: [...el.querySelectorAll('h3, strong, p, .sp-home-points, .sp-home-winner, .sp-home-loser, svg')]
+          .map(node => parse(getComputedStyle(node).color)),
+        border: parse(paint.borderTopColor), focus: parse(paint.outlineColor), filter: paint.filter,
+        clipped: el.scrollWidth > el.clientWidth + 1
+      };
+    });
+    const normal = await measure();
+    assert.ok(await section.evaluate(el => getComputedStyle(el).boxShadow.includes('inset')));
+    await section.hover();
+    const hover = await measure();
+    await page.mouse.down();
+    const active = await measure();
+    await page.mouse.up();
+    for (const { metal, background, ink, border, focus, filter, clipped } of [normal,hover,active]) {
+      assert.equal(metal, bySection[i]);
+      assert.equal(filter, 'none');
+      assert.equal(clipped, false);
+      const ratios = background.flatMap(end => ink.map(color => contrast(end,color)));
+      worst = Math.min(worst, ...ratios);
+      assert.ok(ratios.every(ratio => ratio >= 4.5));
+      assert.ok(background.every(end => contrast(end,border) >= 3 || contrast(end,focus) >= 3));
+      assert.ok(contrast(border,focus) >= 3);
+    }
+  }
+  await page.evaluate(() => { document.body.style.fontSize = '1.5rem'; });
+  assert.ok(await sections.evaluateAll(els => els.every(el => el.scrollWidth <= el.clientWidth + 1)));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  for (const casualMatch of [{ ...match, winnerTeam: 0 }, { ...match, scoreSummary:'W.O.' },
+    { ...match, players: [{ name:'Bia', team:2 }] }, undefined]) {
+    await page.locator('main').evaluate((el, markup) => { el.innerHTML = markup; }, renderHome('Ana', casualMatch));
+    assert.equal(await page.locator('#home-casual-result, .sp-home-winner').count(), 0);
+  }
+  console.log(`✓ pódio ${theme} a ${page.viewportSize().width}px: ${worst.toFixed(2)}:1 de contraste mínimo`);
+}
+
 (async () => {
   const browser = await chromium.launch({headless:true});
   try {
@@ -69,6 +151,15 @@ const sync = router.slice(0, router.indexOf('function initRouter()'));
       assert.ok(boxes[0].x < boxes[1].x && boxes[0].y === boxes[1].y, 'duas colunas');
       assert.ok(boxes[2].y > boxes[0].y && boxes[2].width > boxes[0].width, 'presença em largura total');
       assert.equal(await page.locator('.sp-home-hero .hamburger-btn, .sp-home-hero #header-notif-bell').count(), 0);
+      await page.close();
+    }
+    for (const width of [320,390]) {
+      const page = await browser.newPage({viewport:{width,height:780}});
+      for (const theme of ['light','dark']) await checkPodium(page, theme);
+      await page.emulateMedia({forcedColors:'active'});
+      const firstSection = page.locator('.sp-home-section').first();
+      await firstSection.focus();
+      assert.equal(await firstSection.evaluate(el => getComputedStyle(el).outlineStyle),'solid');
       await page.close();
     }
     console.log('✓ design system: navegação, sessão e superfícies em desktop e mobile');

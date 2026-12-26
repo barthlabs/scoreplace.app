@@ -618,6 +618,14 @@ function _spHomeRender(container) {
           Array.isArray(r.playerUids) && r.playerUids.includes(user.uid);
       }).sort(function (a, b) { return new Date(b.finishedAt) - new Date(a.finishedAt); })[0];
     } catch (e) {}
+    var winnerTeam = Number(last && last.winnerTeam);
+    if ((winnerTeam !== 1 && winnerTeam !== 2) || (last && /\bW\.?\s*O\.?\b/i.test(last.scoreSummary))) winnerTeam = 0;
+    var teams = last ? [1, 2].map(function (team) {
+      return (Array.isArray(last.players) ? last.players : []).filter(function (player) {
+        return player && Number(player.team) === team && typeof player.name === 'string' && player.name.trim();
+      }).map(function (player) { return player.name.trim(); }).join(' / ');
+    }) : [];
+    var winnerName = teams[winnerTeam - 1];
     var tours = [], seen = new Set();
     if (user.uid) (window.AppStore.getMyParticipations() || []).concat(window.AppStore.getMyOrganized() || [])
       .filter(function (t) { if (!t || seen.has(String(t.id))) return false; seen.add(String(t.id)); return true; })
@@ -633,13 +641,17 @@ function _spHomeRender(container) {
       <section class="hero-box sp-home-hero mb-4" aria-label="${tr('subtitle')}">
         <div class="sp-home-greeting"><h2>${tr('greeting')}${user.displayName ? ', ' + esc(window._firstNameOnly ? window._firstNameOnly(user.displayName) : user.displayName) : ''}</h2><p>${tr('subtitle')}</p></div>
         <div class="sp-home-sections">
-          <section class="sp-home-section sp-home-casual" role="button" tabindex="0" aria-labelledby="home-casual-title" onclick="if(window._openCasualMatch)window._openCasualMatch()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+          <section class="sp-home-section sp-home-casual" role="button" tabindex="0" aria-labelledby="home-casual-title"${winnerName ? ' aria-describedby="home-casual-result"' : ''} onclick="if(window._openCasualMatch)window._openCasualMatch()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
             <h3 id="home-casual-title">${tr('casual')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 5v14M16 5v14M2 12h20"/></svg></h3>
             <div class="sp-home-detail">${last ? '<strong>' + tr('lastMatch') + '</strong><div class="sp-home-score">' +
-              [1,2].map(function (team) {
-                var names = (Array.isArray(last.players) ? last.players : []).filter(function (p) { return p && Number(p.team) === team && p.name; }).map(function (p) { return p.name; }).join(' / ');
-                return '<span class="' + (Number(last.winnerTeam) === team ? 'sp-home-winner' : Number(last.winnerTeam) ? 'sp-home-loser' : '') + '">' + esc(names || (tr('team') + ' ' + team)) + '</span>';
-              }).join('<small> × </small>') + '</div><b class="sp-home-points">' + esc(last.scoreSummary) + '</b><p>' + esc(last.sport || '') + '</p>' : '<p>' + tr('noMatch') + '</p>'}</div>
+              teams.map(function (names, index) {
+                var isWinner = !!winnerName && winnerTeam === index + 1;
+                var resultClass = isWinner ? 'sp-home-winner' : winnerName ? 'sp-home-loser' : '';
+                return '<span class="' + resultClass + '">' + esc(names || (tr('team') + ' ' + (index + 1))) +
+                  (isWinner ? ' <span aria-hidden="true">✓</span>' : '') + '</span>';
+              }).join('<small> × </small>') + '</div>' +
+              (winnerName ? '<span id="home-casual-result" class="sr-only">' + esc(_t('bui.matchWon', { winner: winnerName })) + '</span>' : '') +
+              '<b class="sp-home-points">' + esc(last.scoreSummary) + '</b><p>' + esc(last.sport || '') + '</p>' : '<p>' + tr('noMatch') + '</p>'}</div>
           </section>
           <a class="sp-home-section sp-home-tournaments" href="#meus-torneios" aria-labelledby="home-tournaments-title">
             <h3 id="home-tournaments-title">${tr('tournaments')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8"/></svg></h3>
