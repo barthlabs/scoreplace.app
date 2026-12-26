@@ -340,3 +340,12 @@ O teste tests/venues-disclosure.test.js cobre estados, contexto e foco. O ensaio
 ### Recibo de salvamento da ficha
 
 A ficha mostra o resultado dos comandos separados de configuração, personalização e TV. A execução para na primeira falha. Os comandos posteriores ficam pendentes. O teste tests/tournament-save-receipt.test.js verifica ordem, falhas e ausência de alteração. A confirmação do comando não comprova todos os efeitos no servidor. Atomicidade e repetição segura de comandos continuam pendentes.
+
+### Edição de consulta 2.1
+
+<!-- pdf-edicao-2.1 -->
+- **Publicação** — Em 26/12/2026 UTC, a versão pública 2.8.40 foi confirmada em version.txt. O fluxo oficial concluiu o preflight e alinhou o backup ao commit 5d0c73c5d.
+- **Ficha** — O recibo distingue comandos concluídos, falhos e pendentes. Os testes dirigidos e o preflight passaram. Atomicidade entre comandos e repetição segura continuam sem comprovação.
+- **Conhecimento** — Markdown é a fonte textual versionada do RAG. PDF serve à distribuição, Word à colaboração e planilhas aos cálculos. Os originais autorizados são preservados. A conversão automática não foi implantada.
+- **Pendências** — A decisão visual do proprietário, validação com pessoas e dispositivos reais, métricas de campo e custos por jornada seguem abertas. A matriz de jornadas contém evidências parciais.
+<!-- /pdf-edicao-2.1 -->

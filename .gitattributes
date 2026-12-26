@@ -1,1 +1,4 @@
 assets/vendor/pdfjs/*.mjs -diff
+
+# PDF documents are generated binary artifacts.
+*.pdf binary
