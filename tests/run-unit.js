@@ -1225,6 +1225,7 @@ const SUITES = [
   'tests/scoreplace-2027-compressao.test.js',
   'tests/ajuda-teclado.test.js',
   'tests/presence-chart-disclosure.test.js',
+  'tests/presence-modalidades-browser.test.js',
   'tests/scoreplace-2027-rotas.test.js',
   'tests/inscritos-categoria-compacta.test.js',
   'tests/historico-filtros-progressivos.test.js',

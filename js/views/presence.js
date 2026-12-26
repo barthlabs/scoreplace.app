@@ -244,6 +244,10 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   function renderPicker() {
     var picker = document.getElementById('presence-picker');
     if (!picker) return;
+    var previousDetails = picker.querySelector('.sp-presence-sports');
+    var sportsOpen = previousDetails ? previousDetails.open : false;
+    var focusedSport = picker.contains(document.activeElement) && document.activeElement.dataset
+      ? document.activeElement.dataset.sport : null;
     var venues = _venuesFromTournaments();
     var sports = _sportOptions();
 
@@ -269,11 +273,9 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var sportsActive = state.sports || [];
     var sportsPills = sports.map(function(s) {
       var active = sportsActive.indexOf(s) !== -1;
-      var style = 'padding:6px 12px;border-radius:999px;font-size:0.75rem;cursor:pointer;transition:all 0.15s;white-space:nowrap;font-weight:' + (active ? '700' : '500') + ';' +
-        'border:' + (active ? '2px solid #fbbf24' : '1.5px solid var(--border-color)') + ';' +
-        'background:' + window._spCor((active ? 'rgba(251,191,36,0.18)' : 'transparent'), 'background') + ';' +
-        'color:' + window._spCor((active ? '#fbbf24' : 'var(--text-muted)'), 'color') + ';';
-      return '<button type="button" onclick="window._presenceToggleSport(\'' + _safe(s) + '\')" style="' + style + '">' + _safe(s) + '</button>';
+      return '<button type="button" class="sp-presence-sport' + (active ? ' is-selected' : '') +
+        '" data-sport="' + _safe(s) + '" aria-pressed="' + String(active) +
+        '" onclick="window._presenceToggleSport(\'' + _safe(s) + '\')">' + _safe(s) + '</button>';
     }).join('');
 
     var today = new Date();
@@ -288,11 +290,17 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         '<input id="presence-venue-custom" type="text" placeholder="Nome do local" style="display:none;width:100%;padding:8px 10px;margin-top:6px;border-radius:8px;background:var(--bg-darker);border:1px solid var(--border-color);color:var(--text-bright);font-size:0.9rem;" oninput="window._presenceOnCustomVenue(this.value)">' +
         emptyHint +
       '</div>' +
-      '<div style="margin-top:10px;">' +
-        '<label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px;font-weight:600;">Modalidades <span style="font-weight:400;">(selecione uma ou mais)</span></label>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + sportsPills + '</div>' +
-      '</div>' +
+      '<details class="sp-disclosure sp-presence-sports"' + (sportsOpen ? ' open' : '') + '>' +
+        '<summary>Modalidades <span class="sp-presence-sports-summary">' +
+          _safe(sportsActive.length > 2 ? sportsActive.length + ' selecionadas' : sportsActive.join(', ') || 'Selecionar') +
+        '</span></summary>' +
+        '<div class="sp-presence-sport-options">' + sportsPills + '</div>' +
+      '</details>' +
       '<div style="margin-top:8px;font-size:0.75rem;color:var(--text-muted);">Hoje, ' + _safe(dateLabel) + ' · avatares = amigos · números = outros usuários</div>';
+    if (focusedSport) Array.from(picker.querySelectorAll('[data-sport]')).some(function (button) {
+      if (button.dataset.sport !== focusedSport) return false;
+      button.focus({preventScroll:true}); return true;
+    });
   }
 
   function renderActions() {

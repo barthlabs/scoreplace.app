@@ -1,3 +1,4 @@
+// 2.8.42 — Presença mostra as modalidades selecionadas no resumo e abre os controles sob demanda, preservando foco e seleção.
 // 2.8.41 — Notificações compartilham espaço entre mensagem, prioridade e data quando há largura. Ações mantêm alvos de toque de 44 px e quebram em linhas em telas estreitas.
 // 2.8.40 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.39 — Atualização consolidada de produção com as correções validadas desde a última publicação.

@@ -4596,3 +4596,33 @@ body.sp-ds-navigation .back-hdr-ham {
   max-width:100%;
   white-space:normal;
 }
+
+.sp-presence-sports { margin-top:10px; }
+.sp-presence-sports-summary {
+  display:inline-block;
+  max-width:65%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  vertical-align:bottom;
+  color:var(--text-muted);
+  font-weight:400;
+}
+.sp-presence-sport-options { display:flex; flex-wrap:wrap; gap:6px; padding-bottom:10px; }
+.sp-presence-sport {
+  border:1px solid var(--border-color);
+  background:var(--bg-card);
+  color:var(--text-bright);
+  border-radius:999px;
+  min-height:44px;
+  padding:6px 12px;
+  font-size:.8rem;
+  cursor:pointer;
+}
+.sp-presence-sport.is-selected {
+  background:var(--ds-notification-action-bg);
+  color:var(--ds-notification-action-text);
+  border-color:var(--ds-notification-action-border);
+  font-weight:700;
+}
+.sp-presence-sport:focus-visible { outline:2px solid var(--border-focus); outline-offset:2px; }
