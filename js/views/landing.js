@@ -136,7 +136,9 @@
         '">' +
         '<div class="landing-vid-wrap">' +
           '<img src="' + thumb + '" ' +
-            'onerror="this.src=\'https://img.youtube.com/vi/' + v.id + '/hqdefault.jpg\'" ' +
+            'onerror="if(window._prerendering)return;' +
+              'if(this.dataset.thumbnailFallback){this.onerror=null;this.hidden=true;return;}' +
+              'this.dataset.thumbnailFallback=1;this.src=\'https://img.youtube.com/vi/' + v.id + '/hqdefault.jpg\'" ' +
             'alt="Tutorial scoreplace.app" loading="lazy">' +
         '</div>' +
         '<div class="landing-vid-play" aria-label="Reproduzir vídeo">▶</div>' +

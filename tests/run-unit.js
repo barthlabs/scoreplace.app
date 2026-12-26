@@ -660,6 +660,7 @@ const SUITES = [
   'tests/gravar-torneio-dividido-roda-de-verdade.test.js',
   'tests/todo-js-que-vai-ao-ar-parseia.test.js',
   'tests/quem-esta-entrando-nao-volta-pra-landing.test.js',
+  'tests/landing-tutorial-thumbnail.test.js',
   'tests/encerrados-em-lista-com-dobra.test.js',
   'tests/acoes-do-card-ficam-a-direita-mesmo-quebrando.test.js',
   'tests/card-de-inscrito-tem-um-dono-so.test.js',
