@@ -304,3 +304,7 @@ Uma comparação pontual do shell em Chromium, em 390 e 1440 px, observou DOM re
 ### Movimento na Presença
 
 O gráfico de movimento do dia fica em expansão opcional. Local, modalidades, ações e listas permanecem visíveis. O teste tests/presence-chart-disclosure.test.js verifica o ID único e a estrutura expansível. O gráfico usa dimensões CSS, sem medir o contêiner oculto.
+
+### Ferramentas do organizador
+
+As ações de operação do torneio permanecem visíveis. Ferramentas complementares ficam em Mais ferramentas, com estado preservado ao redesenhar o mesmo torneio. O ramo exclusivo de reabertura permanece visível. O teste tests/organizer-progressive-tools.test.js renderiza papéis e estados sintéticos. A frequência de uso das ferramentas ainda precisa de validação humana.

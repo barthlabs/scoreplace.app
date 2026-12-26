@@ -4710,17 +4710,30 @@ function renderTournaments(container, tournamentId = null) {
                 var resetHandler = t.isSandbox === true ? '_resetTournamentToEnrollment' : '_restoreTournamentPrePublication';
                 testResetButton = `<button class="btn btn-warning hover-lift" onclick="event.stopPropagation();window.${resetHandler}('${_escAttr(t.id)}')">🔄 ${_t('org.resetTest')}</button>`;
               }
+              var _previousMore = container && typeof container.querySelector === 'function'
+                ? container.querySelector('details[data-organizer-more]') : null;
+              var _moreToolsOpen = !!(_previousMore && _previousMore.open &&
+                _previousMore.getAttribute('data-tournament-id') === String(t.id));
               return `
             <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid ${_toolsBorder};">
               <div class="org-tools-label" style="${_TOOLS_LABEL_CSS} ${_toolsCss} margin-bottom: 10px;">${_t('org.tools')}</div>
               <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 ${/* create-tournament.js is deferred after this view; the hash fallback is intentional so a direct detail render never loses Editar during that load window. */ !isFinished ? `<button class="btn btn-indigo hover-lift btn-shine" onclick="event.stopPropagation(); if (typeof window._navigateToCreateTournament === 'function') { window._navigateToCreateTournament('${_escAttr(t.id)}'); } else { window.location.hash = '#novo-torneio/${_escAttr(t.id)}'; }">${_t('btn.edit')} ${window._editPencilHtml?.() || '<span class="sp-edit-pencil-fallback" aria-hidden="true">✏️</span>'}</button>` : ''}
                 ${hasDraw ? `<button class="btn btn-primary hover-lift" onclick="window._scrollToBracketSection('${t.id}')">🏆 ${_t('btn.viewBracket')}</button>` : ''}
+                ${addParticipantBtns}
+                ${toggleRegBtn}
+                ${sortearBtn}
+                ${sortearAberto}
+                ${window._teamTieDrawVisible(t) ? `<button class="btn btn-tool-amber hover-lift" onclick="event.stopPropagation();window._openTeamTieDrawOrder('${_escAttr(t.id)}')">🎲 Registrar sorteio de desempate</button>` : ''}
+                ${(!isFinished && hasDraw && !isCurrentClassificationPhase) ? `<button class="btn btn-tool-amber hover-lift" onclick="event.stopPropagation(); window.finishTournament('${t.id}')">🏁 ${_t('org.finishTournament')}</button>` : ''}
+              </div>
+              <details class="sp-disclosure" data-organizer-more style="margin-top:8px;padding:0 10px;border-radius:10px;background:var(--bg-card);color:var(--text-bright);" data-tournament-id="${_escAttr(t.id)}"${_moreToolsOpen ? ' open' : ''}>
+                <summary>${_t('org.moreTools')}</summary>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;padding:8px 0;">
                 ${hasDraw && typeof window._downloadTournamentSumula === 'function' ? `<button class="btn btn-outline hover-lift" onclick="event.stopPropagation();window._downloadTournamentSumula('${_escAttr(t.id)}', 'both')">📋 Súmulas</button>` : ''}
                 ${isOrg && t.scheduleWindow && t.scheduleWindow.interleavedPlan ? `<button class="btn btn-tool-amber hover-lift" onclick="event.stopPropagation();window._openOrganizerDistribution('${_escAttr(t.id)}')">🗓️ Distribuição de jogos</button>` : ''}
                 ${isOrg && Array.isArray(t.matches) && t.matches.some(m => m && (m.isMonarch === true || m.monarchGroup != null)) ? `<button class="btn btn-outline hover-lift" onclick="event.stopPropagation(); window._openPublishedInitialDrawResult('${_escAttr(t.id)}')">${window._hasFormedOpening(t) ? '🖼️ Jogos gerados' : '🖼️ Resultado do sorteio'}</button>` : ''}
                 <button class="btn btn-purple hover-lift" onclick="event.stopPropagation(); window.location.hash='#comunicados/${t.id}'">📢 Comunicados</button>
-                ${addParticipantBtns}
                 ${isOrg && !hasDraw && t.canonicalRegistrationMigration && t.canonicalRegistrationMigration.fingerprint ? `<button class="btn btn-indigo hover-lift" onclick="event.stopPropagation(); window._openTournamentClaimLink('${_escAttr(t.id)}', ${window._isSandboxTournament && window._isSandboxTournament(t) ? 'true' : 'false'})">🔗 Vincular contas às vagas</button>` : ''}
                 ${/* v1.9.98: CSV removido daqui — já está no grid de ações geral do organizador (Regras/Inscritos/Imprimir/CSV). Evita duplicação. */ ''}
                 ${isOrg ? `<button class="btn btn-tool-amber hover-lift" onclick="event.stopPropagation(); window._saveAsTemplate('${t.id}')">💾 ${window._t ? window._t('btn.saveTemplate') : 'Salvar como Template'}</button>` : ''}
@@ -4738,8 +4751,6 @@ function renderTournaments(container, tournamentId = null) {
                       ele seja o organizador), feita a partir do próprio JOGO no chaveamento
                       (_schCardChip / _schGroupChip no bracket). Ver pedido do dono. */ ''}
                 ${_arbitrosBtn}
-                ${window._teamTieDrawVisible(t) ? `<button class="btn btn-tool-amber hover-lift" onclick="event.stopPropagation();window._openTeamTieDrawOrder('${_escAttr(t.id)}')">🎲 Registrar sorteio de desempate</button>` : ''}
-                ${toggleRegBtn}
                 ${t.billingContract && !t.isSandbox ? `<button class="btn btn-indigo hover-lift" onclick="event.stopPropagation();window._openTournamentFeeModal('${_escAttr(t.id)}')">💳 Taxa do torneio</button>` : ''}
                 ${_regPaid && _registration && _registration.paymentMethods && !t.isSandbox ? `<button class="btn btn-indigo hover-lift" onclick="event.stopPropagation();window._openTournamentPaymentReview('${_escAttr(t.id)}')">🧾 Conferir pagamentos</button>` : ''}
                 ${/* v1.3.65/66: "INSCRIÇÕES DURANTE A FASE" (Fechadas/Suplentes Apenas/Novos
@@ -4747,8 +4758,6 @@ function renderTournaments(container, tournamentId = null) {
                       serve ali (a escolha de novos confrontos já é feita no sorteio, e a config vem
                       da criação/edição do torneio). Funções _phaseLateEnrollControlHtml +
                       _setPhaseLateEnrollment DELETADAS (v1.3.66). Pedido do dono. */ ''}
-                ${sortearBtn}
-                ${sortearAberto}
                 ${testResetButton}
                 ${/* ⛔ REMOVIDO: a segunda renderização de "Avançar de fase" (bloco v4.4.50).
                       Ela criava "🏆 Avançar de fase" sob a MESMA condição do "⏭️ Avançar de
@@ -4760,14 +4769,14 @@ function renderTournaments(container, tournamentId = null) {
                       `_advBtn`, que é o único lugar. O botão da CHAVE (bracket.js) é outra
                       ação, no contexto dela, e continua independente.
                       Travado por tests/avancar-de-fase-e-um-botao-so.test.js. */ ''}
-                ${(!isFinished && hasDraw && !isCurrentClassificationPhase) ? `<button class="btn btn-tool-amber hover-lift" onclick="event.stopPropagation(); window.finishTournament('${t.id}')">🏁 ${_t('org.finishTournament')}</button>` : ''}
                 ${/* v2.6.29/31: botão "Configurar Playoffs (Fase Final)" removido e o
                       módulo de playoff (tournaments-playoff.js, rota #fase-final,
                       _renderPlayoffSection) deletado de vez — confirmado que nenhum
                       torneio no banco usava. A fase final da Liga agora é uma fase do
                       construtor de fases (t.phases[]), adicionada em sequência à Liga. */ ''}
                 ${window.AppStore.isCreator(t) ? `<button class="btn btn-danger hover-lift" style="margin-top:4px;" onclick="event.stopPropagation(); window.deleteTournamentFunction('${t.id}')">🗑️ ${_t('enroll.deleteTournament') || 'Apagar Torneio'}</button>` : ''}
-              </div>
+                </div>
+              </details>
             </div>`;
             })() : ''}
 

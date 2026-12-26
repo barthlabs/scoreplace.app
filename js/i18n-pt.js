@@ -327,6 +327,7 @@ window._translations['pt'] = {
   'org.resetTestConfirm': 'Resetar teste?',
   'org.resumeTestReset': 'Retomar reset',
   'org.resumeTestResetConfirm': 'Retomar o reset interrompido?',
+  'org.moreTools': 'Mais ferramentas',
   'org.tools': 'Ferramentas do Organizador',
   'org.closeRegistration': 'Encerrar Inscrições',
   'org.reopenRegistration': 'Reabrir Inscrições',
