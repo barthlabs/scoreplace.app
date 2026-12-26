@@ -4016,6 +4016,15 @@ function _sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, Math.max(0, ms)));
 }
 
+function _matchRoundForScoreNotice(tournament, match) {
+  if (!drawWindow || typeof drawWindow._matchRoundDisplayNum !== 'function') return null;
+  const hasRoundIndex = Number.isInteger(match.roundIndex) && match.roundIndex >= 0;
+  const hasRound = Number.isInteger(match.round) && match.round >= 0;
+  if (!hasRoundIndex && !hasRound) return null;
+  const round = drawWindow._matchRoundDisplayNum(tournament, match);
+  return Number.isInteger(round) && round > 0 ? round : null;
+}
+
 async function _freshConsolidatedScoreNotification(tournamentId, item) {
   if (!item || item.kind !== 'score-notification' ||
       !['result', 'match-pending-approval'].includes(item.type)) return item;
@@ -4023,7 +4032,7 @@ async function _freshConsolidatedScoreNotification(tournamentId, item) {
   const raw = await ref.get();
   if (!raw.exists) return null;
   const tournament = await _leTorneio(_TX_LEITURA, ref, String(tournamentId));
-  const match = tournament && typeof drawWindow._findMatch === 'function'
+  const match = tournament && drawWindow && typeof drawWindow._findMatch === 'function'
     ? drawWindow._findMatch(tournament, String(item.matchId || '')) : null;
   if (!match) return null;
   const pending = item.type === 'match-pending-approval';
@@ -4035,6 +4044,8 @@ async function _freshConsolidatedScoreNotification(tournamentId, item) {
   const compact = side => scoreboard.sets.map(s => String(s[side])).join(' ');
   return Object.assign({}, item, {
     message: prefix + '\n' + scoreboard.p1 + ' ' + compact('p1') + '\nvs\n' + scoreboard.p2 + ' ' + compact('p2'),
+    ...(!pending && item.consolidationRevision
+      ? { matchRound: _matchRoundForScoreNotice(tournament, match) } : {}),
     scoreboard,
     matchUids: _slotUidsOf(match, 'p1').concat(_slotUidsOf(match, 'p2')).map(String),
     recipients: _scoreNotificationRecipients(tournament, match, pending)
@@ -4126,6 +4137,9 @@ exports.deliverScoreNotification = onDocumentWritten(
         batch.set(db.collection('users').doc(uid).collection('notifications').doc('score_' + key), {
           type: item.type, title: item.title, message: item.message,
           tournamentId: tId, tournamentName: item.tournamentName || '', matchId: item.matchId || '',
+          ...(item.kind === 'score-notification' && item.type === 'result' && revision
+            ? { matchRound: Number.isInteger(item.matchRound) && item.matchRound > 0 ? item.matchRound : null }
+            : {}),
           fromUid: item.fromUid || '', fromName: item.fromName || '', fromPhoto: '',
           // fundamental para quem está em quadra; importante para quem só acompanha
           level: (Array.isArray(item.matchUids) && item.matchUids.length)

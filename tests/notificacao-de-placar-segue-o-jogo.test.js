@@ -20,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const assert = require('node:assert/strict');
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.error('  ✗', m); } };
@@ -39,7 +40,8 @@ function render(tournaments, notifs) {
     // i18n: devolve o TEXTO como no app (o stub devolvendo a chave fez os regex
     // não casarem e deu 6 falhas fantasma na 1ª rodada — artefato do teste).
     _t: (k) => ({ 'notif.confirm': 'Confirmar', 'notif.editContest': 'Editar / Contestar',
-      'notif.editScore': 'Editar', 'notif.alreadyConfirmed': 'Resultado já confirmado' }[k] || k),
+      'notif.editScore': 'Editar', 'notif.alreadyConfirmed': 'Resultado já confirmado',
+      'notif.round': 'Rodada' }[k] || k),
     _safeHtml: (s) => String(s == null ? '' : s),
     _timeAgo: () => 'ontem',
     _renderBackHeader: () => '',
@@ -76,6 +78,114 @@ const NOTIF = (id, matchId) => ({
   createdAt: Date.now()
 });
 const TOUR = (matches) => [{ id: 't1', name: 'Confra', matches: matches }];
+
+// O entregador, a releitura e a numeração são reais. Só as referências do
+// Firestore, os perfis e o relógio externo são substituídos por dados sintéticos.
+async function verificarRodadaEntregue() {
+  const backend = fs.readFileSync(path.join(ROOT, 'functions-autodraw/index.js'), 'utf8');
+  const capture = (start, end) => backend.slice(backend.indexOf(start), backend.indexOf(end));
+  const drawWindow = require('../functions-autodraw/draw-core')._window;
+  const match = { id: 'm1', p1: 'Ana', p2: 'Bia', winner: 'p1',
+    sets: [{ gamesP1: 6, gamesP2: 4 }], uids: { p1: ['u-eu'], p2: ['u-bia'] } };
+  const tournament = { id: 't1', name: 'Circuito da Vila',
+    phases: [{ rounds: 3 }, { rounds: 1 }],
+    matches: [
+      { ...match, id: 'r0', round: 0 },
+      { ...match, id: 'r1', round: 1 },
+      { ...match, id: 'primeira', roundIndex: 0 },
+      { ...match, id: 'final', roundIndex: 0, phaseIndex: 1 },
+      { ...match, round: 'sem rodada' }
+    ] };
+  const confirmed = { kind: 'score-notification', type: 'result', dispatchStatus: 'pending',
+    consolidationRevision: 'r1', tournamentId: tournament.id, tournamentName: tournament.name,
+    matchId: 'final', matchRound: 99, fromName: 'Ana', recipients: ['u-eu'],
+    message: 'Ana confirmou o resultado:', level: 'fundamental' };
+
+  let roundCalls = 0;
+  const serverWindow = {
+    _findMatch: drawWindow._findMatch,
+    _matchRoundDisplayNum(t, m) {
+      roundCalls++;
+      return drawWindow._matchRoundDisplayNum(t, m);
+    },
+  };
+  const snapshot = data => ({ exists: true, data: () => data });
+  const ref = key => ({
+    key,
+    doc: id => ref(key + '/' + id),
+    collection: name => ref(key + '/' + name),
+    get: async () => snapshot(tournament)
+  });
+  async function deliver(item, currentDrawWindow = serverWindow) {
+    const writes = [];
+    const status = [];
+    const ctx = vm.createContext({
+      exports: {}, drawWindow: currentDrawWindow, _TX_LEITURA: {},
+      _leTorneio: async () => tournament, _slotUidsOf: (m, side) => m.uids[side],
+      _rehearsal: { enrollmentFrozen: () => false },
+      onDocumentWritten: (_rule, callback) => callback,
+      _loadLiveNames: async () => ({ profByUid: { 'u-eu': {}, 'u-bia': {} } }),
+      _notifLevelOk: () => true, _profileEmails: () => ['fixture@example.test'],
+      _outboxDocIdPart: String, setTimeout,
+      db: {
+        collection: ref,
+        batch: () => ({
+          set: (destination, data) => writes.push({ key: destination.key, data }),
+          commit: async () => {}
+        })
+      }
+    });
+    const parts = [
+      capture('function _notificationScoreboard(', 'function _notificationPersonName('),
+      capture('const SCORE_NOTIFICATION_CONSOLIDATION_MS', '// Libera propostas'),
+      capture('exports.deliverScoreNotification =', '// ─── Consenso de W.O.')
+    ];
+    assert.ok(parts.every(part => part.length > 200));
+    vm.runInContext(parts.join('\n'), ctx);
+    const itemRef = { get: async () => ({ ...snapshot(item), ref: itemRef }),
+      set: async data => status.push(data.dispatchStatus) };
+    await ctx.exports.deliverScoreNotification({
+      data: { after: { ...snapshot(item), ref: itemRef } },
+      params: { tournamentId: tournament.id, eventId: 'evento-fixture' }
+    });
+    return { status, platform: writes.filter(w => w.key.includes('/notifications/')),
+      email: writes.filter(w => w.key.startsWith('notif_email_queue/')) };
+  }
+
+  for (const [id, expected] of [['r0', 1], ['r1', 2], ['primeira', 1], ['final', 4]]) {
+    const { platform, email, status } = await deliver({ ...confirmed, matchId: id });
+    assert.deepEqual(status, ['dispatched']);
+    assert.equal(platform.length, 2);
+    assert.equal(email.length, 2);
+    assert.ok(platform.every(w => w.data.matchRound === expected && w.data.fromName === 'Ana'));
+    assert.ok(email.every(w => !Object.hasOwn(w.data, 'matchRound')));
+    if (id === 'final') {
+      const html = await render([], [{ ...platform[0].data, _id: 'final-sem-cache' }]);
+      assert.match(html, /Circuito da Vila · Rodada 4/);
+    }
+  }
+
+  const knownCalls = roundCalls;
+  const unknown = await deliver({ ...confirmed, matchId: 'm1' });
+  assert.equal(unknown.platform.length, 2);
+  assert.ok(unknown.platform.every(w => w.data.matchRound === null));
+  assert.equal(roundCalls, knownCalls);
+  for (const gated of [await deliver({ ...confirmed, matchId: 'sumiu' }), await deliver(confirmed, null)]) {
+    assert.deepEqual(gated.status, ['superseded']);
+    assert.equal(gated.platform.length + gated.email.length, 0);
+  }
+  for (const legacy of [
+    { ...confirmed, consolidationRevision: undefined },
+    { ...confirmed, consolidationRevision: undefined, type: 'match-pending-approval' },
+    { ...confirmed, consolidationRevision: undefined, kind: 'tournament-notification' }
+  ]) {
+    const { platform, email } = await deliver(legacy);
+    assert.equal(platform.length, 1);
+    assert.equal(email.length, 1);
+    assert.ok([...platform, ...email].every(w => !Object.hasOwn(w.data, 'matchRound')));
+  }
+  ok(true, 'entrega real preserva rodada canônica sem cache e omite campo nos avisos legados');
+}
 
 (async () => {
   // ⚠️ BLINDAGEM ANTI-VÁCUO: as asserções negativas ("não tem Confirmar") passam
@@ -151,6 +261,8 @@ const TOUR = (matches) => [{ id: 't1', name: 'Confra', matches: matches }];
      '🔒 a régua é a MESMA do card da chave (pendingResult && !winner) — uma frase, não duas versões');
   ok(/window\._findMatch/.test(trecho),
      'usa o localizador canônico de jogo (_findMatch), não uma busca própria');
+
+  await verificarRodadaEntregue();
 
   console.log('notificacao-de-placar-segue-o-jogo:', pass, 'ok,', fail, 'falhas');
   if (fail > 0) process.exit(1);
