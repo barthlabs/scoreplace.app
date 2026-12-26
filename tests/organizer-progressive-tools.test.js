@@ -117,7 +117,7 @@ if (process.env.SP_ORGANIZER_BROWSER === '1') {
       const source = fs.readFileSync('js/views/bracket.js','utf8');
       const begin = source.indexOf('// Extensão browser-only das ferramentas do organizador.');
       const end = source.indexOf('// Fim da extensão browser-only das ferramentas do organizador.', begin);
-      assert(begin >= 0 && end > begin, 'delimitadores do wrapper real');
+      assert(begin >= 0 && end > begin, 'delimitadores da extensão real');
       const extension = source.slice(begin,end);
       await page.setContent('<main id="view-container"></main>');
       await page.evaluate(fixtures => {
@@ -130,6 +130,7 @@ if (process.env.SP_ORGANIZER_BROWSER === '1') {
           container.innerHTML = window.fixture.markup;
           return id;
         };
+        window.originalTournamentRender = window.renderTournaments;
         window.applyFixture = index => {
           window.fixture = window.fixtures[index];
           window.AppStore.tournaments = [window.fixture.tournament];
@@ -141,21 +142,43 @@ if (process.env.SP_ORGANIZER_BROWSER === '1') {
       await page.addScriptTag({content:extension});
       await page.addScriptTag({content:extension});
       const report = page.locator('[data-final-report-tool]');
+      await report.waitFor({state:'attached'});
       assert.equal(await report.count(),1,'montagem inicial e idempotência');
+      assert.ok(await page.evaluate(() => window.renderTournaments === window.originalTournamentRender),
+        'preserva a função original de render');
       assert.equal(await page.locator('button[onclick*="_downloadTournamentSumula"] + [data-final-report-tool]').count(),1);
       await page.locator('details[data-organizer-more] summary').click();
       await report.click();
       assert.equal(await page.evaluate(() => window.clickedReportId),finished.id);
       assert.equal(await page.evaluate(() => window.applyFixture(0)),finished.id,'preserva o retorno do render');
+      await report.waitFor({state:'attached'});
       assert.equal(await report.count(),1,'repaint preserva um botão');
       for (let i=1;i<5;i++) {
         await page.evaluate(index => window.applyFixture(index),i);
         assert.equal(await report.count(),0);
       }
       await page.evaluate(() => window.applyFixture(5));
+      await report.waitFor({state:'attached'});
       assert.equal(await report.count(),1,'fallback sem Súmulas');
       assert.equal(await page.locator('details[data-organizer-more] summary + div > [data-final-report-tool]:first-child').count(),1);
-      console.log('✓ navegador: relatório ao lado de Súmulas, clique, repaint, visibilidade e fallback sem alterar AutoDraw');
+      await page.evaluate(() => {
+        document.getElementById('view-container').innerHTML = '<h1>Início</h1>';
+      });
+      assert.equal(await report.count(),0,'sair da ficha remove o botão');
+      await page.evaluate(() => window.applyFixture(0));
+      await report.waitFor({state:'attached'});
+      assert.equal(await report.count(),1,'voltar à ficha monta um botão');
+      await page.evaluate(() => {
+        const oldView = document.getElementById('view-container');
+        const newView = document.createElement('main');
+        newView.id = oldView.id;
+        oldView.replaceWith(newView);
+        location.hash = '#tournaments/fixture';
+        window.applyFixture(0);
+      });
+      await report.waitFor({state:'attached'});
+      assert.equal(await report.count(),1,'trocar o host na navegação reanexa o observador');
+      console.log('✓ navegador: relatório ao lado de Súmulas, clique, repaint, permissões, fallback e navegação');
 
     } finally { await browser.close(); }
   })().catch(e=>{console.error(e);process.exitCode=1;});

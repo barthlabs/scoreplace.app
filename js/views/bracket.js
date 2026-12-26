@@ -17184,13 +17184,13 @@ window._bracketApplyFilter = function (origin) {
 
 // Extensão browser-only das ferramentas do organizador.
 (function installFinalReportTools() {
-  const originalRender = window.renderTournaments;
-  if (typeof originalRender !== 'function' || originalRender.finalReportToolsInstalled) return;
+  if (typeof MutationObserver !== 'function' || window._finalReportToolsObserver) return;
+  const selector = 'details[data-organizer-more]';
+  let view;
 
-  function mountFinalReportTool(container, id) {
-    const details = container?.querySelector?.('details[data-organizer-more]');
+  function mountFinalReportTool(details) {
     const tournamentId = details?.getAttribute('data-tournament-id');
-    if (!tournamentId || tournamentId !== String(id)) return;
+    if (!tournamentId || !view.contains(details)) return;
     const actions = details.querySelector('summary + div');
     if (!actions) return;
     const existing = actions.querySelector('[data-final-report-tool]');
@@ -17216,24 +17216,29 @@ window._bracketApplyFilter = function (origin) {
     else actions.prepend(button);
   }
 
-  function mountSafely(container, id) {
-    try { mountFinalReportTool(container, id); }
-    catch (error) { window._warn?.('[Relatório final] Ferramenta indisponível:', error); }
+  const observer = new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        const details = node.matches(selector) ? node : node.querySelector(selector);
+        if (details) mountFinalReportTool(details);
+      }
+    }
+  });
+  window._finalReportToolsObserver = observer;
+
+  function observeView() {
+    const nextView = document.getElementById('view-container');
+    if (view === nextView) return;
+    observer.disconnect();
+    view = nextView;
+    if (!view) return;
+    observer.observe(view, { childList: true, subtree: true });
+    mountFinalReportTool(view.querySelector(selector));
   }
 
-  function renderWithFinalReportTool(container, id) {
-    const result = originalRender.apply(this, arguments);
-    mountSafely(container, id);
-    return result;
-  }
-
-  renderWithFinalReportTool.finalReportToolsInstalled = true;
-  window.renderTournaments = renderWithFinalReportTool;
-  if (typeof document !== 'undefined') {
-    const currentView = document.getElementById('view-container');
-    const currentId = currentView?.querySelector('details[data-organizer-more]')?.getAttribute('data-tournament-id');
-    if (currentId) mountSafely(currentView, currentId);
-  }
+  window.addEventListener('hashchange', observeView);
+  observeView();
 })();
 // Fim da extensão browser-only das ferramentas do organizador.
 
