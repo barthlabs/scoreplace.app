@@ -1,3 +1,4 @@
+// 2.8.45 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.44 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.43 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.42 — Presença mostra as modalidades selecionadas no resumo e abre os controles sob demanda, preservando foco e seleção.
