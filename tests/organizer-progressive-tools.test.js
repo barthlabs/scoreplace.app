@@ -74,13 +74,6 @@ assert.doesNotMatch(more,/_advanceMultiPhase|_navigateToCreateTournament/);
 assert.match(render(t,org,previous(t.id)),/<details class="sp-disclosure" data-organizer-more[^>]* open>/);
 assert.doesNotMatch(render(t,org,previous('outro')),/<details class="sp-disclosure" data-organizer-more[^>]* open>/);
 assert.doesNotMatch(render(t,{uid:'visitor',email:'v@example.test'}),/data-organizer-more/);
-const finished = {...torneio(), status:'finished'};
-const finishedHtml = render(finished, org);
-assert.match(finishedHtml, /<details[^>]*data-organizer-more[^>]*>(?:(?!<\/details>)[\s\S])*_openFinalTournamentReport/);
-assert.doesNotMatch(html, /_openFinalTournamentReport/);
-assert.doesNotMatch(render(finished, {uid:'visitor',email:'v@example.test'}), /_openFinalTournamentReport/);
-assert.doesNotMatch(render({...finished, isSandbox:true}, org), /_openFinalTournamentReport/);
-assert.doesNotMatch(render({...finished, testModeEnabled:true}, org), /_openFinalTournamentReport/);
 const originalAutoClosed=W._isAutoClosed;
 W._isAutoClosed=()=>true;
 const abandoned=render(t,org);
@@ -108,6 +101,62 @@ if (process.env.SP_ORGANIZER_BROWSER === '1') {
       assert.equal(await details.locator('button[onclick*="_advanceMultiPhase"]').count(),0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       console.log('✓ navegador: expansão do organizador acessível em largura estreita');
+      const finished = {...torneio(), status:'finished'};
+      const beforeSumula = W._downloadTournamentSumula;
+      W._downloadTournamentSumula = () => {};
+      const fixtures = [
+        {tournament:finished, allowed:true, markup:render(finished, org)},
+        {tournament:finished, allowed:false, markup:render(finished, {uid:'visitor',email:'v@example.test'})},
+        {tournament:t, allowed:true, markup:html},
+        {tournament:{...finished, isSandbox:true}, allowed:true, markup:render({...finished, isSandbox:true}, org)},
+        {tournament:{...finished, testModeEnabled:true}, allowed:true, markup:render({...finished, testModeEnabled:true}, org)}
+      ];
+      W._downloadTournamentSumula = undefined;
+      fixtures.push({tournament:finished, allowed:true, markup:render(finished, org)});
+      W._downloadTournamentSumula = beforeSumula;
+      const source = fs.readFileSync('js/views/bracket.js','utf8');
+      const begin = source.indexOf('// Extensão browser-only das ferramentas do organizador.');
+      const end = source.indexOf('// Fim da extensão browser-only das ferramentas do organizador.', begin);
+      assert(begin >= 0 && end > begin, 'delimitadores do wrapper real');
+      const extension = source.slice(begin,end);
+      await page.setContent('<main id="view-container"></main>');
+      await page.evaluate(fixtures => {
+        window.fixtures = fixtures;
+        window.AppStore = {};
+        window._souOrganizador = () => window.fixture.allowed;
+        window._t = key => key === 'report.final' ? 'Relatório final' : key;
+        window._openFinalTournamentReport = id => { window.clickedReportId = id; };
+        window.renderTournaments = (container,id) => {
+          container.innerHTML = window.fixture.markup;
+          return id;
+        };
+        window.applyFixture = index => {
+          window.fixture = window.fixtures[index];
+          window.AppStore.tournaments = [window.fixture.tournament];
+          const id = window.fixture.tournament.id;
+          return window.renderTournaments(document.getElementById('view-container'), id);
+        };
+        window.applyFixture(0);
+      }, fixtures);
+      await page.addScriptTag({content:extension});
+      await page.addScriptTag({content:extension});
+      const report = page.locator('[data-final-report-tool]');
+      assert.equal(await report.count(),1,'montagem inicial e idempotência');
+      assert.equal(await page.locator('button[onclick*="_downloadTournamentSumula"] + [data-final-report-tool]').count(),1);
+      await page.locator('details[data-organizer-more] summary').click();
+      await report.click();
+      assert.equal(await page.evaluate(() => window.clickedReportId),finished.id);
+      assert.equal(await page.evaluate(() => window.applyFixture(0)),finished.id,'preserva o retorno do render');
+      assert.equal(await report.count(),1,'repaint preserva um botão');
+      for (let i=1;i<5;i++) {
+        await page.evaluate(index => window.applyFixture(index),i);
+        assert.equal(await report.count(),0);
+      }
+      await page.evaluate(() => window.applyFixture(5));
+      assert.equal(await report.count(),1,'fallback sem Súmulas');
+      assert.equal(await page.locator('details[data-organizer-more] summary + div > [data-final-report-tool]:first-child').count(),1);
+      console.log('✓ navegador: relatório ao lado de Súmulas, clique, repaint, visibilidade e fallback sem alterar AutoDraw');
+
     } finally { await browser.close(); }
   })().catch(e=>{console.error(e);process.exitCode=1;});
 }

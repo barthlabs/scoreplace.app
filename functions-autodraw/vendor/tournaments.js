@@ -4731,7 +4731,6 @@ function renderTournaments(container, tournamentId = null) {
                 <summary>${_t('org.moreTools')}</summary>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;padding:8px 0;">
                 ${hasDraw && typeof window._downloadTournamentSumula === 'function' ? `<button class="btn btn-outline hover-lift" onclick="event.stopPropagation();window._downloadTournamentSumula('${_escAttr(t.id)}', 'both')">📋 Súmulas</button>` : ''}
-                ${isOrg && t.status === 'finished' && !t.isSandbox && t.testModeEnabled !== true ? `<button class="btn btn-outline hover-lift" onclick="event.stopPropagation();window._openFinalTournamentReport('${_escAttr(t.id)}')">${_t('report.final')}</button>` : ''}
                 ${isOrg && t.scheduleWindow && t.scheduleWindow.interleavedPlan ? `<button class="btn btn-tool-amber hover-lift" onclick="event.stopPropagation();window._openOrganizerDistribution('${_escAttr(t.id)}')">🗓️ Distribuição de jogos</button>` : ''}
                 ${isOrg && Array.isArray(t.matches) && t.matches.some(m => m && (m.isMonarch === true || m.monarchGroup != null)) ? `<button class="btn btn-outline hover-lift" onclick="event.stopPropagation(); window._openPublishedInitialDrawResult('${_escAttr(t.id)}')">${window._hasFormedOpening(t) ? '🖼️ Jogos gerados' : '🖼️ Resultado do sorteio'}</button>` : ''}
                 <button class="btn btn-purple hover-lift" onclick="event.stopPropagation(); window.location.hash='#comunicados/${t.id}'">📢 Comunicados</button>
