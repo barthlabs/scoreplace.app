@@ -21,6 +21,8 @@
 #                                              # só mostra o comando, não roda
 #
 # NUNCA rodar `firebase deploy --only functions` puro nem `--force` na mão.
+# --interactive-retry aceita só os lotes do relatório. Confirme apenas
+# o prompt de retentativa. Responda não a qualquer exclusão ou migração.
 
 set -euo pipefail
 
@@ -43,6 +45,7 @@ DRY=0
 ONLY=""
 ALL=0
 RECOVERY=0
+INTERACTIVE_RETRY=0
 REASON=""
 
 die() { echo "✗ $*" >&2; exit 1; }
@@ -54,6 +57,7 @@ while [ "$#" -gt 0 ]; do
     --dry-run) DRY=1; shift ;;
     --all) ALL=1; shift ;;
     --recovery) RECOVERY=1; shift ;;
+    --interactive-retry) INTERACTIVE_RETRY=1; shift ;;
     --reason)
       [ "$#" -ge 2 ] || die "--reason exige uma justificativa"
       REASON="$2"
@@ -73,6 +77,20 @@ done
 # aumenta a superfície de falha. `--all` existe somente para recuperação ou
 # mudança transversal deliberada e precisa ser visível no comando.
 [ -z "$ONLY" ] || [ "$ALL" = "0" ] || die "use --only OU --all, nunca os dois"
+if [ "$INTERACTIVE_RETRY" = "1" ]; then
+  [ "$ALVO" = "main" ] && [ "$ALL" = "0" ] && [ "$RECOVERY" = "0" ] ||
+    die "--interactive-retry exige main com --only e sem recuperação"
+  case "$ONLY" in
+    buildTournamentFinalReport|getTournamentFinalReport,deliverTournamentFinalReport|deliverTournamentFinalReport,getTournamentFinalReport) ;;
+    *) die "--interactive-retry aceita somente os dois lotes do relatório final" ;;
+  esac
+  if [ "$DRY" != "1" ]; then
+    [ -t 0 ] && [ -t 1 ] || die "--interactive-retry exige entrada e saída em terminal"
+    [ "$(uname -s)" = "Darwin" ] && [ -x /usr/bin/script ] ||
+      die "--interactive-retry exige o gravador de terminal do macOS"
+  fi
+fi
+
 if [ "$ALL" = 1 ] && [ "$DRY" != 1 ]; then
   [ "$RECOVERY" = 1 ] && [ "${#REASON}" -ge 20 ] ||
     die "--all em produção é só para recuperação: use --only nome[,nome]; recuperação exige --recovery --reason 'motivo concreto (20+ caracteres)'"
@@ -136,7 +154,11 @@ deploy_dir() { # $1=dir(de onde rodar o firebase) $2=targets $3=descrição $4=p
   local n; n=$(echo "$targets" | tr ',' '\n' | wc -l | tr -d ' ')
   echo "── $desc: $n função(ões) alvejada(s)"
   if [ "$DRY" = 1 ]; then
-    echo "   (dry-run) cd $dir && firebase deploy --project $PROJECT --non-interactive --only $targets"
+    if [ "$INTERACTIVE_RETRY" = "1" ]; then
+      echo "   (dry-run interativo) cd $dir && firebase deploy --project $PROJECT --only $targets"
+    else
+      echo "   (dry-run) cd $dir && firebase deploy --project $PROJECT --non-interactive --only $targets"
+    fi
     return 0
   fi
   # As deps do CODEBASE, não as de onde o firebase roda — no principal os dois diretórios
@@ -174,15 +196,30 @@ _deploy_batch() { # $1=dir $2=targets (máx. 10) $3=descrição
   local -a firebase_args=(deploy --project "$PROJECT" --non-interactive --only "$targets")
   _log="$(mktemp)"
   echo "   · publicando lote: $(echo "$targets" | tr ',' '\n' | wc -l | tr -d ' ') função(ões)"
-  if (cd "$dir" && firebase "${firebase_args[@]}") >"$_log" 2>&1; then
-    _rc=0
+  if [ "$INTERACTIVE_RETRY" = "1" ]; then
+    firebase_args=(deploy --project "$PROJECT" --only "$targets")
+    if (cd "$dir" && /usr/bin/script -q "$_log" firebase "${firebase_args[@]}"); then
+      _rc=0
+    else
+      _rc=$?
+    fi
+    tr -d '\r' <"$_log" >"${_log}.plain"
+    mv "${_log}.plain" "$_log"
   else
-    _rc=$?
+    if (cd "$dir" && firebase "${firebase_args[@]}") >"$_log" 2>&1; then
+      _rc=0
+    else
+      _rc=$?
+    fi
+    cat "$_log"
   fi
-  cat "$_log"
   if grep -Eqi 'Could not create or update Cloud Run service|Container Healthcheck failed|failed to update function|Quota exceeded' "$_log"; then
     rm -f "$_log"
     die "$desc: Firebase relatou função sem revisão saudável ou atualização recusada — abortando sem carimbar"
+  fi
+  if [ "$INTERACTIVE_RETRY" = "1" ] && { [ "$_rc" != "0" ] || ! grep -q 'Deploy complete!' "$_log"; }; then
+    rm -f "$_log"
+    die "$desc: confirmação interativa não terminou com deploy confirmado"
   fi
   if [[ "$_rc" != "0" ]]; then
     if ! grep -q 'Deploy complete!' "$_log"; then

@@ -20,7 +20,7 @@ function allowed(t, uid, developer, isTestMode) {
   return canDeliverTournament(t, isTestMode) && recipients(t, developer).includes(uid);
 }
 // Dependências injetadas para testes sem envio real.
-async function deliver({db,auth,tid,initial,developer,isSynthetic,render,serverTimestamp,isTestMode,now=Date.now}) {
+async function deliver({db,auth,tid,initial,developer,isSynthetic,render,serverTimestamp,isTestMode}) {
   if (!eligible(initial?.report)) return;
   const root=db.collection('tournaments').doc(tid), reports=root.collection('finalReports');
   const master=reports.doc('delivery');
@@ -67,7 +67,7 @@ async function deliver({db,auth,tid,initial,developer,isSynthetic,render,serverT
           text:'Seu relatório final está disponível no ScorePlace. '+link};
         if(m.data().mode==='attachment' && pdf) message.attachments=[{filename:'scoreplace-relatorio.pdf',content:pdf.toString('base64'),encoding:'base64',contentType:'application/pdf'}];
         const mailId='final-report-'+hash(tid+'|'+fingerprint+'|'+uid);
-        tx.create(db.collection('mail').doc(mailId),{to:email,message,expireAt:new Date(now()+90*86400000)});
+        tx.create(db.collection('mail').doc(mailId),{to:email,message});
         queued++;
       }
       tx.create(marker,{queued,createdAt:serverTimestamp()});
