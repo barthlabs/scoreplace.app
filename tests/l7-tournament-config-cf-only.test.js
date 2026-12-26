@@ -15,10 +15,15 @@ ok(add.includes('return _saveEdit;') && add.includes('Object.assign(tourData, fr
 ok(add.includes("'creatorUid'") && add.includes("'organizerEmail'") && add.includes("'coHosts'"),
   'identidade e coorganização nunca entram no patch da ficha');
 const ui = fs.readFileSync('js/views/create-tournament.js', 'utf8');
-const saveCall = ui.indexOf('await window.AppStore.addTournament(tourData)');
-const editStart = ui.lastIndexOf('if (editId) {', saveCall);
-const edit = ui.slice(editStart, ui.indexOf('        } else {', editStart));
-ok(edit.includes('await window.AppStore.addTournament(tourData)') && !edit.includes('Object.keys(tourData).forEach'),
+const saveStart = ui.indexOf("var saveSteps = [{ key: 'form'");
+const saveEnd = ui.indexOf('await window.ScoreplaceFormOverview.runSaveSteps(saveSteps)', saveStart);
+const saveBlock = ui.slice(saveStart, saveEnd);
+const directSave = ui.slice(saveEnd, ui.indexOf('_promoteDraftState', saveEnd));
+ok(saveStart >= 0 && saveEnd > saveStart &&
+  saveBlock.includes('return window.AppStore.addTournament(tourData)') &&
+  directSave.includes('await window.AppStore.addTournament(tourData)') &&
+  !saveBlock.includes('Object.keys(tourData).forEach') &&
+  !directSave.includes('Object.keys(tourData).forEach'),
   'editor aguarda a Function e não altera a ficha na memória');
 const fn = fs.readFileSync('functions-autodraw/index.js', 'utf8');
 const fstart = fn.indexOf('exports.updateTournamentConfiguration');

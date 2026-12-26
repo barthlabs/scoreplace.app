@@ -9,6 +9,7 @@ visit(acorn.parse(source,{ecmaVersion:'latest'}));
 (async()=>{const b=await chromium.launch();try{const p=await b.newPage();await p.setContent('<form id="form-create-tournament"></form><button id="btn-save-tournament">Salvar</button>');
 await p.addScriptTag({path:root+'js/domain/tv-result-visibility.js'});
 await p.addScriptTag({path:root+'js/views/tournament-date-card.js'});
+await p.addScriptTag({path:root+'js/views/tournament-form-overview.js'});
 await p.evaluate((src)=>{
  const ids=[...src.matchAll(/(?:getElementById|capacityField)\(['"]([^'"]+)['"]\)/g)].map(x=>x[1]);
  for(const id of ids){if(document.getElementById(id))continue;const e=document.createElement('input');e.id=id;document.body.append(e);}
@@ -67,7 +68,7 @@ await p.evaluate(()=>{
  window._tvEditorSaveChanges=async()=>{throw new Error('rede indisponível');};
 });
 await p.evaluate(()=>window._saveTournamentClickHandler());
-assert(await p.evaluate(()=>window._notes.some(n=>n.join(' ').includes('A ficha foi salva. Também foi salvo: personalização. A alteração visual restante'))),
+assert(await p.evaluate(()=>window._notes.some(n=>n[0]==='create.receipt.title' && n[1].includes('create.receipt.form · create.receipt.applied') && n[1].includes('create.receipt.tv · create.receipt.failed'))),
  'falha da TV informa gravação parcial');
 await p.evaluate(()=>{
  window._readTournamentDateColors=()=>({...ScorePlaceDateCard.DEFAULTS,background:'#123456',typography:{...ScorePlaceDateCard.TYPOGRAPHY_DEFAULTS}});
