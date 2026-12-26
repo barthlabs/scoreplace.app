@@ -1,10 +1,8 @@
 {
   "schema": 1,
-  "backendCommit": "1f5a9817dcf4e8c05173a00fb1b5318af8b8a773",
-  "scopeNote": "Publicação direcionada do corte Super 8: placeholders/create/config e módulo compartilhado phase-call-order.",
+  "backendCommit": "8c8c4081e993c9b138bdb6d9996e26c6e86e157b",
+  "scopeNote": "Relatório final: validação direcionada da revisão de drawRound que carrega a nova cópia do template de torneios. Sem alteração no motor de sorteio.",
   "functions": [
-    "createTournament",
-    "addTournamentPlaceholders",
-    "updateTournamentConfiguration"
+    "drawRound"
   ]
 }
