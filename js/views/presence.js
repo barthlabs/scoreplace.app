@@ -228,7 +228,10 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         '<div id="presence-picker" style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:14px;padding:14px;margin-bottom:14px;"></div>' +
         '<div id="presence-myactive" style="margin-bottom:14px;"></div>' +
         '<div id="presence-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;"></div>' +
-        '<div id="presence-chart" style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:14px;padding:14px;margin-bottom:14px;overflow:hidden;"></div>' +
+        '<details class="sp-disclosure" style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:14px;padding:0 14px;margin-bottom:14px;">' +
+          '<summary>Movimento do dia</summary>' +
+          '<div id="presence-chart" style="padding-bottom:14px;overflow:hidden;"></div>' +
+        '</details>' +
         '<div id="presence-now" style="margin-bottom:14px;"></div>' +
         '<div id="presence-upcoming" style="margin-bottom:1.5rem;"></div>' +
       '</div>';

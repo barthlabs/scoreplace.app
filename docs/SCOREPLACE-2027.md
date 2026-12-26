@@ -300,3 +300,7 @@ Os assuntos usam botões de expansão com estado acessível sincronizado na busc
 O [ensaio reproduzível](scoreplace-2027-compressao.json) compara 147 scripts locais do HTML com o build Vite atual e uma alternativa esbuild sem minificação de sintaxe. Executar `node scripts/scoreplace-2027-compressao.cjs` reconstrói o Hosting localmente e imprime JSON. O build atual soma 2.033.111 bytes gzip e 1.729.975 Brotli por arquivo. A alternativa soma 2.053.068 e 1.737.993, respectivamente. Manter o build atual. Os totais usam gzip 9 e Brotli 11 e não representam transferência real.
 
 Uma comparação pontual do shell em Chromium, em 390 e 1440 px, observou DOM resumido igual e nenhum erro de página nas duas variantes. A rede externa foi bloqueada e houve milhares de tentativas bloqueadas. O ensaio não cobre autenticação, interações completas, dispositivos reais ou equivalência semântica geral. Não foi publicada alteração de runtime para esta comparação.
+
+### Movimento na Presença
+
+O gráfico de movimento do dia fica em expansão opcional. Local, modalidades, ações e listas permanecem visíveis. O teste tests/presence-chart-disclosure.test.js verifica o ID único e a estrutura expansível. O gráfico usa dimensões CSS, sem medir o contêiner oculto.
