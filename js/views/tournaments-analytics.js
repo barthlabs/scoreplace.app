@@ -825,7 +825,7 @@ window._showPlayerStats = function(playerName, currentTournamentId, playerUid) {
     // see what's trackable and are encouraged to play matches via the app.
     // If we have a uid, the async Firestore load will replace with real data.
     var _tourListFooter = (stats.tournamentsPlayed > 0
-      ? '<details style="margin-top:10px;"><summary style="cursor:pointer;font-size:0.78rem;font-weight:600;color:var(--text-bright,#fff);padding:6px 0;">📋 Torneios Disputados (' + stats.tournamentsPlayed + ')</summary><div style="margin-top:6px;">' + tourListHtml + '</div></details>'
+      ? '<details class="sp-disclosure" style="margin-top:10px;"><summary><span>📋 Torneios Disputados (' + stats.tournamentsPlayed + ')</span></summary><div style="margin-top:6px;">' + tourListHtml + '</div></details>'
       : '');
     var _initialStatsHtml = (typeof window._renderPersistentMatchStats === 'function')
       ? (window._renderPersistentMatchStats(_collectLocalRecordsForPlayer(playerName, resolvedUid), resolvedUid) + _tourListFooter)
@@ -975,7 +975,7 @@ window._showPlayerStats = function(playerName, currentTournamentId, playerUid) {
                 (s.titles > 0 ? _compareBar('Títulos', '👑', 0, s.titles, casualClr, tournClr) : '') +
                 (s.podiums > 0 ? _compareBar('Pódios', '🥉', 0, s.podiums, casualClr, tournClr) : '');
             html += _compareShell('', body);
-            html += '<details style="margin-top:10px;"><summary style="cursor:pointer;font-size:0.78rem;font-weight:600;color:var(--text-bright,#fff);padding:6px 0;">📋 Torneios Disputados (' + s.tournamentsPlayed + ')</summary><div style="margin-top:6px;">' + tList + '</div></details>';
+            html += '<details class="sp-disclosure" style="margin-top:10px;"><summary><span>📋 Torneios Disputados (' + s.tournamentsPlayed + ')</span></summary><div style="margin-top:6px;">' + tList + '</div></details>';
             return html;
         }
 
@@ -1009,7 +1009,7 @@ window._showPlayerStats = function(playerName, currentTournamentId, playerUid) {
             '</div>' +
             '</div>';
 
-            html += '<details style="margin-top:10px;"><summary style="cursor:pointer;font-size:0.78rem;font-weight:600;color:var(--text-bright,#fff);padding:6px 0;">📋 Torneios Disputados (' + s.tournamentsPlayed + ')</summary><div style="margin-top:6px;">' + tList + '</div></details>';
+            html += '<details class="sp-disclosure" style="margin-top:10px;"><summary><span>📋 Torneios Disputados (' + s.tournamentsPlayed + ')</span></summary><div style="margin-top:6px;">' + tList + '</div></details>';
         }
 
         return html;
@@ -1037,7 +1037,7 @@ window._showPlayerStats = function(playerName, currentTournamentId, playerUid) {
                 var pslot = modal.querySelector('#player-stats-persistent');
                 if (pslot && _lastMerged) {
                     pslot.innerHTML = window._renderPersistentMatchStats(_lastMerged, resolvedUid) +
-                        (stats.tournamentsPlayed > 0 ? '<details style="margin-top:10px;"><summary style="cursor:pointer;font-size:0.78rem;font-weight:600;color:var(--text-bright,#fff);padding:6px 0;">📋 Torneios Disputados (' + stats.tournamentsPlayed + ')</summary><div style="margin-top:6px;">' + tourListHtml + '</div></details>' : '');
+                        (stats.tournamentsPlayed > 0 ? '<details class="sp-disclosure" style="margin-top:10px;"><summary><span>📋 Torneios Disputados (' + stats.tournamentsPlayed + ')</span></summary><div style="margin-top:6px;">' + tourListHtml + '</div></details>' : '');
                     if (typeof window._initStatsAnimation === 'function') window._initStatsAnimation(pslot);
                 }
             }).catch(function() {});
@@ -1131,7 +1131,7 @@ window._showPlayerStats = function(playerName, currentTournamentId, playerUid) {
             } catch (e) { if (window._warn) window._warn('[nivel] recalculo V/D', e); }
             // Always render the full metric grid (zeros if no data) so players
             // see what's trackable and are encouraged to play matches via the app.
-            var _footer = (stats.tournamentsPlayed > 0 ? '<details style="margin-top:10px;"><summary style="cursor:pointer;font-size:0.78rem;font-weight:600;color:var(--text-bright,#fff);padding:6px 0;">📋 Torneios Disputados (' + stats.tournamentsPlayed + ')</summary><div style="margin-top:6px;">' + tourListHtml + '</div></details>' : '');
+            var _footer = (stats.tournamentsPlayed > 0 ? '<details class="sp-disclosure" style="margin-top:10px;"><summary><span>📋 Torneios Disputados (' + stats.tournamentsPlayed + ')</span></summary><div style="margin-top:6px;">' + tourListHtml + '</div></details>' : '');
             slot.innerHTML = window._renderPersistentMatchStats(merged, resolvedUid) + _footer;
             // v1.0.37-beta: re-anima stats DEPOIS do innerHTML async — o
             // _initStatsAnimation inicial agarrou os elementos zerados que
@@ -1370,8 +1370,8 @@ window._buildActivityLog = function(tournamentId) {
     // sendo calculado) e o corpo se monta no primeiro `toggle` — inclusive a cauda
     // dos eventos antigos, que é a parte cara.
     container.innerHTML = '<div class="mt-5">' +
-      '<details data-log-lazy="1">' +
-        '<summary style="cursor:pointer;font-size:1.1rem;font-weight:700;color:var(--text-bright,#fff);padding:12px 0;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border-color,rgba(255,255,255,0.1));">' +
+      '<details class="sp-disclosure" data-log-lazy="1">' +
+        '<summary>' +
           '📜 Histórico de Atividades <span style="font-size:0.75rem;font-weight:400;color:var(--text-muted,#94a3b8);">(' + events.length + ' eventos)</span>' +
         '</summary>' +
         '<div data-log-corpo="1" style="padding:8px 0;"></div>' +

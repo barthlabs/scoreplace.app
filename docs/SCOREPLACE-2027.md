@@ -265,3 +265,7 @@ O Hosting inclui a demonstração em [/prototypes/scoreplace-2027/index.html](/p
 - **Verificações** — Build nativo sem protótipo, build web com 39 verificações, Chromium em dois temas, quatro estados e duas larguras. Axe, contraste e navegação passaram. A demonstração usa dados fictícios e requer conexão para acesso inicial.
 - **Pendências** — Avaliação visual humana, testes em dispositivos reais e métricas de campo e custos por jornada continuam abertos. A migração das demais jornadas não está concluída. O plano central mantém os critérios e o diário.
 <!-- /pdf-edicao-1.8 -->
+
+### Históricos com divulgação progressiva
+
+O histórico de locais e as cinco apresentações de Torneios Disputados usam sp-disclosure. O histórico de atividades preserva montagem no primeiro toggle e a paginação interna. O teste tests/historicos-disclosure.test.js cobre a estrutura e o hook. Com SP_DISCLOSURE_BROWSER=1, verifica teclado e largura no Chromium em dois temas.

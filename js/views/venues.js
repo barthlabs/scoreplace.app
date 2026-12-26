@@ -3455,8 +3455,8 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       '</div>';
     }).join('');
     slot.innerHTML =
-      '<details style="background:var(--bg-darker);border:1px solid var(--border-color);border-radius:12px;padding:10px 14px;">' +
-        '<summary style="font-weight:700;color:var(--text-bright);font-size:0.82rem;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;">' +
+      '<details class="sp-disclosure sp-venue-options">' +
+        '<summary>' +
           '<span>📜 Histórico de atualizações</span>' +
           '<span style="background:rgba(99,102,241,0.2);color:var(--sp-c-a5b4fc,#a5b4fc);font-size:0.7rem;padding:2px 8px;border-radius:999px;font-weight:600;">' + entries.length + '</span>' +
         '</summary>' +

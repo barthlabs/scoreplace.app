@@ -162,6 +162,7 @@ const SUITES = [
   'tests/tournament-form-overview.test.js',
   'tests/profile-disclosures-browser.test.js',
   'tests/venue-owner-disclosures.test.js',
+  'tests/historicos-disclosure.test.js',
   'tests/progressive-filter-bar.test.js',
   'tests/design-system-navegacao.test.js',
   'tests/dashboard-entrada-simplificada.test.js',
