@@ -364,6 +364,9 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     }
 
     var uid = cu.uid;
+    var openCategories = new Set(Array.from(container.querySelectorAll('[data-trophy-category][open]'), function(el) {
+      return el.getAttribute('data-trophy-category');
+    }));
 
     var hdr = window._renderBackHeader({
       label: 'Voltar',
@@ -450,20 +453,23 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
 
       var trophiesHtml = '<div class="trophy-section"><h3 class="trophy-section-title">🏅 Troféus</h3>';
       categories.forEach(function(cat) {
-        var catTrophies = (window.TROPHY_CATALOG_BY_CATEGORY || {})[cat.key] || [];
+        var catTrophies = ((window.TROPHY_CATALOG_BY_CATEGORY || {})[cat.key] || []).filter(function(trophy) {
+          return !trophy.hidden || !!userTrophies[trophy.id];
+        });
         if (!catTrophies.length) return;
-        trophiesHtml += '<div class="trophy-category">' +
-          '<h4 class="trophy-category-title">' + cat.label + '</h4>' +
+        var earned = catTrophies.filter(function(trophy) { return !!userTrophies[trophy.id]; }).length;
+        var countLabel = window._t ? window._t('trophies.earnedVisible') : 'conquistados';
+        trophiesHtml += '<details class="trophy-category sp-disclosure" data-trophy-category="' + cat.key + '"' +
+          (openCategories.has(cat.key) ? ' open' : '') + '><summary><span>' + cat.label + '</span>' +
+          '<span style="color:var(--text-muted);font-size:.82rem;">' + earned + '/' + catTrophies.length + ' ' + _s(countLabel) + '</span></summary>' +
           '<div class="trophy-grid">';
         catTrophies.forEach(function(trophy) {
           var awarded = userTrophies[trophy.id];
-          // Troféus hidden e não conquistados: não mostrar
-          if (trophy.hidden && !awarded) return;
           var tier = awarded ? awarded.tier : null;
           var pct = Math.round(((tStats.counts || {})[trophy.id] || 0) / Math.max(1, tStats.totalUsers || 1) * 100);
           trophiesHtml += _trophyCard(trophy, awarded, tier, pct);
         });
-        trophiesHtml += '</div></div>';
+        trophiesHtml += '</div></details>';
       });
       trophiesHtml += '</div>';
 

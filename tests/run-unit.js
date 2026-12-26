@@ -249,6 +249,7 @@ const SUITES = [
   'tests/classificacao-chave-canonica.test.js',
   'tests/classificacao-repescagem-dupla-refeita.test.js',
   'tests/trofeu-podio-por-uid.test.js',
+  'tests/trophies-disclosure-browser.test.js',
   'tests/trophy-writes-are-server-only.test.js',
   'tests/saldo-e-sempre-na-unidade-mais-rica.test.js',
   'tests/repescagem-decidida-nao-se-reescreve.test.js',

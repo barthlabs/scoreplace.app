@@ -1,5 +1,6 @@
 // ─── Portuguese (pt-BR) translations ────────────────────────────────────────
 window._translations['pt'] = {
+  'trophies.earnedVisible': 'conquistados',
   'bracket.operations.awaitingQueue': 'Aguardando a fila',
   'scheduleOrder.title': 'Ordem entre categorias',
   'scheduleOrder.hint': 'Defina qual categoria começa ou termina antes de outra no mesmo dia.',

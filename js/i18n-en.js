@@ -1,5 +1,6 @@
 // ─── English translations ───────────────────────────────────────────────────
 window._translations['en'] = {
+  'trophies.earnedVisible': 'earned',
   'bracket.operations.awaitingQueue': 'Waiting in the queue',
   'scheduleOrder.title': 'Category order',
   'scheduleOrder.hint': 'Choose which category starts or finishes before another on the same day.',

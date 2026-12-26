@@ -378,3 +378,7 @@ O diagnóstico opcional agrega snapshots instrumentados por rota e origem sem pe
 ### Publicação do diagnóstico local
 
 Em 26/12/2026 UTC, version.txt público confirmou 2.8.43. O deploy oficial concluiu o preflight e alinhou o backup ao commit a918286b9. O diagnóstico atribui snapshots instrumentados à rota no instante da chamada, inclusive eventos de listeners após navegação. Não comprova faturamento nem métricas de campo.
+
+### Categorias de troféus
+
+As categorias iniciam recolhidas e exibem contagem de conquistados entre os troféus visíveis. Categorias sem itens visíveis não aparecem. A seleção aberta é preservada ao renderizar novamente a mesma página. O teste tests/trophies-disclosure-browser.test.js verifica teclado, largura e itens ocultos em Chromium, em dois temas. A validação autenticada permanece pendente.
