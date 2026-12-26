@@ -530,21 +530,24 @@ function renderDashboard(container) {
           <div>${window._welcomeWord ? window._welcomeWord() : 'Bem-vindo'}</div>
           <h2>${window._firstNameOnly ? window._firstNameOnly((window.AppStore.currentUser || {}).displayName || '') : (window.AppStore.currentUser || {}).displayName || ''}</h2>
         </div>
-        <div class="sp-home-actions">
-          <button type="button" class="sp-home-action sp-home-casual" onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch()">
-            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M12 10v10M7 14h2m6 0h2M7 17h2m6 0h2"/></svg>
-            <span>Partida casual</span>
-          </button>
-          <a class="sp-home-action sp-home-tournaments" href="#meus-torneios">
-            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8m-7-3h6"/></svg>
-            <span>Torneios</span>
-          </a>
-          <a class="sp-home-action sp-home-presence" href="#presence" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca')">
-            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg>
-            <span>Presença</span>
-          </a>
+        <div class="sp-home-sections">
+          <section class="sp-home-section" aria-labelledby="home-casual-title">
+            <h3 id="home-casual-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M12 10v10"/></svg>Partida casual</h3>
+            <p>Organize uma partida avulsa com seus parceiros.</p>
+            <button type="button" class="sp-home-link" onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch()">Abrir partida <span aria-hidden="true">→</span></button>
+          </section>
+          <section class="sp-home-section" aria-labelledby="home-tournaments-title">
+            <h3 id="home-tournaments-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8"/></svg>Torneios</h3>
+            <p>Acompanhe seus torneios, jogos e resultados.</p>
+            <a class="sp-home-link" href="#meus-torneios">Ver torneios <span aria-hidden="true">→</span></a>
+          </section>
+          <section class="sp-home-section sp-home-wide" aria-labelledby="home-presence-title">
+            <h3 id="home-presence-title"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg>Presença</h3>
+            <p>Veja pessoas e convidados nos locais de jogo.</p>
+            <a class="sp-home-link" href="#presence" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca')">Ver presença <span aria-hidden="true">→</span></a>
+          </section>
         </div>
-      </section>`;
+      </section><!-- sp-home-end -->`;
     if (window.__dashLiveUnsub) { window.__dashLiveUnsub(); window.__dashLiveUnsub = null; }
     return;
   }

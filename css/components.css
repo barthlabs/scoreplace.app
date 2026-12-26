@@ -4389,25 +4389,65 @@ body.sp-ds-navigation .back-hdr-ham {
 .sp-home-greeting { color:var(--hero-text); margin-bottom:22px; }
 .sp-home-greeting > div { font-size:1.15rem; font-weight:600; }
 .sp-home-greeting h2 { margin:3px 0 0; font-size:clamp(1.65rem, 4vw, 2.3rem); line-height:1.15; color:var(--hero-text); }
-.sp-home-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; max-width:700px; margin:auto; }
-.sp-home-action {
-  display:flex; flex-direction:column; align-items:center; justify-content:center;
-  gap:7px; min-height:80px; padding:10px 6px; border-radius:14px;
-  border:1px solid rgba(255,255,255,.3); font-size:clamp(.78rem, 2.6vw, 1rem);
-  font-weight:700; line-height:1.2; text-align:center; text-decoration:none; cursor:pointer;
+/* Superfícies da entrada, derivadas dos azuis oficiais da marca. */
+.sp-home-sections {
+  --home-blue-start:#104d79;
+  --home-blue-end:#145584;
+  --home-ink:#f3fbfd;
+  --home-accent:#ffc500;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
 }
-.sp-home-action svg { width:25px; height:25px; flex-shrink:0; }
-.sp-home-casual { background:var(--ds-home-casual-bg); color:var(--ds-home-casual-text); }
-.sp-home-tournaments, .sp-home-tournaments:hover, .sp-home-tournaments:focus-visible { background:var(--ds-home-tournaments-bg); color:var(--ds-home-tournaments-text); }
-.sp-home-presence, .sp-home-presence:hover, .sp-home-presence:focus-visible { background:var(--ds-home-presence-bg); color:var(--ds-home-presence-text); }
-.sp-home-action:hover { filter:brightness(1.08); }
-.sp-home-action:focus-visible { outline:3px solid var(--hero-text); outline-offset:3px; }
-@media (max-width:420px) {
-  .sp-home-hero { padding:16px; }
-  .sp-home-actions { gap:6px; }
-  .sp-home-action { min-height:72px; padding:8px 3px; border-radius:12px; }
+.sp-home-section {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:9px;
+  min-width:0;
+  padding:clamp(14px,2vw,22px);
+  border:1px solid #527d9b;
+  border-radius:16px;
+  background:linear-gradient(145deg,var(--home-blue-start),var(--home-blue-end));
+  color:var(--home-ink);
+  overflow-wrap:anywhere;
 }
-
+.sp-home-section h3 {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin:0;
+  color:var(--home-ink);
+  font-size:clamp(1rem,2.5vw,1.25rem);
+}
+.sp-home-section h3 svg { width:22px; height:22px; flex-shrink:0; color:var(--home-accent); }
+.sp-home-section p { margin:0; color:var(--home-ink); font-size:.9rem; line-height:1.45; }
+.sp-home-wide { grid-column:1 / -1; }
+.sp-home-section .sp-home-link {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  min-height:44px;
+  margin-top:auto;
+  padding:4px 0;
+  border:0;
+  background:transparent;
+  color:var(--home-ink);
+  font:inherit;
+  font-weight:700;
+  text-decoration:underline;
+  text-underline-offset:3px;
+  cursor:pointer;
+}
+.sp-home-link:focus-visible { outline:2px solid var(--home-accent); outline-offset:3px; }
+@media (max-width:360px) {
+  .sp-home-hero { padding:12px; }
+  .sp-home-sections { gap:8px; }
+  .sp-home-section { padding:10px; }
+}
+@media (max-width:300px) {
+  .sp-home-sections { grid-template-columns:1fr; }
+}
 /* Notificações mantêm mensagem, contexto e ação próximos em telas largas. */
 .sp-notification-card {
   display:flex;

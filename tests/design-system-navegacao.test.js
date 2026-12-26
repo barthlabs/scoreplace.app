@@ -60,14 +60,15 @@ const sync = router.slice(0, router.indexOf('function initRouter()'));
       await page.setContent(entryHtml);
       await page.addStyleTag({content:css});
       assert.equal(await page.locator('.sp-home-hero').count(), 1);
-      const actions = page.locator('.sp-home-action');
-      assert.equal(await actions.count(), 3);
-      const boxes = await actions.evaluateAll(els => els.map(el => {
+      const sections = page.locator('.sp-home-section');
+      assert.equal(await sections.count(), 3);
+      const boxes = await sections.evaluateAll(els => els.map(el => {
         const r = el.getBoundingClientRect();
         return {x:r.x, y:r.y, width:r.width, height:r.height};
       }));
-      assert.ok(boxes.every(b => b.width > 70 && b.height >= 60), 'ações legíveis');
-      assert.ok(boxes[0].x < boxes[1].x && boxes[1].x < boxes[2].x, 'ações na mesma linha');
+      assert.ok(boxes.every(b => b.width > 70 && b.height >= 60), 'seções legíveis');
+      assert.ok(boxes[0].x < boxes[1].x && boxes[0].y === boxes[1].y, 'duas colunas');
+      assert.ok(boxes[2].y > boxes[0].y && boxes[2].width > boxes[0].width, 'presença em largura total');
       assert.equal(await page.locator('.sp-home-hero .hamburger-btn, .sp-home-hero #header-notif-bell').count(), 0);
       await page.close();
     }

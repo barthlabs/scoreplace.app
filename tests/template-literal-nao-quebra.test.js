@@ -66,7 +66,7 @@ ok(suspeitos.length === 0,
 // arquivo é executado como template, e tem que produzir a saudação e o nome.
 const DASH = fs.readFileSync(path.join(ROOT, 'js', 'views', 'dashboard.js'), 'utf8');
 const marca = DASH.indexOf('<section class="hero-box sp-home-hero');
-const fim = DASH.indexOf('</section>`;', marca) + '</section>'.length;
+const fim = DASH.indexOf('</section><!-- sp-home-end -->`;', marca) + '</section>'.length;
 ok(marca >= 0 && fim > marca, 'entrada simplificada localizada');
 const trecho = DASH.slice(marca, fim);
 let html = null, erro = null;
