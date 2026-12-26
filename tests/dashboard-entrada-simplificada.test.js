@@ -64,7 +64,7 @@ for (const summary of ['6-', '6-4 W.O.', '6-4 6-3 6-4 6-4 6-4 6-4', '6-4 ajuste 
   const html = renderHome('Ana', {...match, scoreSummary:summary});
   assert.doesNotMatch(html,/class="sp-home-score"|sp-home-winner|sp-home-loser/);
   assert.ok(html.includes('<p class="sp-home-score-fallback">' + summary + '</p>'));
-  assert.equal(html.split(summary).length - 1,1);
+  assert.equal(html.replace(/<time\b[^>]*>[^<]*<\/time>/g, '').split(summary).length - 1,1);
 }
 const unknownSide = renderHome('Ana',{...match, players:[{name:'Bia',team:2}],scoreSummary:'6-4'});
 assert.match(unknownSide,/class="sp-home-score-fallback">6-4/);
@@ -72,6 +72,34 @@ assert.doesNotMatch(unknownSide,/sp-home-winner|sp-home-loser/);
 const tied = renderHome('Ana',{...match, winnerTeam:0, scoreSummary:'6-6'});
 assert.match(tied,/class="sp-home-score"/);
 assert.doesNotMatch(tied,/sp-home-winner|sp-home-loser/);
+
+const previousTimezone = process.env.TZ;
+process.env.TZ = 'America/Sao_Paulo';
+try {
+  const start = '2026-12-26T00:15:00.000Z';
+  const end = '2026-12-26T02:30:00.000Z';
+  function matchTime(record, lang) {
+    const html = renderHome('Ana', {...match, scoreSummary:'6-4', sport:'Beach Tennis', ...record}, lang);
+    return html.match(/<time[^>]+datetime="([^"]+)">([^<]+)<\/time>/)?.slice(1);
+  }
+  assert.deepEqual(matchTime({startedAt:start, finishedAt:end}), [start, '25/12/2026 às 21:15']);
+  assert.deepEqual(matchTime({startedAt:start, finishedAt:end}, 'en'), [start, '12/25/2026 at 09:15 PM']);
+  assert.deepEqual(matchTime({startedAt:null, finishedAt:end}), [end, 'Encerrada em 25/12/2026 às 23:30']);
+  assert.deepEqual(matchTime({startedAt:'2026-12-27T08:00:00Z', finishedAt:end}), [end, 'Encerrada em 25/12/2026 às 23:30']);
+  assert.deepEqual(matchTime({finishedAt:Date.parse(end)}), [end, 'Encerrada em 25/12/2026 às 23:30']);
+  assert.deepEqual(matchTime({finishedAt:'2026-12-26'}), ['2026-12-26', '26/12/2026']);
+  assert.equal(matchTime({finishedAt:'2026-02-30', createdAt:end}), undefined);
+  const latest = renderHome('Ana', [
+    {...match, scoreSummary:'1-6', finishedAt:'data inválida'},
+    {...match, scoreSummary:'3-6', finishedAt:'2026-12-24'},
+    {...match, scoreSummary:'6-4', startedAt:start, finishedAt:end},
+  ]);
+  assert.match(latest, /home-casual-date" datetime="2026-12-26T00:15:00.000Z"/);
+  assert.match(latest, /aria-describedby="home-casual-result home-casual-date"/);
+} finally {
+  if (previousTimezone === undefined) delete process.env.TZ;
+  else process.env.TZ = previousTimezone;
+}
 
 // Exercita o carregamento real da presença sem depender de rede ou relógio real.
 const presenceStart = dashboard.indexOf('var _spHomePresenceEntries');

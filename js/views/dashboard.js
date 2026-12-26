@@ -652,14 +652,48 @@ function _spHomeRender(container) {
     var user = window.AppStore.currentUser || {};
     var esc = window._safeHtml;
     var tr = function (key) { return esc(_t('home2027.' + key)); };
+    function recordedDate(value) {
+      if (typeof value === 'number') {
+        var timestamp = new Date(value);
+        return Number.isFinite(timestamp.getTime()) ? { date: timestamp } : null;
+      }
+      if (typeof value !== 'string') return null;
+      var day = /^\d{4}-\d{2}-\d{2}/.exec(value);
+      if (!day) return null;
+      var civil = new Date(day[0]);
+      if (!Number.isFinite(civil.getTime()) || civil.toISOString().slice(0, 10) !== day[0]) return null;
+      if (value === day[0]) return { date: civil, day: value };
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return null;
+      var date = new Date(value);
+      return Number.isFinite(date.getTime()) ? { date: date } : null;
+    }
     var last = null;
     try {
       var history = JSON.parse(localStorage.getItem('scoreplace_casual_history_v2') || '[]');
       if (Array.isArray(history)) last = history.filter(function (r) {
         return r && r.matchType === 'casual' && r.finishedAt && r.scoreSummary &&
           Array.isArray(r.playerUids) && r.playerUids.includes(user.uid);
-      }).sort(function (a, b) { return new Date(b.finishedAt) - new Date(a.finishedAt); })[0];
+      }).sort(function (a, b) {
+        var first = recordedDate(a.finishedAt), second = recordedDate(b.finishedAt);
+        return first && second ? second.date - first.date : Number(!!second) - Number(!!first);
+      })[0];
     } catch (e) {}
+    var started = last && recordedDate(last.startedAt);
+    var finished = last && recordedDate(last.finishedAt);
+    var useStart = started && !started.day && (!finished || finished.day || started.date <= finished.date);
+    var recorded = useStart ? started : finished || started;
+    var dateLabel = '';
+    if (recorded) {
+      var locale = window._lang === 'en' ? 'en-US' : 'pt-BR';
+      var dateOptions = { day: '2-digit', month: '2-digit', year: 'numeric' };
+      if (recorded.day) dateOptions.timeZone = 'UTC';
+      var dayLabel = new Intl.DateTimeFormat(locale, dateOptions).format(recorded.date);
+      var dateTimeLabel = recorded.day ? dayLabel : _t(useStart ? 'home2027.playedAt' : 'home2027.endedAt', {
+        date: dayLabel,
+        time: new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(recorded.date)
+      });
+      dateLabel = '<time id="home-casual-date" datetime="' + (recorded.day || recorded.date.toISOString()) + '">' + esc(dateTimeLabel) + '</time>';
+    }
     var summary = String(last && last.scoreSummary || '').trim();
     var scorePairs = [];
     // O resumo do histórico grava lado 1 antes do lado 2, inclusive no tie-break.
@@ -699,15 +733,16 @@ function _spHomeRender(container) {
     var tour = tours[0], status = tour && (tour.status === 'finished' ? 'finished' : tour.status === 'active' || tour.tournamentStarted ? 'inProgress' : 'scheduled');
     var count = tour && typeof window._cardCompetidores === 'function' ? window._cardCompetidores(tour) : null;
     var people = count && typeof window._dashNum === 'function' ? window._dashNum(count.people, tour, count.confiavel) : null;
+    var casualDescription = [winnerName ? 'home-casual-result' : '', dateLabel ? 'home-casual-date' : ''].filter(Boolean).join(' ');
     container.innerHTML = `
       <section class="hero-box sp-home-hero mb-4" aria-label="${tr('subtitle')}">
         <div class="sp-home-greeting"><h2>${tr('greeting')}${user.displayName ? ', ' + esc(window._firstNameOnly ? window._firstNameOnly(user.displayName) : user.displayName) : ''}</h2><p>${tr('subtitle')}</p></div>
         <div class="sp-home-sections">
-          <section class="sp-home-section sp-home-casual" role="button" tabindex="0" aria-labelledby="home-casual-title"${winnerName ? ' aria-describedby="home-casual-result"' : ''} onclick="if(window._openCasualMatch)window._openCasualMatch()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+          <section class="sp-home-section sp-home-casual" role="button" tabindex="0" aria-labelledby="home-casual-title"${casualDescription ? ' aria-describedby="' + casualDescription + '"' : ''} onclick="if(window._openCasualMatch)window._openCasualMatch()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
             <h3 id="home-casual-title">${tr('casual')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 5v14M16 5v14M2 12h20"/></svg></h3>
             <div class="sp-home-detail">${last ? '<strong class="sp-home-last-match">' + tr('lastMatch') + '</strong>' + lastScore +
               (winnerName ? '<span id="home-casual-result" class="sr-only">' + esc(_t('bui.matchWon', { winner: winnerName })) + ' ' + esc(summary) + '</span>' : '') +
-              (last.sport ? '<p>' + esc(last.sport) + '</p>' : '') : '<p>' + tr('noMatch') + '</p>'}</div>
+              (last.sport || dateLabel ? '<p>' + [last.sport ? esc(last.sport) : '', dateLabel].filter(Boolean).join(' · ') + '</p>' : '') : '<p>' + tr('noMatch') + '</p>'}</div>
           </section>
           <a class="sp-home-section sp-home-tournaments" href="#meus-torneios" aria-labelledby="home-tournaments-title">
             <h3 id="home-tournaments-title">${tr('tournaments')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8"/></svg></h3>

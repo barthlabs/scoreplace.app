@@ -2202,6 +2202,7 @@ window._RELEASE_NOTES_HTML = (function () {
       '<p>Em Explorar, a busca fica junto dos controles de ordenação, gênero e habilidade. Nas notificações de resultado de partida, o torneio e a rodada aparecem quando disponíveis. Para resultados que precisam de revisão, o menu Ações reúne as opções de edição e confirmação.</p>' +
       '<p>Nos torneios encerrados, a organização pode abrir o Relatório final e baixar o PDF em Mais ferramentas da ficha. Quando disponíveis, as Súmulas aparecem ao lado do relatório.</p>' +
       '<p>Na tela inicial, Partida casual fica em prata, Torneios em ouro e Presença em bronze, nas cores do pódio do ScorePlace. A última partida mostra o placar ao lado de cada equipe. Presença mostra o local preferido do perfil quando não há presença ativa. Os cartões dos tutoriais continuam disponíveis quando a miniatura não carrega. Na página de entrada, você pode navegar até os tutoriais com Tab e iniciá-los com Enter ou Espaço. Em Explorar, a busca e os ordenadores ficam encostados no cabeçalho, de ponta a ponta. A busca mostra os perfis encontrados pelo nome completo ou pela cidade, inclusive fora da sua lista de amigos.</p>' +
+      '<p>O cartão da última partida casual mostra a data e a hora do jogo no fuso do seu aparelho.</p>' +
     '</div>' +
     '<div style="margin-bottom:1rem;padding:14px 16px;">' +
       '<div style="font-weight:800;margin-bottom:8px;">v2.7 — Configuração de torneios</div>' +

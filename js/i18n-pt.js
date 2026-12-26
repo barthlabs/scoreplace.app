@@ -29,6 +29,8 @@ window._translations['pt'] = {
   "home2027.newTournament": "Novo",
   "home2027.viewPresence": "Ver presença",
   "home2027.lastMatch": "Última partida",
+  "home2027.playedAt": "{date} às {time}",
+  "home2027.endedAt": "Encerrada em {date} às {time}",
   "home2027.noMatch": "Nenhuma partida registrada",
   "home2027.noTournament": "Nenhum torneio na sua lista",
   "home2027.noPresence": "Nenhuma presença ativa",
