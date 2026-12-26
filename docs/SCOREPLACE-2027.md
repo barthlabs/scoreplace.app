@@ -361,3 +361,12 @@ O seletor mostra a seleção no resumo e abre opções sob demanda. A seleção 
 ### Publicações de notificações e Presença
 
 Em 26/12/2026 UTC, version.txt confirmou 2.8.42, commit fd92aa753. O fluxo oficial concluiu e o backup ficou alinhado. A versão 2.8.41 publicou os metadados compactos das notificações. A 2.8.42 publicou a seleção progressiva de modalidades da Presença. A matriz registra os testes sintéticos das duas jornadas. A validação autenticada e de campo continua pendente.
+
+### Edição de consulta 2.2
+
+<!-- pdf-edicao-2.2 -->
+- **Publicação** — Em 26/12/2026 UTC, version.txt confirmou 2.8.42. O corte fd92aa753 concluiu o preflight e o backup foi alinhado. A 2.8.41 compactou notificações.
+- **Presença** — A 2.8.42 recolhe modalidades sob demanda e preserva foco e seleção. Os testes Chromium cobrem três larguras e dois temas com dados sintéticos.
+- **Ficha** — O salvamento conjunto está em worktree local e não foi publicado. A revisão do corte apontou risco de arquivos órfãos no Storage. A decisão sobre a política permanece pendente.
+- **Pendências** — Identidade visual geral, testes com pessoas e dispositivos reais, métricas de campo e custos por jornada continuam abertos. A matriz registra evidências parciais.
+<!-- /pdf-edicao-2.2 -->

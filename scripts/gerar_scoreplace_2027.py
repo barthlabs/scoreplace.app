@@ -106,6 +106,10 @@ edition21=source.split('<!-- pdf-edicao-2.1 -->',1)[1].split('<!-- /pdf-edicao-2
 blocks21=re.findall(r'^- \*\*(.+?)\*\* — (.+)$',edition21,re.MULTILINE)
 if len(blocks21)!=4: raise ValueError('Bloco da edição 2.1 incompleto')
 pages.append(('19','Estado do programa','Edição 2.1 · verificação de 26/12/2026',blocks21))
+edition22=source.split('<!-- pdf-edicao-2.2 -->',1)[1].split('<!-- /pdf-edicao-2.2 -->',1)[0]
+blocks22=re.findall(r'^- \*\*(.+?)\*\* — (.+)$',edition22,re.MULTILINE)
+if len(blocks22)!=4: raise ValueError('Bloco da edição 2.2 incompleto')
+pages.append(('20','Estado do programa','Edição 2.2 · verificação de 26/12/2026',blocks22))
 def para(t,x,y,width,size=11.5,color=ink,leading=17):
     p=Paragraph(escape(t),ParagraphStyle('p',fontName='Helvetica',fontSize=size,leading=leading,textColor=HexColor(color)))
     _,h=p.wrap(width,800); p.drawOn(c,x,y-h); return y-h
@@ -122,7 +126,7 @@ for num,title,sub,blocks in pages:
         y=para(body,49,y-35,W-98)-22
     if y<52: raise RuntimeError(f'Page {num} overflow {y}')
     c.setStrokeColor(HexColor('#CBDCD7')); c.line(44,42,W-44,42)
-    c.setFillColor(HexColor(muted)); c.setFont('Helvetica',9); c.drawString(44,27,'Plano de evolução  |  Edição 2.1'); c.drawRightString(W-44,27,num+' / '+str(len(pages)))
+    c.setFillColor(HexColor(muted)); c.setFont('Helvetica',9); c.drawString(44,27,'Plano de evolução  |  Edição 2.2'); c.drawRightString(W-44,27,num+' / '+str(len(pages)))
     c.showPage()
 c.save()
 print(out)
