@@ -290,3 +290,7 @@ Os cartões de inscritos deixam de renderizar um seletor oculto para categorias 
 ### Matriz de jornadas
 
 [scoreplace-2027-rotas.json](scoreplace-2027-rotas.json) inventaria as rotas declaradas no router e registra orientação, evidência parcial ou lacuna. A classificação é uma proposta de auditoria, não uma confirmação de migração visual. O teste tests/scoreplace-2027-rotas.test.js exige correspondência de rotas e existência das referências. Atualize a matriz ao alterar o router e valide cada jornada antes de marcar sua conclusão.
+
+### Acessibilidade da Central de Ajuda
+
+Os assuntos usam botões de expansão com estado acessível sincronizado na busca. As notas de versão preservam o carregamento sob demanda. O teste tests/ajuda-teclado.test.js verifica a estrutura e, com SP_HELP_BROWSER=1, teclado, busca e notas em Chromium.

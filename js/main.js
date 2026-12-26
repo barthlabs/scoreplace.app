@@ -1212,12 +1212,12 @@ function setupHelpModal() {
   for (var i = 0; i < helpSections.length; i++) {
     var s = helpSections[i];
     sectionsHtml += '<div class="help-section" data-help-id="' + s.id + '" data-search="' + (s.title + ' ' + s.content).replace(/<[^>]+>/g, '').toLowerCase().replace(/"/g, '&quot;') + '" style="margin-bottom: 1rem;">' +
-      '<div onclick="this.parentElement.classList.toggle(\'open\')" style="display:flex; align-items:center; gap:10px; padding:10px 12px; background:rgba(99,102,241,0.06); border:1px solid rgba(99,102,241,0.12); border-radius:10px; cursor:pointer; transition:all 0.2s; user-select:none;" onmouseover="this.style.background=\'rgba(99,102,241,0.12)\'" onmouseout="this.style.background=\'rgba(99,102,241,0.06)\'">' +
-        '<span style="font-size:1.2rem; flex-shrink:0;">' + s.icon + '</span>' +
-        '<span style="font-size:0.85rem; font-weight:600; color:var(--text-bright); flex:1;">' + s.title + '</span>' +
-        '<span class="help-chevron" style="font-size:0.7rem; color:var(--text-muted); transition:transform 0.2s;">&#9660;</span>' +
-      '</div>' +
-      '<div class="help-body" style="display:none; padding:12px 14px 8px; font-size:0.8rem; color:var(--text-main); line-height:1.7;">' + s.content + '</div>' +
+      '<button type="button" class="help-head" aria-expanded="false" aria-controls="help-body-' + s.id + '" onclick="window._toggleHelpSection(this)">' +
+        '<span aria-hidden="true" style="font-size:1.2rem;flex-shrink:0;">' + s.icon + '</span>' +
+        '<span style="font-size:0.85rem;font-weight:600;color:var(--text-bright);flex:1;">' + s.title + '</span>' +
+        '<span aria-hidden="true" class="help-chevron">&#9660;</span>' +
+      '</button>' +
+      '<div class="help-body" id="help-body-' + s.id + '" style="display:none; padding:12px 14px 8px; font-size:0.8rem; color:var(--text-main); line-height:1.7;">' + s.content + '</div>' +
     '</div>';
   }
 
@@ -1257,14 +1257,24 @@ function setupHelpModal() {
 
   // Add CSS for open/close animation
   var style = document.createElement('style');
-  style.textContent = '.help-section.open .help-body { display: block !important; } .help-section.open .help-chevron { transform: rotate(180deg); } .help-section .help-body p { margin: 0 0 8px; } .help-section .help-body p:last-child { margin-bottom: 0; }';
+  style.textContent = '.help-head{display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(99,102,241,.06);border:1px solid rgba(99,102,241,.12);border-radius:10px;cursor:pointer;width:100%;box-sizing:border-box;font:inherit;text-align:left;min-height:44px}.help-head:hover{background:rgba(99,102,241,.12)}.help-head:focus-visible{outline:2px solid var(--text-bright,#fff);outline-offset:2px}.help-chevron{font-size:.7rem;color:var(--text-muted);transition:transform .2s}.help-section.open .help-body { display: block !important; } .help-section.open .help-chevron { transform: rotate(180deg); } .help-section .help-body p { margin: 0 0 8px; } .help-section .help-body p:last-child { margin-bottom: 0; }';
   document.head.appendChild(style);
+
+  function syncHelpSection(sec) {
+    var head = sec && sec.querySelector('.help-head');
+    if (head) head.setAttribute('aria-expanded', String(sec.classList.contains('open')));
+  }
+  window._toggleHelpSection = function (head) {
+    var sec = head.parentElement;
+    sec.classList.toggle('open');
+    syncHelpSection(sec);
+  };
 
   // v1.0.25-beta: auto-open "Instalar o app" por default em vez de "Sobre".
   // Beta testers reclamavam "cadê o ícone? qual o nome do app?" — primeira
   // coisa que abre o Help precisa ensinar a fixar o app na tela inicial.
   var firstSection = document.querySelector('.help-section[data-help-id="instalar-app"]');
-  if (firstSection) firstSection.classList.add('open');
+  if (firstSection) { firstSection.classList.add('open'); syncHelpSection(firstSection); }
 
   // === Lazy-load das notas de versões (extraídas em v0.17.56 pra dropar ~1MB do first paint) ===
   window._loadReleaseNotes = function () {
@@ -1305,7 +1315,7 @@ function setupHelpModal() {
   };
 
   // Dispara o load no primeiro clique no header da seção "Notas de versões"
-  var notasHeader = document.querySelector('.help-section[data-help-id="notas-versoes"] > div:first-child');
+  var notasHeader = document.querySelector('.help-section[data-help-id="notas-versoes"] .help-head');
   if (notasHeader) {
     notasHeader.addEventListener('click', function () {
       // setTimeout(0) garante que o toggle da classe .open já rodou antes do load
@@ -1348,6 +1358,7 @@ function setupHelpModal() {
       });
     }
 
+    sections.forEach(syncHelpSection);
     if (noResults) noResults.style.display = visibleCount === 0 ? '' : 'none';
   };
 
