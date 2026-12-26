@@ -12,6 +12,7 @@ window._translations['en'] = {
   "report.unavailable": "Unavailable",
   "report.error": "Could not access the report.",
   "notif.editScore": "Edit",
+  "notif.scoreboard": "Scoreboard",
   "notif.alreadyConfirmed": "Result already confirmed",
   "notif.actions": "Actions",
   "notif.round": "Round",

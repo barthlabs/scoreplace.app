@@ -4747,6 +4747,59 @@ body.sp-ds-navigation .back-hdr-ham {
 .sp-notif-score .sp-notif-team { width:100%; overflow-wrap:normal; word-break:normal; }
 .sp-notif-score .sp-notif-set, .sp-notif-score thead th:not(:first-child) { width:1%; white-space:nowrap; }
 
+[data-notif-score-reflow] { container: notification-score / inline-size; }
+[data-notif-score-reflow] :is(table, thead, tbody) { display:var(--sp-notif-score-block, revert); }
+[data-notif-score-reflow] tr {
+  display:var(--sp-notif-score-row, table-row);
+  grid-template-columns:repeat(var(--sp-notif-set-count), minmax(1.7rem, 1fr));
+}
+[data-notif-score-reflow] .sp-notif-team {
+  grid-column:1 / -1;
+  max-inline-size:var(--sp-notif-score-name-width, none);
+}
+[data-notif-score-reflow] :is(.sp-notif-set, thead th:not(:first-child)) {
+  width:var(--sp-notif-score-set-width, 1%);
+  padding-inline:var(--sp-notif-score-set-padding, 5px);
+}
+[data-notif-score-reflow] thead th:not(:first-child) {
+  white-space:var(--sp-notif-score-label-wrap, nowrap);
+  overflow-wrap:anywhere;
+}
+[data-notif-score-reflow] .sp-notif-set-label {
+  display:block;
+  max-inline-size:5em;
+  margin-inline:auto;
+  white-space:normal;
+}
+[data-notif-score-reflow] thead th:first-child {
+  position:var(--sp-notif-score-corner, static);
+  clip-path:inset(50%);
+}
+
+/* A área dos nomes encolhe mais cedo quando há quatro ou cinco sets. */
+@container notification-score (max-width: 11rem) {
+  [data-notif-score-reflow="compact"] table {
+    --sp-notif-score-block:block;
+    --sp-notif-score-row:grid;
+    --sp-notif-score-name-width:100cqw;
+    --sp-notif-score-set-width:auto;
+    --sp-notif-score-set-padding:2px;
+    --sp-notif-score-label-wrap:normal;
+    --sp-notif-score-corner:absolute;
+  }
+}
+@container notification-score (max-width: 15rem) {
+  [data-notif-score-reflow="wide"] table {
+    --sp-notif-score-block:block;
+    --sp-notif-score-row:grid;
+    --sp-notif-score-name-width:100cqw;
+    --sp-notif-score-set-width:auto;
+    --sp-notif-score-set-padding:2px;
+    --sp-notif-score-label-wrap:normal;
+    --sp-notif-score-corner:absolute;
+  }
+}
+
 .sp-notification-menu { margin-top:8px; color:var(--text-bright); }
 .sp-notification-menu > summary { cursor:pointer; font-size:.8rem; font-weight:600; width:fit-content; padding:5px 8px; border-radius:7px; }
 .sp-notification-menu > summary:focus-visible { outline:2px solid var(--sp-accent,#ffc500); }

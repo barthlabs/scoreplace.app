@@ -200,7 +200,7 @@ function renderNotifications(container) {
       var b = n && n.scoreboard;
       var renderer = window.ScoreplaceNotificationScore;
       if (!renderer || typeof renderer.renderScoreboard !== 'function') return '';
-      return renderer.renderScoreboard(b, window._safeHtml, _notifWinnerSide);
+      return renderer.renderScoreboard(b, window._safeHtml, _notifWinnerSide, _t('notif.scoreboard'));
     }
     var _matchContextByTournament = Object.create(null);
     function _renderNotifCard(n) {

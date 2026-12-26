@@ -175,6 +175,7 @@ const SUITES = [
   'tests/dashboard-entrada-simplificada.test.js',
   'tests/notificacoes-legibilidade.test.js',
   'tests/notificacoes-densidade-browser.test.js',
+  'tests/notificacoes-placar-reflow-browser.test.js',
   'tests/divulgacao-progressiva-dashboard.test.js',
   'tests/moveer-tournament-draw.test.js',
   'tests/external-official-draw-core.test.js',
