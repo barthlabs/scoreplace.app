@@ -1174,6 +1174,7 @@ const SUITES = [
   'tests/todos-os-torneios-da-plataforma.test.js',
   'tests/o-voce-nao-volta-pros-cards-de-jogo.test.js',
   'tests/pessoas-amigos-e-explorar.test.js',
+  'tests/explorar-resultados-browser.test.js',
   'tests/lancar-placar-nao-rola-a-tela.test.js',
   'tests/ir-para-o-grupo-clicado.test.js',
   'tests/o-checkout-principal-anda-junto.test.js',

@@ -233,12 +233,12 @@ function _nameHtml(line1, line2) {
   '</div>';
 }
 
-// v1.3.25-beta: normaliza cidade pra comparar — strip acentos via NFD
+// Normaliza o texto de busca e a comparação de cidades via NFD
 // + lowercase + trim. "Sao Paulo" === "São Paulo" === "são paulo"  ===
 // "Sao paulo  " — todas iguais. Bug reportado: cards de Flavio/Raquel
 // mostravam "Sao Paulo" mesmo o usuário também sendo de São Paulo,
 // porque a comparação anterior usava só toLowerCase() (acento bate).
-function _normalizeCity(s) {
+function _normalizeExploreText(s) {
   if (!s) return '';
   // ̀-ͯ = combining diacritical marks (acentos isolados após NFD).
   return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
@@ -247,7 +247,7 @@ function _normalizeCity(s) {
 // True quando a cidade do outro user é a mesma do logado (ignorando acento/case/espaços).
 function _isSameCityAsMe(theirCity) {
   var cu = window.AppStore && window.AppStore.currentUser ? window.AppStore.currentUser : {};
-  return _normalizeCity(theirCity) === _normalizeCity(cu.city);
+  return _normalizeExploreText(theirCity) === _normalizeExploreText(cu.city);
 }
 
 // Compact card for the "Meus Amigos" section only. Drops the extra action
@@ -263,7 +263,7 @@ function _friendCompactCardHtml(u, uid) {
   var fallbackPhoto = initialsUrl;
 
   // City: only show if present AND different from mine (case + accent + trim
-  // insensitive — v1.3.25-beta usa _normalizeCity p/ "Sao Paulo" === "São Paulo").
+  // insensitive — "Sao Paulo" === "São Paulo").
   var subtitleChips = [];
   var theirCity = (u.city || '').toString().trim();
   if (theirCity && !_isSameCityAsMe(theirCity)) subtitleChips.push(theirCity);
@@ -545,7 +545,7 @@ window._exploreFilterAllSections = function () {
     document.head.appendChild(stEl);
   }
   var fb = (window._filterBarState && window._filterBarState.explorePeople) || {};
-  var q = String(fb.search || '').trim().toLowerCase();
+  var q = _normalizeExploreText(fb.search);
   var gender = fb.gender || 'all';
   var skill = fb.skill || 'all';
   var anyFilter = !!q || gender !== 'all' || skill !== 'all';
@@ -554,9 +554,15 @@ window._exploreFilterAllSections = function () {
     if (!sec) return;
     var cards = sec.querySelectorAll('[data-person-card]');
     if (!cards.length) { sec.classList.remove('sp-explore-hidden'); return; }
+    var remoteResults = secId === 'explore-results';
     var anyVisible = false;
     cards.forEach(function (card) {
-      var okText = !q || ((card.textContent || '').toLowerCase().indexOf(q) !== -1);
+      // A busca já conferiu o texto dos resultados remotos nos perfis públicos.
+      // Usar o texto do cartão de novo perderia o espaço entre as linhas do nome
+      // e campos que a busca aceita, como cidade, mas que esse cartão não exibe.
+      var okText = remoteResults ? sec._exploreMatchedQuery === q
+        : !q || _normalizeExploreText(card.getAttribute('data-pname')).includes(q)
+          || _normalizeExploreText(card.textContent).includes(q);
       var cg = card.getAttribute('data-pgender') || 'none';
       var okGender = (gender === 'all') || (cg === gender);
       var cs = card.getAttribute('data-pskill') || '';
@@ -593,6 +599,16 @@ window._exploreApplyFilter = function () {
   window._otrosSortMode = (sort.indexOf('name') === 0 ? 'alpha' : 'date') + (sort.indexOf('-desc') >= 0 ? '-desc' : '-asc');
 
   var resultsDiv = document.getElementById('explore-results');
+  var searchVal = String(fb.search || '').trim();
+  var searchChanged = (searchVal !== window._exploreLastSearch);
+  window._exploreLastSearch = searchVal;
+  if (searchChanged && resultsDiv) {
+    resultsDiv._exploreSearchToken = null;
+    resultsDiv._exploreMatchedQuery = null;
+    resultsDiv.innerHTML = '';
+    resultsDiv.style.display = 'none';
+    window._otrosUsers = null;
+  }
   var sortChanged = (sort !== window._exploreLastSort);
   window._exploreLastSort = sort;
   if (sortChanged && window._otrosUsers && resultsDiv && typeof _sortOtrosArray === 'function') {
@@ -600,9 +616,6 @@ window._exploreApplyFilter = function () {
     _renderOtrosCards(resultsDiv, window._otrosUsers);
   }
 
-  var searchVal = String(fb.search || '').trim();
-  var searchChanged = (searchVal !== window._exploreLastSearch);
-  window._exploreLastSearch = searchVal;
   var cu = window.AppStore && window.AppStore.currentUser;
   if (searchChanged && cu) {
     var myUid = cu.uid || '';
@@ -618,6 +631,10 @@ window._exploreApplyFilter = function () {
 function _performUserSearch(query, myUid, myFriends, mySent, myReceived) {
   var resultsDiv = document.getElementById('explore-results');
   if (!resultsDiv) return;
+  // Diferencia buscas A → B → A, inclusive quando a primeira A ainda está em voo.
+  var searchToken = {};
+  resultsDiv._exploreSearchToken = searchToken;
+  resultsDiv._exploreMatchedQuery = null;
   var _t = window._t || function(k) { return k; };
   resultsDiv.style.display = '';
   resultsDiv.innerHTML = '<div style="text-align:center;padding:1rem;color:var(--text-muted);">' + _t('explore.searching') + '</div>';
@@ -635,16 +652,24 @@ function _performUserSearch(query, myUid, myFriends, mySent, myReceived) {
   // Carregamos a lista de convidáveis 1× (cache) e filtramos client-side por
   // qualquer parte do nome/email/cidade/esporte. Usuário pediu: "mostrar todos
   // que atendem a busca e aceitam pedido de amizade".
-  var _qLower = q.toLowerCase();
+  var normalizedQuery = _normalizeExploreText(q);
   function _matchUser(u) {
     var hay = [
       u.displayName, u.email, u.city,
       (Array.isArray(u.preferredSports) ? u.preferredSports.join(' ') : u.preferredSports)
-    ].filter(Boolean).join(' ').toLowerCase();
-    return hay.indexOf(_qLower) !== -1;
+    ].filter(Boolean).join(' ');
+    return _normalizeExploreText(hay).includes(normalizedQuery);
+  }
+  function _isCurrentSearch() {
+    var cu = window.AppStore && window.AppStore.currentUser;
+    var filter = ((window._filterBarState || {}).explorePeople || {});
+    return resultsDiv.isConnected && resultsDiv._exploreSearchToken === searchToken
+      && cu && String(cu.uid || '') === String(myUid || '')
+      && String(filter.search || '').trim() === q;
   }
   function _renderFromList(users) {
-    if (!resultsDiv.isConnected || String(((window._filterBarState || {}).explorePeople || {}).search || '').trim() !== q) return;
+    if (!_isCurrentSearch()) return;
+    resultsDiv._exploreMatchedQuery = normalizedQuery;
     users = _dedupeAgainstRelationships(users, myUid, myFriends, mySent, myReceived);
     _continueSearchRender(users, query, resultsDiv, _t);
   }
@@ -675,16 +700,17 @@ function _performUserSearch(query, myUid, myFriends, mySent, myReceived) {
     _runSubstringSearch();
   } else {
     window.FirestoreDB.listInvitableUsers().then(function(all) {
-      if (String((window.AppStore && window.AppStore.currentUser && window.AppStore.currentUser.uid) || '') !== String(myUid || '')) return;
+      if (!_isCurrentSearch()) return;
       window._exploreInvitableCache = all || [];
       try { localStorage.setItem(_INV_CACHE_KEY, JSON.stringify({ t: Date.now(), users: all || [] })); } catch (_se) {}
       _runSubstringSearch();
     }).catch(function(err) {
+      if (!_isCurrentSearch()) return;
       // Fallback: prefix search remoto se o load-all falhar
       window.FirestoreDB.searchUsers(query).then(function(users) {
         _renderFromList(users);
       }).catch(function(e2) {
-        if (!resultsDiv.isConnected || String(((window._filterBarState || {}).explorePeople || {}).search || '').trim() !== q) return;
+        if (!_isCurrentSearch()) return;
         resultsDiv.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--danger-color);">' + _t('explore.searchError') + ': ' + window._safeHtml((err && err.message) || String(err)) + '</div>';
       });
     });
