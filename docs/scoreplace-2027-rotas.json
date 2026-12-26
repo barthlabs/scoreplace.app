@@ -149,16 +149,16 @@
   {
     "route": "venues",
     "area": "locais",
-    "validacao": "Auditoria específica da jornada pendente",
+    "validacao": "Sugestões externas verificadas em render sintético; mapa e sessão autenticada pendentes",
     "orientacaoProposta": "Ações principais visíveis; detalhes sob demanda",
-    "evidenciaGeral": null
+    "evidenciaGeral": "tests/venues-disclosure.test.js"
   },
   {
     "route": "place",
     "area": "locais",
-    "validacao": "Auditoria específica da jornada pendente",
+    "validacao": "Sugestões externas verificadas em render sintético; mapa e sessão autenticada pendentes",
     "orientacaoProposta": "Ações principais visíveis; detalhes sob demanda",
-    "evidenciaGeral": null
+    "evidenciaGeral": "tests/venues-disclosure.test.js"
   },
   {
     "route": "my-venues",

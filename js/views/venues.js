@@ -1663,6 +1663,15 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     '</div>';
   }
 
+  var _googleDisclosure = { key: '', open: undefined };
+  function _googleContextKey() {
+    return JSON.stringify([state.location || '', state.center && [state.center.lat, state.center.lng],
+      (state.sports || []).slice().sort(), state.priceRange, state.minCourts, state.distanceKm]);
+  }
+  window._venuesChooseGoogleDisclosure = function (details) {
+    if (details) _googleDisclosure = { key: _googleContextKey(), open: !details.open };
+  };
+
   function renderResults() {
     var box = document.getElementById('venues-results');
     if (!box) return;
@@ -1890,19 +1899,26 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     // vão chegando via re-render. v1.3.26-beta: secção visível mesmo
     // antes do fetch resolver pra usuário saber que vem mais.
     var hasGoogleSlot = state.googleLoading || gResults.length > 0;
+    var googleKey = _googleContextKey();
+    if (_googleDisclosure.key !== googleKey) _googleDisclosure = { key: googleKey, open: undefined };
+    var restoreGoogleFocus = !!(document.activeElement && document.activeElement.matches &&
+      document.activeElement.matches('#venues-google-disclosure > summary'));
     if (hasGoogleSlot) {
-      var gTop = (resolvedPreferred.length > 0 || spResults.length > 0) ? 'margin-top:14px;margin-bottom:8px;' : 'margin-bottom:8px;';
-      html += '<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;' + gTop + '">📍 Sugestões do Google</div>';
+      var hasLocal = resolvedPreferred.length > 0 || spResults.length > 0;
+      var googleOpen = _googleDisclosure.open == null ? !hasLocal : _googleDisclosure.open;
       if (state.googleLoading && gResults.length === 0) {
-        // Slot vazio com mini-loader enquanto fetch tá em voo.
+        html += '<div style="font-size:0.7rem;font-weight:700;color:var(--text-muted);margin-top:14px;">📍 Sugestões do Google</div>';
         var inlineLoader = (typeof window._renderBallLoaderInline === 'function')
           ? window._renderBallLoaderInline('Buscando sugestões do Google…')
-          : '<div style="color:var(--text-muted);font-size:0.82rem;padding:6px 0;">🎾 Buscando sugestões…</div>';
+          : '<div style="color:var(--text-muted);font-size:0.82rem;padding:6px 0;">Buscando sugestões…</div>';
         html += '<div style="padding:4px 0;">' + inlineLoader + '</div>';
       } else {
-        html += '<div style="display:flex;flex-direction:column;gap:8px;">';
+        html += '<details id="venues-google-disclosure" class="sp-disclosure" style="margin-top:14px;"' +
+          (googleOpen ? ' open' : '') + '><summary onclick="window._venuesChooseGoogleDisclosure(this.parentElement)">' +
+          '<span>📍 Sugestões do Google (' + gResults.length + ')</span></summary>' +
+          '<div style="display:flex;flex-direction:column;gap:8px;">';
         gResults.forEach(function(p) { html += _googleVenueCard(p); });
-        html += '</div>';
+        html += '</div></details>';
       }
     }
 
@@ -1912,6 +1928,10 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
 
     html += _registerCtaHtml();
     box.innerHTML = html;
+    if (restoreGoogleFocus) {
+      var summary = box.querySelector('#venues-google-disclosure > summary');
+      if (summary) summary.focus({ preventScroll: true });
+    }
     // v0.16.14: popula os slots de presença dos cards da seção "Locais
     // preferidos" com os botões corretos (Estou aqui / Planejar ida, ou
     // Cancelar se já houver presença ativa naquele venue).

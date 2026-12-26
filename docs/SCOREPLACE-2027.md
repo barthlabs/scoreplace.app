@@ -330,3 +330,9 @@ Skill scoreplace-formatos-conhecimento e política proposta em docs/scoreplace-2
 A seção dos locais preferidos permanece aberta. Quando há pessoas nesse grupo, os demais locais ficam em expansão acessível com contagem. Busca e filtros abrem a expansão por padrão, respeitando a escolha manual durante a sessão. Sem grupo prioritário, a lista permanece aberta. Gênero e habilidade agora são aplicados conforme o contrato dos cartões de exploração.
 
 O teste tests/todas-pessoas-progressivas.test.js cobre agrupamento, busca, ordenação, filtros e escolha de expansão com dados sintéticos. O ensaio scripts/scoreplace-2027-pessoas-visual.cjs verificou abertura por teclado e largura em Chromium a 320, 390 e 1440 px nos temas claro e escuro. A sessão autenticada e a frequência de uso ainda exigem validação.
+
+### Sugestões de locais
+
+Sugestões do Google ficam em expansão quando há locais preferidos ou cadastrados. Sem fontes locais, ficam abertas. O carregamento continua visível e a escolha manual é mantida no contexto da busca. O foco do resumo é restaurado ao atualizar a lista. O mapa, GPS e as consultas permanecem iguais.
+
+O teste tests/venues-disclosure.test.js cobre estados, contexto e foco. O ensaio scripts/scoreplace-2027-locais-visual.cjs verificou teclado e largura em Chromium a 320, 390 e 1440 px nos dois temas. O contraste sintético do resumo foi de 5,79:1 ou superior. A jornada autenticada e os mapas reais permanecem pendentes.
