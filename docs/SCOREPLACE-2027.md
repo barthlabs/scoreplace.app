@@ -336,3 +336,7 @@ O teste tests/todas-pessoas-progressivas.test.js cobre agrupamento, busca, orden
 Sugestões do Google ficam em expansão quando há locais preferidos ou cadastrados. Sem fontes locais, ficam abertas. O carregamento continua visível e a escolha manual é mantida no contexto da busca. O foco do resumo é restaurado ao atualizar a lista. O mapa, GPS e as consultas permanecem iguais.
 
 O teste tests/venues-disclosure.test.js cobre estados, contexto e foco. O ensaio scripts/scoreplace-2027-locais-visual.cjs verificou teclado e largura em Chromium a 320, 390 e 1440 px nos dois temas. O contraste sintético do resumo foi de 5,79:1 ou superior. A jornada autenticada e os mapas reais permanecem pendentes.
+
+### Recibo de salvamento da ficha
+
+A ficha mostra o resultado dos comandos separados de configuração, personalização e TV. A execução para na primeira falha. Os comandos posteriores ficam pendentes. O teste tests/tournament-save-receipt.test.js verifica ordem, falhas e ausência de alteração. A confirmação do comando não comprova todos os efeitos no servidor. Atomicidade e repetição segura de comandos continuam pendentes.

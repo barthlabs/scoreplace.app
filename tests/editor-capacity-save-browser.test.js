@@ -245,6 +245,26 @@ const root=path.resolve(__dirname,'..');
   assert.match(await page.locator('#view-container').innerText(),/Só a organização pode editar/);
   assert.equal(await page.locator('#view-container #form-create-tournament').count(),0,'visitante não recebe formulário editável');
   await page.evaluate(()=>{AppStore.currentUser={uid:'synthetic-org'};});
+  // Falha da TV depois da confirmação da ficha e da personalização.
+  await open('synthetic-a');
+  await field('tourn-name').fill('Nome com recibo');
+  await page.evaluate(() => {
+    window._tournamentEditorHasOtherChanges = () => true;
+    window._readTournamentBrandingPatch = () => ({ titleColor: '#123456' });
+    window._tvEditorHasChanges = () => true;
+    window._tvEditorSaveChanges = async () => { throw new Error('private server detail'); };
+  });
+  const partial = await save();
+  assert.equal(partial.saves.length, 2, 'ficha e personalização foram enviadas antes da TV');
+  const receipt = await active().locator('.sp-form-overview-receipt').innerText();
+  assert.match(receipt, /create.receipt.form.*create.receipt.applied/s);
+  assert.match(receipt, /create.receipt.tv.*create.receipt.failed/s);
+  assert(!receipt.includes('private server detail'));
+  assert.equal(await active().locator('#form-create-tournament').count(), 1, 'editor permanece aberto');
+  await page.evaluate(() => {
+    window._readTournamentBrandingPatch = () => ({});
+    window._tvEditorHasChanges = () => false;
+  });
   await open(null);
   assert.equal(await field('edit-tournament-id').inputValue(),'');
   assert.equal(await field('tourn-name').inputValue(),'','creation does not inherit edited name');

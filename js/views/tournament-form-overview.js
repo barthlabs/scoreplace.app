@@ -8,6 +8,31 @@
   function capture(form) { mounted.get(form)?.capture(); }
   function report(form, message) { mounted.get(form)?.report(message); }
   function reveal(form, target) { mounted.get(form)?.reveal(target); }
+  async function runSaveSteps(steps) {
+    const receipt = steps.map(step => ({ key: step.key, status: 'pending' }));
+    for (let i = 0; i < steps.length; i++) {
+      try {
+        const result = await steps[i].run();
+        receipt[i].status = result === false ? 'unchanged' : 'applied';
+      } catch (cause) {
+        receipt[i].status = 'failed';
+        const code = String(cause?.code || '').split('/').pop();
+        if (['permission-denied', 'failed-precondition', 'unavailable', 'invalid-argument'].includes(code))
+          receipt[i].reason = code;
+        const error = new Error('Save command failed');
+        error.cause = cause;
+        error.receipt = receipt;
+        throw error;
+      }
+    }
+    return receipt;
+  }
+  function receiptText(receipt, translate) {
+    if (!Array.isArray(receipt) || typeof translate !== 'function') return '';
+    return receipt.map(row => translate('create.receipt.' + row.key) + ' · ' +
+      translate('create.receipt.' + row.status) +
+      (row.reason ? ' · ' + translate('create.receipt.reason.' + row.reason) : '')).join('\n');
+  }
   function mount(form, app) {
     if (!form || form.querySelector('[data-form-overview]')) return null;
     const doc = form.ownerDocument;
@@ -187,5 +212,5 @@
     refresh();
     return { refresh };
   }
-  return { mount, refresh, capture, report, reveal };
+  return { mount, refresh, capture, report, reveal, runSaveSteps, receiptText };
 });

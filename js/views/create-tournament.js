@@ -7632,20 +7632,15 @@ window._saveTournamentClickHandler = async function(event) {
           var nameForBranding = ((document.getElementById('tourn-name') || {}).value || '').trim();
           var currentForBranding = window.AppStore.tournaments.find(function (item) { return String(item.id) === String(editId); });
           if (currentForBranding && nameForBranding && nameForBranding !== currentForBranding.name) brandingPatch.name = nameForBranding;
-          var brandingSaved = false;
-          try {
-            if (Object.keys(brandingPatch).length) {
-              await window.AppStore.addTournament(Object.assign({ id:editId }, brandingPatch));
-              brandingSaved = true;
-            }
-            if (tvDirty) {
-              if (typeof window._tvEditorSaveChanges !== 'function') throw new Error('Editor da TV indisponível.');
-              await window._tvEditorSaveChanges();
-            }
-          } catch (visualError) {
-            throw new Error((brandingSaved ? 'A personalização foi salva. ' : '') +
-              'A alteração visual permanece pendente: ' + String(visualError && visualError.message || visualError));
-          }
+          var visualSteps = [];
+          if (Object.keys(brandingPatch).length) visualSteps.push({ key: 'branding', run: function () {
+            return window.AppStore.addTournament(Object.assign({ id:editId }, brandingPatch));
+          } });
+          if (tvDirty) visualSteps.push({ key: 'tv', run: function () {
+            if (typeof window._tvEditorSaveChanges !== 'function') throw new Error('TV editor unavailable');
+            return window._tvEditorSaveChanges();
+          } });
+          await window.ScoreplaceFormOverview.runSaveSteps(visualSteps);
           window._logoRemovalRequested = false;
           window._coverModeChosenByUser = false;
           window._coverRemovalRequested = false;
@@ -8506,28 +8501,19 @@ window._saveTournamentClickHandler = async function(event) {
             var _promoteDraftState = window._tournamentEditDraftState;
             if (_promoteDraftState && _promoteDraftState.tournamentId === String(editId) && _promoteDraftState.revision)
               tourData._clearEditorDraftRevision = _promoteDraftState.revision;
-            await window.AppStore.addTournament(tourData);
-            // A ficha e a TV usam comandos distintos. Só confirme o conjunto após
-            // receber ambos os resultados. Uma falha parcial mantém o editor aberto.
             if (tvDirty || Object.keys(brandingPatch).length) {
-              var appliedVisual = [];
-              try {
-                if (Object.keys(brandingPatch).length) {
-                  delete brandingPatch.name;
-                  if (Object.keys(brandingPatch).length)
-                    { await window.AppStore.addTournament(Object.assign({ id:editId }, brandingPatch)); appliedVisual.push('personalização'); }
-                }
-                if (tvDirty) {
-                  if (typeof window._tvEditorSaveChanges !== 'function') throw new Error('Editor da TV indisponível.');
-                  await window._tvEditorSaveChanges();
-                  appliedVisual.push('tela No ar');
-                }
-              } catch (visualError) {
-                throw new Error('A ficha foi salva. ' +
-                  (appliedVisual.length ? 'Também foi salvo: ' + appliedVisual.join(', ') + '. ' : '') +
-                  'A alteração visual restante permanece pendente: ' +
-                  String(visualError && visualError.message || visualError));
-              }
+              delete brandingPatch.name;
+              var saveSteps = [{ key: 'form', run: function () { return window.AppStore.addTournament(tourData); } }];
+              if (Object.keys(brandingPatch).length) saveSteps.push({ key: 'branding', run: function () {
+                return window.AppStore.addTournament(Object.assign({ id:editId }, brandingPatch));
+              } });
+              if (tvDirty) saveSteps.push({ key: 'tv', run: function () {
+                if (typeof window._tvEditorSaveChanges !== 'function') throw new Error('TV editor unavailable');
+                return window._tvEditorSaveChanges();
+              } });
+              await window.ScoreplaceFormOverview.runSaveSteps(saveSteps);
+            } else {
+              await window.AppStore.addTournament(tourData);
             }
             if (_promoteDraftState && _promoteDraftState.tournamentId === String(editId)) window._tournamentEditDraftState = null;
             var _freshEdit = window.AppStore.tournaments.find(function (x) { return String(x.id) === String(editId); }) || t;
@@ -8622,6 +8608,12 @@ window._saveTournamentClickHandler = async function(event) {
           window.location.hash = '#tournaments/' + editId;
         }
       } catch (err) {
+        if (err && Array.isArray(err.receipt)) {
+          var receiptMessage = window.ScoreplaceFormOverview.receiptText(err.receipt, window._t);
+          window.ScoreplaceFormOverview.report(document.getElementById('form-create-tournament'), receiptMessage);
+          showNotification(window._t('create.receipt.title'), receiptMessage, 'error');
+          return;
+        }
         window.ScoreplaceFormOverview?.report(document.getElementById('form-create-tournament'),
           String(err && err.message || err));
         // A ficha pode trazer valores antigos de quadras/duração junto com um nome

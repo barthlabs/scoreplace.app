@@ -32,3 +32,7 @@ Esta auditoria não modifica produto nem escolhe a aparência do editor.
 O editor compara o estado aberto dos controles e a configuração FORMAT2 normalizada com o rascunho atual. Quando há alterações esportivas ou de outras seções junto com a personalização, o comando principal é executado antes dos comandos visuais. Uma falha visual após o comando principal informa a gravação parcial e mantém a ficha aberta. A gravação exclusivamente visual conserva sua porta própria para proteger a grade publicada.
 
 A visão geral sinaliza resumos que diferem da abertura e apresenta o erro na própria ficha. O teste Chromium dirigido cobre o envio conjunto e a falha da TV. A comparação de controles locais não certifica todos os efeitos do servidor. A atomicidade entre comandos e recibos completos por decisão continuam pendentes.
+
+## Recibo de comandos
+
+O editor registra a conclusão, falha e pendência dos comandos principal, de personalização e de TV em ordem. A TV pode retornar sem alteração. O recibo reflete a resolução dos comandos e não certifica por si só todos os efeitos persistidos. Não há transação distribuída nem repetição automática. Uma nova tentativa pode reenviar comandos já concluídos; a comparação do estado e os efeitos secundários ainda precisam de validação integrada.
