@@ -10,10 +10,22 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const origin = 'https://explorar.teste';
 const html = '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><body><main id="view-container"></main></body></html>';
 
-async function openExplore(browser, deferDirectory) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 850 }, serviceWorkers: 'block' });
+function layoutHtml(theme) {
+  const index = read('index.html');
+  const sheets = [...index.matchAll(/<link rel="stylesheet" href="(css\/[^"?]+)[^"]*">/g)];
+  const styles = sheets.map(match => read(match[1])).join('\n');
+  const start = index.indexOf('<div id="app" class="app-container"');
+  const end = index.indexOf('<!-- prerender:start -->', start);
+  assert.ok(start > 0 && end > start);
+  return '<!doctype html><html lang="pt-BR" data-theme="' + theme + '"><meta charset="utf-8"><style>' + styles +
+    '</style><body>' + index.slice(start, end) + '</div></main></div></body></html>';
+}
+
+async function openExplore(browser, deferDirectory, { width = 390, theme = null } = {}) {
+  const page = await browser.newPage({ viewport: { width, height: 850 }, serviceWorkers: 'block' });
+  const body = theme ? layoutHtml(theme) : html;
   await page.route('**/*', route => {
-    if (route.request().url() === origin + '/') return route.fulfill({ contentType: 'text/html', body: html });
+    if (route.request().url() === origin + '/') return route.fulfill({ contentType: 'text/html', body });
     return route.abort();
   });
   await page.goto(origin + '/#explore');
@@ -41,6 +53,56 @@ async function openExplore(browser, deferDirectory) {
   }, deferDirectory);
   await page.locator('#explore-friends [data-person-card]').waitFor();
   return page;
+}
+
+async function layoutCases(browser) {
+  for (const theme of ['dark', 'light']) for (const width of [320, 390, 1440]) {
+    const page = await openExplore(browser, false, { width, theme });
+    try {
+      await page.locator('.sp-explore-content').evaluate(container => {
+        container.style.minHeight = '1750px';
+        window._fitInscritosBarToViewport();
+        window._reflowChrome();
+      });
+      const measure = () => page.evaluate(() => {
+        const bar = document.getElementById('fbwrap-explorePeople');
+        const header = document.querySelector('.sp-explore-back-header');
+        const action = bar.querySelector('button');
+        const rect = bar.getBoundingClientRect();
+        const target = action.getBoundingClientRect();
+        return {
+          left: rect.left, right: rect.right, gap: rect.top - header.getBoundingClientRect().bottom,
+          sticky: getComputedStyle(bar).position,
+          hit: action.contains(document.elementFromPoint(target.x + target.width / 2, target.y + target.height / 2)),
+        };
+      });
+      const states = [await measure()];
+      const menuHeight = await page.evaluate(() => {
+        const menu = document.getElementById('hamburger-dropdown');
+        menu.style.minHeight = '64px';
+        menu.classList.add('open');
+        window._reflowChrome();
+        return menu.getBoundingClientRect().height;
+      });
+      assert.ok(width <= 390 ? menuHeight >= 64 : menuHeight === 0);
+      states.push(await measure());
+      await page.evaluate(() => {
+        document.getElementById('hamburger-dropdown').classList.remove('open');
+        window.scrollTo(0, 400);
+        for (let i = 0; i < 4; i++) window._reflowChrome();
+      });
+      assert.ok(await page.evaluate(() => scrollY) > 0);
+      states.push(await measure());
+      for (const state of states) {
+        assert.ok(Math.abs(state.left) <= 1 && Math.abs(state.right - width) <= 1);
+        assert.ok(Math.abs(state.gap) <= 2, JSON.stringify({ theme, width, ...state }));
+        assert.equal(state.sticky, 'sticky');
+        assert.equal(state.hit, true);
+      }
+    } finally {
+      await page.close();
+    }
+  }
 }
 
 async function searchCases(browser) {
@@ -115,7 +177,8 @@ async function lateResponses(browser) {
   try {
     await searchCases(browser);
     await lateResponses(browser);
-    console.log('✓ Explorar: sobrenome, nome completo com e sem acento, cidade, ordenação, filtros e descarte de respostas antigas.');
+    await layoutCases(browser);
+    console.log('✓ Explorar: nome, cidade, ordenação, filtros, respostas atrasadas e barra junto ao topo e às bordas nos dois temas.');
   } finally {
     await browser.close();
   }

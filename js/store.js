@@ -6120,6 +6120,8 @@ window._reflowChrome = function() {
   // 0 quando não há back-header (ex.: dashboard) → a fórmula colapsa pro caso
   // sem back-header sozinha.
   var fixedBackHeaderH = 0;
+  var exploreHeader = null;
+  var exploreContent = null;
   backHeaders.forEach(function(bh) {
     var isFixed = window.getComputedStyle(bh).position === 'fixed';
     if (isFixed) {
@@ -6150,7 +6152,10 @@ window._reflowChrome = function() {
         var bhH = Math.ceil(_bhRectH);
         // Use !important because overlay CSS uses `margin-top: 0 !important`
         // to suppress the default 50px spacer — our dynamic value has to win.
-        if (bh.classList.contains('er-analysis-back-header') && next.classList.contains('er-analysis-title')) {
+        if (bh.classList.contains('sp-explore-back-header') && next.classList.contains('sp-explore-content')) {
+          exploreHeader = bh;
+          exploreContent = next;
+        } else if (bh.classList.contains('er-analysis-back-header') && next.classList.contains('er-analysis-title')) {
           // A Análise já começa dentro de #view-container, com padding próprio.
           // Somar a altura inteira da faixa fixa a esse padding abria o vão
           // enorme entre "Análise de Inscritos" e o nome/busca. Meça a lacuna
@@ -6270,6 +6275,16 @@ window._reflowChrome = function() {
     _setVar('--scroll-anchor',
       'calc(' + topbarH + 'px + ' + (ddOpen ? ddH : 0) + 'px + ' + fixedBackHeaderH + 'px + ' + stickyBarH + 'px + 12px)');
   } catch (e) {}
+  if (exploreContent) {
+    // A barra é sticky e pode já estar colada na rolagem. O contêiner segue
+    // no fluxo e permite medir seu início em relação ao cabeçalho fixo.
+    for (var ajuste = 0; ajuste < 4; ajuste++) {
+      var gap = _gapInicialDaAnalise(exploreContent, exploreHeader);
+      if (Math.abs(gap) <= 1) break;
+      var margemAtual = parseFloat(window.getComputedStyle(exploreContent).marginTop) || 0;
+      _aplicarMargemDeConteudo(exploreContent, (margemAtual - gap) + 'px');
+    }
+  }
 };
 window._hamburgerOutsideClick = function(e) {
   var dd = document.getElementById('hamburger-dropdown');

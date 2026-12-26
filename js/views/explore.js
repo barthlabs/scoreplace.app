@@ -123,13 +123,14 @@ function renderExplore(container) {
   });
   container.innerHTML =
     window._renderBackHeader({
-      href: '#dashboard'
+      href: '#dashboard',
+      headerClass: 'sp-explore-back-header'
     }) +
     // ⚠️ 2.1.20 — 900px, IGUAL ao da tela #todas-pessoas. Não é capricho: o número de
     // colunas sai de (largura do container ÷ minmax). Com 800px aqui e 900px lá, o MESMO
     // grid daria 2 colunas numa tela e 3 na outra — e o dono pediu que as listas de pessoa
     // se dividissem igual. Grid igual só produz colunas iguais se o container for igual.
-    '<div style="max-width: 900px; margin: 0 auto;">' +
+    '<div class="sp-explore-content" style="max-width: 900px; margin: 0 auto;">' +
       _exploreFilterBar +
       '<h2 style="font-size: 1.4rem; font-weight: 700; margin-bottom: 1rem; color: var(--text-bright);">' + _t('explore.title') + '</h2>' +
 
