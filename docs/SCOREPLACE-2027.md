@@ -374,3 +374,7 @@ Em 26/12/2026 UTC, version.txt confirmou 2.8.42, commit fd92aa753. O fluxo ofici
 ### Diagnóstico local por jornada
 
 O diagnóstico opcional agrega snapshots instrumentados por rota e origem sem persistência ou rede. O teste tests/scoreplace-fs-jornada.test.js verifica isolamento e rótulos. Consulte [protocolo e limites](scoreplace-2027-diagnostico-jornada.md). Cobrança real e custos por jornada permanecem sem comprovação.
+
+### Publicação do diagnóstico local
+
+Em 26/12/2026 UTC, version.txt público confirmou 2.8.43. O deploy oficial concluiu o preflight e alinhou o backup ao commit a918286b9. O diagnóstico atribui snapshots instrumentados à rota no instante da chamada, inclusive eventos de listeners após navegação. Não comprova faturamento nem métricas de campo.

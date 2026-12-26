@@ -11,3 +11,5 @@ A contagem observa somente os chamadores instrumentados. Substituir `_noteFsRead
 ## Protocolo
 
 Registre versão, rota, início e fim, estado de cache e cenário sem identificadores pessoais. Repita a mesma tarefa com cache frio e quente. Compare contagens e latência com a linha de base. Registre ausência de instrumentação como lacuna. Não publique dados de usuários ou capturas de sessões.
+
+Listeners ativos após uma navegação são atribuídos à rota atual, mesmo quando foram iniciados em outra tela. Para investigar a origem, compare o rótulo e o ciclo de vida do listener.
