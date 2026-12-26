@@ -4615,11 +4615,20 @@ function renderDashboard(container) {
     if (_tp > 0) _totalPlataformaHtml = ' <span style="opacity:0.75;font-weight:600;">' + _tp + '</span>';
   } catch (e) {}
 
+  const createTournamentButton = `<button type="button" class="btn btn-primary" id="btn-create-tournament-in-box" data-ensina onclick="if(typeof openModal==='function')openModal('modal-quick-create')">Criar novo torneio</button>`;
+  const tournamentBackHeader = typeof window._renderBackHeader === 'function'
+    ? window._renderBackHeader({
+        href: '#dashboard',
+        headerClass: 'sp-tournaments-hub-back-header',
+        rightHtml: createTournamentButton
+      })
+    : '';
+
   const html = `
-    ${typeof window._renderBackHeader === 'function' ? window._renderBackHeader({ href: '#dashboard' }) : ''}
+    ${tournamentBackHeader}
     <header class="sp-dashboard-hub-header">
       <h2>Torneios</h2>
-      <button type="button" class="btn btn-primary" id="btn-create-tournament-in-box" data-ensina onclick="if(typeof openModal==='function')openModal('modal-quick-create')">Criar novo torneio</button>
+      ${tournamentBackHeader ? '' : createTournamentButton}
     </header>
 
       <!-- ⛔ 2.1.13 — A SEÇÃO DE NÚMEROS DA HERO BOX SAIU. Ordem do dono (27/ago/2026):

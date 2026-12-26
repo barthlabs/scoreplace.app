@@ -40,8 +40,9 @@ for (const dest of ['todas-pessoas', 'invite']) {
 }
 const profile = read('js/views/auth.js');
 for (const action of ['data-profile-qr', 'data-profile-dev', 'href="#support"']) assert.ok(profile.includes(action));
-const hub = dashboard.slice(dashboard.indexOf('    ${typeof window._renderBackHeader'), dashboard.indexOf('<!-- ⛔ 2.1.13'));
-assert.ok(hub.includes("_renderBackHeader({ href: '#dashboard' })"));
+const hub = dashboard.slice(dashboard.indexOf('const createTournamentButton'), dashboard.indexOf('<!-- ⛔ 2.1.13'));
+assert.match(hub, /_renderBackHeader\(\{\s*href: '#dashboard',[\s\S]*?rightHtml: createTournamentButton/);
+assert.ok(hub.includes("${tournamentBackHeader ? '' : createTournamentButton}"), 'criação só reaparece no conteúdo se faltar a barra');
 assert.ok(hub.includes('Criar novo torneio</button>') && hub.includes("openModal('modal-quick-create')"));
 console.log('✓ Entrada simplificada, presença e ações do perfil');
 
