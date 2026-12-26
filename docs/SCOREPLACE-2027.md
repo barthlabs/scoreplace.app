@@ -386,3 +386,7 @@ As categorias iniciam recolhidas e exibem contagem de conquistados entre os trof
 ### Publicação de categorias de troféus
 
 Em 26/12/2026 UTC, version.txt público confirmou 2.8.44. A saída do deploy oficial confirmou o corte 59235fff9eabf9aac067f361fa578deb15fd07fb e o backup alinhado. A validação autenticada permanece pendente.
+
+### Prévia de fase legível
+
+A prévia reutiliza a numeração da súmula, identifica a posição quando não há número e separa os nomes. Placar incompleto aparece como pendente, preservando zero. O teste tests/phase-preview-route.test.js cobre dados sintéticos e navegação cancelada. A validação humana e autenticada permanece pendente.

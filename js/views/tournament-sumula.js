@@ -71,6 +71,9 @@
     var n = Number(m.scheduledGameNumber || m.number || m.matchNumber || m._gameNum);
     return Number.isFinite(n) && n > 0 ? n : null;
   }
+  function displayNumber(m, plannedNumber) {
+    return Number(m.officialGameNumber) || Number(m.scheduledGameNumber) || plannedNumber || matchNumber(m);
+  }
   function originGroupForSide(t, m, slot) {
     if (m && m[slot + 'GroupSource']) return 'Vencedor do Grupo ' + text(m[slot + 'GroupSource']);
     var side = slot === 'p1' ? 'team1Obj' : 'team2Obj';
@@ -197,7 +200,7 @@
         at: dated ? timestamp(m.scheduledAt) : NaN, phaseIndex:Number(m.phaseIndex) || 0,
         court: text(m.scheduledCourt) || text(m.court) || plannedCourts[text(m.id)] || '',
         number:Number(m.scheduledGameNumber) || plannedNumbers[text(m.id)] || matchNumber(m),
-        displayNumber:Number(m.officialGameNumber) || Number(m.scheduledGameNumber) || plannedNumbers[text(m.id)] || matchNumber(m),
+        displayNumber:displayNumber(m, plannedNumbers[text(m.id)]),
         category: text(m.category || m.categoryName),
         groupLabel:text(m.officialGroupLabel || (m.isMonarch && m.monarchGroup != null &&
           t.officialGroupNamesByCategory?.[m.category]?.[Number(m.monarchGroup)]) ||
@@ -1413,7 +1416,7 @@
     document.body.appendChild(anchor); anchor.click(); anchor.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
-  root.ScoreplaceSumula = { collect:collect, attendance:attendance, callList:callList, makePages:makePages,
+  root.ScoreplaceSumula = { displayNumber:displayNumber, collect:collect, attendance:attendance, callList:callList, makePages:makePages,
     makeCallListPages:makeCallListPages, makeAttendancePages:makeAttendancePages, stampPages:stampPages, encodePdf:encodePdf,
     filename:filename, zipFiles:zipFiles };
   root._downloadTournamentSumula = download;

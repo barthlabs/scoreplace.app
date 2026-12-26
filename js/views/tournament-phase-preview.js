@@ -81,20 +81,29 @@
         item.className = 'card';
         item.style.padding = '12px';
         var match = document.createElement('strong');
-        match.textContent = label(game.id) || ('Jogo ' + (offset + 1));
+        var number = window.ScoreplaceSumula.displayNumber(game);
+        match.textContent = number && Number.isFinite(number) && number > 0
+          ? window._t('bracket.matchNum', { n: number })
+          : window._t('phasePreview.listPosition', { n: offset + 1 });
         item.appendChild(match);
         var sides = [label(game.p1 || game.team1 || game.teamA),
           label(game.p2 || game.team2 || game.teamB)];
-        if (sides[0] || sides[1]) {
-          var opponents = document.createElement('div');
-          opponents.textContent = (sides[0] || 'A definir') + ' × ' + (sides[1] || 'A definir');
-          item.appendChild(opponents);
+        sides.forEach(function (side) {
+          var name = document.createElement('div');
+          name.style.cssText = 'overflow-wrap:anywhere;color:var(--ds-text-primary)';
+          name.textContent = side || window._t('phasePreview.toBeDecided');
+          item.appendChild(name);
+        });
+        function hasScore(value) {
+          return value != null && value !== '' && typeof value !== 'boolean' &&
+            Number.isFinite(Number(value));
         }
-        if (game.scoreP1 !== undefined && game.scoreP2 !== undefined) {
-          var score = document.createElement('div');
-          score.textContent = label(game.scoreP1) + ' × ' + label(game.scoreP2);
-          item.appendChild(score);
-        }
+        var score = document.createElement('div');
+        score.style.cssText = 'font-size:1.4rem;font-weight:700;color:var(--ds-text-primary)';
+        score.textContent = hasScore(game.scoreP1) && hasScore(game.scoreP2)
+          ? label(game.scoreP1) + ' × ' + label(game.scoreP2)
+          : window._t('phasePreview.scorePending');
+        item.appendChild(score);
         list.appendChild(item);
       });
       return true;

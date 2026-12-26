@@ -39,6 +39,11 @@ const W = {
       return next(index);
     }
   },
+  _t(key, params) {
+    const labels = { 'bracket.matchNum': 'Jogo {n}', 'phasePreview.listPosition': 'Posição na lista {n}',
+      'phasePreview.toBeDecided': 'A definir', 'phasePreview.scorePending': 'Placar pendente' };
+    return (labels[key] || key).replace('{n}', params && params.n);
+  },
   _authStateResolved: true, _log() {}, _warn() {}, scrollTo() {},
   addEventListener(name, fn) { listeners.set(name, fn); },
   removeEventListener(name, fn) { if (listeners.get(name) === fn) listeners.delete(name); }
@@ -60,7 +65,7 @@ const context = vm.createContext({
   renderLanding() { landing++; }, console
 });
 const repo = path.join(__dirname, '..');
-for (const file of ['js/views/tournament-phase-preview.js', 'js/router.js']) {
+for (const file of ['js/views/tournament-sumula.js', 'js/views/tournament-phase-preview.js', 'js/router.js']) {
   vm.runInContext(fs.readFileSync(path.join(repo, file), 'utf8'), context, { filename: file });
 }
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -77,14 +82,28 @@ function texts(element) {
   assert.equal(calls.length, 1);
   assert.equal(calls[0].index, 'current');
   assert.equal(calls[0].options.skipFullFallback, true);
-  assert.match(texts(container).join(' '), /Torneio público.*Final.*m1/s);
+  assert.match(texts(container).join(' '), /Torneio público.*Final.*Posição na lista 1/s);
   assert.equal(store.tournaments.length, 0, 'prévia não entra na store');
   let buttons = container.children[0].children[2].children;
   assert.equal(buttons[0].textContent, 'Detalhes completos');
   assert.equal(buttons[1].textContent, 'Fase 1');
   await buttons[1].click();
   assert.equal(calls[1].index, 0, 'histórica só é lida após clique');
-  assert.match(texts(container).join(' '), /Grupos.*m0/s);
+  assert.match(texts(container).join(' '), /Grupos.*Posição na lista 1/s);
+
+  const renderCase = (game) => {
+    const target = new Element('main');
+    W.renderTournamentPhasePreview(target, 'tour_safe',
+      { ...partial(1), games: [{ jogo: game }] }, () => true);
+    return texts(target).join(' ');
+  };
+  assert.match(renderCase({ officialGameNumber: 8, scheduledGameNumber: 3,
+    p1: 'Nome muito comprido', p2: 'Outro nome', scoreP1: 0, scoreP2: 6 }),
+    /Jogo 8 Nome muito comprido Outro nome 0 × 6/);
+  for (const value of [null, '', NaN, undefined]) {
+    assert.match(renderCase({ scoreP1: 0, scoreP2: value }), /Placar pendente/);
+  }
+  assert.match(renderCase({ scheduledGameNumber: 3, scoreP1: 6 }), /Jogo 3.*Placar pendente/);
 
   next = () => Promise.resolve({ mode: 'fullFallback', readOnly: true, tournament: null });
   visit('#phase-preview/tour_safe');

@@ -23,9 +23,9 @@
   {
     "route": "phase-preview",
     "area": "torneio",
-    "validacao": "Auditoria específica da jornada pendente",
+    "validacao": "Renderização e navegação verificadas com DOM sintético; validação humana e autenticada pendentes",
     "orientacaoProposta": "Assuntos expansíveis conforme contexto; preservar edição",
-    "evidenciaGeral": null
+    "evidenciaGeral": "tests/phase-preview-route.test.js"
   },
   {
     "route": "tournament",
