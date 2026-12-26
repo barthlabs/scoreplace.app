@@ -349,3 +349,7 @@ A ficha mostra o resultado dos comandos separados de configuração, personaliza
 - **Conhecimento** — Markdown é a fonte textual versionada do RAG. PDF serve à distribuição, Word à colaboração e planilhas aos cálculos. Os originais autorizados são preservados. A conversão automática não foi implantada.
 - **Pendências** — A decisão visual do proprietário, validação com pessoas e dispositivos reais, métricas de campo e custos por jornada seguem abertas. A matriz de jornadas contém evidências parciais.
 <!-- /pdf-edicao-2.1 -->
+
+### Densidade de notificações
+
+A mensagem e os metadados compartilham a linha quando há espaço. Ações preservam alvos de 44 px e quebram em linhas. O limiar de leitura por permanência permanece igual. O teste tests/notificacoes-densidade-browser.test.js percorre 320, 390 e 1440 px em dois temas. Contraste e leitura por permanência passaram nos testes dirigidos. Os dados são sintéticos e a verificação autenticada permanece pendente.

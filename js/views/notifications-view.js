@@ -421,11 +421,11 @@ function renderNotifications(container) {
         (isUnread ? 'onclick="_markNotifRead(\'' + safeNotifIdOnclick + '\', this)"' : '') + '>' +
         '<div style="font-size: 1.5rem; flex-shrink: 0; line-height: 1;">' + icon + '</div>' +
         '<div class="sp-notification-content"><div class="sp-notification-text">' +
-          '<div style="font-size: 0.9rem; color: var(--text-bright); font-weight: ' + (isUnread ? '600' : '400') + '; white-space: pre-line;">' + safeMessage + '</div>' + scoreboardHtml +
-          '<div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">' +
-            '<span style="display:inline-flex;align-items:center;gap:3px;color:var(--text-bright);font-weight:700;">' + _lvlMeta.emoji + ' ' + _lvlMeta.label + '</span>' +
-            '<span style="opacity:0.45;">·</span><span>' + timeAgo + '</span>' +
-          '</div>' +
+          '<div class="sp-notification-heading">' +
+            '<div class="sp-notification-message" style="font-weight: ' + (isUnread ? '600' : '400') + ';">' + safeMessage + '</div>' +
+            '<div class="sp-notification-meta"><span class="sp-notification-level">' + _lvlMeta.emoji + ' ' + _lvlMeta.label + '</span>' +
+            '<span aria-hidden="true">·</span><span>' + timeAgo + '</span></div>' +
+          '</div>' + scoreboardHtml +
         '</div>' +
           (actionHtml ? '<div class="sp-notification-actions">' + actionHtml + '</div>' : '') +
         '</div>' +

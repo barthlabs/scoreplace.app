@@ -4554,3 +4554,45 @@ body.sp-ds-navigation .back-hdr-ham {
   .sp-tournament-list-main { flex-basis: 100%; }
   .sp-tournament-list-status { max-width: 100%; }
 }
+
+/* Mensagem e metadados compartilham a linha quando há espaço. */
+.sp-notification-heading {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:4px 12px;
+  min-width:0;
+}
+.sp-notification-message {
+  flex:1 1 210px;
+  min-width:0;
+  font-size:.9rem;
+  color:var(--text-bright);
+  white-space:pre-line;
+  overflow-wrap:anywhere;
+}
+.sp-notification-meta {
+  display:flex;
+  flex:0 1 auto;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:4px;
+  min-width:0;
+  font-size:.75rem;
+  color:var(--text-muted);
+}
+.sp-notification-level {
+  color:var(--text-bright);
+  font-weight:700;
+}
+.sp-notification-actions > div {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.btn.sp-notification-action {
+  min-height:44px;
+  max-width:100%;
+  white-space:normal;
+}
