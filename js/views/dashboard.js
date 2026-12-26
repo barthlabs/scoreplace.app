@@ -533,19 +533,38 @@ function _spHomeLoadPresence(root, user) {
   if (!target) return;
   var esc = window._safeHtml;
   function text(key) { return esc(_t('home2027.' + key)); }
+  function showStatus(key) {
+    var profile = window.AppStore.currentUser;
+    if (!profile || String(profile.uid) !== String(user.uid)) return;
+    var preferred = Array.isArray(profile.preferredLocations) ? profile.preferredLocations : [];
+    var venue = '';
+    for (var place of preferred) {
+      if (!place) continue;
+      var label = [place.name, place.label].find(function (value) {
+        return typeof value === 'string' && value.trim();
+      });
+      if (!label) continue;
+      venue = window._cleanVenueName ? window._cleanVenueName(label) : label.trim();
+      if (venue) break;
+    }
+    if (!venue) { target.textContent = _t('home2027.' + key); return; }
+    var paused = key === 'muted' || key === 'unavailable';
+    target.innerHTML = '<strong>' + esc(venue) + '</strong><p>' + text('preferredVenue') +
+      (paused ? ' · ' + text(key) : '') + '</p>';
+  }
   if (!user || !user.uid) { target.textContent = _t('home2027.unavailable'); return; }
   if (Number(user.presenceMuteUntil || 0) > Date.now()) {
-    target.textContent = _t('home2027.muted'); return;
+    showStatus('muted'); return;
   }
   if (!window.PresenceDB || !window.PresenceDB.db) {
     var waitingRoute = window.location.hash, waitingUid = String(user.uid);
-    target.textContent = _t('home2027.loading');
+    showStatus('loading');
     var deadline = Date.now() + 8000;
     function retryReady() {
       if (!target.isConnected || window.location.hash !== waitingRoute ||
           String((window.AppStore.currentUser || {}).uid || '') !== waitingUid) return;
       if (window.PresenceDB && window.PresenceDB.db) { _spHomeLoadPresence(root, user); return; }
-      if (Date.now() >= deadline) { target.textContent = _t('home2027.unavailable'); return; }
+      if (Date.now() >= deadline) { showStatus('unavailable'); return; }
       setTimeout(retryReady, 250);
     }
     setTimeout(retryReady, 250);
@@ -581,7 +600,7 @@ function _spHomeLoadPresence(root, user) {
       String((window.AppStore.currentUser || {}).uid || '') === uid;
   }
   function current() { return visible() && _spHomePresenceEntries.get(key) === entry; }
-  target.textContent = _t('home2027.loading');
+  showStatus('loading');
   entry.promise.then(function (data) {
     if (!current()) return;
     var now = Date.now(), seen = new Set();
@@ -590,7 +609,7 @@ function _spHomeLoadPresence(root, user) {
           !(p.startsAt <= now && p.endsAt > now) || seen.has(p.uid)) return false;
       seen.add(p.uid); return true;
     });
-    if (!active.length) { target.textContent = _t('home2027.noPresence'); return; }
+    if (!active.length) { showStatus('noPresence'); return; }
     var place = active[0].placeId;
     var atPlace = active.filter(function (p) { return p.placeId === place; });
     var first = atPlace[0], sports = Array.isArray(first.sports) ? first.sports.join(' · ') : '';
@@ -598,7 +617,7 @@ function _spHomeLoadPresence(root, user) {
     target.innerHTML = '<strong>' + esc(first.venueName || '') + '</strong><p>' +
       atPlace.length + ' ' + text('present') + (sports ? ' · ' + esc(sports) : '') + '</p>' +
       (names.length ? '<p class="sp-home-people">' + esc(names.join(', ')) + '</p>' : '');
-  }, function () { if (visible() && !_spHomePresenceEntries.has(key)) target.textContent = _t('home2027.unavailable'); });
+  }, function () { if (visible() && !_spHomePresenceEntries.has(key)) showStatus('unavailable'); });
 }
 window._spHomeJoin = async function () {
   if (typeof window._openCasualMatch !== 'function') return;
@@ -618,14 +637,34 @@ function _spHomeRender(container) {
           Array.isArray(r.playerUids) && r.playerUids.includes(user.uid);
       }).sort(function (a, b) { return new Date(b.finishedAt) - new Date(a.finishedAt); })[0];
     } catch (e) {}
-    var winnerTeam = Number(last && last.winnerTeam);
-    if ((winnerTeam !== 1 && winnerTeam !== 2) || (last && /\bW\.?\s*O\.?\b/i.test(last.scoreSummary))) winnerTeam = 0;
+    var summary = String(last && last.scoreSummary || '').trim();
+    var scorePairs = [];
+    // O resumo do histórico grava lado 1 antes do lado 2, inclusive no tie-break.
+    var remainder = summary.replace(/(\d+(?:⁽[⁰¹²³⁴⁵⁶⁷⁸⁹]+⁾)?)\s*[-–xX×a]\s*(\d+(?:⁽[⁰¹²³⁴⁵⁶⁷⁸⁹]+⁾)?)(?=\s|$)/g,
+      function (_, first, second) { scorePairs.push([first, second]); return ''; });
     var teams = last ? [1, 2].map(function (team) {
       return (Array.isArray(last.players) ? last.players : []).filter(function (player) {
         return player && Number(player.team) === team && typeof player.name === 'string' && player.name.trim();
-      }).map(function (player) { return player.name.trim(); }).join(' / ');
+      }).map(function (player) { return player.name.trim(); });
     }) : [];
-    var winnerName = teams[winnerTeam - 1];
+    var pairedScore = !remainder.trim() && scorePairs.length > 0 && scorePairs.length <= 5 &&
+      teams.length === 2 && teams.every(function (team) { return team.length > 0; });
+    var winnerTeam = pairedScore ? Number(last.winnerTeam) : 0;
+    var winnerName = (teams[winnerTeam - 1] || []).join(', ');
+    var lastScore = pairedScore ? '<table class="sp-home-score" style="--sp-tarja:1" aria-label="' + tr('lastMatch') + '"><tbody>' +
+      teams.map(function (team, index) {
+        var isWinner = winnerName && winnerTeam === index + 1;
+        var result = isWinner ? 'sp-home-winner' : winnerName ? 'sp-home-loser' : '';
+        var names = team.map(function (name, playerIndex) {
+          var mark = isWinner && playerIndex === team.length - 1 ? ' <span aria-hidden="true">✓</span>' : '';
+          return '<span class="sp-home-player">' + esc(name) + mark + '</span>';
+        }).join('');
+        return '<tr class="' + result + '"><th scope="row">' + names + '</th>' +
+          scorePairs.map(function (pair) { return '<td class="sp-home-points">' + esc(pair[index]) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table>' :
+      teams.filter(function (team) { return team.length; }).map(function (team) {
+        return '<p>' + esc(team.join(', ')) + '</p>';
+      }).join('') + (summary ? '<p class="sp-home-score-fallback">' + esc(summary) + '</p>' : '');
     var tours = [], seen = new Set();
     if (user.uid) (window.AppStore.getMyParticipations() || []).concat(window.AppStore.getMyOrganized() || [])
       .filter(function (t) { if (!t || seen.has(String(t.id))) return false; seen.add(String(t.id)); return true; })
@@ -643,15 +682,9 @@ function _spHomeRender(container) {
         <div class="sp-home-sections">
           <section class="sp-home-section sp-home-casual" role="button" tabindex="0" aria-labelledby="home-casual-title"${winnerName ? ' aria-describedby="home-casual-result"' : ''} onclick="if(window._openCasualMatch)window._openCasualMatch()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
             <h3 id="home-casual-title">${tr('casual')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 5v14M16 5v14M2 12h20"/></svg></h3>
-            <div class="sp-home-detail">${last ? '<strong>' + tr('lastMatch') + '</strong><div class="sp-home-score">' +
-              teams.map(function (names, index) {
-                var isWinner = !!winnerName && winnerTeam === index + 1;
-                var resultClass = isWinner ? 'sp-home-winner' : winnerName ? 'sp-home-loser' : '';
-                return '<span class="' + resultClass + '">' + esc(names || (tr('team') + ' ' + (index + 1))) +
-                  (isWinner ? ' <span aria-hidden="true">✓</span>' : '') + '</span>';
-              }).join('<small> × </small>') + '</div>' +
-              (winnerName ? '<span id="home-casual-result" class="sr-only">' + esc(_t('bui.matchWon', { winner: winnerName })) + '</span>' : '') +
-              '<b class="sp-home-points">' + esc(last.scoreSummary) + '</b><p>' + esc(last.sport || '') + '</p>' : '<p>' + tr('noMatch') + '</p>'}</div>
+            <div class="sp-home-detail">${last ? '<strong class="sp-home-last-match">' + tr('lastMatch') + '</strong>' + lastScore +
+              (winnerName ? '<span id="home-casual-result" class="sr-only">' + esc(_t('bui.matchWon', { winner: winnerName })) + ' ' + esc(summary) + '</span>' : '') +
+              (last.sport ? '<p>' + esc(last.sport) + '</p>' : '') : '<p>' + tr('noMatch') + '</p>'}</div>
           </section>
           <a class="sp-home-section sp-home-tournaments" href="#meus-torneios" aria-labelledby="home-tournaments-title">
             <h3 id="home-tournaments-title">${tr('tournaments')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8"/></svg></h3>

@@ -12,6 +12,7 @@ const router = fs.readFileSync(require.resolve('../js/router.js'), 'utf8');
 const nav = html.match(/<nav id="sp-design-nav"[\s\S]*?<\/nav>/)[0];
 const sync = router.slice(0, router.indexOf('function initRouter()'));
 const baseCss = fs.readFileSync(require.resolve('../css/style.css'), 'utf8');
+const palette = fs.readFileSync(require.resolve('../css/paleta.css'), 'utf8');
 const logo = fs.readFileSync(require.resolve('../icons/logo-podium.svg'), 'utf8');
 const podiumColors = [...logo.matchAll(/<rect x="(\d+)"[^>]* fill="(#[\da-f]{6})"/gi)]
   .sort((a, b) => Number(a[1]) - Number(b[1])).map(rect => rect[2].toLowerCase());
@@ -31,13 +32,27 @@ async function checkPodium(page, theme) {
   const { renderHome } = require('./helpers-dashboard-home-render');
   const winner = 'Alexandre Ribeiro de Albuquerque e Silva';
   const match = { players: [{ name:winner, team:1 },{ name:'Bia', team:2 }], winnerTeam:1, scoreSummary:'101 × 99' };
-  await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><style>' + baseCss + css +
+  await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><style>' + baseCss + css + palette +
     '</style><main id="view-container">' + renderHome('Ana', match) + '</main>');
   await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
   const sections = page.locator('.sp-home-section');
   assert.equal(await sections.nth(0).getAttribute('aria-describedby'),'home-casual-result');
-  assert.equal(await page.locator('#home-casual-result').textContent(), winner + ' venceu!');
+  assert.equal(await page.locator('#home-casual-result').textContent(), winner + ' venceu! 101 × 99');
   assert.equal(await sections.nth(0).locator('.sp-home-winner [aria-hidden="true"]').textContent(), '✓');
+  const score = page.locator('.sp-home-score');
+  const rows = score.locator('tr');
+  assert.equal(await rows.count(),2);
+  assert.equal(await rows.nth(0).locator('td').textContent(),'101');
+  assert.equal(await rows.nth(1).locator('td').textContent(),'99');
+  assert.equal(await rows.nth(0).evaluate(el => getComputedStyle(el).color),'rgb(74, 222, 128)');
+  assert.equal(await rows.nth(1).evaluate(el => getComputedStyle(el).color),'rgb(248, 113, 113)');
+  const scoreContrast = await score.evaluate(el => {
+    const rgb = value => value.match(/\d+/g).slice(0,3).map(Number);
+    return {background:rgb(getComputedStyle(el).backgroundColor),
+      text:[...el.querySelectorAll('th,td')].map(cell => rgb(getComputedStyle(cell).color))};
+  });
+  assert.ok(scoreContrast.text.every(color => contrast(color,scoreContrast.background)>=4.5));
+  assert.ok((await rows.nth(0).boundingBox()).y < (await rows.nth(1).boundingBox()).y);
   assert.equal(await sections.nth(1).getAttribute('href'), '#meus-torneios');
   assert.equal(await sections.nth(2).getAttribute('href'), '#presence');
   const bySection = [podiumColors[0], podiumColors[1], podiumColors[2]];
@@ -58,7 +73,7 @@ async function checkPodium(page, theme) {
       return {
         metal: '#' + palette.map(value => value.toString(16).padStart(2,'0')).join(''),
         background: [...ends,middle],
-        ink: [...el.querySelectorAll('h3, strong, p, .sp-home-points, .sp-home-winner, .sp-home-loser, svg')]
+        ink: [...el.querySelectorAll('h3, strong, p, svg')]
           .map(node => parse(getComputedStyle(node).color)),
         border: parse(paint.borderTopColor), focus: parse(paint.outlineColor), filter: paint.filter,
         clipped: el.scrollWidth > el.clientWidth + 1
@@ -85,12 +100,17 @@ async function checkPodium(page, theme) {
   await page.evaluate(() => { document.body.style.fontSize = '1.5rem'; });
   assert.ok(await sections.evaluateAll(els => els.every(el => el.scrollWidth <= el.clientWidth + 1)));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.locator('main').evaluate((el, markup) => { el.innerHTML = markup; },
+    renderHome('Ana',{ ...match, scoreSummary:'6-4 3-6 7⁽⁷⁾-6⁽³⁾ 4-6 10-7' }));
+  assert.equal(await page.locator('.sp-home-score tr').first().locator('td').count(), 5);
+  assert.ok(await page.locator('.sp-home-score th').first().evaluate(el => el.getBoundingClientRect().width >= 25));
+  assert.ok(await sections.first().evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   for (const casualMatch of [{ ...match, winnerTeam: 0 }, { ...match, scoreSummary:'W.O.' },
     { ...match, players: [{ name:'Bia', team:2 }] }, undefined]) {
     await page.locator('main').evaluate((el, markup) => { el.innerHTML = markup; }, renderHome('Ana', casualMatch));
     assert.equal(await page.locator('#home-casual-result, .sp-home-winner').count(), 0);
   }
-  console.log(`✓ pódio ${theme} a ${page.viewportSize().width}px: ${worst.toFixed(2)}:1 de contraste mínimo`);
+  console.log(`✓ pódio ${theme} a ${page.viewportSize().width}px: seções ${worst.toFixed(2)}:1, placar ${Math.min(...scoreContrast.text.map(color=>contrast(color,scoreContrast.background))).toFixed(2)}:1, verde/vermelho das chaves`);
 }
 
 (async () => {

@@ -10,10 +10,10 @@ assert.ok(entry.includes('href="#presence"'));
 assert.equal((entry.match(/class="sp-home-section(?: |")/g) || []).length, 3);
 assert.equal((entry.match(/<svg /g) || []).length, 3);
 assert.ok(entry.includes('sp-home-wide') && entry.indexOf('home-casual-title') < entry.indexOf('home-tournaments-title') && entry.indexOf('home-tournaments-title') < entry.indexOf('home-presence-title'));
-assert.ok(entry.includes('sp-home-score') && entry.includes('data-home-presence'));
+assert.ok(entry.includes('lastScore') && entry.includes('data-home-presence'));
 assert.ok(!entry.includes('sp-home-actions') && entry.includes('href="#presence"'));
 assert.ok(!entry.includes('<button') && !entry.includes('sp-home-actions'));
-assert.ok(entry.includes('sp-home-winner') && entry.includes('sp-home-loser') && entry.includes('home-casual-result'));
+assert.ok(entry.includes('home-casual-result'));
 assert.match(read('js/i18n-pt.js'), /"home2027.subtitle": "Jogue em outro nível"/);
 const explore = read('js/views/explore.js');
 assert.ok(explore.includes("stateKey: 'explorePeople', fullBleed: true") && explore.includes('sticky: true'));
@@ -45,35 +45,86 @@ assert.ok(hub.includes("_renderBackHeader({ href: '#dashboard' })"));
 assert.ok(hub.includes('Criar novo torneio</button>') && hub.includes("openModal('modal-quick-create')"));
 console.log('✓ Entrada simplificada, presença e ações do perfil');
 
+const { renderHome } = require('./helpers-dashboard-home-render');
+const match = {winnerTeam:2, players:[{name:'Bia',team:2},{name:'Ana',team:1},{name:'Rafa',team:2}]};
+function scoreRows(summary) {
+  const html = renderHome('Ana', {...match, scoreSummary:summary});
+  const rows = [...html.matchAll(/<tr class="([^"]*)">([\s\S]*?)<\/tr>/g)];
+  return rows.map(row => ({style:row[1], html:row[2], points:[...row[2].matchAll(/<td class="sp-home-points">([^<]+)<\/td>/g)].map(score=>score[1])}));
+}
+for (const split of ['-', '–', '×', 'x', 'X', 'a']) {
+  assert.deepEqual(scoreRows('0 ' + split + ' 6').map(row=>row.points),[['0'],['6']]);
+}
+const multiSet = scoreRows('6-3 3-6 7⁽¹⁰⁾-6⁽⁸⁾');
+assert.deepEqual(multiSet.map(row=>row.points),[['6','3','7⁽¹⁰⁾'],['3','6','6⁽⁸⁾']]);
+assert.deepEqual(multiSet.map(row=>row.style),['sp-home-loser','sp-home-winner']);
+assert.match(multiSet[0].html,/scope="row".*Ana/);
+assert.match(multiSet[1].html,/<span class="sp-home-player">Bia<\/span><span class="sp-home-player">Rafa/);
+for (const summary of ['6-', '6-4 W.O.', '6-4 6-3 6-4 6-4 6-4 6-4', '6-4 ajuste 6-4']) {
+  const html = renderHome('Ana', {...match, scoreSummary:summary});
+  assert.doesNotMatch(html,/class="sp-home-score"|sp-home-winner|sp-home-loser/);
+  assert.ok(html.includes('<p class="sp-home-score-fallback">' + summary + '</p>'));
+  assert.equal(html.split(summary).length - 1,1);
+}
+const unknownSide = renderHome('Ana',{...match, players:[{name:'Bia',team:2}],scoreSummary:'6-4'});
+assert.match(unknownSide,/class="sp-home-score-fallback">6-4/);
+assert.doesNotMatch(unknownSide,/sp-home-winner|sp-home-loser/);
+const tied = renderHome('Ana',{...match, winnerTeam:0, scoreSummary:'6-6'});
+assert.match(tied,/class="sp-home-score"/);
+assert.doesNotMatch(tied,/sp-home-winner|sp-home-loser/);
+
 // Exercita o carregamento real da presença sem depender de rede ou relógio real.
 const presenceStart = dashboard.indexOf('var _spHomePresenceEntries');
 const presenceEnd = dashboard.indexOf('window._spHomeJoin', presenceStart);
 async function checkHomePresence() {
-  for (const mode of ['failure', 'timeout', 'success', 'detached', 'ready']) {
+  for (const mode of ['failure', 'timeout', 'success', 'detached', 'ready', 'empty', 'late', 'switched-user', 'no-favorite', 'muted']) {
     const target = {isConnected:true, textContent:'', innerHTML:''};
     const root = {querySelector:() => target};
-    const user = {uid:'u'};
-    let timeout;
+    const user = {uid:'u', preferredLocations: mode === 'no-favorite' ? [null, { name: '  ' }] :
+      [null, {name:50}, {name:'  ', label:'Clube <Azul> — Rua X'}, {name:'Outro Clube'}]};
+    const active = () => [{uid:'u',placeId:'p',venueName:'Quadra',type:'checkin',startsAt:Date.now()-1000,endsAt:Date.now()+10000}];
+    if (mode === 'muted') user.presenceMuteUntil = Date.now() + 60000;
+    let timeout, finish, reads=0;
     const win = {location:{hash:'#dashboard'}, AppStore:{currentUser:user},
-      _safeHtml:String, addEventListener() {}, PresenceDB:{db:{}, loadMyActive:() => {
+      _cleanVenueName: value => value.split(' — ')[0].trim(),
+      _safeHtml: value => String(value).replaceAll('<','&lt;').replaceAll('>','&gt;'),
+      addEventListener() {}, PresenceDB:{db:{}, loadMyActive:() => {
+        reads++;
         if (mode === 'failure') return Promise.reject(new Error('offline'));
-        if (mode === 'timeout' || mode === 'detached') return new Promise(() => {});
-        const now = Date.now();
-        return Promise.resolve([{uid:'u',placeId:'p',venueName:'Quadra',type:'checkin',startsAt:now-1000,endsAt:now+10000}]);
+        if (['timeout','detached','late','switched-user'].includes(mode)) return new Promise(resolve => {finish=resolve;});
+        return Promise.resolve(['empty','no-favorite'].includes(mode) ? [] : active());
       }}};
     const run = new Function('window','_t','setTimeout','clearTimeout',
       dashboard.slice(presenceStart,presenceEnd) + '; return _spHomeLoadPresence;');
     const load = run(win, k => k, fn => { timeout = fn; return 1; }, () => {});
     if (mode === 'ready') delete win.PresenceDB.db;
     load(root,user);
+    if (mode !== 'no-favorite') {
+      assert.match(target.innerHTML,/Clube &lt;Azul&gt;.*home2027.preferredVenue/);
+      assert.doesNotMatch(target.innerHTML,/Outro Clube|Rua X|<Azul>/);
+    }
     if (mode === 'ready') { win.PresenceDB.db = {}; timeout(); }
     await new Promise(resolve => setImmediate(resolve));
     if (mode === 'detached') target.isConnected = false;
+    if (mode === 'late') { win.location.hash = '#explore'; finish(active()); }
+    if (mode === 'switched-user') {
+      win.AppStore.currentUser = {uid:'outra-conta', preferredLocations:[{name:'Outro perfil'}]};
+      finish(active());
+    }
     if (mode === 'timeout' || mode === 'detached') timeout();
     await new Promise(resolve => setImmediate(resolve));
-    if (mode === 'failure' || mode === 'timeout') assert.equal(target.textContent,'home2027.unavailable');
-    if (mode === 'success' || mode === 'ready') assert.match(target.innerHTML,/Quadra/);
-    if (mode === 'detached') assert.equal(target.textContent,'home2027.loading');
+    assert.equal(reads,mode === 'muted' ? 0 : 1);
+    if (mode === 'failure' || mode === 'timeout') assert.match(target.innerHTML,/preferredVenue.*unavailable/);
+    if (mode === 'success' || mode === 'ready') {
+      assert.match(target.innerHTML,/Quadra/);
+      assert.doesNotMatch(target.innerHTML,/preferredVenue/);
+    }
+    if (['empty','late','detached','switched-user'].includes(mode)) {
+      assert.match(target.innerHTML,/preferredVenue/);
+      assert.doesNotMatch(target.innerHTML,/Quadra|noPresence|unavailable|Outro perfil/);
+    }
+    if (mode === 'muted') assert.match(target.innerHTML,/preferredVenue.*muted/);
+    if (mode === 'no-favorite') assert.equal(target.textContent,'home2027.noPresence');
   }
 }
 checkHomePresence().catch(err => { console.error(err); process.exit(1); });

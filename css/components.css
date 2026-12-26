@@ -4709,10 +4709,33 @@ body.sp-ds-navigation .back-hdr-ham {
 @media (forced-colors:active) {
   .sp-home-section:focus-visible { outline-color:Highlight; }
 }
-.sp-home-score { display:flex; align-items:baseline; flex-wrap:wrap; gap:5px; margin-top:6px; font-weight:600; }
-.sp-home-casual .sp-home-winner { color:#0d412f; font-weight:800; }
-.sp-home-casual .sp-home-loser { color:#622439; }
-.sp-home-points { display:block; font-size:clamp(1.5rem,4vw,2.4rem); font-variant-numeric:tabular-nums; }
+.sp-home-casual, .sp-home-tournaments { min-height:170px; }
+.sp-home-detail .sp-home-last-match { font-size:.9rem; margin-bottom:5px; }
+.sp-home-score {
+  width:100%;
+  border-spacing:0;
+  border-radius:8px;
+  background:var(--home-ink);
+  color:var(--ds-score-text);
+  font-size:clamp(.75rem,2.5vw,.86rem);
+  line-height:1.25;
+}
+.sp-home-score th { width:100%; padding:4px 2px 4px 6px; text-align:left; font-weight:650; }
+.sp-home-score .sp-home-player { display:block; overflow-wrap:anywhere; }
+.sp-home-score th [aria-hidden="true"] { display:inline-block; line-height:1; }
+.sp-home-score tr + tr > * { border-top:1px solid var(--ds-score-border); }
+.sp-home-score .sp-home-winner { color:var(--sp-c-4ade80,#4ade80); }
+.sp-home-score .sp-home-loser { color:var(--sp-c-f87171,#f87171); }
+.sp-home-score .sp-home-points {
+  padding:4px max(2px,.22ch);
+  text-align:center;
+  font-size:clamp(.88rem,2.7vw,1.02rem);
+  font-weight:800;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.sp-home-score .sp-home-points:last-child { padding-right:6px; }
+.sp-home-score-fallback { font-weight:700; }
 #fbwrap-explorePeople { margin-top:0; border-radius:0; }
 #fbwrap-explorePeople > div { min-width:0; }
 .sp-notification-has-score { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; }

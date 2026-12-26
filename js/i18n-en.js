@@ -32,6 +32,7 @@ window._translations['en'] = {
   "home2027.noMatch": "No recorded matches",
   "home2027.noTournament": "No tournaments in your list",
   "home2027.noPresence": "No active presence",
+  "home2027.preferredVenue": "Favorite venue",
   "home2027.muted": "Presence muted",
   "home2027.unavailable": "Presence unavailable",
   "home2027.participants": "participants",

@@ -2197,7 +2197,7 @@ window._RELEASE_NOTES_HTML = (function () {
       '<p>Em torneios de vários dias, o progresso acompanha o dia atual desde a virada do dia, antes mesmo da primeira partida. A tela No ar mostra somente os resultados do dia atual. A organização pode aplicar W.O. diretamente no card de qualquer inscrito.</p>' +
       '<p>Em Explorar, a busca fica junto dos controles de ordenação, gênero e habilidade. Nas notificações de resultado de partida, o torneio e a rodada aparecem quando disponíveis. Para resultados que precisam de revisão, o menu Ações reúne as opções de edição e confirmação.</p>' +
       '<p>Nos torneios encerrados, a organização pode abrir o Relatório final e baixar o PDF em Mais ferramentas da ficha. Quando disponíveis, as Súmulas aparecem ao lado do relatório.</p>' +
-      '<p>Na tela inicial, Partida casual fica em prata, Torneios em ouro e Presença em bronze, nas cores do pódio do ScorePlace.</p>' +
+      '<p>Na tela inicial, Partida casual fica em prata, Torneios em ouro e Presença em bronze, nas cores do pódio do ScorePlace. A última partida mostra o placar ao lado de cada equipe. Quando não há presença ativa, a seção mostra o primeiro local preferido do perfil, se cadastrado.</p>' +
     '</div>' +
     '<div style="margin-bottom:1rem;padding:14px 16px;">' +
       '<div style="font-weight:800;margin-bottom:8px;">v2.7 — Configuração de torneios</div>' +
