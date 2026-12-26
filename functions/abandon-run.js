@@ -27,13 +27,8 @@ function _uidsDoDono(t) {
   return out;
 }
 
-async function _placaresDe(db, tId, t) {
+function _lerPlacares(t, snap) {
   var out = { comPlacar: 0, primeiro: null, ultimo: null };
-  // Uma raiz ainda com jogos inline não prova que a coleção física está completa.
-  if (collectMatches(t).length) return null;
-  var snap;
-  try { snap = await db.collection("tournaments").doc(tId).collection("matches").get(); }
-  catch (e) { console.warn("[abandono] matches de", tId, e && e.message); return null; }
   var n = snap.size;
   var nJogos = t._nJogos;
   var nPartes = t._nPartes && t._nPartes.matches;
@@ -62,11 +57,50 @@ async function _placaresDe(db, tId, t) {
   return indeterminado ? null : out;
 }
 
+async function _placaresDe(db, tId, t) {
+  if (collectMatches(t).length) return null;
+  var snap;
+  try { snap = await db.collection("tournaments").doc(tId).collection("matches").get(); }
+  catch (e) { console.warn("[abandono] matches de", tId, e && e.message); return null; }
+  return _lerPlacares(t, snap);
+}
+
+function _noticeId(tipo, tId, uid) {
+  return [tipo, tId, uid].join("|").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 200);
+}
+
+// Só corrige avisos antigos do sistema. A apuração continua com a organização.
+async function _atualizarAvisoConclusao(db, tId, uid) {
+  var tipo = "tournament_auto_close_warning";
+  var ref = db.collection("tournaments").doc(tId);
+  var aviso = db.collection("users").doc(uid).collection("notifications").doc(_noticeId(tipo, tId, uid));
+  try {
+    return await db.runTransaction(async function (tx) {
+      var n = await tx.get(aviso);
+      if (!n.exists) return false;
+      var data = n.data() || {};
+      if (data.type !== tipo || data.fromUid !== "system" ||
+          String(data.tournamentId) !== String(tId) || data.completionNoticeVersion === 1) return false;
+      var root = await tx.get(ref);
+      if (!root.exists) return false;
+      var t = root.data() || {};
+      if (t.status === "finished" || t.isSandbox || collectMatches(t).length ||
+          (Array.isArray(t.categories) && t.categories.length > 1)) return false;
+      var snap = await tx.get(ref.collection("matches"));
+      var proof = _lerPlacares(t, snap);
+      if (!proof || !proof.conclusaoComprovada) return false;
+      tx.update(aviso, {
+        message: 'Todos os jogos da chave instalada do torneio "' + (t.name || 'seu torneio') +
+          '" têm resultado. Confira a classificação e use Encerrar Torneio para apurar os títulos.',
+        completionNoticeVersion: 1
+      });
+      return true;
+    });
+  } catch (e) { console.warn("[abandono] corrigir aviso", tId, e && e.message); return false; }
+}
+
 async function _notificar(db, uids, tId, t, tipo, msg, nowMs) {
   var enviadas = 0;
-  var notifId = function (uid) {
-    return [tipo, tId, uid].join("|").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 200);
-  };
   for (var i = 0; i < uids.length; i++) {
     var uid = uids[i];
     try {
@@ -76,7 +110,7 @@ async function _notificar(db, uids, tId, t, tipo, msg, nowMs) {
       // Aviso de encerramento do PRÓPRIO torneio é fundamental — só quem desligou tudo
       // (notifyPlatform === false) não recebe.
       if (profile.notifyPlatform === false) continue;
-      await db.collection("users").doc(uid).collection("notifications").doc(notifId(uid)).set({
+      await db.collection("users").doc(uid).collection("notifications").doc(_noticeId(tipo, tId, uid)).set({
         type: tipo, fromUid: "system", fromName: "scoreplace.app", fromPhoto: "",
         tournamentId: tId, tournamentName: t.name || "", message: msg, level: "fundamental",
         createdAt: new Date(nowMs).toISOString(), read: false,
@@ -98,10 +132,18 @@ async function runAbandonSweep(db, nowMs) {
     var t = doc.data() || {};
     if (t.status === "finished") continue;
     if (t.isSandbox === true) continue;
-    if (_core.ehLiga(t)) continue;
+    // Uma classificatória ainda selecionada pode já ter a chave final instalada.
+    // A prova abaixo decide se ela terminou, sem tratar ligas contínuas como abandono.
+    if (_core.ehLiga(t) && !(t.phaseBracketPlanV1 && t.phaseBracketPlanV1.phaseIndex === 1 &&
+        Array.isArray(t.phases) && t.phases.length === 2 && t.phases[1].kind === 'elimination')) continue;
 
     var placares = await _placaresDe(db, doc.id, t);
     if (!placares) { indeterminados++; console.warn('[abandono] fonte física indeterminada:', doc.id); continue; }
+    if (placares.conclusaoComprovada) {
+      var owners = _uidsDoDono(t);
+      for (var j = 0; j < owners.length; j++) await _atualizarAvisoConclusao(db, doc.id, owners[j]);
+      continue;
+    }
     var r = _core.computeAbandon(t, placares, nowMs);
 
     if (r.acao === "foraDaVitrine") { foraDaVitrine++; continue; }   // leitura, não escrita
@@ -144,4 +186,4 @@ async function runAbandonSweep(db, nowMs) {
            foraDaVitrine: foraDaVitrine, indeterminados: indeterminados, notifs: notifs };
 }
 
-module.exports = { runAbandonSweep, _uidsDoDono: _uidsDoDono, _placaresDe: _placaresDe };
+module.exports = { _atualizarAvisoConclusao, runAbandonSweep, _uidsDoDono: _uidsDoDono, _placaresDe: _placaresDe };

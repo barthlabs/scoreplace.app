@@ -101,11 +101,16 @@ function conclusaoComprovada(t, jogos) {
   if (!t || !Array.isArray(t.phases) || t.phases.length !== 2 ||
       t.phases[0].kind !== 'classification' || Number(t.phases[0].rounds) !== 1 ||
       t.phases[1].kind !== 'elimination' || !Array.isArray(jogos) || !jogos.length) return false;
+  if ((Array.isArray(t.categories) && t.categories.length > 1) || t.isMonarch ||
+      /rei.?[ /-]?rainha|monarch|liga|pontos corridos/i.test(String(t.format || ''))) return false;
+  function scoreValido(v) {
+    return v != null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v)) && Number(v) >= 0;
+  }
   var plan = t.phaseBracketPlanV1;
   if (!plan || plan.phaseIndex !== 1 || plan.fromPhaseIndex !== 0 || !Array.isArray(plan.matches)) return false;
   var real = jogos.filter(function(m) { return m && !m.isBye && !m.isSitOut; });
   if (!real.length || real.some(function(m) {
-    return !m.id || !m.winner || m.scoreP1 == null || m.scoreP2 == null ||
+    return !m.id || !m.winner || !scoreValido(m.scoreP1) || !scoreValido(m.scoreP2) ||
       !Number.isInteger(m.phaseIndex) || m.phaseIndex < 0 || m.phaseIndex > 1;
   })) return false;
   var ids = new Set(real.map(function(m) { return String(m.id); }));

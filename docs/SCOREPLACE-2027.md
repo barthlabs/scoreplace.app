@@ -390,3 +390,9 @@ Em 26/12/2026 UTC, version.txt público confirmou 2.8.44. A saída do deploy ofi
 ### Prévia de fase legível
 
 A prévia reutiliza a numeração da súmula, identifica a posição quando não há número e separa os nomes. Placar incompleto aparece como pendente, preservando zero. O teste tests/phase-preview-route.test.js cobre dados sintéticos e navegação cancelada. A validação humana e autenticada permanece pendente.
+
+### Avisos antigos de chave decidida
+
+A v2.8.46 publicou a prévia de fase legível. O preflight passou em 1.459 suítes e o backup ficou alinhado ao corte b18000914.
+
+O processamento de abandono corrige avisos existentes do sistema quando a chave instalada tem resultados comprovados. A transação relê torneio, jogos e aviso, preserva leitura e data e não envia push. A apuração segue no botão Encerrar Torneio. Avisos já lidos não voltam a ser destacados. A prova é restrita a classificatória de rodada única seguida de eliminatória instalada, sem categorias múltiplas ou Rei/Rainha. Outros formatos exigem prova própria.

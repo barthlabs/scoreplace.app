@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert');
-const { _placaresDe, runAbandonSweep } = require('./abandon-run');
+const { _placaresDe, _atualizarAvisoConclusao, runAbandonSweep } = require('./abandon-run');
 
 const base = { status: 'active', format: 'Eliminatórias Simples',
   createdAt: '2026-06-01T00:00:00Z', endDate: '2026-06-01',
@@ -45,6 +45,62 @@ function fake(t, games, fail) {
   assert.equal(completedSweep.encerrados,0);
   assert.deepEqual(f.writes,[]);
 
+
+  // O aviso só muda após releitura transacional dos documentos físicos.
+  function noticeDb(options = {}) {
+    const writes = [];
+    const root = { ...complete, name: 'Final', ...options.root };
+    const notice = { type: 'tournament_auto_close_warning', fromUid: 'system',
+      tournamentId: 'fixture', read: true, createdAt: 'original', ...options.notice };
+    const query = {};
+    const tournament = { collection: () => query };
+    const noticeRef = {};
+    const db = {
+      collection(name) {
+        return { doc() { return name === 'tournaments' ? tournament :
+          { collection: () => ({ doc: () => noticeRef }) }; } };
+      },
+      async runTransaction(fn) {
+        if (options.fail) throw Error('transaction unavailable');
+        return fn({
+          async get(ref) {
+            if (ref === noticeRef) return { exists: !options.missing, data: () => notice };
+            if (ref === tournament) return { exists: true, data: () => root };
+            if (ref === query) {
+              const games = options.games || completeGames;
+              return { size: games.length, forEach: (cb) => games.forEach(cb) };
+            }
+            throw Error('unknown reference');
+          },
+          update(ref, patch) {
+            assert.equal(ref, noticeRef);
+            writes.push(patch);
+            Object.assign(notice, patch);
+          }
+        });
+      }
+    };
+    return { db, writes, notice };
+  }
+  let nf = noticeDb();
+  assert.equal(await _atualizarAvisoConclusao(nf.db, 'fixture', 'owner'), true);
+  assert.deepEqual(Object.keys(nf.writes[0]).sort(), ['completionNoticeVersion', 'message']);
+  assert.equal(nf.notice.read, true);
+  assert.equal(nf.notice.createdAt, 'original');
+  assert.match(nf.notice.message, /chave instalada.*Encerrar Torneio/);
+  assert.equal(await _atualizarAvisoConclusao(nf.db, 'fixture', 'owner'), false);
+  assert.equal(nf.writes.length, 1);
+  for (const options of [
+    { missing: true }, { notice: { fromUid: 'other' } }, { notice: { tournamentId: 'other' } },
+    { root: { status: 'finished' } }, { root: { categories: ['A', 'B'] } },
+    { root: { isMonarch: true } }, { root: { format: 'Liga' } },
+    { games: [completeGames[0], match('b', { phaseIndex: 1, winner: null })] },
+    { games: completeGames.slice(0, 1) }, { fail: true }
+  ]) {
+    nf = noticeDb(options);
+    assert.equal(await _atualizarAvisoConclusao(nf.db, 'fixture', 'owner'), false);
+    assert.deepEqual(nf.writes, []);
+  }
 
   for (const [label, t, games] of [
     ['um marcador presente e correto', { ...base, _nPartes: undefined }, dated],
