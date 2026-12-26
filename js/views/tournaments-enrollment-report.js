@@ -1048,10 +1048,6 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
           : '<span style="font-size:0.68rem;color:var(--sp-c-94a3b8,#94a3b8);background:rgba(148,163,184,0.12);border-radius:6px;padding:2px 7px;">sem hab.</span>';
       }
     }
-    // v2.8.63: categoria única (skills vazio) → reserva o espaço do seletor de categoria
-    // com um placeholder INVISÍVEL, pra TODOS os cards terem a mesma altura (como se o
-    // espaço da categoria estivesse preservado).
-    if (!skills) skills = '<select aria-hidden="true" disabled tabindex="-1" style="font-size:0.68rem;font-weight:700;padding:2px 6px;border:1px solid transparent;border-radius:6px;-webkit-appearance:none;appearance:none;visibility:hidden;"><option>sem categoria</option></select>';
     // v2.4.33: mostra a CATEGORIA por idade que a pessoa entraria (ex.: "50+"),
     // nunca a idade real (privacidade). Sem categoria de idade no torneio → nada.
     var ageBadge = (r.ageBuckets && r.ageBuckets.length > 0)

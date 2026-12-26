@@ -273,3 +273,7 @@ O histórico de locais e as cinco apresentações de Torneios Disputados usam sp
 ### Filtros do histórico de jogos
 
 A origem permanece visível e modalidade, local e competição ficam em Filtros, com contador de seleções. A barra preserva os filtros e a contagem de jogos. O teste tests/historico-filtros-progressivos.test.js verifica a estrutura e, com SP_HIST_BROWSER=1, a navegação e os estados em Chromium.
+
+### Inscritos sem espaçador invisível
+
+Os cartões de inscritos deixam de renderizar um seletor oculto para categorias ausentes. Os controles reais de gênero e categoria e a edição em lote permanecem. O teste tests/inscritos-categoria-compacta.test.js cobre organizador e visitante com e sem múltiplas categorias.
