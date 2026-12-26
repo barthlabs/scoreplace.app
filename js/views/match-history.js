@@ -517,9 +517,12 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     if (key === 'source') {
       ['all', 'letzplay', 'scoreplace'].forEach(function (s) {
         var b = document.getElementById('hist-src-' + s);
-        if (b) b.setAttribute('data-active', s === val ? '1' : '0');
+        if (b) { b.setAttribute('data-active', s === val ? '1' : '0'); b.setAttribute('aria-pressed', String(s === val)); }
       });
     }
+    var label = document.getElementById('hist-filter-label');
+    var active = ['sport', 'venue', 'comp'].filter(function (k) { return !!_filters[k]; }).length;
+    if (label) label.textContent = 'Filtros' + (active ? ' (' + active + ')' : '');
     _renderList();
   };
 
@@ -531,7 +534,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   }
 
   function _srcPill(id, label, val, active) {
-    return '<button id="hist-src-' + id + '" data-active="' + (active ? '1' : '0') + '" onclick="window._histSetFilter(\'source\',\'' + val + '\')" ' +
+    return '<button type="button" id="hist-src-' + id + '" aria-pressed="' + String(active) + '" data-active="' + (active ? '1' : '0') + '" onclick="window._histSetFilter(\'source\',\'' + val + '\')" ' +
       'style="border:1px solid var(--border-color,rgba(255,255,255,0.15));background:var(--bg-darker,#171a2b);color:var(--text-main,#cbd5e1);border-radius:999px;padding:5px 12px;font-size:0.75rem;font-weight:700;cursor:pointer;" ' +
       'onmouseover="this.style.opacity=0.85" onmouseout="this.style.opacity=1">' + label + '</button>';
   }
@@ -541,8 +544,9 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var opts = '<option value="">' + placeholder + '</option>' + values.map(function (v) {
       return '<option value="' + _esc(v) + '">' + _esc(v) + '</option>';
     }).join('');
-    return '<select onchange="window._histSetFilter(\'' + filterKey + '\', this.value)" ' +
-      'style="border:1px solid var(--border-color,rgba(255,255,255,0.15));background:var(--bg-darker,#171a2b);color:var(--text-main,#cbd5e1);border-radius:8px;padding:5px 8px;font-size:0.75rem;max-width:46%;box-sizing:border-box;">' + opts + '</select>';
+    return '<label for="' + id + '" style="display:grid;gap:4px;width:100%;">' + placeholder +
+      '<select id="' + id + '" onchange="window._histSetFilter(\'' + filterKey + '\', this.value)" ' +
+      'style="border:1px solid var(--border-color,rgba(255,255,255,0.15));background:var(--bg-darker,#171a2b);color:var(--text-main,#cbd5e1);border-radius:8px;padding:5px 8px;font-size:0.85rem;min-height:44px;width:100%;box-sizing:border-box;">' + opts + '</select></label>';
   }
 
   window._renderHistoricoPage = async function (container) {
@@ -599,11 +603,14 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
             _srcPill('all', 'Todos', 'all', true) +
             _srcPill('letzplay', '🎾 LetzPlay' + (lpCount ? ' (' + lpCount + ')' : ''), 'letzplay', false) +
             _srcPill('scoreplace', '🏆 Scoreplace' + (spCount ? ' (' + spCount + ')' : ''), 'scoreplace', false) +
-          '</div>' +
-          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-            _select('f-sport', 'sport', 'Modalidade', sports) +
-            _select('f-venue', 'venue', 'Local', venues) +
-            _select('f-comp', 'comp', 'Torneio/Competição', comps) +
+            (sports.length || venues.length || comps.length
+              ? '<details class="sp-filter-options" style="margin-left:auto;">' +
+                '<summary id="hist-filter-label">Filtros</summary>' +
+                '<div class="sp-filter-options-panel" style="display:grid;gap:8px;max-height:min(55vh,400px);overflow:auto;">' +
+                  _select('f-sport', 'sport', 'Modalidade', sports) +
+                  _select('f-venue', 'venue', 'Local', venues) +
+                  _select('f-comp', 'comp', 'Torneio/Competição', comps) +
+                '</div></details>' : '') +
           '</div>' +
           '<div id="hist-count" style="font-size:0.72rem;color:var(--text-muted,#94a3b8);margin-top:8px;font-weight:600;"></div>' +
         '</div>' +

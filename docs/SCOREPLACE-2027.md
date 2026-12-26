@@ -269,3 +269,7 @@ O Hosting inclui a demonstração em [/prototypes/scoreplace-2027/index.html](/p
 ### Históricos com divulgação progressiva
 
 O histórico de locais e as cinco apresentações de Torneios Disputados usam sp-disclosure. O histórico de atividades preserva montagem no primeiro toggle e a paginação interna. O teste tests/historicos-disclosure.test.js cobre a estrutura e o hook. Com SP_DISCLOSURE_BROWSER=1, verifica teclado e largura no Chromium em dois temas.
+
+### Filtros do histórico de jogos
+
+A origem permanece visível e modalidade, local e competição ficam em Filtros, com contador de seleções. A barra preserva os filtros e a contagem de jogos. O teste tests/historico-filtros-progressivos.test.js verifica a estrutura e, com SP_HIST_BROWSER=1, a navegação e os estados em Chromium.
