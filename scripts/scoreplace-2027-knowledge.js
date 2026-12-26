@@ -39,6 +39,8 @@ function buildIndex(root = ROOT, sources = SOURCES) {
   const chunks = [];
   const realRoot = fs.realpathSync(root);
   for (const source of sources) {
+    // O índice lê somente Markdown revisado. Binários e derivados não revisados ficam fora.
+    if (typeof source !== 'string' || path.extname(source).toLowerCase() !== '.md') continue;
     const file = path.resolve(realRoot, source);
     if (!file.startsWith(realRoot + path.sep) || !fs.existsSync(file)) continue;
     const real = fs.realpathSync(file);
@@ -46,7 +48,7 @@ function buildIndex(root = ROOT, sources = SOURCES) {
     const text = fs.readFileSync(real, 'utf8');
     const hash = digest(text);
     const lines = text.split('\n');
-    let start = 0, heading = '', body = [], size = 0;
+    let start = 0, heading = '', body = [], size = 0, fence = null;
     function flush() {
       if (!body.length) return;
       const excerpt = body.join('\n').trim();
@@ -56,7 +58,12 @@ function buildIndex(root = ROOT, sources = SOURCES) {
     }
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      const h = line.match(/^#{1,6}\s+(.+)/);
+      const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+      const h = !fence && !marker && line.match(/^#{1,6}\s+(.+)/);
+      if (marker) {
+        if (!fence) fence = { char: marker[1][0], length: marker[1].length };
+        else if (marker[1][0] === fence.char && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
+      }
       if (h || size + line.length > 2200 || body.length >= 25) flush();
       if (h) heading = h[1];
       if (!body.length) start = i;

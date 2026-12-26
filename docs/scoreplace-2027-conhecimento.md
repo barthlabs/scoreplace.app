@@ -28,4 +28,4 @@ A skill scoreplace-navegacao-ia orienta a pesquisa pública com Obscura opcional
 
 ## Formatos
 
-Consulte a [política proposta](scoreplace-2027-formatos.md) e a [skill de formatos](../.agents/skills/scoreplace-formatos-conhecimento/SKILL.md).
+Consulte a [política aplicada](scoreplace-2027-formatos.md) e a [skill de formatos](../.agents/skills/scoreplace-formatos-conhecimento/SKILL.md).

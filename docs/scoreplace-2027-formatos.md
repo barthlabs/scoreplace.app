@@ -1,6 +1,6 @@
 # Formatos de documentação e RAG
 
-Estado da política proposta para decisão do proprietário. A skill e a recuperação de texto estão disponíveis. Não foi adotada uma migração automática dos documentos.
+Política aplicada ao fluxo local de conhecimento. Markdown é o formato canônico para texto técnico novo. Originais permanecem no formato adequado à sua finalidade. Não há migração automática dos documentos existentes.
 
 ## Escolha por finalidade
 
@@ -22,10 +22,12 @@ Mantenha os manifestos revisados em docs/knowledge-manifests/ quando houver um o
 
 ## Recuperação
 
-O índice BM25 lê apenas a lista explícita em scripts/scoreplace-2027-knowledge.js. Revise e sanitize derivados antes de adicioná-los. Preserve referência à página, aba ou seção quando aplicável. Não há conversor nem importador instalado neste fluxo.
+O índice BM25 aceita somente arquivos .md na lista explícita em scripts/scoreplace-2027-knowledge.js. Revise e sanitize derivados antes de adicioná-los. Preserve referência à página, aba ou seção quando aplicável. Não há conversor nem importador instalado neste fluxo.
 
 ## Referências
 
 - [Microsoft Document Intelligence](https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/concept/retrieval-augmented-generation) descreve segmentação por estrutura.
 - [Microsoft Excel](https://support.microsoft.com/en-us/excel/excel-formatting-and-features-that-are-not-transferred-to-other-file-formats) documenta perdas na exportação.
+- [Microsoft Azure AI Search](https://learn.microsoft.com/en-us/azure/search/search-how-to-index-azure-blob-markdown) descreve indexação por títulos Markdown.
+- [Microsoft CSV](https://support.microsoft.com/en-us/excel/save-a-workbook-to-text-format-txt-or-csv) descreve limitações da exportação de planilhas.
 - [Docling](https://docling-project.github.io/docling/usage/supported_formats/) é alternativa de conversão local não instalada nem validada aqui. Modelos podem exigir download. Avaliar versão, modelos, privacidade e fidelidade antes de qualquer adoção.

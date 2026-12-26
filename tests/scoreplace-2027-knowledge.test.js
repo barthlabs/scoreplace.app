@@ -13,7 +13,8 @@ try {
   fs.writeFileSync(file, '# Notificações\nPlacar de tênis\n');
   fs.writeFileSync(path.join(fixtureDir, 'b.md'), '# Banco\nTransações\n');
   fs.symlinkSync('/etc/passwd', path.join(fixtureDir, 'outside'));
-  const index = buildIndex(fixtureDir, ['a.md', 'b.md', '../escape', 'outside']);
+  fs.writeFileSync(path.join(fixtureDir, 'private.pdf'), 'not markdown');
+  const index = buildIndex(fixtureDir, ['a.md', 'b.md', '../escape.md', 'outside', 'private.pdf']);
   assert.equal(index.length, 2);
   const hit = search('notificacoes placar', index)[0];
   assert.equal(hit.source, 'a.md');
@@ -23,6 +24,9 @@ try {
   assert.deepEqual(search('inexistente', index), []);
   fs.writeFileSync(file, '# Rodadas\nNovo conteúdo\n');
   assert.equal(search('rodadas', buildIndex(fixtureDir, ['a.md']))[0].heading, 'Rodadas');
+  fs.writeFileSync(file, '# Guia\n```sh\n# comentário\n```\nTexto final\n');
+  const fenced = buildIndex(fixtureDir, ['a.md']);
+  assert.ok(fenced.every(c => c.heading === 'Guia'));
   const cli = path.resolve(__dirname, '../scripts/scoreplace-2027-knowledge.js');
   assert.equal(spawnSync(process.execPath, [cli]).status, 2);
   const result = JSON.parse(execFileSync(process.execPath, [cli, '--json', 'ScorePlace 2027'], {encoding:'utf8'}));
