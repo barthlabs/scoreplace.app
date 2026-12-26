@@ -277,3 +277,12 @@ A origem permanece visível e modalidade, local e competição ficam em Filtros,
 ### Inscritos sem espaçador invisível
 
 Os cartões de inscritos deixam de renderizar um seletor oculto para categorias ausentes. Os controles reais de gênero e categoria e a edição em lote permanecem. O teste tests/inscritos-categoria-compacta.test.js cobre organizador e visitante com e sem múltiplas categorias.
+
+### Edição de consulta 1.9
+
+<!-- pdf-edicao-1.9 -->
+- **Publicação** — Em 25/12/2026, a versão pública verificada foi 2.8.33, commit 7478daf3d. O fluxo oficial concluiu e o backup ficou alinhado.
+- **Históricos** — A versão 2.8.31 migrou históricos de locais e torneios disputados para expansão compartilhada. A 2.8.32 agrupou filtros secundários do histórico de jogos. Chromium validou filtros, teclado e estados em 390 e 1440 px nos dois temas.
+- **Inscritos** — A 2.8.33 removeu um seletor invisível usado como espaçador. O teste isolado cobriu quatro estados de permissão e categoria. Chromium verificou 16 combinações de largura, tema e estado sem transbordamento.
+- **Pendências** — A identidade visual geral depende da avaliação do proprietário. Permanecem abertas a migração das demais jornadas, a validação com pessoas e dispositivos reais e as métricas de campo e custos por jornada. O plano central registra as evidências atuais.
+<!-- /pdf-edicao-1.9 -->
