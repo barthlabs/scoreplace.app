@@ -21,3 +21,7 @@ A lista explícita está em `scripts/scoreplace-2027-knowledge.js`. Inclui o pla
 ## Limites
 
 A recuperação lexical pode perder sinônimos e contexto distante. Se não houver resultado útil, pesquise os arquivos relevantes diretamente. Avalie um conjunto de consultas reais antes de introduzir embeddings, serviços remotos ou indexação persistente. A ferramenta serve aos agentes de desenvolvimento, sem integração com a aplicação pública.
+
+## Pesquisa externa
+
+A skill scoreplace-navegacao-ia orienta a pesquisa pública com Obscura opcional. A busca local continua offline. Consulte [os limites](scoreplace-2027-navegacao-ia.md).

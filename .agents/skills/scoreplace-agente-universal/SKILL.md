@@ -15,3 +15,5 @@ description: Coordenar pedidos no Scoreplace entre produto, interface, engenhari
 Para mudanças de interface, aplique também scoreplace-divulgacao-progressiva.
 
 Para o programa 2027, aplique também `scoreplace-continuidade-2027` e prossiga entre entregas executáveis.
+
+Para pesquisa web e leitura de páginas públicas, consulte `scoreplace-navegacao-ia`.
