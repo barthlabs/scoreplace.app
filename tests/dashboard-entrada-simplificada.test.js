@@ -127,7 +127,44 @@ async function checkHomePresence() {
     if (mode === 'no-favorite') assert.equal(target.textContent,'home2027.noPresence');
   }
 }
-checkHomePresence().catch(err => { console.error(err); process.exit(1); });
+async function checkProfileAfterPresence() {
+  for (const mode of ['empty', 'active', 'navigated']) {
+    const target = {isConnected:true, textContent:'', innerHTML:''};
+    const root = {querySelector:() => target};
+    const profile = {uid:'u', preferredLocations:[]};
+    let listener, reads=0;
+    const doc = {addEventListener(name, fn) {
+      assert.equal(name,'scoreplace:profile-loaded');
+      listener=fn;
+    },querySelector() {return target;}};
+    const win = {location:{hash:'#dashboard'}, AppStore:{currentUser:profile},
+      _safeHtml:String, addEventListener(){}, PresenceDB:{db:{}, loadMyActive() {
+        reads++;
+        return Promise.resolve(mode === 'active' ? [{uid:'u',placeId:'p',venueName:'Quadra ativa',
+          type:'checkin',startsAt:Date.now()-1000,endsAt:Date.now()+10000}] : []);
+      }}};
+    const load = new Function('window','document','_t','setTimeout','clearTimeout',
+      dashboard.slice(presenceStart,presenceEnd) + '; return _spHomeLoadPresence;')(
+        win,doc,k=>k,()=>1,()=>{});
+    load(root,profile);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.doesNotMatch(target.innerHTML,/Local salvo|preferredVenue/);
+    win.AppStore.currentUser = {...profile,preferredLocations:[{name:'Local salvo'}]};
+    listener({detail:{uid:'outro'}});
+    listener({detail:{uid:'u',error:true}});
+    assert.doesNotMatch(target.innerHTML,/Local salvo/);
+    if (mode === 'navigated') win.location.hash = '#explore';
+    listener({detail:{uid:'u'}});
+    assert.equal(reads,1);
+    if (mode === 'empty') assert.match(target.innerHTML,/Local salvo.*preferredVenue/);
+    if (mode === 'active') {
+      assert.match(target.innerHTML,/Quadra ativa/);
+      assert.doesNotMatch(target.innerHTML,/Local salvo/);
+    }
+    if (mode === 'navigated') assert.doesNotMatch(target.innerHTML,/Local salvo/);
+  }
+}
+checkHomePresence().then(checkProfileAfterPresence).catch(err => { console.error(err); process.exit(1); });
 for (const section of dashboard.matchAll(/<a class="sp-home-section[\s\S]*?<\/a>/g)) {
   assert.equal((section[0].match(/<a\s/g) || []).length, 1, 'seção sem links aninhados');
 }

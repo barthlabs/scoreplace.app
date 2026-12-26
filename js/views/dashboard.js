@@ -523,6 +523,20 @@ window._dashNum = function (n, t, fonteConfirmada) {
 
 // Cache exclusivo da entrada. Leituras de presença não alteram o cache do hub.
 var _spHomePresenceEntries = new Map();
+var _spHomePresenceFallbacks = new WeakMap();
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !window._spHomePresenceProfileHandlerInstalled) {
+  window._spHomePresenceProfileHandlerInstalled = true;
+  document.addEventListener('scoreplace:profile-loaded', function (event) {
+    var target = document.querySelector('#view-container [data-home-presence]');
+    var fallback = target && _spHomePresenceFallbacks.get(target);
+    if (!fallback || event.detail?.error || String(event.detail?.uid || '') !== fallback.uid) return;
+    if (!target.isConnected || window.location.hash !== fallback.route) {
+      _spHomePresenceFallbacks.delete(target);
+      return;
+    }
+    fallback.paint(fallback.key);
+  });
+}
 var _spHomePresenceRoute = typeof window !== 'undefined' && window.location ? window.location.hash : '';
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('hashchange', function () {
   if ((_spHomePresenceRoute || '').split(/[/?]/)[0] === '#presence') _spHomePresenceEntries.clear();
@@ -532,8 +546,9 @@ function _spHomeLoadPresence(root, user) {
   var target = root.querySelector('[data-home-presence]');
   if (!target) return;
   var esc = window._safeHtml;
+  var route = window.location.hash;
   function text(key) { return esc(_t('home2027.' + key)); }
-  function showStatus(key) {
+  function paintStatus(key) {
     var profile = window.AppStore.currentUser;
     if (!profile || String(profile.uid) !== String(user.uid)) return;
     var preferred = Array.isArray(profile.preferredLocations) ? profile.preferredLocations : [];
@@ -552,7 +567,15 @@ function _spHomeLoadPresence(root, user) {
     target.innerHTML = '<strong>' + esc(venue) + '</strong><p>' + text('preferredVenue') +
       (paused ? ' · ' + text(key) : '') + '</p>';
   }
-  if (!user || !user.uid) { target.textContent = _t('home2027.unavailable'); return; }
+  function showStatus(key) {
+    _spHomePresenceFallbacks.set(target, { uid: String(user.uid), route: route, key: key, paint: paintStatus });
+    paintStatus(key);
+  }
+  if (!user || !user.uid) {
+    _spHomePresenceFallbacks.delete(target);
+    target.textContent = _t('home2027.unavailable');
+    return;
+  }
   if (Number(user.presenceMuteUntil || 0) > Date.now()) {
     showStatus('muted'); return;
   }
@@ -574,7 +597,6 @@ function _spHomeLoadPresence(root, user) {
   var friends = Array.from(new Set((Array.isArray(user.friends) ? user.friends : [])
     .filter(function (u) { return typeof u === 'string' && u && u !== uid && u.indexOf('@') === -1; }))).sort();
   var key = JSON.stringify([uid, friends]), entry = _spHomePresenceEntries.get(key);
-  var route = window.location.hash;
   if (!entry || (entry.expires && entry.expires < Date.now())) {
     entry = { expires: 0 };
     _spHomePresenceEntries.set(key, entry);
@@ -610,6 +632,7 @@ function _spHomeLoadPresence(root, user) {
       seen.add(p.uid); return true;
     });
     if (!active.length) { showStatus('noPresence'); return; }
+    _spHomePresenceFallbacks.delete(target);
     var place = active[0].placeId;
     var atPlace = active.filter(function (p) { return p.placeId === place; });
     var first = atPlace[0], sports = Array.isArray(first.sports) ? first.sports.join(' · ') : '';
