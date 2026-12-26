@@ -85,6 +85,7 @@ try {
   assert.deepEqual(matchTime({startedAt:start, finishedAt:end}), [start, '25/12/2026 às 21:15']);
   assert.deepEqual(matchTime({startedAt:start, finishedAt:end}, 'en'), [start, '12/25/2026 at 09:15 PM']);
   assert.deepEqual(matchTime({startedAt:null, finishedAt:end}), [end, 'Encerrada em 25/12/2026 às 23:30']);
+  assert.deepEqual(matchTime({startedAt:'2026-12-25T21:15:00', finishedAt:end}), [end, 'Encerrada em 25/12/2026 às 23:30']);
   assert.deepEqual(matchTime({startedAt:'2026-12-27T08:00:00Z', finishedAt:end}), [end, 'Encerrada em 25/12/2026 às 23:30']);
   assert.deepEqual(matchTime({finishedAt:Date.parse(end)}), [end, 'Encerrada em 25/12/2026 às 23:30']);
   assert.deepEqual(matchTime({finishedAt:'2026-12-26'}), ['2026-12-26', '26/12/2026']);

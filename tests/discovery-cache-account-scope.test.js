@@ -33,5 +33,49 @@ assert(auth.includes("if (typeof window._clearDiscoveryCache === 'function') win
 assert(db.includes('scopedCache.uid === viewerUid'), 'cache de rede confere a conta');
 assert(db.includes("!== viewerUid) return []"), 'resposta atrasada de outra conta é descartada');
 assert(explore.includes("'scoreplace_discoverable_v1_' + String(myUid || '')"), 'persistência usa UID');
-assert(explore.includes("!== String(myUid || '')) return;"), 'resposta atrasada do Explore é descartada');
-console.log('✓ descoberta: cache isolado e apagado na troca de conta');
+
+function exploreFunction(name) {
+  const start = explore.indexOf('function ' + name + '(');
+  const end = explore.indexOf('\n}', start);
+  assert(start >= 0 && end > start, name + ' existe');
+  return explore.slice(start, end + 2);
+}
+
+async function completeExploreSearch(switchAccount) {
+  const results = { isConnected: true, style: {} };
+  const writes = [], renders = [];
+  let resolveDirectory;
+  const directory = new Promise(resolve => { resolveDirectory = resolve; });
+  const view = {
+    AppStore: { currentUser: { uid: 'old' } },
+    _filterBarState: { explorePeople: { search: 'Ana' } },
+    FirestoreDB: { listInvitableUsers: () => directory },
+  };
+  const context = vm.createContext({
+    window: view,
+    document: { getElementById: () => results },
+    localStorage: { getItem: () => null, setItem: key => writes.push(key) },
+    _dedupeAgainstRelationships: users => users,
+    _continueSearchRender: users => renders.push(...users.map(user => user.displayName)),
+  });
+  vm.runInContext([
+    exploreFunction('_normalizeExploreText'),
+    exploreFunction('_performUserSearch'),
+    "_performUserSearch('Ana', 'old', [], [], []);",
+  ].join('\n'), context);
+  if (switchAccount) view.AppStore.currentUser = { uid: 'new' };
+  resolveDirectory([{ uid: 'p', displayName: 'Ana Fictícia' }]);
+  await new Promise(resolve => setImmediate(resolve));
+  return { writes, renders, cache: view._exploreInvitableCache };
+}
+
+(async () => {
+  assert.deepStrictEqual(await completeExploreSearch(true), {
+    writes: [], renders: [], cache: null,
+  }, 'a consulta anterior não atualiza resultados nem cache depois da troca de conta');
+  const sameAccount = await completeExploreSearch(false);
+  assert.deepStrictEqual(sameAccount.writes, ['scoreplace_discoverable_v1_old']);
+  assert.deepStrictEqual(sameAccount.renders, ['Ana Fictícia']);
+  assert.strictEqual(sameAccount.cache[0].uid, 'p');
+  console.log('✓ descoberta: cache isolado, resposta atrasada descartada e busca na mesma conta preservada');
+})().catch(error => { console.error(error); process.exitCode = 1; });

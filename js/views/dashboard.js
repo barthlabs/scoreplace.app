@@ -663,6 +663,8 @@ function _spHomeRender(container) {
       var civil = new Date(day[0]);
       if (!Number.isFinite(civil.getTime()) || civil.toISOString().slice(0, 10) !== day[0]) return null;
       if (value === day[0]) return { date: civil, day: value };
+      // O histórico salva instantes com fuso em ISO. Um horário avulso não
+      // permite converter com segurança para o fuso do aparelho.
       if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return null;
       var date = new Date(value);
       return Number.isFinite(date.getTime()) ? { date: date } : null;
