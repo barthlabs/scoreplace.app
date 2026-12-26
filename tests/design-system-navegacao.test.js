@@ -36,8 +36,12 @@ async function checkPodium(page, theme) {
     '</style><main id="view-container">' + renderHome('Ana', match) + '</main>');
   await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
   const sections = page.locator('.sp-home-section');
-  assert.equal(await sections.nth(0).getAttribute('aria-describedby'),'home-casual-result');
+  assert.equal(await sections.nth(0).getAttribute('aria-describedby'),'home-casual-result home-casual-date');
   assert.equal(await page.locator('#home-casual-result').textContent(), winner + ' venceu! 101 × 99');
+  const matchDate = sections.nth(0).locator('time#home-casual-date');
+  assert.equal(await matchDate.getAttribute('datetime'), '2026-12-20');
+  assert.equal(await matchDate.textContent(), '20/12/2026');
+  assert.ok(await matchDate.isVisible());
   assert.equal(await sections.nth(0).locator('.sp-home-winner [aria-hidden="true"]').textContent(), '✓');
   const score = page.locator('.sp-home-score');
   const rows = score.locator('tr');
@@ -73,7 +77,7 @@ async function checkPodium(page, theme) {
       return {
         metal: '#' + palette.map(value => value.toString(16).padStart(2,'0')).join(''),
         background: [...ends,middle],
-        ink: [...el.querySelectorAll('h3, strong, p, svg')]
+        ink: [...el.querySelectorAll('h3, strong, p, svg, time')]
           .map(node => parse(getComputedStyle(node).color)),
         border: parse(paint.borderTopColor), focus: parse(paint.outlineColor), filter: paint.filter,
         clipped: el.scrollWidth > el.clientWidth + 1
