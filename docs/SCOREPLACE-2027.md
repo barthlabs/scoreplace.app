@@ -400,3 +400,7 @@ O processamento de abandono corrige avisos existentes do sistema quando a chave 
 ### Navegação da ficha de jogo
 
 O corte 0b4556dc publicou a correção da função de avisos e alinhou o backup. Na ficha de jogo, respostas de leitura só atualizam a renderização corrente. O teste tests/match-route-cold-depth.test.js cobre respostas fora de ordem, reabertura do mesmo jogo e saída da rota. A validação autenticada permanece pendente.
+
+### Placar compartilhado na ficha de jogo
+
+A ficha usa o componente de placar para sets, com nomes em linhas e números destacados. Tiebreaks são preservados. W.O. mantém a apresentação que identifica ausentes. O teste tests/match-route-cold-depth.test.js cobre dados e navegação. O ensaio scripts/scoreplace-2027-placar-ficha.cjs verificou contraste e largura em Chromium em dois temas e três larguras. Dados sintéticos, validação autenticada pendente.

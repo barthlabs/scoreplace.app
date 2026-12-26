@@ -72,9 +72,9 @@
   {
     "route": "match",
     "area": "operacao",
-    "validacao": "Navegação e respostas fora de ordem verificadas em teste sintético; validação autenticada pendente",
+    "validacao": "Navegação e placar em testes sintéticos, Chromium em dois temas e três larguras; validação autenticada pendente",
     "orientacaoProposta": "Manter ações e estado operacional visíveis",
-    "evidenciaGeral": "tests/match-route-cold-depth.test.js"
+    "evidenciaGeral": "scripts/scoreplace-2027-placar-ficha.cjs"
   },
   {
     "route": "formato",

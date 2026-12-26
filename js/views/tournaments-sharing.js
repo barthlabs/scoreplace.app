@@ -283,9 +283,38 @@ window._faseBScoreStr = function(result) {
   return '';
 };
 
+window._faseBSetsToBoard = function(result) {
+  var sets = Array.isArray(result.sets) ? result.sets : [];
+  return { p1: result.p1 || 'A definir', p2: result.p2 || 'A definir', sets: sets.map(function(s) {
+    s = s || {};
+    var a = s.gamesP1, b = s.gamesP2;
+    if (a != null && s.tiebreak && s.tiebreak.pointsP1 != null)
+      a = String(a) + '(' + String(s.tiebreak.pointsP1) + ')';
+    return { p1:a, p2:b, superTiebreak:!!s.superTiebreak,
+      label:s.superTiebreak ? 'STB' : undefined };
+  }) };
+};
+
+window._faseBWinnerSide = function(result) {
+  if (!result.winner || result.draw || result.winner === 'draw') return null;
+  var winners = Array.isArray(result.winnerUids) ? result.winnerUids :
+    (result.winnerUid ? [result.winnerUid] : null);
+  function wins(name, uids) {
+    return winners && Array.isArray(uids) && uids.length
+      ? uids.some(function(uid) { return winners.indexOf(uid) !== -1; })
+      : result.winner === name;
+  }
+  var a = wins(result.p1 || 'A definir', result.team1Uids);
+  var b = wins(result.p2 || 'A definir', result.team2Uids);
+  return a === b ? null : a ? 1 : 2;
+};
+
 // PURA: monta o card de um jogo a partir do subdoc. Sem DOM/async → testável.
 window._buildFaseBMatchCardHtml = function(result, tId) {
-  var esc = function(s) { return window._safeHtml ? window._safeHtml(s) : String(s == null ? '' : s); };
+  var esc = function(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
   result = result || {};
   var p1 = result.p1 || 'A definir';
   var p2 = result.p2 || 'A definir';
@@ -313,19 +342,16 @@ window._buildFaseBMatchCardHtml = function(result, tId) {
      * ser um NOME"). O nome fica de fallback — e é a exceção legítima do cânone: inscrito
      * digitado pelo organizador não tem uid, e é só pelo nome que ele existe.
      * ⚠️ Sem isto, dois xarás no mesmo torneio acendiam o lado errado no card. */
-    var _wu = Array.isArray(result.winnerUids) ? result.winnerUids
-      : (result.winnerUid ? [result.winnerUid] : null);
-    var _sideUids = (sideKey === 'p1' ? result.team1Uids : result.team2Uids);
-    var isWinner = hasWinner && (
-      (_wu && Array.isArray(_sideUids) && _sideUids.length
-        ? _sideUids.some(function (u) { return _wu.indexOf(u) !== -1; })
-        : result.winner === name));
+    var isWinner = window._faseBWinnerSide(result) === (sideKey === 'p1' ? 1 : 2);
+    var names = String(name).split(/\s+\/\s+/).filter(Boolean).map(function(n) {
+      return '<span class="sp-notif-player">' + esc(n) + '</span>';
+    }).join('');
     var isAbsent = isWo && woAbsentSide === sideKey;
     var bg = isWinner ? 'rgba(16,185,129,0.12)' : 'transparent';
     var bd = isWinner ? '1px solid rgba(16,185,129,0.4)' : '1px solid var(--sp-b-255-255-255-008,rgba(255,255,255,0.08))';
     var col = isAbsent ? 'var(--text-muted,#94a3b8)' : 'var(--text-bright)';
     return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:' + window._spCor(bg, 'background') + ';border:' + bd + ';">' +
-      '<span style="font-weight:700;font-size:0.95rem;color:' + window._spCor(col, 'color') + ';' + (isAbsent ? 'text-decoration:line-through;' : '') + '">' + (isWinner ? '🏆 ' : '') + esc(name) + (isAbsent ? ' <span style="font-size:0.72rem;opacity:0.8;">(ausente)</span>' : '') + '</span>' +
+      '<span style="font-weight:700;font-size:0.95rem;color:' + window._spCor(col, 'color') + ';' + (isAbsent ? 'text-decoration:line-through;' : '') + '">' + (isWinner ? '🏆 ' : '') + names + (isAbsent ? ' <span style="font-size:0.72rem;opacity:0.8;">(ausente)</span>' : '') + '</span>' +
       '</div>';
   }
 
@@ -333,10 +359,17 @@ window._buildFaseBMatchCardHtml = function(result, tId) {
     ? '<div style="text-align:center;font-size:1.3rem;font-weight:900;color:var(--text-bright);margin:10px 0;letter-spacing:0.02em;">' + esc(scoreStr) + '</div>'
     : '';
 
+  var renderer = window.ScoreplaceNotificationScore;
+  var board = !isWo && renderer && typeof renderer.renderScoreboard === 'function'
+    ? renderer.renderScoreboard(window._faseBSetsToBoard(result), esc, function() {
+        return window._faseBWinnerSide(result);
+      }) : '';
+  var sidesAndScore = board || (_side(p1, 'p1') + scoreBlock + _side(p2, 'p2'));
+
   return '<div style="max-width:460px;margin:0 auto;padding:1rem;">' +
     '<div style="text-align:center;margin-bottom:6px;font-size:0.82rem;color:var(--text-muted,#94a3b8);font-weight:600;">📋 ' + esc(tName) + (rLabel ? ' · ' + esc(rLabel) : '') + '</div>' +
     '<div style="background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.18);border-radius:16px;padding:16px;">' +
-      _side(p1, 'p1') + scoreBlock + _side(p2, 'p2') +
+      sidesAndScore +
       '<div style="text-align:center;margin-top:12px;font-size:0.85rem;font-weight:700;color:' + window._spCor(statusColor, 'color') + ';">' + status + '</div>' +
     '</div>' +
     '<div style="text-align:center;margin-top:14px;">' +

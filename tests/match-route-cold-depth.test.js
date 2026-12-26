@@ -74,6 +74,24 @@ function navigate(matchId) {
 }
 
 (async () => {
+  const fixture = { p1: 'Nome longo <script> / Outra "Pessoa"', p2: 'Nome longo <script>',
+    winner: 'Nome longo <script>', winnerUids: ['u2'], team1Uids: ['u1'], team2Uids: ['u2'],
+    sets: [{ gamesP1: 0, gamesP2: 6, tiebreak: { pointsP1: 7 } },
+      { gamesP1: 10, gamesP2: 8, superTiebreak: true }] };
+  W.ScoreplaceNotificationScore = require('../js/domain/notification-score.js');
+  const html = W._buildFaseBMatchCardHtml(fixture, 'fixture');
+  assert.match(html, /sp-notif-score/);
+  assert.match(html, /0\(7\)/);
+  assert.match(html, /STB/);
+  assert.match(html, /&lt;script&gt;/);
+  assert.doesNotMatch(html, /<script>/);
+  assert.match(html, /sp-notif-team-win/);
+  assert.equal(W._faseBWinnerSide(fixture), 2, 'xarás resolvidos por UID');
+  assert.equal(W._faseBWinnerSide({ ...fixture, draw: true }), null);
+  assert.match(W._buildFaseBMatchCardHtml({ ...fixture, wo: true, woAbsentSide: 'p1' }, 'fixture'), /W.O./);
+  delete W.ScoreplaceNotificationScore;
+  assert.ok(W._buildFaseBMatchCardHtml(fixture, 'fixture').includes('0-6(7)'), 'fallback preserva placar');
+
   context.initRouter(); // execução fria passa pelo handleRoute completo
   assert.match(body.innerHTML, /Carregando o jogo/);
   await flush();
