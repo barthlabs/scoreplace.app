@@ -4703,3 +4703,7 @@ body.sp-ds-navigation .back-hdr-ham {
 .sp-notif-score table { table-layout:auto; }
 .sp-notif-score .sp-notif-team { width:100%; overflow-wrap:normal; word-break:normal; }
 .sp-notif-score .sp-notif-set, .sp-notif-score thead th:not(:first-child) { width:1%; white-space:nowrap; }
+
+.sp-notification-menu { margin-top:8px; color:var(--text-bright); }
+.sp-notification-menu > summary { cursor:pointer; font-size:.8rem; font-weight:600; width:fit-content; padding:5px 8px; border-radius:7px; }
+.sp-notification-menu > summary:focus-visible { outline:2px solid var(--sp-accent,#ffc500); }

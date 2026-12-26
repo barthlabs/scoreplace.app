@@ -1,5 +1,9 @@
 // ─── English translations ───────────────────────────────────────────────────
 window._translations['en'] = {
+  "notif.actions": "Actions",
+  "notif.round": "Round",
+  "notif.resultConfirmed": "Result confirmed",
+  "notif.resultSubmitted": "Result submitted",
   "home2027.greeting": "Hello",
   "home2027.subtitle": "Play at another level",
   "home2027.team": "Team",

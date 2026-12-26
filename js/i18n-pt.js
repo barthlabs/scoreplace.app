@@ -1,5 +1,9 @@
 // ─── Portuguese (pt-BR) translations ────────────────────────────────────────
 window._translations['pt'] = {
+  "notif.actions": "Ações",
+  "notif.round": "Rodada",
+  "notif.resultConfirmed": "Resultado confirmado",
+  "notif.resultSubmitted": "Resultado lançado",
   "home2027.greeting": "Olá",
   "home2027.subtitle": "Jogue em outro nível",
   "home2027.team": "Equipe",

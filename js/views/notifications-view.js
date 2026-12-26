@@ -202,6 +202,7 @@ function renderNotifications(container) {
       if (!renderer || typeof renderer.renderScoreboard !== 'function') return '';
       return renderer.renderScoreboard(b, window._safeHtml, _notifWinnerSide);
     }
+    var _matchContextByTournament = Object.create(null);
     function _renderNotifCard(n) {
       var isUnread = !n.read;
       // Use centralized notification catalog for icon + IMPORTANCE (level) color.
@@ -268,8 +269,19 @@ function renderNotifications(container) {
         // é sempre possível. `null` = não sei (torneio/jogo não carregado) →
         // mantém os dois, que é o comportamento antigo.
         var _pendRes = _resultStillPending(n);
-        actionHtml = '<button class="btn btn-sm sp-notification-action" onclick="event.stopPropagation();window.location.hash=\'#bracket/' + safeTournamentId + '\';_markNotifRead(\'' + safeNotifId + '\')">' +
-          (_pendRes === false ? 'Ver resultado' : 'Revisar resultado') + '</button>';
+        var _btnEditar =
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--attention" onclick="event.stopPropagation(); window.location.hash=\'#bracket/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">' +
+          (_pendRes === false ? 'Editar' : (_t('notif.editContest') || 'Editar / Contestar')) + ' ' + (window._editPencilHtml?.() || '') + '</button>';
+        var _btnConfirmar = (_pendRes === false) ? '' :
+          '<button class="btn btn-sm sp-notification-action sp-notification-action--success" onclick="event.stopPropagation(); window.location.hash=\'#bracket/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">✅ ' + (_t('notif.confirm') || 'Confirmar') + '</button>';
+        // Já resolvido: uma linha diz o que aconteceu, senão o card vira só um
+        // botão solto e a pessoa não entende por que os outros sumiram.
+        var _jaResolvido = (_pendRes === false)
+          ? '<div style="margin-top:8px;font-size:0.74rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;"><span>✅</span><span>Resultado já confirmado</span></div>'
+          : '';
+        actionHtml = _jaResolvido + '<details class="sp-notification-menu"><summary onclick="event.stopPropagation()">' + _t('notif.actions') + '</summary><div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap:wrap;">' +
+          _btnEditar + _btnConfirmar +
+        '</div></details>';
       } else if (n.type === 'category-data-request') {
         // v2.3.92: inscrição pendente por falta de dado no perfil. Botão principal
         // abre o perfil; secundário leva ao torneio.
@@ -369,18 +381,25 @@ function renderNotifications(container) {
       }
       var matchContext = '';
       if (n.tournamentId) {
-        var tour = (window.AppStore.tournaments || []).find(function (t) { return String(t.id) === String(n.tournamentId); });
-        var matches = tour && (typeof window._collectAllMatches === 'function' ? window._collectAllMatches(tour) : (tour.matches || []));
-        var match = n.matchId && (matches || []).find(function (m) { return m && String(m.id) === String(n.matchId); });
+        var contextKey = String(n.tournamentId);
+        if (!Object.prototype.hasOwnProperty.call(_matchContextByTournament, contextKey)) {
+          var tournament = (window.AppStore.tournaments || []).find(function (t) { return String(t.id) === contextKey; });
+          var all = tournament && (typeof window._collectAllMatches === 'function' ? window._collectAllMatches(tournament) : (tournament.matches || []));
+          var byId = Object.create(null);
+          (all || []).forEach(function (m) { if (m && m.id != null) byId[String(m.id)] = m; });
+          _matchContextByTournament[contextKey] = {tour:tournament, byId:byId};
+        }
+        var context = _matchContextByTournament[contextKey];
+        var tour = context.tour, match = n.matchId && context.byId[String(n.matchId)];
         var tourName = n.tournamentName || (tour && tour.name);
         var round = n.matchRound || (match && (match.round || match.roundNumber));
         var label = n.matchLabel || (match && match.label);
-        matchContext = [tourName, label || (round ? 'Rodada ' + round : '')].filter(Boolean).join(' · ');
+        matchContext = [tourName, label || (round ? _t('notif.round') + ' ' + round : '')].filter(Boolean).join(' · ');
       }
       if (scoreboardHtml && /^(result|match-pending-approval)$/.test(n.type || '')) {
         var firstLine = String(message).split('\n')[0];
-        if (/confirmou o resultado/i.test(firstLine)) message = 'Resultado confirmado';
-        else if (/lançou/i.test(firstLine)) message = 'Resultado lançado';
+        if (/confirmou o resultado/i.test(firstLine)) message = _t('notif.resultConfirmed');
+        else if (/lançou/i.test(firstLine)) message = _t('notif.resultSubmitted');
         else message = firstLine;
       }
       var safeMessage = window._safeHtml(message);

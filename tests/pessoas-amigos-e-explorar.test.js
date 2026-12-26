@@ -154,14 +154,14 @@ function mkContainer(sb) {
   const iP = exp.indexOf("'<div id=\"explore-pending\"></div>'");
   const iS = exp.indexOf("'<div id=\"explore-sent\"></div>'");
   ok(iF > 0 && iF < iP && iP < iS, 'amigos primeiro, convites não aceitos abaixo');
-  ok(/hash = \\'#todas-pessoas\\'/.test(exp) || /#todas-pessoas/.test(exp),
-     'a tela tem o botão Explorar apontando pra #todas-pessoas');
-  ok(/scoreplace_totalPessoas/.test(exp),
-     'e o número dele sai do total apurado pela outra tela (sem ele, fica sem número)');
+  ok(!/var _btnExplorar\s*=/.test(exp),
+     'a busca substitui o botão redundante Explorar');
+  ok(/function _performUserSearch/.test(exp) && /_renderOtrosCards/.test(exp),
+     'a busca oferece cards de pessoas fora da lista de amigos');
   ok(/id="explore-results" style="display:none;"/.test(exp),
-     'a seção de "outros usuários" saiu da tela de Pessoas');
-  ok(!/_performUserSearch\(window\._exploreLastSearch/.test(exp),
-     '⛔ e o scan de até 2000 docs da coleção users não roda mais ao abrir Pessoas');
+     'resultados de busca ficam ocultos enquanto não há consulta');
+  ok(!/if \(!_temTotal && window\.FirestoreDB/.test(exp),
+     'a entrada não varre usuários apenas para contar um botão removido');
 
   // ── card e ação são COMPARTILHADOS, não duplicados ─────────────────────────
   ok(/window\._explorePersonCard = /.test(exp) && /window\._explorePersonActionBtn = /.test(exp),
@@ -195,14 +195,11 @@ function mkContainer(sb) {
     ok(!!m && m[0].indexOf(par[1]) !== -1, par[0] + ': e volta pra ' + par[1]);
   });
 
-  // ── o número do botão aparece na PRIMEIRA visita ──────────────────────────
-  // _"cliquei no explorar e nao tinha o numero ali… e dai apareceu"_. Botão que ganha
-  // número sozinho depois parece defeito. ⚠️ Custa o scan de `users` — mas SÓ quando não
-  // há total guardado, e em segundo plano (a tela já pintou).
-  ok(/if \(!_temTotal && window\.FirestoreDB/.test(exp),
-     'sem total guardado, a tela de Pessoas apura o número em segundo plano');
-  ok(/data-total-pessoas/.test(exp),
-     'e pinta só o número, sem re-renderizar a tela por baixo de quem está lendo');
+  // A busca é executada sob demanda, sem varredura ao abrir a tela.
+  ok(/if \(!q\) \{[\s\S]*?return;/.test(exp),
+     'consulta vazia encerra sem buscar pessoas');
+  ok(/_renderFromList/.test(exp) && /resultsDiv\.isConnected/.test(exp),
+     'resposta antiga não repinta a busca atual');
 
   // ── ⛔ AMIGO NÃO SE CONVIDA DE NOVO (2.1.16) ──────────────────────────────
   // Ordem do dono: _"no explorar pessoas, os já amigos devem aparecer ali verdes já como
