@@ -16113,3 +16113,83 @@ exports.getTournamentRegulationFile = onCall({ timeoutSeconds:120, memory:'512Mi
 
 exports.getTournamentRosterHistory = onCall({ timeoutSeconds:30, memory:'256MiB', concurrency:8 }, request =>
   _tournamentRosterHistory.makeService({ db:admin.firestore(), HttpsError }).list(request));
+
+// Relatório final privado. O gatilho não altera o documento raiz que o aciona.
+const _finalReport = require('./tournament-final-report-core');
+const {selectHighlights:_selectReportHighlights} = require('./tournament-report-highlights-core');
+exports.buildTournamentFinalReport = onDocumentWritten(
+  {document:'tournaments/{tid}', region:'us-central1', retry:true, timeoutSeconds:120},
+  async event => {
+    const after = event.data && event.data.after;
+    const initial = after && after.exists ? after.data() : null;
+    if (!initial || initial.status !== 'finished' || _testMode.active(initial) || initial.isSandbox) return;
+    const before = event.data?.before;
+    const previous = before?.exists ? before.data() : null;
+    const db = admin.firestore();
+    const tid = event.params.tid, ref = db.collection('tournaments').doc(tid);
+    await db.runTransaction(async tx => {
+      const root = await tx.get(ref);
+      const t = root.exists ? root.data() : null;
+      if (!t || t.status !== 'finished' || _testMode.active(t) || t.isSandbox) return;
+      const reportRef = ref.collection('finalReports').doc('current');
+      const prior = await tx.get(reportRef);
+      if (_finalReport.reportWriteAction(previous, initial, t, prior.exists) === 'skip') return;
+      const hydrated = await _splitParts.hidratar(tx, ref, {...t});
+      const result = _finalReport.buildFinalReport(_finalReport.adaptTournament(hydrated, _tSplitFn.chaveDoInscrito));
+      if (result.errors.length) {
+        console.error('Relatório final inválido', {tournamentId:tid, errors:result.errors});
+        return;
+      }
+      const highlights = _selectReportHighlights(result).items;
+      const payload = {report:result.report, highlights};
+      const fingerprint = crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+      if (prior.exists && prior.data().fingerprint === fingerprint) return;
+      // A consulta fica disponível antes de qualquer aviso de entrega.
+      tx.set(reportRef, {...payload, fingerprint, updatedAt:_FV.serverTimestamp()});
+    });
+  }
+);
+exports.getTournamentFinalReport = onCall({region:'us-central1',memory:'512MiB',timeoutSeconds:120}, async request => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
+  const tid = String(request.data?.tournamentId || '').trim();
+  if (!tid || tid.includes('/')) throw new HttpsError('invalid-argument', 'Torneio inválido.');
+  const db = admin.firestore();
+  const ref = db.collection('tournaments').doc(tid);
+  const result = await db.runTransaction(async tx => {
+    const root = await tx.get(ref), t = root.exists ? root.data() : null;
+    if (!t || _testMode.active(t) || t.isSandbox ||
+        !(_isTournamentOrgCaller(t, uid) || uid === _testMode.DEVELOPER_UID))
+      throw new HttpsError('permission-denied', 'Relatório indisponível.');
+    if (t.status !== 'finished') throw new HttpsError('failed-precondition', 'Torneio ainda não encerrado.');
+    const snap = await tx.get(ref.collection('finalReports').doc('current'));
+    if (!snap.exists) {
+      // Consulta histórica sob demanda sem disparar e-mails retroativos.
+      const hydrated = await _splitParts.hidratar(tx, ref, {...t});
+      const built = _finalReport.buildFinalReport(_finalReport.adaptTournament(hydrated, _tSplitFn.chaveDoInscrito));
+      if (built.errors.length) return {status:'pending'};
+      return {status:'ready', name:t.name, report:built.report, highlights:_selectReportHighlights(built).items};
+    }
+    const data = snap.data();
+    return {status:'ready', name:t.name, report:data.report, highlights:data.highlights};
+  });
+  if (request.data?.pdf === true && result.status === 'ready') {
+    const pdf = await require('./tournament-report-pdf').renderReport(result);
+    return {status: 'ready', pdf: pdf.toString('base64')};
+  }
+  return result;
+});
+
+const _reportDelivery = require('./tournament-report-delivery');
+const _reportPdf = require('./tournament-report-pdf');
+exports.deliverTournamentFinalReport = onDocumentWritten(
+  {document:'tournaments/{tid}/finalReports/current',region:'us-central1',retry:true,timeoutSeconds:120,memory:'512MiB'},
+  async event => {
+    const before=event.data?.before, after=event.data?.after;
+    if (before?.exists || !after?.exists) return;
+    const initial=after.data();
+    await _reportDelivery.deliver({db:admin.firestore(),auth:admin.auth(),tid:event.params.tid,initial,
+      developer:_testMode.DEVELOPER_UID,isSynthetic:_isSyntheticAuthEmail,isTestMode:_testMode.active,
+      render:_reportPdf.renderReport,serverTimestamp:()=>_FV.serverTimestamp()});
+  }
+);

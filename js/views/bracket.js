@@ -6890,6 +6890,7 @@ function renderBracket(container, tournamentId, isInline) {
       ${hasContent ? `<button class="btn btn-secondary btn-sm hover-lift no-print" onclick="window._printTournament('${_tIdSafe}')">🖨️ Imprimir</button>` : '<span></span>'}
       ${hasContent ? `<button class="btn btn-secondary btn-sm hover-lift" onclick="window._exportTournamentCSV('${_tIdSafe}')">📊 CSV</button>` : '<span></span>'}
       ${hasContent ? `<button class="btn btn-secondary btn-sm hover-lift no-print" onclick="window._tvMode('${_tIdSafe}')">📺 Modo TV</button>` : '<span></span>'}
+      ${isOrg && t.status === 'finished' && !t.isSandbox && t.testModeEnabled !== true ? `<button class="btn btn-secondary btn-sm no-print" onclick="window._openFinalTournamentReport('${_tIdSafe}')">${_t('report.final')}</button>` : ''}
       ${hasContent && isOrg && typeof window._downloadTournamentSumula === 'function' ? `<button class="btn btn-secondary btn-sm hover-lift no-print" onclick="window._downloadTournamentSumula('${_tIdSafe}', 'both')">📋 Súmulas</button>` : ''}
       ${isOrg && !isTournamentFinished && !hasContent ? `<button class="btn btn-primary btn-sm hover-lift" style="grid-column:span 2;" onclick="if(window._handleSortearClick)window._handleSortearClick('${_tIdSafe}',false);else window.generateDrawFunction('${_tIdSafe}')">${window._hasFormedOpening(t) ? '🎾 Gerar jogos' : '🎲 '+_t('btn.draw')}</button>` : ''}
     </div>
@@ -17178,4 +17179,63 @@ window._bracketApplyFilter = function (origin) {
       }
     } catch (_es) {}
   }
+};
+
+
+// Consulta autenticada. O servidor decide a autorização e a disponibilidade.
+window._openFinalTournamentReport = async function(tid) {
+  var t = window._t || function(k) { return k; };
+  var dialog = document.createElement('dialog');
+  dialog.style.cssText = 'max-width:min(92vw,480px);width:100%;border:1px solid var(--border-color);border-radius:16px;background:var(--bg-card);color:var(--text-bright);padding:24px';
+  var title = document.createElement('h2'); title.textContent = t('report.final'); dialog.appendChild(title);
+  var body = document.createElement('div'); body.setAttribute('aria-live','polite'); body.textContent = t('report.loading'); dialog.appendChild(body);
+  var close = document.createElement('button'); close.className = 'btn btn-secondary'; close.textContent = t('report.close');
+  close.onclick = function() { dialog.close(); }; dialog.appendChild(close);
+  dialog.addEventListener('close', function() { dialog.remove(); }, {once:true});
+  document.body.appendChild(dialog); dialog.showModal();
+  try {
+    var result = await window.firebase.functions().httpsCallable('getTournamentFinalReport')({tournamentId:tid});
+    if (!dialog.isConnected) return;
+    var data = result.data;
+    if (!data || data.status !== 'ready') { body.textContent = t('report.pending'); return; }
+    body.textContent = '';
+    var download = document.createElement('button');
+    download.className = 'btn btn-primary';
+    download.textContent = t('report.download');
+    var downloadError = document.createElement('p');
+    downloadError.setAttribute('role', 'alert');
+    download.onclick = async function() {
+      download.disabled = true;
+      downloadError.textContent = '';
+      try {
+        var response = await window.firebase.functions().httpsCallable('getTournamentFinalReport')({tournamentId:tid,pdf:true});
+        if (!response.data || !response.data.pdf) throw new Error('PDF unavailable');
+        var bytes = Uint8Array.from(atob(response.data.pdf), function(c) { return c.charCodeAt(0); });
+        var url = URL.createObjectURL(new Blob([bytes], {type:'application/pdf'}));
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = 'scoreplace-relatorio-final.pdf';
+        link.hidden = true;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function() { URL.revokeObjectURL(url); }, 30000);
+      } catch(e) {
+        if (dialog.isConnected) {
+          if (!downloadError.isConnected) body.appendChild(downloadError);
+          downloadError.textContent = t('report.error');
+        }
+      } finally { download.disabled = false; }
+    };
+    body.appendChild(download);
+    var r = data.report || {};
+    [['report.participants',r.participants],['report.matches',r.completedMatches],
+      ['report.duration',r.durationMs == null ? null : Math.round(r.durationMs/60000)+' min'],
+      ['report.spectators',r.spectators && r.spectators.uniqueCount]].forEach(function(pair) {
+      if (pair[1] == null) return;
+      var row = document.createElement('p');
+      row.textContent = t(pair[0])+' · '+pair[1];
+      body.appendChild(row);
+    });
+  } catch(e) { if (dialog.isConnected) body.textContent = t('report.error'); }
 };

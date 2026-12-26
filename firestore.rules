@@ -389,6 +389,10 @@ service cloud.firestore {
     }
 
     match /tournaments/{tournamentId} {
+      // Relatório agregado acessível exclusivamente pela callable autorizada.
+      match /finalReports/{documentId} {
+        allow read, write: if false;
+      }
       match /tvPresentation/{documentId} {
         allow get: if documentId == 'current'
           && canReadTournamentData(get(/databases/$(database)/documents/tournaments/$(tournamentId)).data);

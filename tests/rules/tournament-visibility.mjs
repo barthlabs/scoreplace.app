@@ -33,6 +33,7 @@ try {
       await setDoc(doc(db, 'tournaments', id, 'results', 'm1'), { playerUids: mode === 'organizerOnly' ? [] : [member] });
       await setDoc(doc(db, 'tournaments', id, 'matches', 'm1'), { _chave: 'm1', _loc: {}, jogo: { id: 'm1', scoreP1: 6 } });
       await setDoc(doc(db, 'tournaments', id, 'resultVisibilityFence', 'state'), { revision: 1 });
+      await setDoc(doc(db, 'tournaments', id, 'finalReports', 'current'), { version: 1 });
     }
     await setDoc(doc(db, 'tournaments', 'legacy_creator'), { creatorUid: 'uid_legacy_creator', memberUids: [org], isPublic: false, organizerOnly: true });
     await setDoc(doc(db, 'tournaments_summary', 'legacy_creator'), { creatorUid: 'uid_legacy_creator', memberUids: [org], isPublic: false, organizerOnly: true });
@@ -60,6 +61,9 @@ try {
     await assertFails(getDocs(collection(actorDb, 'tournaments', 'public', 'resultVisibilityFence')));
     await assertFails(setDoc(fence, { revision: 2 }, { merge: true }));
     await assertFails(deleteDoc(fence));
+    const report = doc(actorDb, 'tournaments', 'public', 'finalReports', 'current');
+    await assertFails(getDoc(report));
+    await assertFails(setDoc(report, { version: 2 }));
   }
   await succeeds(removed, 'tournaments/hidden');
   await succeeds(removed, 'tournaments_summary/hidden');

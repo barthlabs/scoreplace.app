@@ -1,5 +1,16 @@
 // ─── Portuguese (pt-BR) translations ────────────────────────────────────────
 window._translations['pt'] = {
+  "report.download": "Baixar PDF",
+  "report.final": "Relatório final",
+  "report.loading": "Carregando…",
+  "report.pending": "Relatório em preparação.",
+  "report.close": "Fechar",
+  "report.participants": "Participantes",
+  "report.matches": "Jogos concluídos",
+  "report.duration": "Duração",
+  "report.spectators": "Espectadores únicos",
+  "report.unavailable": "Indisponível",
+  "report.error": "Não foi possível acessar o relatório.",
   "notif.editScore": "Editar",
   "notif.alreadyConfirmed": "Resultado já confirmado",
   "notif.actions": "Ações",

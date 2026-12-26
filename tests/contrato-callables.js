@@ -136,6 +136,7 @@ const TABELA = [
   { nome: "getMyTournamentRegistrationPayments", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
   { nome: "getTournamentRegulationFile", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
   { nome: "getTournamentFeeStatus", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
+  { nome: "getTournamentFinalReport", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "getTournamentFinanceAdminStatus", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
   { nome: "getTournamentResultHistoryPage", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "getTournamentRosterHistory", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },

@@ -1,5 +1,16 @@
 // ─── English translations ───────────────────────────────────────────────────
 window._translations['en'] = {
+  "report.download": "Download PDF",
+  "report.final": "Final report",
+  "report.loading": "Loading…",
+  "report.pending": "Report is being prepared.",
+  "report.close": "Close",
+  "report.participants": "Participants",
+  "report.matches": "Completed matches",
+  "report.duration": "Duration",
+  "report.spectators": "Unique spectators",
+  "report.unavailable": "Unavailable",
+  "report.error": "Could not access the report.",
   "notif.editScore": "Edit",
   "notif.alreadyConfirmed": "Result already confirmed",
   "notif.actions": "Actions",

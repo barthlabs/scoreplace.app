@@ -2109,6 +2109,10 @@ const SUITES = [
   'functions/test-reservation-withdraw-core.js',
   // Inscrição/desinscrição no servidor (CF) — espelha a transação do cliente.
   'functions/test-enroll-core.js',
+  'functions/test-tournament-final-report-core.js',
+  'functions/test-tournament-report-delivery.js',
+  'functions/test-tournament-report-pdf.js',
+  'functions/test-tournament-report-highlights-core.js',
   'functions/test-canonical-enrollment-core.js',
   'functions/test-registration-core.js',
   'functions/test-registration-migration-core.js',
