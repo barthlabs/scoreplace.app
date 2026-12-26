@@ -293,6 +293,7 @@ window._translations['en'] = {
   'landing.tagline': 'Play at another level — tournaments, casual matches, presence and sports venues.',
   'landing.cta': 'Sign in to scoreplace.app',
   'landing.entering': 'Signing in…',
+  'landing.playTutorial': 'Play tutorial {n} of {total}',
   'landing.ctaBottom': 'Get started — it\'s free!',
   'landing.featuresTitle': 'Platform features',
   'landing.howTitle': 'How it works',

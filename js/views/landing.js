@@ -13,7 +13,7 @@
       _css() +
       _hero(t) +
       _features(t) +
-      _tutorials() +
+      _tutorials(t) +
       _howItWorks(t) +
       // v0.17.92: _stats() removido — números (500+ torneios, 2.000+
       // participantes, 5 modalidades) eram fictícios. Voltam quando
@@ -117,7 +117,7 @@
   // v1.7.0-beta: seção de tutoriais em vídeo — 6 YouTube Shorts embeds
   // com lazy-load via thumbnail. Iframe só carrega no clique, evitando
   // 6 requests ao YouTube JS na abertura da landing.
-  function _tutorials() {
+  function _tutorials(t) {
     var vids = [
       { id: 'ffMcLFj5yIs' },
       { id: 'K5KncI40tIE' },
@@ -126,14 +126,13 @@
       { id: 'XpI7fcdFDn0' },
       { id: 'jiKAdBkMso8' }
     ];
-    var cards = vids.map(function(v) {
+    var esc = window._safeHtml;
+    var lang = window._lang === 'en' ? 'en' : 'pt-BR';
+    var cards = vids.map(function(v, index) {
       var thumb = 'https://img.youtube.com/vi/' + v.id + '/maxresdefault.jpg';
       var embed = 'https://www.youtube.com/embed/' + v.id + '?autoplay=1&rel=0&modestbranding=1&playsinline=1';
-      return '<div class="landing-vid-card" onclick="' +
-          'var w=this.querySelector(\'.landing-vid-wrap\');' +
-          'w.innerHTML=\'<iframe src=\\\'' + embed + '\\\' frameborder=\\\'0\\\' allow=\\\'accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture\\\' allowfullscreen></iframe>\';' +
-          'this.querySelector(\'.landing-vid-play\').style.display=\'none\'' +
-        '">' +
+      var label = t('landing.playTutorial', {n: index + 1, total: vids.length});
+      return '<div class="landing-vid-card">' +
         '<div class="landing-vid-wrap">' +
           '<img src="' + thumb + '" ' +
             'onerror="if(window._prerendering)return;' +
@@ -141,7 +140,15 @@
               'this.dataset.thumbnailFallback=1;this.src=\'https://img.youtube.com/vi/' + v.id + '/hqdefault.jpg\'" ' +
             'alt="Tutorial scoreplace.app" loading="lazy">' +
         '</div>' +
-        '<div class="landing-vid-play" aria-label="Reproduzir vídeo">▶</div>' +
+        '<button type="button" class="landing-vid-btn" lang="' + lang + '" aria-label="' + esc(label) +
+          '" data-embed="' + esc(embed) + '" onclick="' +
+          'var frame=document.createElement(\'iframe\');' +
+          'frame.src=this.dataset.embed;frame.title=this.getAttribute(\'aria-label\');frame.lang=this.lang;' +
+          'frame.allow=\'accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture\';' +
+          'frame.allowFullscreen=true;frame.tabIndex=0;' +
+          'this.closest(\'.landing-vid-card\').querySelector(\'.landing-vid-wrap\').replaceChildren(frame);' +
+          'this.remove();frame.focus()' +
+          '"><span class="landing-vid-play" aria-hidden="true">▶</span></button>' +
       '</div>';
     }).join('');
     return '<section class="landing-tutorials">' +
@@ -252,8 +259,10 @@
     '.landing-tutorials h2 { font-size: 1.4rem; font-weight: 700; color: var(--text-bright); margin: 0 0 8px; }' +
     '.landing-tutorials-sub { font-size: 0.9rem; color: var(--text-muted); margin: 0 0 24px; }' +
     '.landing-vids-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }' +
-    '.landing-vid-card { position: relative; border-radius: 12px; overflow: hidden; background: var(--bg-card); border: 1px solid var(--border-color); cursor: pointer; }' +
-    '.landing-vid-card:hover .landing-vid-play { opacity: 1; transform: translate(-50%,-50%) scale(1.1); }' +
+    '.landing-vid-card { position: relative; border-radius: 12px; overflow: hidden; background: var(--bg-card); border: 1px solid var(--border-color); }' +
+    '.landing-vid-btn { position:absolute; inset:0; width:100%; height:100%; border:0; background:transparent; padding:0; font:inherit; cursor:pointer; }' +
+    '.landing-vid-btn:focus-visible { outline:2px solid var(--ds-text-on-blue); outline-offset:-3px; box-shadow:inset 0 0 0 5px var(--ds-focus); }' +
+    '.landing-vid-btn:hover .landing-vid-play { opacity: 1; transform: translate(-50%,-50%) scale(1.1); }' +
     '.landing-vid-wrap { position: relative; padding-top: 177.78%; /* 9:16 */ background: #000; }' +
     '.landing-vid-wrap img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }' +
     '.landing-vid-wrap iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }' +
