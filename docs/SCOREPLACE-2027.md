@@ -324,3 +324,9 @@ Em Chromium, a comparação antes e depois usou 320, 390 e 1440 px nos temas cla
 ### Formatos para conhecimento
 
 Skill scoreplace-formatos-conhecimento e política proposta em docs/scoreplace-2027-formatos.md orientam a escolha entre Markdown, PDF, DOCX e planilhas. O índice local inclui somente as fontes Markdown revisadas. Originais permanecem no armazenamento autorizado. Não há conversor automático ou validação de Docling nesta entrega. O teste tests/scoreplace-formatos-conhecimento.test.js verifica recuperação, fontes e links.
+
+### Pessoas na exploração
+
+A seção dos locais preferidos permanece aberta. Quando há pessoas nesse grupo, os demais locais ficam em expansão acessível com contagem. Busca e filtros abrem a expansão por padrão, respeitando a escolha manual durante a sessão. Sem grupo prioritário, a lista permanece aberta. Gênero e habilidade agora são aplicados conforme o contrato dos cartões de exploração.
+
+O teste tests/todas-pessoas-progressivas.test.js cobre agrupamento, busca, ordenação, filtros e escolha de expansão com dados sintéticos. O ensaio scripts/scoreplace-2027-pessoas-visual.cjs verificou abertura por teclado e largura em Chromium a 320, 390 e 1440 px nos temas claro e escuro. A sessão autenticada e a frequência de uso ainda exigem validação.

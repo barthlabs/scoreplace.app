@@ -27,7 +27,7 @@
   var _esc = function (s) { return (typeof window._safeHtml === 'function') ? window._safeHtml(s) : String(s == null ? '' : s); };
   var CHAVE = 'todasPessoas';
 
-  var E = { estado: 'zero', pessoas: [], erro: '' };
+  var E = { estado: 'zero', pessoas: [], erro: '', abertoOutros: undefined };
 
   // ⛔ A CHAVE DE LOCAL É A DO APP, não uma minha. `window._chaveLocal` (dashboard.js) já
   // resolve o caso real: o perfil grava "Clube X — Av. Tal, 60" e o torneio grava
@@ -87,7 +87,20 @@
     var st = (window._filterBarState && window._filterBarState[CHAVE]) || {};
     var q = String(st.search || '').trim().toLowerCase()
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    var gender = st.gender || 'all';
+    var skill = st.skill || 'all';
     var arr = E.pessoas.filter(function (u) {
+      if (gender !== 'all') {
+        var cg = typeof window._canonGender === 'function' ? window._canonGender(u.gender) : 'none';
+        if (cg !== gender) return false;
+      }
+      if (skill !== 'all') {
+        var levels = u.skillBySport && typeof u.skillBySport === 'object'
+          ? Object.keys(u.skillBySport).map(function (k) { return u.skillBySport[k]; })
+            .filter(Boolean).map(function (v) { return String(v).trim().toUpperCase(); })
+          : [];
+        if (skill === 'none' ? levels.length > 0 : levels.indexOf(skill) < 0) return false;
+      }
       if (!q) return true;
       var blob = [_nome(u), u.city, Array.isArray(u.preferredSports) ? u.preferredSports.join(' ') : u.preferredSports]
         .filter(Boolean).join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -112,7 +125,7 @@
   function _secao(titulo, subtitulo, arr, mySent, myReceived) {
     if (!arr.length) return '';
     return '<div style="margin-top:14px;">' +
-      '<div style="font-size:0.78rem;font-weight:800;color:var(--text-bright);text-transform:uppercase;letter-spacing:0.6px;">' + _esc(titulo) + ' (' + arr.length + ')</div>' +
+      (titulo ? '<div style="font-size:0.78rem;font-weight:800;color:var(--text-bright);text-transform:uppercase;letter-spacing:0.6px;">' + _esc(titulo) + ' (' + arr.length + ')</div>' : '') +
       (subtitulo ? '<div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;">' + _esc(subtitulo) + '</div>' : '') +
       // ⛔ 2.1.18 — O MESMO GRID DAS OUTRAS LISTAS DE PESSOA. Ordem do dono: _"3 colunas de
       // amigos, 3 colunas de convites. qualquer que seja o numero de colunas de amigos nas
@@ -153,10 +166,28 @@
       ? '<div style="margin-top:10px;font-size:0.72rem;color:var(--text-muted);background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:8px;padding:8px 10px;">' +
         '📍 Cadastre seus <b>locais preferidos</b> no perfil pra ver primeiro quem joga onde você joga.</div>'
       : '';
-    return aviso +
-      _secao('Jogam nos seus locais', 'Pessoas que escolheram os mesmos locais que você', daqui, mySent, myReceived) +
-      _secao(daqui.length ? 'Em outros locais' : 'Pessoas', '', outros, mySent, myReceived);
+    var principal = _secao('Jogam nos seus locais', 'Pessoas que escolheram os mesmos locais que você', daqui, mySent, myReceived);
+    if (!daqui.length) return aviso + _secao('Pessoas', '', outros, mySent, myReceived);
+    if (!outros.length) return aviso + principal;
+    var st = (window._filterBarState && window._filterBarState[CHAVE]) || {};
+    var filtroAtivo = !!String(st.search || '').trim() || (st.gender || 'all') !== 'all' || (st.skill || 'all') !== 'all';
+    var aberto = E.abertoOutros == null ? filtroAtivo : E.abertoOutros;
+    return aviso + principal + '<details class="sp-disclosure" style="margin-top:14px;"' +
+      (aberto ? ' open' : '') + ' ontoggle="window._todasPessoasAjustarNomes(this)">' +
+      '<summary onclick="window._todasPessoasEscolherExpansao(this.parentElement)"><span>Em outros locais (' + outros.length + ')</span></summary>' +
+      _secao('', '', outros, mySent, myReceived) + '</details>';
   }
+
+  // Só a ativação do summary registra uma escolha. Eventos toggle também ocorrem
+  // quando o HTML é montado com open e não representam uma ação do usuário.
+  window._todasPessoasEscolherExpansao = function (details) {
+    if (details) E.abertoOutros = !details.open;
+  };
+  window._todasPessoasAjustarNomes = function (details) {
+    if (details.open && typeof window._fitNames === 'function') {
+      try { window._fitNames(details); } catch (e) {}
+    }
+  };
 
   window._todasPessoasAplicarFiltro = function () {
     var el = document.getElementById('todas-pessoas-lista');

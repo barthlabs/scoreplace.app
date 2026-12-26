@@ -114,9 +114,9 @@
   {
     "route": "todas-pessoas",
     "area": "entrada",
-    "validacao": "Auditoria específica da jornada pendente",
+    "validacao": "Divulgação e filtros verificados com dados sintéticos; validação autenticada pendente",
     "orientacaoProposta": "Busca e ações principais visíveis; filtros sob demanda",
-    "evidenciaGeral": null
+    "evidenciaGeral": "tests/todas-pessoas-progressivas.test.js"
   },
   {
     "route": "notifications",
