@@ -1,3 +1,4 @@
+// 2.8.36 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.35 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.34 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.33 — Atualização consolidada de produção com as correções validadas desde a última publicação.
