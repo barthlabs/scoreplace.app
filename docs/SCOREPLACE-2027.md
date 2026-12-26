@@ -382,3 +382,7 @@ Em 26/12/2026 UTC, version.txt público confirmou 2.8.43. O deploy oficial concl
 ### Categorias de troféus
 
 As categorias iniciam recolhidas e exibem contagem de conquistados entre os troféus visíveis. Categorias sem itens visíveis não aparecem. A seleção aberta é preservada ao renderizar novamente a mesma página. O teste tests/trophies-disclosure-browser.test.js verifica teclado, largura e itens ocultos em Chromium, em dois temas. A validação autenticada permanece pendente.
+
+### Publicação de categorias de troféus
+
+Em 26/12/2026 UTC, version.txt público confirmou 2.8.44. A saída do deploy oficial confirmou o corte 59235fff9eabf9aac067f361fa578deb15fd07fb e o backup alinhado. A validação autenticada permanece pendente.
