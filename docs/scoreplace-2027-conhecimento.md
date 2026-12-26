@@ -25,3 +25,7 @@ A recuperação lexical pode perder sinônimos e contexto distante. Se não houv
 ## Pesquisa externa
 
 A skill scoreplace-navegacao-ia orienta a pesquisa pública com Obscura opcional. A busca local continua offline. Consulte [os limites](scoreplace-2027-navegacao-ia.md).
+
+## Formatos
+
+Consulte a [política proposta](scoreplace-2027-formatos.md) e a [skill de formatos](../.agents/skills/scoreplace-formatos-conhecimento/SKILL.md).

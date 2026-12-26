@@ -17,3 +17,5 @@ Para mudanças de interface, aplique também scoreplace-divulgacao-progressiva.
 Para o programa 2027, aplique também `scoreplace-continuidade-2027` e prossiga entre entregas executáveis.
 
 Para pesquisa web e leitura de páginas públicas, consulte `scoreplace-navegacao-ia`.
+
+Para formatos de documentos e RAG, consulte a [skill de formatos](../scoreplace-formatos-conhecimento/SKILL.md).

@@ -22,7 +22,9 @@ const SOURCES = [
   '.agents/skills/scoreplace-criar-skills/SKILL.md',
   '.agents/skills/scoreplace-navegacao-ia/SKILL.md',
   'docs/scoreplace-2027-navegacao-ia.md',
-  'docs/scoreplace-2027-conhecimento.md'
+  'docs/scoreplace-2027-conhecimento.md',
+  '.agents/skills/scoreplace-formatos-conhecimento/SKILL.md',
+  'docs/scoreplace-2027-formatos.md'
 ];
 const STOP = new Set('a o as os de da do das dos e em no na nos nas um uma para por com que se ao ou the of to in'.split(' '));
 function tokens(value) {

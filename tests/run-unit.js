@@ -60,6 +60,7 @@ const SUITES = [
   'tests/todos-torneios-legibilidade.test.js',
   'tests/scoreplace-obscura-fetch.test.js',
   'tests/scoreplace-2027-knowledge.test.js',
+  'tests/scoreplace-formatos-conhecimento.test.js',
   'tests/dashboard-result-header.test.js',
   'tests/scoreplace-2027-lab-summary.test.js',
   'tests/scoreplace-2027-monitoramento.test.js',

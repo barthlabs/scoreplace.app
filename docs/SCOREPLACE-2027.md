@@ -320,3 +320,7 @@ Os testes organizer-progressive-tools, avancar-de-fase-e-um-botao-so e torneio-a
 A lista preserva nomes completos e permite quebra dos metadados. O status continua textual. A consulta, os filtros e a navegação mantêm as regras existentes. O teste tests/todos-torneios-legibilidade.test.js cobre renderização, escape, filtro e navegação com dados sintéticos.
 
 Em Chromium, a comparação antes e depois usou 320, 390 e 1440 px nos temas claro e escuro. Não houve transbordamento horizontal da página. O contraste computado dos metadados foi de pelo menos 6,27:1 e o do status de pelo menos 7,88:1. A verificação é sintética e não cobre a sessão autenticada.
+
+### Formatos para conhecimento
+
+Skill scoreplace-formatos-conhecimento e política proposta em docs/scoreplace-2027-formatos.md orientam a escolha entre Markdown, PDF, DOCX e planilhas. O índice local inclui somente as fontes Markdown revisadas. Originais permanecem no armazenamento autorizado. Não há conversor automático ou validação de Docling nesta entrega. O teste tests/scoreplace-formatos-conhecimento.test.js verifica recuperação, fontes e links.
