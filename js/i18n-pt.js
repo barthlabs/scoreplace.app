@@ -1,5 +1,7 @@
 // ─── Portuguese (pt-BR) translations ────────────────────────────────────────
 window._translations['pt'] = {
+  "notif.editScore": "Editar",
+  "notif.alreadyConfirmed": "Resultado já confirmado",
   "notif.actions": "Ações",
   "notif.round": "Rodada",
   "notif.resultConfirmed": "Resultado confirmado",

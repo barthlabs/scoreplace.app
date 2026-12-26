@@ -2193,6 +2193,7 @@ window._RELEASE_NOTES_HTML = (function () {
     '<div style="margin-bottom:1rem;padding:14px 16px;">' +
       '<div style="font-weight:800;margin-bottom:8px;">v2.8 — Operação do torneio</div>' +
       '<p>Em torneios de vários dias, o progresso acompanha o dia atual desde a virada do dia, antes mesmo da primeira partida. A tela No ar mostra somente os resultados do dia atual. A organização pode aplicar W.O. diretamente no card de qualquer inscrito.</p>' +
+      '<p>Em Explorar, a busca fica junto dos controles de ordenação, gênero e habilidade. Nas notificações de resultado de partida, o torneio e a rodada aparecem quando disponíveis. Para resultados que precisam de revisão, o menu Ações reúne as opções de edição e confirmação.</p>' +
     '</div>' +
     '<div style="margin-bottom:1rem;padding:14px 16px;">' +
       '<div style="font-weight:800;margin-bottom:8px;">v2.7 — Configuração de torneios</div>' +

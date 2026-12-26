@@ -271,13 +271,13 @@ function renderNotifications(container) {
         var _pendRes = _resultStillPending(n);
         var _btnEditar =
           '<button class="btn btn-sm sp-notification-action sp-notification-action--attention" onclick="event.stopPropagation(); window.location.hash=\'#bracket/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">' +
-          (_pendRes === false ? 'Editar' : (_t('notif.editContest') || 'Editar / Contestar')) + ' ' + (window._editPencilHtml?.() || '') + '</button>';
+          (_pendRes === false ? (_t('notif.editScore') || 'Editar') : (_t('notif.editContest') || 'Editar / Contestar')) + ' ' + (window._editPencilHtml?.() || '') + '</button>';
         var _btnConfirmar = (_pendRes === false) ? '' :
           '<button class="btn btn-sm sp-notification-action sp-notification-action--success" onclick="event.stopPropagation(); window.location.hash=\'#bracket/' + safeTournamentId + '\'; _markNotifRead(\'' + safeNotifId + '\')">✅ ' + (_t('notif.confirm') || 'Confirmar') + '</button>';
         // Já resolvido: uma linha diz o que aconteceu, senão o card vira só um
         // botão solto e a pessoa não entende por que os outros sumiram.
         var _jaResolvido = (_pendRes === false)
-          ? '<div style="margin-top:8px;font-size:0.74rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;"><span>✅</span><span>Resultado já confirmado</span></div>'
+          ? '<div style="margin-top:8px;font-size:0.74rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;"><span>✅</span><span>' + (_t('notif.alreadyConfirmed') || 'Resultado já confirmado') + '</span></div>'
           : '';
         actionHtml = _jaResolvido + '<details class="sp-notification-menu"><summary onclick="event.stopPropagation()">' + _t('notif.actions') + '</summary><div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap:wrap;">' +
           _btnEditar + _btnConfirmar +

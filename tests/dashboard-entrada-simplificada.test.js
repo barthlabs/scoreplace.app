@@ -19,8 +19,13 @@ const explore = read('js/views/explore.js');
 assert.ok(explore.includes("stateKey: 'explorePeople', fullBleed: true") && explore.includes('sticky: true'));
 assert.ok(!explore.includes('_btnExplorar +') && explore.includes("resultsDiv.style.display = ''"));
 const notification = read('js/views/notifications-view.js');
-assert.ok(notification.includes('sp-notification-context') && notification.includes('Revisar resultado'));
-assert.ok(!notification.includes('_btnConfirmar +'));
+assert.ok(notification.includes('sp-notification-context'));
+const menuStart = notification.indexOf('<details class="sp-notification-menu">');
+assert.ok(menuStart >= 0);
+const menuEnd = notification.indexOf('</details>', menuStart);
+assert.ok(menuEnd > menuStart);
+const menu = notification.slice(menuStart, menuEnd);
+assert.ok(menu.includes("_t('notif.actions')") && menu.includes('_btnEditar') && menu.includes('_btnConfirmar'));
 assert.ok(!entry.includes('hamburger') && !entry.includes('notif-bell'));
 // Texto das superfícies azuis precisa manter contraste nos dois temas.
 const css = read('css/components.css');

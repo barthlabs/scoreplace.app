@@ -38,7 +38,8 @@ function render(tournaments, notifs) {
   const win = {
     // i18n: devolve o TEXTO como no app (o stub devolvendo a chave fez os regex
     // não casarem e deu 6 falhas fantasma na 1ª rodada — artefato do teste).
-    _t: (k) => ({ 'notif.confirm': 'Confirmar', 'notif.editContest': 'Editar / Contestar' }[k] || k),
+    _t: (k) => ({ 'notif.confirm': 'Confirmar', 'notif.editContest': 'Editar / Contestar',
+      'notif.editScore': 'Editar', 'notif.alreadyConfirmed': 'Resultado já confirmado' }[k] || k),
     _safeHtml: (s) => String(s == null ? '' : s),
     _timeAgo: () => 'ontem',
     _renderBackHeader: () => '',
