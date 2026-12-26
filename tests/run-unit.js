@@ -1021,6 +1021,7 @@ const SUITES = [
   'tests/format2-referee-roundtrip.test.js',
   'tests/automatic-phase-tie-after-score.test.js',
   'tests/final-classification-tie-flow.test.js',
+  'tests/phase-advance-choice.test.js',
   'tests/phase-pending-irrelevant.test.js',
   'tests/phase-tie-to-bracket.test.js',
   // A promoção entre linhas compara o desempenho COMBINADO da dupla e obedece a

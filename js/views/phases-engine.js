@@ -3991,13 +3991,15 @@
         if (window.showNotification) window.showNotification('Desempate não aplicado', String(error.message || error), 'error');
       });
     }
+    var decision = (window._phaseAdvanceDecisions || {})[String(tId)];
     var data = { tournamentId: String(tId), phaseChoices: context.phaseChoices,
-      operationId: context.operationId };
+      operationId: context.operationId || (decision && decision.operationId) };
+    if (decision) data.phaseDecision = {from:decision.from,to:decision.to,option:decision.option};
     if (context.acceptedPendingMatchIds) data.acceptedPendingMatchIds = context.acceptedPendingMatchIds;
     if (tieAction) data.tieAction = tieAction;
     return window._callCF('advanceTournamentPhase', data, 'Entre na sua conta para avançar a fase.').then(function (response) {
       var out = (response && response.data) || {};
-      if (out.replayed && out.requiresRefresh && !out.tournament && tieAction && tieAction.type === 'choice' &&
+      if (out.replayed && out.requiresRefresh && !out.tournament &&
           window.FirestoreDB && typeof window.FirestoreDB.loadTournamentById === 'function') {
         return window.FirestoreDB.loadTournamentById(String(tId)).then(function (fresh) {
           if (!fresh) throw new Error('A escolha foi salva, mas não consegui reler a classificação. Atualize o torneio.');
@@ -4005,11 +4007,14 @@
           return { response:response, out:out };
         });
       }
-      if (out.replayed && out.requiresRefresh && !out.tournament && tieAction && tieAction.type === 'choice')
+      if (out.replayed && out.requiresRefresh && !out.tournament)
         throw new Error('A escolha foi salva, mas não consegui reler a classificação. Atualize o torneio.');
       return { response:response, out:out };
     }).then(function (loaded) {
       var response = loaded.response, out = loaded.out;
+      if (decision && out.ok && Number(out.phaseIndex) === decision.to &&
+          (window._phaseAdvanceDecisions || {})[String(tId)] === decision)
+        delete window._phaseAdvanceDecisions[String(tId)];
       if (out.tournament && typeof window._applyCFTournament === 'function') window._applyCFTournament(String(tId), out.tournament);
       if (out.reason === 'seed-choice-required' || out.reason === 'seed-choice-stale') {
         var currentSeedTournament = window._findTournamentById && window._findTournamentById(tId);
@@ -4307,9 +4312,18 @@
         classificationRounds: phase && phase.rounds
       };
     });
-    window._callCF('advanceTournamentPhase',{ tournamentId:String(tId), phaseChoices:phaseChoices },'Entre na sua conta para avançar a fase.').then(function(res) {
+    var decision = (window._phaseAdvanceDecisions || {})[String(tId)];
+    var advanceData = {tournamentId:String(tId), phaseChoices:phaseChoices};
+    if (decision) {
+      advanceData.phaseDecision = {from:decision.from,to:decision.to,option:decision.option};
+      advanceData.operationId = decision.operationId;
+    }
+    window._callCF('advanceTournamentPhase',advanceData,'Entre na sua conta para avançar a fase.').then(function(res) {
       var out=(res&&res.data)||{};
       if (!out.ok) throw new Error(out.reason||'advance-failed');
+      if (decision && (window._phaseAdvanceDecisions || {})[String(tId)] === decision)
+        delete window._phaseAdvanceDecisions[String(tId)];
+      if (out.tournament && window._applyCFTournament) window._applyCFTournament(String(tId), out.tournament);
       if (window._rerenderBracket) window._rerenderBracket(tId);
       var advanced=(t.phases[out.phaseIndex] || {}).name || ('Fase ' + (Number(out.phaseIndex) + 1));
       if (window.showNotification) window.showNotification('Avançou para ' + advanced, 'Chaves geradas a partir das colocações da fase anterior.', 'success');

@@ -21,7 +21,7 @@ const OUT_DIR = path.resolve(__dirname, 'vendor');
 // A cópia de bracket-ui também é carregada pelo shim do autoDraw. Mesmo que o motor
 // não abra o placar ao vivo, o domínio precisa acompanhá-la para que nenhum caminho do
 // arquivo vendorizado encontre um helper indefinido.
-const DOMAIN_FILES = ['tv-result-visibility.js', 'effective-schedule-slot.js', 'regulation-upload-policy.js', 'participant-slot-core.js', 'participant-identity.js', 'waitlist.js', 'standings.js', 'team-competition.js', 'match-timing.js', 'match-day.js', 'monarch-series-group.js', 'court-occupancy.js', 'next-match.js', 'group-alternation.js', 'phase-call-order.js', 'phase-grid-plan.js', 'realtime-freshness.js', 'referee-roster.js', 'round-bounds.js', 'registration-roster.js', 'tournament-billing-core.js'];
+const DOMAIN_FILES = ['phase-advance-options.js', 'tv-result-visibility.js', 'effective-schedule-slot.js', 'regulation-upload-policy.js', 'participant-slot-core.js', 'participant-identity.js', 'waitlist.js', 'standings.js', 'team-competition.js', 'match-timing.js', 'match-day.js', 'monarch-series-group.js', 'court-occupancy.js', 'next-match.js', 'group-alternation.js', 'phase-call-order.js', 'phase-grid-plan.js', 'realtime-freshness.js', 'referee-roster.js', 'round-bounds.js', 'registration-roster.js', 'tournament-billing-core.js'];
 
 const FILES = [
   // ⭐ FASE 2 — o tradutor documento ⇄ subcoleções. Mora aqui (js/views/) porque agora

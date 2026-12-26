@@ -134,6 +134,7 @@ var STATIC_ASSETS = [
   '/js/domain/next-match.js',
   '/js/domain/participant-slot-core.js',
   '/js/domain/phase-call-order.js',
+  '/js/domain/phase-advance-options.js',
   '/js/domain/referee-roster.js',
   '/js/domain/regulation-upload-policy.js',
   '/js/firebase-db.js',

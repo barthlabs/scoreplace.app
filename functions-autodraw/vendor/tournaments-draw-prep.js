@@ -1502,6 +1502,8 @@ window.showUnifiedResolutionPanel = function(tId) {
         info = window._phaseResToInfo(_phaseCtx, t);
     }
 
+    // Uma nova abertura permite escolher novamente após mudanças no torneio.
+    if (window._phaseAdvanceDecisions) delete window._phaseAdvanceDecisions[String(tId)];
     // Remove any existing panels
     const existing = document.getElementById('unified-resolution-panel');
     if (existing) existing.remove();
@@ -1676,7 +1678,7 @@ window.showUnifiedResolutionPanel = function(tId) {
                 // esta ver os números finais (26/24). Misturar as duas decisões confundia:
                 // escolher "promover" não escolhia a solução de pow2 (bug reportado). Este
                 // painel resolve SÓ a pow2, com as contagens já fixadas.
-                var _phaseAllowed = ['playin','standby','bye','exclusion'];
+                var _phaseAllowed = window.SCOREPLACE_PHASE_ADVANCE_OPTIONS || [];
                 if (_phaseAllowed.indexOf(o.key) === -1) return false;
                 if (o.key === 'bye' && _phaseNextIsDupla) return false;
                 return true;
@@ -1899,6 +1901,23 @@ window.showUnifiedResolutionPanel = function(tId) {
         if (t._phaseResInfo) {
             var _pi = t._phaseResInfo;
             var _idx = (_pi.nextIdx != null) ? _pi.nextIdx : ((t.currentPhaseIndex||0)+1);
+            var _crypto = window.crypto, _operationId = null;
+            if (_crypto && typeof _crypto.randomUUID === 'function') _operationId = _crypto.randomUUID();
+            else if (_crypto && typeof _crypto.getRandomValues === 'function') {
+                var _bytes = new Uint8Array(16);
+                _crypto.getRandomValues(_bytes);
+                _bytes[6] = (_bytes[6] & 15) | 64;
+                _bytes[8] = (_bytes[8] & 63) | 128;
+                var _hex = Array.prototype.map.call(_bytes, function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+                _operationId = [_hex.slice(0,8),_hex.slice(8,12),_hex.slice(12,16),_hex.slice(16,20),_hex.slice(20)].join('-');
+            }
+            if (!_operationId) {
+                if (typeof showNotification === 'function') showNotification('Não foi possível avançar', 'Atualize o aplicativo para confirmar a escolha.', 'error');
+                return;
+            }
+            window._phaseAdvanceDecisions = window._phaseAdvanceDecisions || Object.create(null);
+            window._phaseAdvanceDecisions[String(tId)] = {from:Number(t.currentPhaseIndex || 0),to:_idx,option:option,
+                operationId:_operationId};
             if (t.phases && t.phases[_idx]) t.phases[_idx].bracketResolution = option;
             window._clearPhaseResInfo(t);
             var _pp = document.getElementById('unified-resolution-panel'); if (_pp) _pp.remove();

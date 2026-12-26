@@ -8442,14 +8442,26 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
   // continuar idêntica se o Firestore repetir o callback.
   const compatOperationId = requestedOperationId == null ? randomUUID() : requestedOperationId;
   const requestedTieAction = request.data && request.data.tieAction;
+  const phaseDecision = request.data && request.data.phaseDecision;
+  let advanceReceipt = null, advanceReceiptRef = null;
+  if (phaseDecision && !(requestedTieAction && requestedTieAction.type === 'choice')) {
+    try {
+      advanceReceipt = _operationReceipt.prepare({operationId:requestedOperationId, actorUid:uid,
+        parentPath:ref.path, kind:'phase-advance', target:String(phaseDecision.from),
+        action:'advance', payload:phaseDecision});
+      advanceReceiptRef = ref.collection('operationReceipts').doc(advanceReceipt.id);
+    } catch (_) { throw new HttpsError('invalid-argument', 'Identificador de avanço inválido.'); }
+  }
   let choiceReceipt = null, choiceReceiptRef = null;
   if (requestedTieAction && requestedTieAction.type === 'choice') {
     try {
       choiceReceipt = _operationReceipt.prepare({ operationId:compatOperationId, actorUid:uid,
         parentPath:ref.path, kind:'phase-tie-choice', target:String(requestedTieAction.decisionId || ''),
-        action:'choice', payload:Array.isArray(requestedTieAction.chosenKeys)
-          ? {chosenKeys:requestedTieAction.chosenKeys.map(String)}
-          : {chosenKey:String(requestedTieAction.chosenKey || '')} });
+        action:'choice', payload: Object.assign(
+          Array.isArray(requestedTieAction.chosenKeys)
+            ? {chosenKeys:requestedTieAction.chosenKeys.map(String)}
+            : {chosenKey:String(requestedTieAction.chosenKey || '')},
+          phaseDecision ? {phaseDecision} : {}) });
     } catch (_) { throw new HttpsError('invalid-argument', 'A confirmação do desempate precisa de um identificador de operação válido.'); }
     choiceReceiptRef = ref.collection('operationReceipts').doc(choiceReceipt.id);
   }
@@ -8457,6 +8469,12 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
     const t = await _leTorneio(tx, ref, tId);
     if (!t) throw new HttpsError('not-found', 'Torneio não encontrado.');
     if (!_isTournamentAdmin(t, uid)) throw _drawFail('permission-denied', 'Só a organização avança a fase.', { tId, uid });
+    const advanceReceiptSnap = advanceReceiptRef ? await tx.get(advanceReceiptRef) : null;
+    if (advanceReceiptSnap && advanceReceiptSnap.exists) {
+      if (!_operationReceipt.matches(advanceReceiptSnap.data(), advanceReceipt))
+        throw new HttpsError('failed-precondition', 'operationId já pertence a outra ação.');
+      return _operationReceipt.replay(advanceReceiptSnap.data());
+    }
     const choiceReceiptSnap = choiceReceiptRef ? await tx.get(choiceReceiptRef) : null;
     if (choiceReceiptSnap && choiceReceiptSnap.exists) {
       if (!_operationReceipt.matches(choiceReceiptSnap.data(), choiceReceipt))
@@ -8469,6 +8487,11 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
     const antes = _antesDoMotor(t);
     _hidrataGrupos(t, 'advanceTournamentPhase', tId);
     const phaseEngine = drawWindow && drawWindow._phasesEngine;
+    // Valida o eco sobre uma cópia. A decisão só é aplicada ao documento
+    // que será materializado, depois de resolver pendências e desempates.
+    require('./phase-advance-choice-core').apply(
+      Object.assign({}, t, {phases:(t.phases || []).map(p => Object.assign({}, p))}),
+      phaseChoices, phaseDecision, HttpsError);
     const earlyTieAction = !!(request.data && request.data.tieAction && !phaseCompleteFn(t));
     const pendingDecision = earlyTieAction ? { ok: true, ignoredPendingIds: [], seedChoiceAccepted: false }
       : _phasePendingDecision.decide(t, phaseCompleteFn(t), phaseEngine,
@@ -8492,22 +8515,6 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
         !(request.data && request.data.tieAction)) {
       return { ok:false, reason:'interleaved-categories-advance-on-results' };
     }
-    // O painel pode ter decidido play-in e rodadas classificatórias no snapshot da tela.
-    // A CF aceita somente essas duas escolhas de configuração e as reaplica no doc fresco
-    // antes de materializar; nenhum placar, participante ou chave vem do cliente.
-    phaseChoices.forEach((choice, index) => {
-      if (!choice || !t.phases || !t.phases[index]) return;
-      if (typeof choice.bracketResolution === 'string' && choice.bracketResolution.length <= 32) t.phases[index].bracketResolution = choice.bracketResolution;
-      // `swissRounds` é aceito apenas na leitura de um cliente/documento antigo.
-      // Toda escrita volta para o contrato canônico da fase: `rounds`.
-      const classificationRounds = Number.isInteger(choice.classificationRounds)
-        ? choice.classificationRounds
-        : choice.swissRounds;
-      if (Number.isInteger(classificationRounds) && classificationRounds > 0 && classificationRounds <= 30) {
-        t.phases[index].rounds = classificationRounds;
-        delete t.phases[index].swissRounds;
-      }
-    });
     _enrichParticipantsFromProfiles(t);
     const sourceGroups = current === 0
       ? (phaseEngine && typeof phaseEngine.prevPhaseGroups === 'function' ? phaseEngine.prevPhaseGroups(t) : [])
@@ -8753,6 +8760,7 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
       });
     };
     const standings = groupCapture ? frozenEntrants : calculateStandings;
+    require('./phase-advance-choice-core').apply(t, phaseChoices, phaseDecision, HttpsError);
     const next = current + 1;
     const nextPhaseConfig = t.phases[next] || {};
     const randomSeeding = nextPhaseConfig.bracketSeeding === 'draw' ||
@@ -8808,6 +8816,10 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
         ignoredPendingMatchIds: ignoredPending, seedChoiceAccepted: seedAccepted });
     }
     const b = _gravaTorneio(tx, ref, t, antes, { agoraIso });
+    if (advanceReceipt) tx.create(advanceReceiptRef, _operationReceipt.document(advanceReceipt,
+      {ok:true, changed:true, phaseIndex:t.currentPhaseIndex}, Date.parse(agoraIso)));
+    if (choiceReceipt) tx.create(choiceReceiptRef, _operationReceipt.document(choiceReceipt,
+      {ok:true, changed:true, phaseIndex:t.currentPhaseIndex}, Date.parse(agoraIso)));
     return { ok: true, changed: true, phaseIndex: t.currentPhaseIndex,
       ignoredPendingCount: ignoredPending.length, seedChoiceAccepted: seedAccepted,
       tournament: b.clean };
