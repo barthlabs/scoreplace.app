@@ -1,0 +1,303 @@
+[
+  {
+    "route": "",
+    "area": "entrada",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Busca e ações principais visíveis; filtros sob demanda",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "dashboard",
+    "area": "entrada",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Busca e ações principais visíveis; filtros sob demanda",
+    "evidenciaGeral": "tests/contraste-nos-dois-temas.test.js"
+  },
+  {
+    "route": "meus-torneios",
+    "area": "entrada",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Busca e ações principais visíveis; filtros sob demanda",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "phase-preview",
+    "area": "torneio",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Assuntos expansíveis conforme contexto; preservar edição",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "tournament",
+    "area": "torneio",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Assuntos expansíveis conforme contexto; preservar edição",
+    "evidenciaGeral": "tests/tournament-form-overview.test.js"
+  },
+  {
+    "route": "tournaments",
+    "area": "torneio",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Assuntos expansíveis conforme contexto; preservar edição",
+    "evidenciaGeral": "tests/tournament-form-overview.test.js"
+  },
+  {
+    "route": "pair",
+    "area": "operacao",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Manter ações e estado operacional visíveis",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "cohost",
+    "area": "acesso",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Preservar etapas de acesso e validação",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "role-invite",
+    "area": "acesso",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Preservar etapas de acesso e validação",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "bracket",
+    "area": "operacao",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Manter ações e estado operacional visíveis",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "match",
+    "area": "operacao",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Manter ações e estado operacional visíveis",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "formato",
+    "area": "torneio",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Assuntos expansíveis conforme contexto; preservar edição",
+    "evidenciaGeral": "tests/tournament-form-overview.test.js"
+  },
+  {
+    "route": "participants",
+    "area": "torneio",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Assuntos expansíveis conforme contexto; preservar edição",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "rules",
+    "area": "torneio",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Assuntos expansíveis conforme contexto; preservar edição",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "explore",
+    "area": "entrada",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Busca e ações principais visíveis; filtros sob demanda",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "todos-torneios",
+    "area": "entrada",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Busca e ações principais visíveis; filtros sob demanda",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "todas-pessoas",
+    "area": "entrada",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Busca e ações principais visíveis; filtros sob demanda",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "notifications",
+    "area": "conta",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Identidade ou ação principal visível; detalhes por assunto",
+    "evidenciaGeral": "tests/contraste-nos-dois-temas.test.js"
+  },
+  {
+    "route": "live",
+    "area": "operacao",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Manter ações e estado operacional visíveis",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "casual",
+    "area": "operacao",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Manter ações e estado operacional visíveis",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "presence",
+    "area": "operacao",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Manter ações e estado operacional visíveis",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "venues",
+    "area": "locais",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Ações principais visíveis; detalhes sob demanda",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "place",
+    "area": "locais",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Ações principais visíveis; detalhes sob demanda",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "my-venues",
+    "area": "locais",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Ações principais visíveis; detalhes sob demanda",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "profile",
+    "area": "conta",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Identidade ou ação principal visível; detalhes por assunto",
+    "evidenciaGeral": "tests/contraste-nos-dois-temas.test.js"
+  },
+  {
+    "route": "analise",
+    "area": "historico",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Resumo e detalhes sob demanda",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "categorias",
+    "area": "torneio",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Assuntos expansíveis conforme contexto; preservar edição",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "comunicados",
+    "area": "conta",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Identidade ou ação principal visível; detalhes por assunto",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "participantes",
+    "area": "torneio",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Assuntos expansíveis conforme contexto; preservar edição",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "help",
+    "area": "ajuda",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Organizar conteúdo por assunto",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "novo-torneio",
+    "area": "torneio",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Assuntos expansíveis conforme contexto; preservar edição",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "support",
+    "area": "ajuda",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Organizar conteúdo por assunto",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "invite",
+    "area": "acesso",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Preservar etapas de acesso e validação",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "claim-registration",
+    "area": "acesso",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Preservar etapas de acesso e validação",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "tournament-claim",
+    "area": "acesso",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Preservar etapas de acesso e validação",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "privacy",
+    "area": "conta",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Identidade ou ação principal visível; detalhes por assunto",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "terms",
+    "area": "conta",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Identidade ou ação principal visível; detalhes por assunto",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "delete-account",
+    "area": "conta",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Identidade ou ação principal visível; detalhes por assunto",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "trofeus",
+    "area": "historico",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Resumo e detalhes sob demanda",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "arbitros",
+    "area": "operacao",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Manter ações e estado operacional visíveis",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "historico",
+    "area": "historico",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Resumo e detalhes sob demanda",
+    "evidenciaGeral": "tests/historico-filtros-progressivos.test.js"
+  },
+  {
+    "route": "importar-letzplay",
+    "area": "acesso",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Preservar etapas de acesso e validação",
+    "evidenciaGeral": null
+  },
+  {
+    "route": "fase-final",
+    "area": "torneio",
+    "validacao": "Auditoria específica da jornada pendente",
+    "orientacaoProposta": "Rota antiga redireciona ao início. Preservar compatibilidade de links.",
+    "evidenciaGeral": null
+  }
+]

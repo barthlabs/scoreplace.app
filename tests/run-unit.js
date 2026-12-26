@@ -1214,6 +1214,7 @@ const SUITES = [
   'tests/org-gender-label.test.js',
   'tests/letzplay-game-cards.test.js',
   'tests/match-history-uid-reader.test.js',
+  'tests/scoreplace-2027-rotas.test.js',
   'tests/inscritos-categoria-compacta.test.js',
   'tests/historico-filtros-progressivos.test.js',
   'tests/tournaments-analytics-uid-reader.test.js',

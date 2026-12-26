@@ -286,3 +286,7 @@ Os cartões de inscritos deixam de renderizar um seletor oculto para categorias 
 - **Inscritos** — A 2.8.33 removeu um seletor invisível usado como espaçador. O teste isolado cobriu quatro estados de permissão e categoria. Chromium verificou 16 combinações de largura, tema e estado sem transbordamento.
 - **Pendências** — A identidade visual geral depende da avaliação do proprietário. Permanecem abertas a migração das demais jornadas, a validação com pessoas e dispositivos reais e as métricas de campo e custos por jornada. O plano central registra as evidências atuais.
 <!-- /pdf-edicao-1.9 -->
+
+### Matriz de jornadas
+
+[scoreplace-2027-rotas.json](scoreplace-2027-rotas.json) inventaria as rotas declaradas no router e registra orientação, evidência parcial ou lacuna. A classificação é uma proposta de auditoria, não uma confirmação de migração visual. O teste tests/scoreplace-2027-rotas.test.js exige correspondência de rotas e existência das referências. Atualize a matriz ao alterar o router e valide cada jornada antes de marcar sua conclusão.
