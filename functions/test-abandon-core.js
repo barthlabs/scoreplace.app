@@ -139,6 +139,23 @@ const ms = (s) => Date.parse(s);
   ok(/classificação NÃO foi fechada/i.test(en), 'e deixa claro que a classificação não foi fechada');
 }
 
+// Uma chave instalada e integralmente decidida não é abandono, mesmo com índice de fase antigo.
+{
+  const t={status:'active', currentPhaseIndex:0, phases:[{kind:'classification',rounds:1},
+    {kind:'elimination',rounds:1}],phaseBracketPlanV1:{fromPhaseIndex:0,phaseIndex:1,matches:[{id:'f'}]}};
+  const games=[{id:'g',phaseIndex:0,winner:'A',scoreP1:6,scoreP2:2},
+    {id:'f',phaseIndex:1,winner:'A',scoreP1:6,scoreP2:4}];
+  eq(ac.conclusaoComprovada(t,games),true,'todos os jogos previstos decididos');
+  eq(ac.computeAbandon(t,{comPlacar:2,ultimo:NOW-40*DIA,conclusaoComprovada:true},NOW).acao,
+    'nada','conclusão não gera aviso de inatividade');
+  eq(ac.conclusaoComprovada(t,games.slice(0,1)),false,'chave ausente não prova conclusão');
+  eq(ac.conclusaoComprovada(t,[games[0],{...games[1],winner:null}]),false,'resultado pendente');
+  eq(ac.conclusaoComprovada({...t,phaseBracketPlanV1:{...t.phaseBracketPlanV1,matches:[{id:'outro'}]}},games),
+    false,'plano divergente');
+  eq(ac.conclusaoComprovada({...t,phases:[{kind:'classification',rounds:2},t.phases[1]]},games),
+    false,'rodadas futuras não podem ser presumidas');
+}
+
 console.log("  " + pass + " asserts OK, " + fail + " falhas");
 if (fail > 0) { console.error("❌ abandon-core FALHOU"); process.exit(1); }
 console.log("✅ abandon-core: OK");

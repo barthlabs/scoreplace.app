@@ -60,3 +60,10 @@ A classificação final por categoria ou linha só é publicada depois que todos
 Na classificação da TV com quatro grupos em uma grade de seis células, use a quinta para o logo fixo do torneio e a sexta para o rodízio dos patrocinadores disponíveis. Uma quadra livre conserva seu próprio patrocinador; não duplique essa arte no rodízio. Quando houver cinco grupos, preserve a célula única de marca. Em Últimos resultados, a classificação final mostra posição, nome, vitórias, derrotas, saldo de games e percentual calculados das mesmas linhas da fase de grupos; uma dupla usa a soma das métricas dos dois integrantes.
 
 Ao resolver vagas de uma chave planejada por classificação de grupo, aplique as decisões de desempate confirmadas antes de formar a dupla. A fila de chamada, o jogo físico, a chave planejada e o No Ar devem apontar para os mesmos atletas. Em torneio em andamento, confira todas as cópias persistidas da vaga e preserve jogos já pontuados; uma escolha presencial confirmada não pode ser substituída pela ordem técnica da tabela bruta em uma gravação posterior.
+
+## Conclusão e inatividade
+
+Antes de avisar por inatividade, confira os resultados físicos contra o plano de fases.
+Uma chave instalada e integralmente decidida exige apuração normal de títulos. O encerramento
+por abandono não apura títulos. Se não houver prova suficiente da conclusão, não invente
+resultados nem marque o torneio como concluído.

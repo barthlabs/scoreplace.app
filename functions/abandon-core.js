@@ -94,6 +94,29 @@ function temChave(t) {
   return !!((t.matches && t.matches.length) || (t.rounds && t.rounds.length) || (t.groups && t.groups.length));
 }
 
+// Prova conservadora para classificatória de rodada única seguida de chave já instalada.
+// O plano precisa corresponder aos jogos físicos, todos decididos. Outros formatos
+// continuam pelo fluxo normal até terem uma prova própria de conclusão.
+function conclusaoComprovada(t, jogos) {
+  if (!t || !Array.isArray(t.phases) || t.phases.length !== 2 ||
+      t.phases[0].kind !== 'classification' || Number(t.phases[0].rounds) !== 1 ||
+      t.phases[1].kind !== 'elimination' || !Array.isArray(jogos) || !jogos.length) return false;
+  var plan = t.phaseBracketPlanV1;
+  if (!plan || plan.phaseIndex !== 1 || plan.fromPhaseIndex !== 0 || !Array.isArray(plan.matches)) return false;
+  var real = jogos.filter(function(m) { return m && !m.isBye && !m.isSitOut; });
+  if (!real.length || real.some(function(m) {
+    return !m.id || !m.winner || m.scoreP1 == null || m.scoreP2 == null ||
+      !Number.isInteger(m.phaseIndex) || m.phaseIndex < 0 || m.phaseIndex > 1;
+  })) return false;
+  var ids = new Set(real.map(function(m) { return String(m.id); }));
+  var finalIds = new Set(real.filter(function(m) { return m.phaseIndex === 1; }).map(function(m) { return String(m.id); }));
+  var planned = plan.matches.filter(function(m) { return m && !m.isBye && !m.isSitOut; });
+  return ids.size === real.length && real.some(function(m) { return m.phaseIndex === 0; }) &&
+    finalIds.size > 0 && planned.length === finalIds.size &&
+    new Set(planned.map(function(m) { return String(m.id); })).size === finalIds.size &&
+    planned.every(function(m) { return finalIds.has(String(m.id)); });
+}
+
 // t         — doc do torneio
 // placares  — { comPlacar, primeiro, ultimo } (ms ou null), computado dos jogos físicos
 // agoraMs   — instante da varredura
@@ -102,6 +125,7 @@ function temChave(t) {
 function computeAbandon(t, placares, agoraMs) {
   var nada = { acao: 'nada', dueAt: null, motivo: '' };
   if (!t) return nada;
+  if (placares && placares.conclusaoComprovada) return { acao:'nada', dueAt:null, motivo:'conclusão exige apuração de títulos' };
   if (t.status === 'finished') return nada;                       // já encerrado
   // LIGA/PONTOS CORRIDOS NUNCA: é temporada contínua — passa semanas sem jogo por desenho, e
   // já tem expiração própria (ligaSeasonMonths). Encerrar Liga por ociosidade seria bug.
@@ -163,6 +187,6 @@ module.exports = {
   DIA: DIA, FOLGA_APOS_FIM: FOLGA_APOS_FIM, OCIOSO_MINIMO: OCIOSO_MINIMO,
   FATOR_JANELA: FATOR_JANELA, AVISO_ANTES: AVISO_ANTES, SEM_JOGO_SUMICO: SEM_JOGO_SUMICO,
   msDe: msDe, ehLiga: ehLiga, temChave: temChave, fimDoTorneioMs: fimDoTorneioMs,
-  computeAbandon: computeAbandon,
+  computeAbandon: computeAbandon, conclusaoComprovada: conclusaoComprovada,
   mensagemAviso: mensagemAviso, mensagemEncerrado: mensagemEncerrado
 };

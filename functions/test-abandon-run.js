@@ -35,6 +35,16 @@ function fake(t, games, fail) {
   assert.deepStrictEqual(await _placaresDe(f.db, 'fixture', base), {
     comPlacar: 2, primeiro: 1782654280000, ultimo: Date.parse('2026-06-28T14:00:00Z') });
   assert(!f.calls.includes('results'));
+  const complete = {...base, phases:[{kind:'classification',rounds:1},{kind:'elimination',rounds:1}],
+    phaseBracketPlanV1:{fromPhaseIndex:0,phaseIndex:1,matches:[{id:'b'}]}};
+  const completeGames = [match('a',{phaseIndex:0,winner:'A',scoreP1:6,scoreP2:2,resultAt:1782654280}),
+    match('b',{phaseIndex:1,winner:'A',scoreP1:6,scoreP2:2,resultAt:1782654280})];
+  f = fake(complete, completeGames);
+  const completedSweep = await runAbandonSweep(f.db, Date.parse('2026-11-01T12:00:00Z'));
+  assert.equal(completedSweep.avisados,0);
+  assert.equal(completedSweep.encerrados,0);
+  assert.deepEqual(f.writes,[]);
+
 
   for (const [label, t, games] of [
     ['um marcador presente e correto', { ...base, _nPartes: undefined }, dated],

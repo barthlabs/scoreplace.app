@@ -40,7 +40,7 @@ async function _placaresDe(db, tId, t) {
   if (nJogos == null && nPartes == null ? n !== 0 :
       (nJogos != null && (!Number.isSafeInteger(nJogos) || nJogos !== n)) ||
       (nPartes != null && (!Number.isSafeInteger(nPartes) || nPartes !== n))) return null;
-  var indeterminado = false;
+  var indeterminado = false, jogos = [];
   snap.forEach(function (d) {
     var reg = d.data();
     if (!reg || reg._chave !== d.id || !reg._loc || typeof reg._loc !== 'object' ||
@@ -50,6 +50,7 @@ async function _placaresDe(db, tId, t) {
       return;
     }
     var r = reg.jogo;
+    jogos.push(r);
     if (r.scoreP1 == null || r.scoreP2 == null) return;   // sem placar não é jogo jogado
     var ms = _core.msDe(r.resultAt);
     if (!ms) { indeterminado = true; return; }
@@ -57,6 +58,7 @@ async function _placaresDe(db, tId, t) {
     if (!out.primeiro || ms < out.primeiro) out.primeiro = ms;
     if (!out.ultimo || ms > out.ultimo) out.ultimo = ms;
   });
+  if (_core.conclusaoComprovada(t, jogos)) out.conclusaoComprovada = true;
   return indeterminado ? null : out;
 }
 
