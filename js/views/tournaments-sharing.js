@@ -348,6 +348,8 @@ window._buildFaseBMatchCardHtml = function(result, tId) {
 // Page-route: carrega o jogo físico (leitura isolada) e renderiza. Estados: carregando,
 // não-encontrado, ok. Segue o padrão centralizado (_renderBackHeader + container).
 window.renderMatchPage = function(container, tId, matchId) {
+  var generation = window.__matchRenderGen = (window.__matchRenderGen || 0) + 1;
+  var hash = String(window.location.hash || '');
   var backHref = tId ? ('#tournaments/' + tId) : '#dashboard';
   var hdr = typeof window._renderBackHeader === 'function'
     ? window._renderBackHeader({
@@ -358,6 +360,11 @@ window.renderMatchPage = function(container, tId, matchId) {
     : '<div></div>';
   var loading = '<div style="text-align:center;padding:2.5rem 1rem;color:var(--text-muted,#94a3b8);font-size:0.9rem;">Carregando o jogo…</div>';
   container.innerHTML = hdr + '<div id="fase-b-match-body">' + loading + '</div>';
+  var target = document.getElementById('fase-b-match-body');
+  function current() {
+    return target && target.isConnected && window.__matchRenderGen === generation &&
+      String(window.location.hash || '') === hash;
+  }
   if (typeof window._reflowChrome === 'function') window._reflowChrome();
 
   if (!tId || !matchId || !window.FirestoreDB || typeof window.FirestoreDB.loadCanonicalMatch !== 'function') {
@@ -366,8 +373,8 @@ window.renderMatchPage = function(container, tId, matchId) {
     return;
   }
   window.FirestoreDB.loadCanonicalMatch(tId, matchId).then(function(result) {
-    var body = document.getElementById('fase-b-match-body');
-    if (!body) return; // navegou pra fora enquanto carregava
+    if (!current()) return;
+    var body = target;
     if (!result) {
       body.innerHTML = '<div style="text-align:center;padding:2.5rem 1rem;color:var(--text-muted,#94a3b8);">' +
         'Este jogo ainda não tem ficha própria.' +
@@ -376,8 +383,9 @@ window.renderMatchPage = function(container, tId, matchId) {
     }
     body.innerHTML = window._buildFaseBMatchCardHtml(result, tId);
   }).catch(function(e) {
-    var body = document.getElementById('fase-b-match-body');
-    if (body) body.innerHTML = '<div style="text-align:center;padding:2.5rem 1rem;color:var(--sp-c-ef4444,#ef4444);">' +
+    if (!current()) return;
+    var body = target;
+    body.innerHTML = '<div style="text-align:center;padding:2.5rem 1rem;color:var(--sp-c-ef4444,#ef4444);">' +
       ((e && (e.code === 'permission-denied' || e.code === 'firestore/permission-denied'))
         ? 'Sem acesso a este jogo.' : 'Erro ao carregar o jogo.') + '</div>';
     if (window._error) window._error('renderMatchPage', e);

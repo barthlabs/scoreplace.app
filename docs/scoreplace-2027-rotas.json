@@ -72,9 +72,9 @@
   {
     "route": "match",
     "area": "operacao",
-    "validacao": "Auditoria específica da jornada pendente",
+    "validacao": "Navegação e respostas fora de ordem verificadas em teste sintético; validação autenticada pendente",
     "orientacaoProposta": "Manter ações e estado operacional visíveis",
-    "evidenciaGeral": null
+    "evidenciaGeral": "tests/match-route-cold-depth.test.js"
   },
   {
     "route": "formato",

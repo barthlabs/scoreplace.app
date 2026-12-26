@@ -8,7 +8,7 @@ const vm = require('node:vm');
 
 const calls = { tournament: 0, roster: 0, ensure: 0, result: 0 };
 const listeners = new Map();
-const body = { innerHTML: '' };
+const body = { innerHTML: '', isConnected: true };
 const classList = { add() {}, remove() {}, contains() { return false; } };
 const container = {
   style: {}, classList, _html: '',
@@ -108,6 +108,45 @@ function navigate(matchId) {
   navigate('falha');
   await flush();
   assert.match(body.innerHTML, /Erro ao carregar o jogo/);
+
+  // Respostas antigas não podem substituir a ficha atual, inclusive no mesmo hash.
+  let resolveOld, rejectOld;
+  W.FirestoreDB.loadCanonicalMatch = () => new Promise(resolve => { resolveOld = resolve; });
+  navigate('antigo');
+  W.FirestoreDB.loadCanonicalMatch = () => Promise.resolve({ p1: 'Atual A', p2: 'Atual B' });
+  navigate('novo');
+  await flush();
+  assert.match(body.innerHTML, /Atual A/);
+  resolveOld({ p1: 'Antigo A', p2: 'Antigo B' });
+  await flush();
+  assert.doesNotMatch(body.innerHTML, /Antigo A/);
+
+  W.FirestoreDB.loadCanonicalMatch = () => new Promise(resolve => { resolveOld = resolve; });
+  navigate('mesmo-sucesso');
+  W.FirestoreDB.loadCanonicalMatch = () => Promise.resolve({ p1: 'Novo A', p2: 'Novo B' });
+  navigate('mesmo-sucesso');
+  await flush();
+  resolveOld({ p1: 'Velho A', p2: 'Velho B' });
+  await flush();
+  assert.match(body.innerHTML, /Novo A/);
+  assert.doesNotMatch(body.innerHTML, /Velho A/);
+
+  W.FirestoreDB.loadCanonicalMatch = () => new Promise((resolve, reject) => { rejectOld = reject; });
+  navigate('mesmo');
+  W.FirestoreDB.loadCanonicalMatch = () => Promise.resolve({ p1: 'Reaberto A', p2: 'Reaberto B' });
+  navigate('mesmo');
+  await flush();
+  rejectOld(Error('erro antigo'));
+  await flush();
+  assert.match(body.innerHTML, /Reaberto A/);
+  assert.doesNotMatch(body.innerHTML, /Erro ao carregar/);
+
+  W.FirestoreDB.loadCanonicalMatch = () => new Promise(resolve => { resolveOld = resolve; });
+  navigate('saida');
+  W.location.hash = '#dashboard';
+  resolveOld({ p1: 'Não mostrar', p2: 'B' });
+  await flush();
+  assert.doesNotMatch(body.innerHTML, /Não mostrar/);
 
   const readsBeforeEmptyId = calls.result;
   W.renderMatchPage(container, 'fixture', '');

@@ -396,3 +396,7 @@ A prévia reutiliza a numeração da súmula, identifica a posição quando não
 A v2.8.46 publicou a prévia de fase legível. O preflight passou em 1.459 suítes e o backup ficou alinhado ao corte b18000914.
 
 O processamento de abandono corrige avisos existentes do sistema quando a chave instalada tem resultados comprovados. A transação relê torneio, jogos e aviso, preserva leitura e data e não envia push. A apuração segue no botão Encerrar Torneio. Avisos já lidos não voltam a ser destacados. A prova é restrita a classificatória de rodada única seguida de eliminatória instalada, sem categorias múltiplas ou Rei/Rainha. Outros formatos exigem prova própria.
+
+### Navegação da ficha de jogo
+
+O corte 0b4556dc publicou a correção da função de avisos e alinhou o backup. Na ficha de jogo, respostas de leitura só atualizam a renderização corrente. O teste tests/match-route-cold-depth.test.js cobre respostas fora de ordem, reabertura do mesmo jogo e saída da rota. A validação autenticada permanece pendente.
