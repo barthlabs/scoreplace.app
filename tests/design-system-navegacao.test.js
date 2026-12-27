@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const { chromium } = require('playwright');
 const html = fs.readFileSync(require.resolve('../index.html'), 'utf8');
 const css = fs.readFileSync(require.resolve('../css/components.css'), 'utf8');
+const responsiveCss = fs.readFileSync(require.resolve('../css/responsive.css'), 'utf8');
 const dashboard = fs.readFileSync(require.resolve('../js/views/dashboard.js'), 'utf8');
 assert.ok(dashboard.includes("!venuePhotoBg && !_isMoveerFinalsCard ? ' sp-ds-tournament-zone' : ''"),
   'A identidade MOVEER e as capas personalizadas preservam sua superfície');
@@ -67,7 +68,8 @@ async function checkPodium(page, theme) {
   assert.ok((await rows.nth(0).boundingBox()).y < (await rows.nth(1).boundingBox()).y);
   assert.equal(await sections.nth(1).getByRole('link').getAttribute('href'), '#meus-torneios');
   assert.equal(await sections.nth(2).getByRole('link').getAttribute('href'), '#presence');
-  const shortcuts = page.locator('.sp-home-shortcuts button, .sp-home-shortcuts a, .sp-home-support a');
+  const shortcuts = page.locator('.sp-home-shortcuts button, .sp-home-shortcuts a');
+  assert.equal(await shortcuts.count(), 4);
   for (const button of await shortcuts.all()) {
     const { foreground, background, opaque } = await button.evaluate(el => {
       const rgb = value => value.match(/\d+/g).slice(0,3).map(Number);
@@ -76,12 +78,6 @@ async function checkPodium(page, theme) {
     });
     assert.ok(opaque && contrast(foreground, background) >= 4.5);
   }
-  await page.keyboard.press('Tab');
-  assert.ok(await shortcuts.nth(0).evaluate(el => el.matches(':focus-visible')));
-  await page.keyboard.press('Tab');
-  assert.ok(await shortcuts.nth(1).evaluate(el => el.matches(':focus-visible')));
-  await page.keyboard.press('Tab');
-  assert.ok(await shortcuts.nth(2).evaluate(el => el.matches(':focus-visible')));
   const bySection = [podiumColors[0], podiumColors[1], podiumColors[2]];
   let worst = Infinity;
   for (let i = 0; i < bySection.length; i++) {
@@ -123,6 +119,10 @@ async function checkPodium(page, theme) {
       assert.ok(background.every(end => contrast(end,border) >= 3 || contrast(end,focus) >= 3));
       assert.ok(contrast(border,focus) >= 3);
     }
+  }
+  for (const action of await shortcuts.all()) {
+    await page.keyboard.press('Tab');
+    assert.ok(await action.evaluate(el => el.matches(':focus-visible')));
   }
   await page.evaluate(() => { document.body.style.fontSize = '1.5rem'; });
   assert.ok(await sections.evaluateAll(els => els.every(el => el.scrollWidth <= el.clientWidth + 1)));
@@ -229,6 +229,9 @@ async function checkPodium(page, theme) {
       const entryHtml = require('./helpers-dashboard-home-render').renderHome('Ana');
       await page.setContent(entryHtml);
       await page.addStyleTag({content:css});
+      await page.addStyleTag({content:responsiveCss});
+      const greetingPadding = await page.locator('.sp-home-hero').evaluate(el => parseFloat(getComputedStyle(el).paddingTop));
+      assert.equal(greetingPadding, width <= 767 ? 10 : Math.min(12, Math.max(8, width * .01)));
       assert.equal(await page.locator('.sp-home-hero').count(), 1);
       const sections = page.locator('.sp-home-section');
       assert.equal(await sections.count(), 3);
@@ -244,18 +247,23 @@ async function checkPodium(page, theme) {
       assert.equal(await invite.getAttribute('href'), '#invite');
       const contact = page.getByRole('button', {name:'Fale com o desenvolvedor', exact:true});
       const qr = page.getByRole('button', {name:'Ler QR Code', exact:true});
-      const [inviteBox, contactBox, qrBox, greetingBox, tournamentBox] = await Promise.all([
-        invite.boundingBox(), contact.boundingBox(), qr.boundingBox(), page.locator('.sp-home-greeting-copy').boundingBox(),
-        sections.nth(1).boundingBox()
-      ]);
-      assert.ok(Math.abs(qrBox.x + qrBox.width - tournamentBox.x - tournamentBox.width) <= 1);
-      assert.ok(contactBox.x + contactBox.width <= qrBox.x && contactBox.y === qrBox.y);
-      assert.ok(inviteBox.x + inviteBox.width <= contactBox.x && inviteBox.y === qrBox.y);
-      if (width <= 660) assert.ok(qrBox.y >= greetingBox.y + greetingBox.height);
-      else assert.ok(Math.abs(greetingBox.y - qrBox.y) <= 1);
-      assert.ok([inviteBox, contactBox, qrBox].every(box => box.x >= 0 && box.width >= 44 &&
-        box.height >= 44 && box.x + box.width <= width));
-      for (const action of [invite,contact,qr]) assert.ok(await action.locator(':scope > span').isVisible());
+      const support = page.getByRole('link', {name:'Apoie', exact:true});
+      const actions = [contact, support, invite, qr];
+      const boxesByAction = await Promise.all(actions.map(action => action.boundingBox()));
+      const presenceBox = await sections.nth(2).boundingBox();
+      const qrBox = boxesByAction[3];
+      assert.ok(Math.abs(qrBox.x + qrBox.width - presenceBox.x - presenceBox.width) <= 1);
+      assert.ok(boxesByAction.every(box => box.y >= presenceBox.y + presenceBox.height &&
+        box.x >= 0 && box.width >= 44 && box.height >= 44 && box.x + box.width <= width));
+      for (let i = 1; i < boxesByAction.length; i++) {
+        const previous = boxesByAction[i - 1];
+        const current = boxesByAction[i];
+        assert.ok(previous.x + previous.width <= current.x && previous.y === current.y);
+      }
+      for (const action of actions) {
+        assert.ok(await action.locator(':scope > span').isVisible());
+        assert.ok(await action.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      }
       await page.evaluate(() => {
         window.shortcutCalls = [];
         window._openDevWhatsApp = () => window.shortcutCalls.push('contact');
@@ -263,7 +271,10 @@ async function checkPodium(page, theme) {
       });
       await contact.focus();
       await page.keyboard.press('Enter');
-      await page.keyboard.press('Tab');
+      for (const action of [support, invite, qr]) {
+        await page.keyboard.press('Tab');
+        assert.ok(await action.evaluate(el => el === document.activeElement));
+      }
       await page.keyboard.press('Space');
       assert.deepEqual(await page.evaluate(() => window.shortcutCalls), ['contact', 'qr']);
       assert.equal(await page.getByRole('link', {name:'Apoie', exact:true}).getAttribute('href'), '#support');
@@ -293,6 +304,25 @@ async function checkPodium(page, theme) {
       assert.deepEqual(await page.evaluate(()=>window.cardActions),['casual','casual','casual','presenca']);
       await page.close();
     }
+    const narrowPage = await browser.newPage({viewport:{width:280,height:800}});
+    await narrowPage.setContent(require('./helpers-dashboard-home-render').renderHome('Ana'));
+    await narrowPage.addStyleTag({content:css});
+    await narrowPage.addStyleTag({content:responsiveCss});
+    const narrowActions = narrowPage.locator('.sp-home-shortcuts .sp-ds-text-action');
+    const narrowBoxes = await Promise.all((await narrowActions.all()).map(action => action.boundingBox()));
+    assert.equal(narrowBoxes.length, 4);
+    assert.equal(narrowBoxes[0].y, narrowBoxes[1].y);
+    assert.equal(narrowBoxes[2].y, narrowBoxes[3].y);
+    assert.ok(narrowBoxes[2].y >= narrowBoxes[0].y + narrowBoxes[0].height);
+    const narrowPresence = await narrowPage.locator('.sp-home-wide').boundingBox();
+    assert.ok(Math.abs(narrowBoxes[3].x + narrowBoxes[3].width - narrowPresence.x - narrowPresence.width) <= 1);
+    await narrowPage.locator('.sp-home-wide .sp-home-card-action').focus();
+    for (const action of await narrowActions.all()) {
+      await narrowPage.keyboard.press('Tab');
+      assert.ok(await action.evaluate(el => el === document.activeElement));
+    }
+    await narrowPage.close();
+
     for (const width of [320,390,430,768,1440]) {
       const page = await browser.newPage({viewport:{width,height:780}});
       for (const theme of ['light','dark']) await checkPodium(page, theme);

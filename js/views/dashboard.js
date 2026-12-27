@@ -852,26 +852,8 @@ function _spHomeRender(container) {
     container.innerHTML = `
       <section class="hero-box sp-home-hero mb-4" aria-label="${tr('subtitle')}">
         <div class="sp-home-greeting">
-          <div class="sp-home-greeting-row">
-            <div class="sp-home-greeting-copy">
-              <h2>${tr('greeting')}${user.displayName ? ', ' + esc(window._firstNameOnly ? window._firstNameOnly(user.displayName) : user.displayName) : ''}</h2>
-              <p>${tr('subtitle')}</p>
-            </div>
-            <div class="sp-home-shortcuts">
-              <a class="sp-ds-text-action sp-home-invite" href="#invite">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m4-13v6m-3-3h6"/></svg>
-                <span>${esc(_t('btn.invite'))}</span>
-              </a>
-              <button type="button" class="sp-ds-text-action sp-home-contact" aria-label="${tr('contactLead')} ${tr('contactTail')}" onclick="if(typeof window._openDevWhatsApp==='function')window._openDevWhatsApp()">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a7 7 0 0 1-7 7H9l-5 3 1.5-5A7 7 0 0 1 10 4h3a7 7 0 0 1 7 7Z"/><path d="M8.5 11h.01m3.5 0h.01m3.5 0h.01"/></svg>
-                <span>${tr('contactLead')} <span class="sp-home-action-line">${tr('contactTail')}</span></span>
-              </button>
-              <button type="button" class="sp-ds-text-action sp-home-qr" aria-label="${tr('scanLead')} ${tr('scanTail')}" onclick="if(typeof window._openScanQR==='function')window._openScanQR()">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M3 12h18"/><path d="M8 8h2m4 8h2"/></svg>
-                <span>${tr('scanLead')} <span class="sp-home-action-line">${tr('scanTail')}</span></span>
-              </button>
-            </div>
-          </div>
+          <h2>${tr('greeting')}${user.displayName ? ', ' + esc(window._firstNameOnly ? window._firstNameOnly(user.displayName) : user.displayName) : ''}</h2>
+          <p>${tr('subtitle')}</p>
         </div>
         <div class="sp-home-sections">
           <section class="sp-home-section sp-home-casual" aria-labelledby="home-casual-title">
@@ -887,11 +869,23 @@ function _spHomeRender(container) {
             <div class="sp-home-detail" data-home-presence aria-live="polite">${tr('loading')}</div>
           </section>
         </div>
-        <div class="sp-home-support">
-          <a class="sp-ds-text-action" href="#support">
+        <div class="sp-home-shortcuts">
+          <button type="button" class="sp-ds-text-action sp-home-contact" aria-label="${tr('contactLead')} ${tr('contactTail')}" onclick="if(typeof window._openDevWhatsApp==='function')window._openDevWhatsApp()">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a7 7 0 0 1-7 7H9l-5 3 1.5-5A7 7 0 0 1 10 4h3a7 7 0 0 1 7 7Z"/><path d="M8.5 11h.01m3.5 0h.01m3.5 0h.01"/></svg>
+            <span>${tr('contactLead')} <span class="sp-home-action-line">${tr('contactTail')}</span></span>
+          </button>
+          <a class="sp-ds-text-action sp-home-support" href="#support">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21 3.9 13A5.3 5.3 0 0 1 11.4 5.5l.6.6.6-.6a5.3 5.3 0 0 1 7.5 7.5Z"/></svg>
             <span>${esc(_t('common.support'))}</span>
           </a>
+          <a class="sp-ds-text-action sp-home-invite" href="#invite">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m4-13v6m-3-3h6"/></svg>
+            <span>${esc(_t('btn.invite'))}</span>
+          </a>
+          <button type="button" class="sp-ds-text-action sp-home-qr" aria-label="${tr('scanLead')} ${tr('scanTail')}" onclick="if(typeof window._openScanQR==='function')window._openScanQR()">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M3 12h18"/><path d="M8 8h2m4 8h2"/></svg>
+            <span>${tr('scanLead')} <span class="sp-home-action-line">${tr('scanTail')}</span></span>
+          </button>
         </div>
       </section><!-- sp-home-end -->`;
     if (typeof window._hydrateVenueLogos === 'function') window._hydrateVenueLogos(container);

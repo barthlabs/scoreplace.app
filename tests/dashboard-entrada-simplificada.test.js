@@ -8,8 +8,12 @@ assert.ok(entry.includes('href="#meus-torneios"'));
 assert.ok(entry.includes('window._openCasualMatch'));
 assert.ok(entry.includes('href="#presence"'));
 assert.equal((entry.match(/class="sp-home-section(?: |")/g) || []).length, 3);
-const cards = entry.slice(entry.indexOf('<div class="sp-home-sections">'), entry.indexOf('<div class="sp-home-support">'));
+const cards = entry.slice(entry.indexOf('<div class="sp-home-sections">'), entry.indexOf('<div class="sp-home-shortcuts">'));
 assert.equal((cards.match(/<svg /g) || []).length, 3);
+const shortcuts = entry.slice(entry.indexOf('<div class="sp-home-shortcuts">'));
+assert.deepEqual([...shortcuts.matchAll(/class="sp-ds-text-action (sp-home-[a-z]+)"/g)].map(match => match[1]),
+  ['sp-home-contact', 'sp-home-support', 'sp-home-invite', 'sp-home-qr']);
+assert.ok(entry.indexOf('home-presence-title') < entry.indexOf('<div class="sp-home-shortcuts">'));
 assert.ok(entry.includes('sp-home-wide') && entry.indexOf('home-casual-title') < entry.indexOf('home-tournaments-title') && entry.indexOf('home-tournaments-title') < entry.indexOf('home-presence-title'));
 assert.ok(entry.includes('data-home-casual') && entry.includes('data-home-presence'));
 assert.ok(!entry.includes('sp-home-actions') && entry.includes('href="#presence"'));

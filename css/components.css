@@ -4392,34 +4392,40 @@ body.sp-ds-navigation .back-hdr-ham {
 /* Hero da entrada autenticada. A navegação global permanece no rodapé. */
 .sp-home-hero {
   padding:clamp(12px,2vw,24px);
+  padding-top:clamp(8px,1vw,12px);
   background:transparent !important;
   box-shadow:none;
   border:0;
 }
-.sp-home-greeting { color:var(--text-bright); margin-bottom:16px; }
-.sp-home-greeting-row { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
-.sp-home-greeting-copy { min-width:0; overflow-wrap:anywhere; }
-.sp-home-shortcuts { display:flex; flex:none; gap:8px; margin-inline-start:auto; }
-.sp-home-shortcuts .sp-ds-text-action, .sp-home-support .sp-ds-text-action {
+.sp-home-greeting { color:var(--text-bright); margin-bottom:16px; overflow-wrap:anywhere; }
+.sp-home-shortcuts { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:12px; }
+.sp-home-shortcuts .sp-ds-text-action {
   gap:8px;
   justify-content:center;
   min-width:44px;
+  min-height:52px;
   padding:8px 12px;
   line-height:1.2;
   text-align:center;
 }
-.sp-home-shortcuts .sp-ds-text-action { min-height:52px; }
 .sp-home-action-line { display:block; }
 .sp-home-shortcuts .sp-home-invite { background:#1956b3; color:#fff; }
 .sp-home-shortcuts .sp-home-contact { background:#25d366; color:#10251a; }
 .sp-home-shortcuts .sp-home-qr { background:#5b3ebf; color:#fff; }
-.sp-home-support { display:flex; justify-content:flex-end; margin-top:12px; }
-.sp-home-support .sp-ds-text-action { background:#164f37; color:#fff; }
-.sp-home-shortcuts svg, .sp-home-support svg { width:20px; height:20px; flex:none; }
+.sp-home-shortcuts .sp-home-support { background:#164f37; color:#fff; }
+.sp-home-shortcuts svg { width:20px; height:20px; flex:none; }
 .sp-home-support svg { color:#73e6a0; }
+@media (max-width:767px) {
+  .hero-box.sp-home-hero { padding-top:10px !important; }
+}
 @media (max-width:660px) {
-  .sp-home-greeting-row { display:grid; grid-template-columns:minmax(0,1fr); }
-  .sp-home-shortcuts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:0; }
+  .sp-home-shortcuts {
+    display:grid;
+    grid-template-columns:minmax(44px,1.6fr) repeat(3,minmax(44px,1fr));
+    gap:6px;
+    width:min(100%,440px);
+    margin-inline-start:auto;
+  }
   .sp-home-shortcuts .sp-ds-text-action {
     flex-direction:column;
     gap:4px;
@@ -4427,6 +4433,10 @@ body.sp-ds-navigation .back-hdr-ham {
     font-size:.75rem;
     overflow-wrap:anywhere;
   }
+  .sp-home-shortcuts .sp-ds-text-action > span { min-width:0; max-width:100%; }
+}
+@media (max-width:280px) {
+  .sp-home-shortcuts { grid-template-columns:repeat(2,minmax(44px,1fr)); }
 }
 .sp-home-greeting h2 { margin:0; font-size:clamp(1.8rem,6vw,2.8rem); line-height:1.12; color:inherit; font-weight:800; }
 .sp-home-greeting p { margin:5px 0 0; font-size:1rem; color:inherit; }
