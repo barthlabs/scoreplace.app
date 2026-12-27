@@ -1,3 +1,4 @@
+// 2.8.65 — Os atalhos da tela inicial ficam alinhados à direita abaixo de Presença, com menos espaço acima da saudação.
 // 2.8.64 — Na tela inicial, números maiores no placar da última partida e logos dos locais nos cards de Presença e Torneios quando vinculados ao cadastro.
 // 2.8.63 — Atalhos coloridos na tela inicial, barra inferior mais compacta com Perfil à direita e placar móvel com nomes e números maiores.
 // 2.8.62 — Atualização consolidada de produção com as correções validadas desde a última publicação.
