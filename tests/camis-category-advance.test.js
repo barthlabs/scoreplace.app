@@ -145,6 +145,7 @@ const freshGroups = () => { reads++; return [{ name:'R1 Grupo B', category:'Fem 
 let qualifiedNames = null;
 let materializeCalls = 0;
 const freshEngine = { prevPhaseGroups:freshGroups, projectPhaseCfg:() => ({}),
+  officialBracketForCategory:E.officialBracketForCategory,
   materializeNextPhase:(_, standingsForGroup) => {
     materializeCalls++;
     qualifiedNames = standingsForGroup(freshGroups()[0]).map(row => row.name);

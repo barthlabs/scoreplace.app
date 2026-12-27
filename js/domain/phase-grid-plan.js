@@ -702,6 +702,23 @@
         }
       }
     });
+    var officialGroups = first.kind==='classification' && first.classification?.partnerRotation==='groups'
+      ? ctx._officialOpeningGroups?.(t) : null;
+    if (officialGroups && Object.keys(officialGroups).length) {
+      // A projeção usa vagas sintéticas. O sorteio real continua validando os
+      // nomes do elenco oficial; aqui preservamos as posições dos quartetos.
+      Object.keys(officialGroups).forEach(function (category) {
+        if (!cats.includes(category)) throw new Error('Categoria oficial sem vagas na grade: '+category+'.');
+      });
+      t.officialGroupsByCategory = Object.fromEntries(cats.map(function (category) {
+        var rows = officialGroups[category];
+        var people = roster.filter(person=>person.category===category);
+        if (!Array.isArray(rows) || rows.some(group=>group.length!==4) || rows.length*4!==people.length) {
+          throw new Error('Confira os quartetos oficiais e as vagas de '+(category || 'Classificação geral')+'.');
+        }
+        return [category,rows.map((group,index)=>group.map((_,position)=>people[index*4+position].displayName))];
+      }));
+    }
     t.participants=units;
     var cfg=ctx._buildPhase0Cfg(t);
     cfg.maxDrawOperations=400;

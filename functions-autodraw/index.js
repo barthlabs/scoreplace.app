@@ -1432,6 +1432,10 @@ function _phaseBracketSignature(t, phaseIndex) {
     politicaDaChave:cfg && cfg.politicaDaChave, bracketType:cfg && cfg.bracketType,
     surplusResolution:cfg && cfg.surplusResolution
   };
+  const categoryCuts = cfg?.source?.qualificationCategoryRules;
+  if (cfg?.officialGroupBracketOrder?.length && categoryCuts?.some(rule=>Number(rule.perGroup)===4)) {
+    phaseGeometry.qualificationCategoryRules = categoryCuts;
+  }
   const groups = phaseIndex === 1 ? eng.prevPhaseGroups(t) : eng.bracketPhaseGroups(t, phaseIndex - 1);
   return createHash('sha256').update(JSON.stringify({ phase:phaseGeometry,
     groups:(groups || []).map(g => [String(g && (g.category || g.categoryName) || ''), String(g && (g.name || g.label) || '')])
@@ -1458,8 +1462,14 @@ function _installFormedOpeningEliminationAtDraw(t) {
   const opening = t && t.fmt2 && t.fmt2.eliminatoria;
   if (!opening || opening.openingGroupSource !== 'formed' || opening.openReiRainha !== true ||
       t.teamCompetition?.enabled || t.teamCompetition?.schedule?.enabled) return false;
-  // Uma combinação válida com outro corte continua usando a transição normal.
-  // A ausência da ordem oficial significa que não há geometria antecipável.
+  const phase = t.phases?.[1];
+  const rules = phase?.source?.qualificationCategoryRules;
+  const mixed = phase?.officialGroupBracketOrder?.length && rules?.some(rule=>Number(rule.perGroup)===4);
+  if (mixed && t.externalOfficialDraw?.finalReservations?.some(reservation=>
+    rules.some(rule=>rule.category===reservation.category && Number(rule.perGroup)===4))) {
+    throw new HttpsError('failed-precondition',
+      'Revise a reserva de final oficial da categoria com quatro classificados por grupo antes do sorteio.');
+  }
   if (!_prepareOfficialPhasePlan(t, 1)) return false;
   t.matches = Array.isArray(t.matches) ? t.matches : [];
   const ids = new Set(t.matches.filter(Boolean).map(m => String(m.id)));
@@ -8299,8 +8309,7 @@ function _materializeInterleavedReadyCategories(t, tId, nowIso) {
     // placar classificatório. Se seus jogos já ocupam todos os slots publicados,
     // reparar o marcador em vez de tentar gerar a chave outra vez: a segunda
     // geração falha no cálculo da agenda e aborta até placares da semifinal.
-    const officialBracket = Array.isArray(t.phases && t.phases[1] && t.phases[1].officialGroupBracketOrder) &&
-      t.phases[1].officialGroupBracketOrder.includes(category);
+    const officialBracket = phaseEngine.officialBracketForCategory(t.phases?.[1], category);
     const expectedOfficial = (plan.blocks || []).filter(block => block.kind === 'elimination' &&
       String(block.category) === category).reduce((count, block) =>
       count + (Array.isArray(block.courts) ? block.courts.length : 0), 0);

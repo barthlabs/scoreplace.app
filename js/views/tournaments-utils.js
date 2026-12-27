@@ -1431,7 +1431,18 @@ window._sumulaUpcomingBracket = function (t, phaseIdx) {
   }
   if (saved && saved.phaseIndex === phaseIdx) {
     var categories = [];
-    saved.matches.forEach(function (m) {
+    var phase = t.phases[phaseIdx];
+    var ordinaryCategories = phase.officialGroupBracketOrder?.length
+      ? (phase.source?.qualificationCategoryRules || []).filter(rule=>Number(rule.perGroup)===4).map(rule=>rule.category)
+      : [];
+    var realMatches = ordinaryCategories.length && typeof window._collectAllMatches==='function'
+      ? (window._collectAllMatches(t) || []).filter(m=>m && Number(m.phaseIndex)===phaseIdx &&
+          ordinaryCategories.includes(m.category)).sort((a,b)=>Number(a.round || 0)-Number(b.round || 0) ||
+            Number(!!a.isThirdPlace)-Number(!!b.isThirdPlace) ||
+            String(a.id).localeCompare(String(b.id),'pt-BR',{numeric:true}))
+      : [];
+    var realIds = new Set(realMatches.map(match=>String(match.id)));
+    saved.matches.filter(match=>!match || !realIds.has(String(match.id))).concat(realMatches).forEach(function (m) {
       if (!m || m.isBye || m.isSitOut) return;
       var category = String(m.category || '');
       var bucket = categories.find(function (b) { return b.category === category; });
@@ -1445,7 +1456,9 @@ window._sumulaUpcomingBracket = function (t, phaseIdx) {
         loserNextMatchId:m.loserNextMatchId, loserNextSlot:m.loserNextSlot,
         repFill:Array.isArray(m.repFill) ? m.repFill : [] });
     });
-    return { phaseIndex:phaseIdx, source:'official-plan', name:t.phases[phaseIdx].name || 'Eliminatória', categories:categories };
+    var pending = ordinaryCategories.filter(category=>!categories.some(bucket=>bucket.category===category)).join(', ');
+    return { phaseIndex:phaseIdx, source:'official-plan', name:phase.name || 'Eliminatória',
+      categories:categories, ...(pending ? { pending:'Classificação pendente · '+pending } : {}) };
   }
   try {
     var groups = _phaseGroupsForProjection(t, phaseIdx, eng);

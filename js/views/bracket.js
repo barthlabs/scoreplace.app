@@ -2669,8 +2669,8 @@ function _bracketOperationsPlannedPreview(t, matches) {
       t.phases[phaseIndex].kind !== 'elimination' ||
       typeof window._sumulaUpcomingBracket !== 'function') return [];
   var plan = window._sumulaUpcomingBracket(t, phaseIndex);
-  if (!plan || plan.pending || !['official-plan', 'geometry'].includes(plan.source) ||
-      !Array.isArray(plan.categories)) return [];
+  if (!plan || !['official-plan', 'geometry'].includes(plan.source) ||
+      !Array.isArray(plan.categories) || (plan.pending && !plan.categories.length)) return [];
   var materialized = new Set((matches || []).filter(function (m) {
     return m && Number(m.phaseIndex || 0) === phaseIndex;
   }).map(function (m) { return String(m.category || ''); }));
