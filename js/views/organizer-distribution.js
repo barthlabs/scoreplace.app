@@ -132,6 +132,25 @@
       return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     }
     function timeOf(value) { var d=new Date(value);return d.getHours()*60+d.getMinutes(); }
+    // A grade histórica inclui os jogos já travados. A duração usada para
+    // movimentar reservas futuras continua sendo calculada separadamente.
+    function displayDuration(row) {
+      if (!row.mutableMatches || row.mutableMatches.length || row.matches.length < 2 ||
+          row.courts.length !== 1 || row.court !== row.courts[0]) return row.durationMinutes;
+      var gameMinutes = Number(t.gameDuration) || 30;
+      var maxInterval = (gameMinutes + (Number(t.callTime) || 0) + (Number(t.warmupTime) || 0)) * 60000;
+      if (!Number.isFinite(gameMinutes) || gameMinutes <= 0 || !Number.isFinite(maxInterval)) return row.durationMinutes;
+      var starts = row.matches.map(function (match) { return Date.parse(match.scheduledAt || ''); })
+        .sort(function (left, right) { return left - right; });
+      var day = localDay(starts[0]);
+      var contiguous = day && starts.every(function (start, index) {
+        if (localDay(start) !== day) return false;
+        if (!index) return true;
+        var gap = start - starts[index - 1];
+        return gap > 0 && gap <= maxInterval;
+      });
+      return contiguous ? (starts[starts.length - 1] - starts[0]) / 60000 + gameMinutes : row.durationMinutes;
+    }
     function localIso(day,minutes) {
       var parts=String(day||'').split('-').map(Number),d=new Date(parts[0],parts[1]-1,parts[2],Math.floor(minutes/60),minutes%60,0,0);
       return Number.isFinite(d.getTime())?d.toISOString():'';
@@ -143,11 +162,11 @@
       var placed=rows.map(function(row,index){
         var at=currentStart(row), base=Date.parse(row.baseStartAt||''), first=Date.parse(row.firstMutableAt||row.baseStartAt||'');
         var futureAt=Number.isFinite(at)&&Number.isFinite(base)&&Number.isFinite(first)?at+(first-base):first;
-        return {row:row,index:index,at:futureAt,day:localDay(futureAt)};
+        return {row:row,index:index,at:futureAt,day:localDay(futureAt),duration:displayDuration(row)};
       });
       var selected=placed.filter(function(item){return item.day===activeDay;});
       var min=selected.length?Math.min.apply(null,selected.map(function(item){return timeOf(item.at);})):8*60;
-      var max=selected.length?Math.max.apply(null,selected.map(function(item){return timeOf(item.at)+(Number(item.row.durationMinutes)||60);})):18*60;
+      var max=selected.length?Math.max.apply(null,selected.map(function(item){return timeOf(item.at)+(Number(item.duration)||60);})):18*60;
       min=Math.max(0,Math.floor(min/60)*60);max=Math.min(1440,Math.ceil(max/60)*60);if(max-min<120)max=Math.min(1440,min+120);
       var pxPerMinute=2,height=Math.max(240,(max-min)*pxPerMinute),columns=Math.max(1,courts.length);
       var marks=[];for(var minute=min;minute<=max;minute+=60)marks.push(minute);
@@ -156,7 +175,7 @@
       var lanes=courts.map(function(court,lane){
         var tiles=selected.filter(function(item){var assigned=item.row.courts&&item.row.courts.length>1?item.row.courts[0]:item.row.court;return (assigned||courts[0])===court;}).map(function(item){
           var row=item.row,remaining=(row.mutableMatches||[]).length,played=row.matches.length-remaining;
-          var duration=Math.max(35,Number(row.durationMinutes)||60),top=(timeOf(item.at)-min)*pxPerMinute;
+          var duration=Math.max(35,Number(item.duration)||60),top=(timeOf(item.at)-min)*pxPerMinute;
           if(top<0||top>height) return '';
           var tileClass='phase-grid-tile '+(row.phaseIndex?'phase-grid-elim':'phase-grid-group')+' phase-grid-cat-'+(rows.findIndex(function(r){return r.category===row.category;})%6);
           var locked=!remaining;

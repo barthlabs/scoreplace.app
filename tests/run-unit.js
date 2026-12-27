@@ -1109,6 +1109,7 @@ const SUITES = [
   'tests/official-groups-rules.test.js',
   'tests/official-group-slot-emulator.test.js',
   'tests/organizer-distribution-emulator.test.js',
+  'tests/organizer-distribution-grid.test.js',
   'tests/formed-opening-detail-browser.test.js',
   'tests/camis-large-monarch-visibility.test.js',
   'tests/propor-datas-organizador-ve-todos-os-grupos.test.js',
@@ -2700,6 +2701,7 @@ const EXCLUSIVAS = new Set(MEXEM_NO_REPO.concat(PRENDEM_PORTA, [
   'tests/inscritos-em-fatias.test.js',
   // Geometria/ação em Chromium: passaram isoladas e oscilaram sob o pool paralelo.
   'tests/ancora-entrada-jogo.test.js',
+  'tests/organizer-distribution-grid.test.js',
   'tests/custom-scoring-options-browser.test.js'
 ]));
 
