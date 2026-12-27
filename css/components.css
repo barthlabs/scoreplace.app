@@ -4397,7 +4397,24 @@ body.sp-ds-navigation .back-hdr-ham {
   box-shadow:none;
   border:0;
 }
-.sp-home-greeting { color:var(--text-bright); margin-bottom:16px; overflow-wrap:anywhere; }
+.sp-home-greeting {
+  position:relative;
+  isolation:isolate;
+  width:fit-content;
+  max-width:100%;
+  color:var(--ds-text-on-blue);
+  margin-bottom:16px;
+  overflow-wrap:anywhere;
+}
+.sp-home-greeting::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-4px -6px;
+  background:var(--ds-blue-deep);
+  border-radius:8px;
+  pointer-events:none;
+}
 .sp-home-shortcuts { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:12px; }
 .sp-home-shortcuts .sp-ds-text-action {
   gap:8px;

@@ -36,6 +36,15 @@ async function checkPodium(page, theme) {
   await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><style>' + baseCss + css + palette +
     '</style><main id="view-container">' + renderHome('Ana', match) + '</main>');
   await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+  const greeting = await page.locator('.sp-home-greeting').evaluate(el => ({
+    foreground: [...el.querySelectorAll('h2, p')].map(text => getComputedStyle(text).color),
+    background: getComputedStyle(el, '::before').backgroundColor
+  }));
+  assert.match(greeting.background, /^rgb\(/, 'a saudação precisa de um fundo opaco');
+  const rgb = color => color.match(/\d+/g).map(Number);
+  const greetingRatio = Math.min(...greeting.foreground
+    .map(color => contrast(rgb(color), rgb(greeting.background))));
+  assert.ok(greetingRatio >= 4.5, `contraste da saudação ${theme}: ${greetingRatio.toFixed(2)}:1`);
   const sections = page.locator('.sp-home-section');
   assert.equal(await sections.nth(0).getByRole('button').getAttribute('aria-describedby'),'home-casual-result home-casual-date');
   assert.equal(await page.locator('#home-casual-result').textContent(), winner + ' venceu! 101 × 99');
@@ -143,7 +152,7 @@ async function checkPodium(page, theme) {
     await page.locator('main').evaluate((el, markup) => { el.innerHTML = markup; }, renderHome('Ana', casualMatch));
     assert.equal(await page.locator('#home-casual-result, .sp-home-winner').count(), 0);
   }
-  console.log(`✓ pódio ${theme} a ${page.viewportSize().width}px: seções ${worst.toFixed(2)}:1, placar ${Math.min(...scoreContrast.text.map(color=>contrast(color,scoreContrast.background))).toFixed(2)}:1, verde/vermelho das chaves`);
+  console.log(`✓ pódio ${theme} a ${page.viewportSize().width}px: saudação ${greetingRatio.toFixed(2)}:1, seções ${worst.toFixed(2)}:1, placar ${Math.min(...scoreContrast.text.map(color=>contrast(color,scoreContrast.background))).toFixed(2)}:1, verde/vermelho das chaves`);
 }
 
 (async () => {
