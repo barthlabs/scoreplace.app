@@ -2179,6 +2179,10 @@ exports.drawRound = onCall(async (request) => {
   if (sandbox !== tId.startsWith('sb_')) throw new HttpsError('not-found', 'Torneio não encontrado.');
   const allowRedraw = !!(request.data && request.data.allowRedraw);
   const autoStructured = request.data && request.data.autoStructured === true;
+  const preDrawReview = request.data?.preDrawReview;
+  if (preDrawReview != null && (typeof preDrawReview !== 'string' || preDrawReview.length > 256 * 1024)) {
+    throw new HttpsError('invalid-argument', 'Revisão de classificados inválida.');
+  }
   // Pacote de decisões do pré-sorteio (o organizador ESCOLHEU nos painéis; aqui a gente
   // APLICA, com as mesmas funções do cliente, sobre o doc fresco). Ver
   // docs/sorteio-ciclo-decisoes.md §5. Sem pacote = nada a aplicar (torneio sem pendência).
@@ -2299,6 +2303,24 @@ exports.drawRound = onCall(async (request) => {
       throw _drawFail('permission-denied', 'Só o organizador ou um co-organizador pode sortear (doc fresco).', { tId, uid });
     }
 
+    const reviewPlan=t.scheduleWindow?.interleavedPlan;
+    if (preDrawReview != null) {
+      const savedReview = _phaseGridPlan.categoryCutReviewStamp(t,reviewPlan,drawWindow);
+      if (!savedReview || savedReview!==preDrawReview) {
+        throw new HttpsError('failed-precondition', 'O elenco ou a grade mudou. Revise o corte antes de sortear.',
+          { i18nKey:'phaseGrid.categoryCutReviewRequired' });
+      }
+    } else if (process.env.SP_REQUIRE_CATEGORY_CUT_REVIEW === '1' && !hasDrawnBracket(t) &&
+        reviewPlan?.schema===2 && t.fmt2?.classifAtiva===false && t.fmt2?.eliminatoria?.openReiRainha &&
+        t.fmt2?.eliminatoria?.ativa && !t.fmt2?.teamCompetition?.enabled) {
+      let projectedReview;
+      try { projectedReview=_phaseGridPlan.project(t,drawWindow); }
+      catch (error) { throw new HttpsError('failed-precondition',error.message); }
+      if (_phaseGridPlan.categoryCutReview(t,projectedReview).length) {
+        throw new HttpsError('failed-precondition', 'Confira os classificados por categoria antes de sortear.',
+          { i18nKey:'phaseGrid.categoryCutReviewRequired' });
+      }
+    }
     if (!hasDrawnBracket(t)) _requireExplicitTeamDrawPlan(t, tId);
     try { require('./category-window-core').validate(t, HttpsError); }
     catch (error) { throw _drawFail('failed-precondition', error.message, { tId }); }

@@ -3811,6 +3811,13 @@ dialog.sp-native-update::backdrop { background: var(--bg-overlay, rgba(0,0,0,0.6
 /* Canonical tournament controls: capacity/group/size, games/qualifiers/partners. */
 .sp-category-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 18px; align-items:center; }
 .sp-category-controls > * { min-width:0; }
+.sp-category-cut-review { display:grid; gap:8px; margin-top:12px; min-width:0; color:var(--text-main); }
+.sp-category-cut-review h3 { margin:0; font-size:1rem; }
+.sp-category-cut-review details, .sp-category-cut-item { border:1px solid var(--border-color); border-radius:10px; padding:8px 12px; }
+.sp-category-cut-review summary { cursor:pointer; font-weight:700; overflow-wrap:anywhere; }
+.sp-category-cut-review p { margin:4px 0; font-size:.875rem; }
+.sp-category-cut-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.sp-category-cut-actions .btn, .sp-category-cut-item .btn { min-height:44px; white-space:normal; }
 .sp-category-partner-controls { display:grid; align-content:start; align-self:center; gap:5px; min-width:0; }
 .sp-category-partner-controls > label, .sp-category-partner-controls [data-category-alternation] > label { margin:0 !important; min-height:20px; }
 .sp-category-controls [data-slider-kind="games"] > input, .sp-category-controls [data-slider-kind="qualifiers"] > input { height:1.307rem; min-height:20px; display:block; }

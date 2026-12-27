@@ -174,6 +174,50 @@ assert.equal(prior.matches.filter(m => m.phaseIndex > 0).length, 0);
   incomplete.officialGroupsByCategory.E[1].pop();
   assert.match(G.suggestProjected(incomplete,days,W).error,/Confira os quartetos oficiais e as vagas de E/);
   t.scheduleWindow.interleavedPlan=projected.plan;
+  const receipt=G.categoryCutReviewStamp(t,projected.plan,W);
+  assert(receipt);
+  const legacyManual=structuredClone(t);
+  legacyManual.participants.forEach(person=>{ delete person.uid; });
+  assert(G.categoryCutReviewStamp(legacyManual,projected.plan,W),
+    'inscrições manuais antigas com nomes distintos continuam revisáveis');
+  legacyManual.participants[1].displayName=legacyManual.participants[0].displayName;
+  let ambiguous=false;
+  const markAmbiguous=()=>{ ambiguous=true; };
+  assert.equal(G.categoryCutReviewStamp(legacyManual,projected.plan,W,markAmbiguous),null,
+    'quem foi inscrito só por nome não tem outra identidade para distinguir homônimos');
+  assert(ambiguous);
+  const distinctIds=structuredClone(t);
+  distinctIds.participants[1].displayName=distinctIds.participants[0].displayName;
+  ambiguous=false;
+  assert.equal(G.categoryCutReviewStamp(distinctIds,projected.plan,W,markAmbiguous),null,
+    'o grupo que usa um nome ambíguo não pode selecionar um UID arbitrariamente');
+  assert(ambiguous);
+  const nameIndependentContext={...W,_officialOpeningGroups:()=>null};
+  ambiguous=false;
+  assert(G.categoryCutReviewStamp(distinctIds,projected.plan,nameIndependentContext,markAmbiguous),
+    'o elenco com UIDs distintos dispensa nomes únicos quando não há grupo por nome');
+  assert.equal(ambiguous,false);
+  const officialSubset=W._officialOpeningGroups(t);
+  officialSubset.A=officialSubset.A.slice(1);
+  const subsetContext={...W,_officialOpeningGroups:()=>officialSubset};
+  assert(G.categoryCutReviewStamp(distinctIds,projected.plan,subsetContext,markAmbiguous),
+    'um nome repetido fora das atribuições por nome não torna o recibo ambíguo');
+  assert.equal(ambiguous,false);
+  const changedGrade=structuredClone(projected.plan);
+  changedGrade.blocks[0].startTime='09:01';
+  assert.notEqual(G.categoryCutReviewStamp(t,changedGrade,W),receipt);
+  const changedCuts=structuredClone(t);
+  changedCuts.fmt2.eliminatoria.formationQualificationCategoryRules.find(row=>row.category==='E').perGroup=2;
+  assert.notEqual(G.categoryCutReviewStamp(changedCuts,projected.plan,W),receipt);
+  const changedRoster=structuredClone(t);
+  changedRoster.participants[0].uid='synthetic-replacement';
+  assert.notEqual(G.categoryCutReviewStamp(changedRoster,projected.plan,W),receipt);
+  const changedGroups=structuredClone(t);
+  changedGroups.officialGroupsByCategory.A[0].reverse();
+  assert.notEqual(G.categoryCutReviewStamp(changedGroups,projected.plan,W),receipt);
+  const incompleteRoster=structuredClone(t);
+  incompleteRoster.participants.pop();
+  assert.equal(G.categoryCutReviewStamp(incompleteRoster,projected.plan,W),null);
   assert.equal(draw.drawInitial(t,{idStamp:1}).ok,true);
   assert.equal(op.install(t),true);
   const unaffected=m=>m.category!=='E';

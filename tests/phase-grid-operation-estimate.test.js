@@ -97,6 +97,36 @@ for (const candidate of [opening,mixedCut]) {
 }
 assert.equal(JSON.stringify(opening),openingSnapshot);
 assert.equal(JSON.stringify(mixedCut),mixedSnapshot);
+assert.deepEqual(Array.from(G.categoryCutReview(opening,openingProjection),row=>row.category),[categories[sizes.indexOf(32)],smallCategory]);
+function reviewForGroupCounts(counts, categoryOrder=categories) {
+  const configured={...opening,combinedCategories:categoryOrder};
+  const jobs=categories.slice(0,counts.length).flatMap((category,index)=>[
+    ...Array.from({length:counts[index]},(_,groupNumber)=>({category,phaseIndex:0,kind:'groups',groupNumber})),
+    {category,phaseIndex:1,kind:'elimination',games:4,display:{stage:'Semifinal'}}
+  ]);
+  return Array.from(G.categoryCutReview(configured,{jobs}),row=>row.category).sort();
+}
+assert.deepEqual(reviewForGroupCounts([4,4,2]),[categories[2]]);
+const tiedGroupCounts=[4,4,2,2,8];
+assert.deepEqual(reviewForGroupCounts(tiedGroupCounts),categories.slice(0,5).sort());
+assert.deepEqual(reviewForGroupCounts(tiedGroupCounts,[...categories].reverse()),categories.slice(0,5).sort());
+assert.deepEqual(reviewForGroupCounts([2,4,8]),categories.slice(0,3).sort());
+
+const expandSmall=G.categoryCutOption(opening,smallCategory,4,w);
+assert(!expandSmall.error,expandSmall.error);
+assert.equal(expandSmall.firstStage,'Semifinal');
+assert.equal(expandSmall.thirdPlace,true);
+assert.equal(expandSmall.games,expectedStages.length);
+assert.equal(G.estimateOperation({...opening,fmt2:expandSmall.fmt2},w).matches,mixedForecast.matches);
+const reduceSmall=G.categoryCutOption(mixedCut,smallCategory,2,w);
+assert.equal(reduceSmall.firstStage,'Final');
+assert.equal(reduceSmall.games,1);
+assert.equal(reduceSmall.thirdPlace,false);
+assert.equal(G.estimateOperation({...mixedCut,fmt2:reduceSmall.fmt2},w).matches,openingForecast.matches);
+const officialReservation={...opening,externalOfficialDraw:{finalReservations:[{category:smallCategory}]}};
+assert.match(G.categoryCutOption(officialReservation,smallCategory,4,w).error,/reserva de final/);
+assert.equal(JSON.stringify(opening),openingSnapshot);
+assert.equal(JSON.stringify(mixedCut),mixedSnapshot);
 console.log('✓ corte por categoria: '+openingForecast.matches+' jogos com final direta, '+mixedForecast.matches+' com semifinais');
 
 // Duas categorias iniciam juntas às 09:00 e dividem seis quadras (4 + 2).

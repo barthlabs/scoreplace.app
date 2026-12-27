@@ -218,6 +218,80 @@ async function run() {
   assert([...opponentPairs.values()].every(count=>count===2),'cada par de adversários se enfrenta duas vezes');
   assert.equal((await super8Ref.get()).data().status,'finished');
   console.log('Super 8 callable physical: 8 vagas, sete rodadas, 14 placares, parceiros 1x, adversários 2x');
+  const drawWindow=backend('./draw-core.js')._window;
+  const grid=drawWindow.ScoreplacePhaseGridPlan;
+  const reviewCategories=['Alpha','Beta'];
+  const reviewId='tour_'+Date.now()+'_'+randomBytes(16).toString('hex');
+  const reviewCfg=format.defaultConfig('Beach Tennis');
+  Object.assign(reviewCfg,{classifAtiva:false,disputa:'dupla',parceria:'fixa'});
+  Object.assign(reviewCfg.eliminatoria,{
+    ativa:true,openReiRainha:true,openingGroupSource:'formed',reiRainhaCut:2,
+    formacao:'performance',linhas:1,dupla:false,terceiro:true,
+    formationQualificationCategoryRules:[{category:'Alpha',perGroup:2},{category:'Beta',perGroup:4}]
+  });
+  const reviewDays=[{day:'2030-07-13',startTime:'09:00',endTime:'19:00'}];
+  const compiledReview=format.compileToPhases(reviewCfg,{categories:reviewCategories,sport:'Beach Tennis'});
+  const reviewTournament={...compiledReview.topLevel,id:reviewId,creatorUid:owner,isPublic:true,status:'closed',
+    sport:'Beach Tennis',fmt2:reviewCfg,phases:compiledReview.phases,rulesContractVersion:2,storageCanonico:true,
+    combinedCategories:reviewCategories,teamSize:2,maxParticipantsByCategory:{Alpha:16,Beta:8},
+    participants:reviewCategories.flatMap((category,index)=>Array.from({length:index?8:16},(_,number)=>({
+      uid:'review-'+index+'-'+number,displayName:category+' '+number,category,categories:[category],ligaActive:true
+    }))), courtCount:6,gameDuration:25,startDate:'2030-07-13',endDate:'2030-07-13',
+    scheduleWindow:{mode:'organizer',days:reviewDays},matches:[],rounds:[],groups:[]};
+  reviewTournament.officialGroupsByCategory=Object.fromEntries(reviewCategories.map(category=>{
+    const people=reviewTournament.participants.filter(person=>person.category===category);
+    return [category,Array.from({length:people.length/4},(_,index)=>
+      ({players:people.slice(index*4,index*4+4).map(person=>person.displayName)}))];
+  }));
+  const proposed=grid.suggestProjected(reviewTournament,reviewDays,drawWindow);
+  assert(!proposed.error,proposed.error);
+  reviewTournament.scheduleWindow.interleavedPlan=proposed.plan;
+  const reviewStamp=grid.categoryCutReviewStamp(reviewTournament,proposed.plan,drawWindow);
+  assert(reviewStamp);
+  const reviewRef=db.collection('tournaments').doc(reviewId);
+  for (const applyChange of [
+    t=>{t.fmt2.eliminatoria.formationQualificationCategoryRules[1].perGroup=2;},
+    t=>{t.scheduleWindow.interleavedPlan.blocks[0].startTime='09:01';},
+    t=>{t.participants[0].uid='review-replacement';}
+  ]) {
+    const changed=structuredClone(reviewTournament);
+    applyChange(changed);
+    await reviewRef.set(changed);
+    await assert.rejects(invoke('drawRound',{tournamentId:reviewId,operationId:randomUUID(),preDrawReview:reviewStamp}),
+      error=>error.code==='failed-precondition' && /elenco ou a grade mudou/.test(error.message) &&
+        error.details?.i18nKey==='phaseGrid.categoryCutReviewRequired');
+    assert.equal((await reviewRef.collection('matches').get()).size,0,'revisão vencida não cria partidas');
+  }
+  await reviewRef.set(reviewTournament);
+  const savedBeforeInvalidReview=(await reviewRef.get()).data();
+  const privateMarker='synthetic-private-review-payload';
+  for (const preDrawReview of [{value:privateMarker},privateMarker.repeat(12000)]) {
+    await assert.rejects(invoke('drawRound',{tournamentId:reviewId,operationId:randomUUID(),preDrawReview}),
+      error=>error.code==='invalid-argument' && error.message==='Revisão de classificados inválida.');
+    assert.deepEqual((await reviewRef.get()).data(),savedBeforeInvalidReview);
+    assert.equal((await reviewRef.collection('matches').get()).size,0);
+  }
+  const previousReviewFlag=process.env.SP_REQUIRE_CATEGORY_CUT_REVIEW;
+  process.env.SP_REQUIRE_CATEGORY_CUT_REVIEW='1';
+  try {
+    await assert.rejects(invoke('drawRound',{tournamentId:reviewId,operationId:randomUUID()}),
+      error=>error.code==='failed-precondition' && /Confira os classificados por categoria/.test(error.message) &&
+        error.details?.i18nKey==='phaseGrid.categoryCutReviewRequired');
+    assert.deepEqual((await reviewRef.get()).data(),savedBeforeInvalidReview);
+    assert.equal((await reviewRef.collection('matches').get()).size,0);
+  } finally {
+    if (previousReviewFlag===undefined) delete process.env.SP_REQUIRE_CATEGORY_CUT_REVIEW;
+    else process.env.SP_REQUIRE_CATEGORY_CUT_REVIEW=previousReviewFlag;
+  }
+  const reviewedAttempts=await Promise.allSettled(Array.from({length:2},()=>invoke('drawRound',{
+    tournamentId:reviewId,operationId:randomUUID(),preDrawReview:reviewStamp
+  })));
+  assert.equal(reviewedAttempts.filter(result=>result.status==='fulfilled' && result.value.ok).length,1,
+    reviewedAttempts.map(result=>result.status==='rejected'?result.reason.message:JSON.stringify(result.value)).join(' · ').slice(0,350));
+  const reviewedGames=(await reviewRef.collection('matches').get()).docs.map(doc=>doc.data().jogo);
+  assert.equal(reviewedGames.filter(game=>game.phaseIndex===0).length,18);
+  assert.equal(new Set(reviewedGames.map(game=>game.id)).size,reviewedGames.length);
+  console.log('Revisão de corte em transação: cotas, agenda e elenco antigos recusados; sorteio concorrente instala uma única chave.');
   console.log('category sliders physical: OK');
 }
 run().then(()=>console.log('✓ Firestore demo: salvar/reabrir, sorteio canônico, jogos por pessoa, bloco, placar e quadras independentes'))

@@ -702,7 +702,7 @@
         }
       }
     });
-    var officialGroups = first.kind==='classification' && first.classification?.partnerRotation==='groups'
+    var officialGroups = first.kind==='classification' && (first.reiRainha || first.classification?.partnerRotation==='groups')
       ? ctx._officialOpeningGroups?.(t) : null;
     if (officialGroups && Object.keys(officialGroups).length) {
       // A projeção usa vagas sintéticas. O sorteio real continua validando os
@@ -1707,6 +1707,111 @@
     assertPlan(after,rebuilt,days,context);
     return rebuilt;
   }
+  function openingCuts(t) {
+    var format=t?.fmt2, elimination=format?.eliminatoria;
+    if (format?.classifAtiva!==false || !elimination?.ativa || !elimination.openReiRainha ||
+        format.teamCompetition?.enabled || !t.combinedCategories?.length) return null;
+    var categories=t.combinedCategories;
+    var rules=elimination.formationQualificationCategoryRules || [];
+    return {categories:categories,rules:rules,defaultCut:Number(elimination.reiRainhaCut),
+      incomplete:!!rules.length && (rules.length!==categories.length ||
+        categories.some(category=>rules.filter(rule=>rule.category===category).length!==1))};
+  }
+  function categoryCutOption(t,category,perGroup,context) {
+    var ctx=context || root, cuts=openingCuts(t);
+    if (!cuts || !cuts.categories.includes(category) || ![2,4].includes(perGroup))
+      return {error:'Classificação por grupo indisponível para esta categoria.'};
+    var current=t.fmt2.eliminatoria;
+    if (perGroup===4 && (Object.hasOwn(current.officialGroupBracketGroupOrder || {},category) ||
+        t.externalOfficialDraw?.finalReservations?.some(reservation=>reservation.category===category))) {
+      return {error:'Revise a ordem de cruzamento ou a reserva de final desta categoria.'};
+    }
+    var rules=cuts.categories.map(name=>({category:name,perGroup:name===category?perGroup:
+      cuts.rules.find(rule=>rule.category===name)?.perGroup ?? cuts.defaultCut}));
+    var fmt2=Object.assign({},t.fmt2,{eliminatoria:Object.assign({},current,{formationQualificationCategoryRules:rules})});
+    var population=name=>Number(t.maxParticipantsByCategory?.[name] || t.maxParticipantsPerCategory ||
+      (cuts.categories.length===1?t.maxParticipants:0)) || ctx.ScoreplaceSuperEight?.categoryPopulation(t,name) || 0;
+    try {
+      var error=ctx.FORMAT2.qualificationError(fmt2,cuts.categories,population,t.sport);
+      if (error) return {error:error};
+      var projection=project(Object.assign({},t,{fmt2:fmt2}),ctx);
+      var games=projection.jobs.filter(job=>job.category===category && job.kind==='elimination');
+      return {fmt2:fmt2,perGroup:perGroup,games:games.reduce((n,job)=>n+job.games,0),
+        firstStage:games[0]?.display?.stage,thirdPlace:games.some(job=>job.display?.stage==='3º lugar')};
+    } catch (error) {
+      return {error:error.message};
+    }
+  }
+  function categoryCutReview(t,projection) {
+    var cuts=openingCuts(t);
+    if (!cuts || !projection?.jobs) return [];
+    var groups=new Map(cuts.categories.map(category=>[category,new Set()]));
+    projection.jobs.forEach(function (job) {
+      if (job.phaseIndex===0 && job.kind==='groups') groups.get(job.category)?.add(job.groupNumber);
+    });
+    var frequencies=new Map();
+    groups.forEach(group=>{
+      if (group.size) frequencies.set(group.size,(frequencies.get(group.size) || 0)+1);
+    });
+    var counts=Array.from(frequencies.entries()).sort((a,b)=>b[1]-a[1]);
+    var commonCount=counts[0]?.[1]!==counts[1]?.[1] ? counts[0]?.[0] : undefined;
+    return cuts.categories.map(function (category) {
+      var count=groups.get(category).size;
+      var perGroup=cuts.rules.find(rule=>rule.category===category)?.perGroup ?? cuts.defaultCut;
+      var games=projection.jobs.filter(job=>job.category===category && job.kind==='elimination');
+      return {category:category,groups:count,perGroup:perGroup,incomplete:cuts.incomplete,
+        games:games.reduce((n,job)=>n+job.games,0),firstStage:games[0]?.display?.stage};
+    }).filter(row=>row.groups>0 && row.games>0 &&
+      (row.incomplete || row.perGroup!==cuts.defaultCut || row.groups!==commonCount || row.firstStage==='Final'));
+  }
+
+  function categoryCutReviewStamp(t,plan,context,onAmbiguousIdentity) {
+    var ctx=context || root, cuts=openingCuts(t);
+    var roster=ctx.ScoreplaceSuperEight?.rotationRoster(t) || [];
+    if (!cuts || plan?.schema!==2 || !plan.inputSignature || !roster.length) return null;
+    var nameKey=name=>String(name || '').trim().normalize('NFKC').toLocaleLowerCase('pt-BR');
+    var entrants=roster.map(function (person) {
+      var id=person.uid || person.userId || person.manualParticipantId || person.manualId || person.id;
+      var name=nameKey(person.displayName || person.name);
+      var key=id ? 'id:'+id : name ? 'legacy:'+name : '';
+      return key ? [key,String(person.categories?.[0] || person.category || '')] : null;
+    });
+    if (entrants.some(entrant=>!entrant)) return null;
+    if (new Set(entrants.map(entrant=>JSON.stringify(entrant))).size!==entrants.length) {
+      onAmbiguousIdentity?.();
+      return null;
+    }
+    var populations=new Map();
+    entrants.forEach(entrant=>populations.set(entrant[1],(populations.get(entrant[1]) || 0)+1));
+    if (!plan.capacities || plan.capacities.length!==cuts.categories.length ||
+        cuts.categories.some((category,index)=>populations.get(category)!==plan.capacities[index])) return null;
+    var officialGroups=ctx._officialOpeningGroups?.(t);
+    var groupSlots=[];
+    if (officialGroups) {
+      var ids=new Map();
+      roster.forEach(function (person,index) {
+        var key=JSON.stringify([entrants[index][1],nameKey(person.displayName || person.name)]);
+        ids.set(key,ids.has(key) ? null : entrants[index][0]);
+      });
+      groupSlots=cuts.categories.map(category=>(officialGroups[category] || []).map(group=>
+        group.map(name=>ids.get(JSON.stringify([category,nameKey(name)])))));
+      var assignedIds=groupSlots.flat(2);
+      if (assignedIds.includes(null)) {
+        onAmbiguousIdentity?.();
+        return null;
+      }
+      if (assignedIds.includes(undefined)) return null;
+    }
+    return JSON.stringify([
+      cuts.categories.map(category=>[category,cuts.rules.find(rule=>rule.category===category)?.perGroup ?? cuts.defaultCut]),
+      plan.inputSignature,
+      (plan.blocks || []).map(block=>[positionKey(block),block.day,block.startTime,block.courts]),
+      (plan.groupAssignments || []).map(row=>
+        [row.category,row.phaseIndex,row.groupNumber,row.label,row.entry,row.day,row.startTime,row.courts]),
+      groupSlots,entrants.map(entrant=>JSON.stringify(entrant)).sort()
+    ]);
+  }
+
   var operationEstimates=new WeakMap();
   function estimateOperation(t,context) {
     if(!t?.fmt2 || t.fmt2.teamCompetition?.enabled) return null;
@@ -1758,7 +1863,7 @@
     }catch(error){value={error:error.message};}
     operationEstimates.set(t,{key:key,value:value});return value;
   }
-  var api = {rebuildFuture:rebuildFuture,estimateOperation:estimateOperation,displayDays:displayDays, suggestedAssignments:suggestedAssignments,applyAssignments:applyAssignments,bindAssignments:bindAssignments,precedes:precedes,v2Duration:v2Duration,canInterleave:canInterleave,assertPlan:assertPlan,project:project,technicalPositions:technicalPositions,positionKey:positionKey,suggestProjected:suggestProjected,assessCapacity:assessCapacity,timingViolations:timingViolations,orderViolations:orderViolations, minutes:minutes, clock:clock, duration:duration, expand:expand, validate:validate,
+  var api = {categoryCutReview:categoryCutReview,categoryCutOption:categoryCutOption,categoryCutReviewStamp:categoryCutReviewStamp,rebuildFuture:rebuildFuture,estimateOperation:estimateOperation,displayDays:displayDays, suggestedAssignments:suggestedAssignments,applyAssignments:applyAssignments,bindAssignments:bindAssignments,precedes:precedes,v2Duration:v2Duration,canInterleave:canInterleave,assertPlan:assertPlan,project:project,technicalPositions:technicalPositions,positionKey:positionKey,suggestProjected:suggestProjected,assessCapacity:assessCapacity,timingViolations:timingViolations,orderViolations:orderViolations, minutes:minutes, clock:clock, duration:duration, expand:expand, validate:validate,
     move:move, toPlan:toPlan, preset:preset, stageKey:stageKey, groupLabel:groupLabel, numbered:numbered,
     gameStarts:gameStarts, eliminationLabels:eliminationLabels,describeProjectedTiles:describeProjectedTiles,matchupSides:matchupSides,matchupLabel:matchupLabel, suggest:suggest,
     expectedSignatures:expectedSignatures, signatures:signatures,

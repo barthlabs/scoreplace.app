@@ -237,6 +237,74 @@ const {chromium}=require('@playwright/test');
     }));
     assert(visible,'as sete capacidades permanecem editáveis no viewport '+width);
   }
+  await page.addScriptTag({path:require.resolve('../js/domain/standings.js')});
+  for (const file of ['standings-core','bracket-logic','tournaments-draw'])
+    await page.addScriptTag({path:require.resolve('../js/views/'+file+'.js')});
+  await page.addScriptTag({path:require.resolve('../js/domain/phase-grid-plan.js')});
+  await page.addStyleTag({path:require.resolve('../css/components.css')});
+  await page.evaluate(()=>{window._translations={};});
+  await page.addScriptTag({path:require.resolve('../js/i18n-pt.js')});
+  await page.evaluate(()=>{
+    window._t=(key,params={})=>(window._translations.pt[key] || key).replace(/\{(\w+)\}/g,(_,k)=>params[k] ?? '');
+    const background=document.createElement('section');
+    background.innerHTML='<details data-category-cut="Categoria 5"><summary>Outro editor</summary></details>';
+    const box=document.createElement('section');
+    box.id='active-category-cut-editor';
+    document.body.append(background,box);
+    window._renderPhaseEstimate=()=>{
+      const projection=_f2ProjectCurrentPhases();
+      box.replaceChildren(_f2CategoryCutReview(projection.tournament,projection));
+    };
+    window._renderPhaseEstimate();
+  });
+  await page.setViewportSize({width:320,height:850});
+  const cut=page.locator('#active-category-cut-editor [data-category-cut="Categoria 5"]');
+  assert(await cut.isVisible());
+  await cut.locator('summary').press('Enter');
+  const options=cut.locator('button');
+  await options.last().waitFor({state:'visible'});
+  assert.equal(await options.count(),2);
+  assert.equal(await options.first().getAttribute('aria-pressed'),'true');
+  await options.last().click();
+  const chosen=await page.evaluate(()=>_f2GetConfig().eliminatoria.formationQualificationCategoryRules);
+  assert.deepEqual(chosen.map(row=>row.perGroup),[2,2,2,2,4,2,2]);
+  await page.waitForFunction(()=>document.activeElement?.closest('#active-category-cut-editor details')?.dataset.categoryCut==='Categoria 5');
+  const after=await page.evaluate(()=>_f2ProjectCurrentPhases().jobs.reduce((sum,job)=>sum+job.games,0));
+  assert.equal(after,122);
+  for (const theme of ['dark','light']) for (const width of [320,390,1440]) {
+    await page.setViewportSize({width,height:850});
+    await page.evaluate(value=>{document.documentElement.dataset.theme=value;},theme);
+    const measured=await cut.evaluate(el=>{
+      const bounds=el.getBoundingClientRect();
+      return {inside:bounds.left>=0 && bounds.right<=innerWidth+1,
+        tap:[...el.querySelectorAll('button')].every(button=>button.getBoundingClientRect().height>=44)};
+    });
+    assert(measured.inside && measured.tap,theme+' '+width+' px');
+  }
+  await page.addScriptTag({path:require.resolve('../js/views/phase-grid-editor.js')});
+  await page.evaluate(()=>{
+    const labels=['Categoria 1','Categoria 5'];
+    const cfg=structuredClone(_f2GetConfig());
+    const tournament={id:'duplicate-names',sport:'Beach Tennis',combinedCategories:labels,fmt2:cfg,
+      participants:labels.flatMap((category,index)=>Array.from({length:index?8:16},(_,number)=>({
+        displayName:category+' '+(number===1?0:number),category,categories:[category],ligaActive:true
+      })))};
+    const tiles=labels.flatMap((category,index)=>[
+      ...Array.from({length:index?2:4},(_,groupNumber)=>({category,phaseIndex:0,kind:'groups',groupNumber})),
+      {category,phaseIndex:1,kind:'elimination',games:4,display:{stage:'Semifinal'}}
+    ]);
+    const message=document.createElement('p');
+    message.id='phase-grid-message';
+    message.hidden=true;
+    document.body.append(message);
+    window._phaseCallOrderState={preDrawId:tournament.id,tournament,tiles,
+      plan:{schema:2,inputSignature:'synthetic-review',capacities:[16,8]}};
+    window._categoryDrawSent=false;
+    window.generateDrawFunction=()=>{window._categoryDrawSent=true;};
+    return _phaseGridSaveAndDraw();
+  });
+  assert.match(await page.locator('#phase-grid-message').innerText(),/Há nomes repetidos no elenco/);
+  assert.equal(await page.evaluate(()=>window._categoryDrawSent),false);
   console.log('✓ Chromium: quatro sliders em duas linhas, modo comum padrão e personalização por categoria/fase, vínculo, erro sem truncamento, persistência, pontuação e simples');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

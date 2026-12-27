@@ -788,6 +788,108 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var result=window.ScoreplacePhaseGridPlan.project(t,window);
     return Object.assign(result,{tournament:t});
   };
+  function categoryCutLabel(row) {
+    var stageKey={'Final':'phaseGrid.cutFinal','Semifinal':'phaseGrid.cutSemifinals',
+      'Quartas de final':'phaseGrid.cutQuarters','Oitavas de final':'phaseGrid.cutRound16'}[row.firstStage];
+    var stage=stageKey ? window._t(stageKey) : row.firstStage || window._t('phaseGrid.cutElimination');
+    return stage+' · '+window._t('phaseGrid.cutPerGroup',{count:row.perGroup})+' · '+
+      window._t(row.games===1?'phaseGrid.cutGame':'phaseGrid.cutGames',{count:row.games})+
+      (row.thirdPlace ? ' · '+window._t('phaseGrid.cutThird') : '');
+  }
+  function categoryCutText(tag, text) {
+    var el=document.createElement(tag);
+    el.textContent=text;
+    return el;
+  }
+  window._f2CategoryCutReview=function (tournament, projection, openEditor) {
+    if (!openEditor && (!S || S.mode!=='form' || _hasDrawnGames())) return null;
+    var model=window.ScoreplacePhaseGridPlan;
+    var rows=model.categoryCutReview(tournament,projection);
+    if (!rows.length) return null;
+    var area=document.createElement('section');
+    area.className='sp-category-cut-review';
+    area.setAttribute('aria-label',window._t('phaseGrid.cutTitle'));
+    area.appendChild(categoryCutText('h3',window._t('phaseGrid.cutTitle')));
+    rows.forEach(function (row) {
+      if (openEditor) {
+        var card=document.createElement('div');
+        card.className='sp-category-cut-item';
+        card.appendChild(categoryCutText('strong',row.category || window._t('phaseGrid.cutGeneral')));
+        card.appendChild(categoryCutText('p',row.incomplete ? window._t('phaseGrid.cutReviewRequired') : categoryCutLabel(row)));
+        var edit=categoryCutText('button',window._t('phaseGrid.cutEdit'));
+        edit.type='button';
+        edit.className='btn btn-secondary';
+        edit.addEventListener('click',function () { openEditor(row.category); });
+        card.appendChild(edit);
+        area.appendChild(card);
+        return;
+      }
+      var panel=document.createElement('details');
+      panel.dataset.categoryCut=row.category;
+      panel.appendChild(categoryCutText('summary',row.category || window._t('phaseGrid.cutGeneral')));
+      panel.appendChild(categoryCutText('p',row.incomplete ? window._t('phaseGrid.cutReviewRequired') : categoryCutLabel(row)));
+      var actions=document.createElement('div');
+      actions.className='sp-category-cut-actions';
+      panel.appendChild(actions);
+      panel.addEventListener('toggle',function () {
+        if (!panel.open || actions.childElementCount) return;
+        [2,4].forEach(function (count) {
+          var option=model.categoryCutOption(tournament,row.category,count,window);
+          if (option.error) {
+            actions.appendChild(categoryCutText('p',window._t('phaseGrid.cutUnavailable',{count:count})));
+            return;
+          }
+          var chosen=count===row.perGroup && !row.incomplete;
+          var button=categoryCutText('button',categoryCutLabel(option));
+          button.type='button';
+          button.className='btn '+(chosen?'btn-primary':'btn-secondary');
+          button.setAttribute('aria-pressed',chosen?'true':'false');
+          button.disabled=chosen;
+          button.addEventListener('click',function () {
+            if (_hasDrawnGames() || !panel.isConnected) return;
+            var current=window._f2ProjectCurrentPhases(tournament.maxParticipantsByCategory);
+            var fresh=model.categoryCutOption(current.tournament,row.category,count,window);
+            if (fresh.error) {
+              window.showNotification?.(window._t('phaseGrid.cutTitle'),fresh.error,'warning');
+              return;
+            }
+            S.cfg.eliminatoria.formationQualificationCategoryRules=
+              fresh.fmt2.eliminatoria.formationQualificationCategoryRules;
+            S.cfg.eliminatoria.formationSliderMode='category';
+            var mount=area.parentElement;
+            window._f2RotationSliderDone();
+            var renewed=mount?.isConnected && Array.from(mount.querySelectorAll('details[data-category-cut]'))
+              .find(el=>el.dataset.categoryCut===row.category);
+            if (renewed) {
+              renewed.open=true;
+              renewed.querySelector('summary')?.focus();
+            }
+          });
+          actions.appendChild(button);
+        });
+      });
+      area.appendChild(panel);
+    });
+    if (!openEditor && window._phaseGridCutEdit?.id===String(tournament.id) &&
+        !window._phaseGridCutEdit.focused) {
+      var focused=Array.from(area.querySelectorAll('details')).find(panel=>
+        panel.dataset.categoryCut===window._phaseGridCutEdit.category);
+      if (focused) {
+        window._phaseGridCutEdit.focused=true;
+        focused.open=true;
+        window.requestAnimationFrame(function () {
+          if (!focused.isConnected) return;
+          var parent=focused.parentElement?.closest('details');
+          while (parent) {
+            parent.open=true;
+            parent=parent.parentElement?.closest('details');
+          }
+          focused.querySelector('summary')?.focus();
+        });
+      }
+    }
+    return area;
+  };
   function _categoryProjection(cfg,capacities) {
     try {
       var result=window._f2ProjectCurrentPhases(capacities);
