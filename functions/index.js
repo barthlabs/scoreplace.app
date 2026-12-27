@@ -16133,7 +16133,8 @@ exports.buildTournamentFinalReport = onDocumentWritten(
       if (!t || t.status !== 'finished' || _testMode.active(t) || t.isSandbox) return;
       const reportRef = ref.collection('finalReports').doc('current');
       const prior = await tx.get(reportRef);
-      if (_finalReport.reportWriteAction(previous, initial, t, prior.exists) === 'skip') return;
+      // A consulta recalcula o legado sob demanda. O gatilho só regrava a versão atual.
+      if (_finalReport.reportWriteAction(previous, initial, t, prior.exists, prior.data()?.report?.version) === 'skip') return;
       const hydrated = await _splitParts.hidratar(tx, ref, {...t});
       const result = _finalReport.buildFinalReport(_finalReport.adaptTournament(hydrated, _tSplitFn.chaveDoInscrito));
       if (result.errors.length) {
@@ -16163,15 +16164,12 @@ exports.getTournamentFinalReport = onCall({region:'us-central1',memory:'512MiB',
       throw new HttpsError('permission-denied', 'Relatório indisponível.');
     if (t.status !== 'finished') throw new HttpsError('failed-precondition', 'Torneio ainda não encerrado.');
     const snap = await tx.get(ref.collection('finalReports').doc('current'));
-    if (!snap.exists) {
-      // Consulta histórica sob demanda sem disparar e-mails retroativos.
+    // Consulta histórica sob demanda sem persistir novo relatório ou disparar entrega.
+    const resolved = await _finalReport.resolveStoredReport(snap.data(), async () => {
       const hydrated = await _splitParts.hidratar(tx, ref, {...t});
-      const built = _finalReport.buildFinalReport(_finalReport.adaptTournament(hydrated, _tSplitFn.chaveDoInscrito));
-      if (built.errors.length) return {status:'pending'};
-      return {status:'ready', name:t.name, report:built.report, highlights:_selectReportHighlights(built).items};
-    }
-    const data = snap.data();
-    return {status:'ready', name:t.name, report:data.report, highlights:data.highlights};
+      return _finalReport.buildFinalReport(_finalReport.adaptTournament(hydrated, _tSplitFn.chaveDoInscrito));
+    });
+    return resolved ? {status:'ready', name:t.name, ...resolved} : {status:'pending'};
   });
   if (request.data?.pdf === true && result.status === 'ready') {
     const pdf = await require('./tournament-report-pdf').renderReport(result);

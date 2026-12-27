@@ -1,4 +1,8 @@
 'use strict';
+const {collectMatches} = require('./match-roster');
+const {selectHighlights} = require('./tournament-report-highlights-core');
+const REPORT_VERSION = 2;
+
 // Entrada normalizada. Nenhuma identidade é copiada para a saída agregada.
 function buildFinalReport(input = {}) {
   const errors = [];
@@ -67,7 +71,7 @@ function buildFinalReport(input = {}) {
     else spectators = {uniqueCount, sessions:s.sessions};
   }
   return {
-    report:{version:1, periodLabel:typeof input.periodLabel === 'string' ? input.periodLabel.slice(0,80) : null, participants, completedMatches, titleWinnerCounts, spectators,
+    report:{version:REPORT_VERSION, periodLabel:typeof input.periodLabel === 'string' ? input.periodLabel.slice(0,80) : null, participants, completedMatches, titleWinnerCounts, spectators,
       actualStart:start, actualEnd:end,
       startSource:start == null ? null : (input.actual?.startSource || 'tournament'),
       durationMs:start != null && end != null && end >= start ? end - start : null,
@@ -87,38 +91,55 @@ function millis(v) {
 }
 
 // A criação agenda uma entrega. Eventos históricos só podem atualizar relatórios existentes.
-function reportWriteAction(previous, eventTournament, currentTournament, hasReport) {
+function reportWriteAction(previous, eventTournament, currentTournament, hasReport, storedVersion) {
   if (eventTournament?.status !== 'finished' || currentTournament?.status !== 'finished') return 'skip';
   const eventEnd = millis(eventTournament.finishedAt);
   const currentEnd = millis(currentTournament.finishedAt);
   if (eventEnd !== currentEnd) return 'skip';
-  if (hasReport) return 'update';
+  if (hasReport) return storedVersion === REPORT_VERSION ? 'update' : 'skip';
   return previous && previous.status !== 'finished' && eventEnd !== null ? 'create' : 'skip';
 }
 module.exports.reportWriteAction = reportWriteAction;
 
+async function resolveStoredReport(stored, recompute) {
+  if (stored?.report?.version === REPORT_VERSION) {
+    return {report:stored.report, highlights:stored.highlights};
+  }
+  const result = await recompute();
+  if (result.errors.length === 0) {
+    return {report:result.report, highlights:selectHighlights(result).items};
+  }
+  if (!stored?.report) return null;
+  // O coletor antigo pode ter omitido partidas e o primeiro horário. Preserve
+  // somente os fatos que não dependem dessa contagem quando ela for inconclusiva.
+  const report = {...stored.report};
+  for (const key of ['completedMatches','actualStart','startSource','durationMs','delayMs']) delete report[key];
+  return {report, highlights:selectHighlights({report, errors:[]}).items};
+}
+module.exports.resolveStoredReport = resolveStoredReport;
+
 // Adapta apenas fatos disponíveis do torneio hidratado pelo servidor.
 function adaptTournament(t, participantKey) {
   if (!t || typeof participantKey !== 'function') throw new TypeError('Torneio inválido');
-  const games = [];
-  const starts = [];
+  const candidates = new Set(collectMatches(t));
   const visit = (g, isGame = false) => {
     if (!g || typeof g !== 'object') return;
-    if (isGame && g.id != null) {
-      const id = String(g.id);
-      if (!g.isBye && !g.isSitOut) {
-        const v = g.startedAt;
-        const n = millis(v);
-        if (n != null) starts.push(n);
-      }
-      games.push({id, isBye:!!(g.isBye || g.isSitOut),
-        status:(g.winner || g.winnerKey || g.winnerUid ||
-          (g.resultAt != null && Number.isFinite(g.scoreP1) && Number.isFinite(g.scoreP2))) && !g.pendingResult ? 'completed' : 'pending'});
-    }
+    if (isGame) candidates.add(g);
     for (const key of ['matches','rounds','groups','grupos','phaseRounds'])
       if (Array.isArray(g[key])) g[key].forEach(child => visit(child, key === 'matches'));
   };
   visit(t);
+  const games = [];
+  const starts = [];
+  for (const g of candidates) {
+    if (g?.id == null) continue;
+    const isBye = !!(g.isBye || g.isSitOut);
+    const startedAt = isBye ? null : millis(g.startedAt);
+    if (startedAt != null) starts.push(startedAt);
+    games.push({id:String(g.id), isBye,
+      status:(g.winner || g.winnerKey || g.winnerUid ||
+        (g.resultAt != null && Number.isFinite(g.scoreP1) && Number.isFinite(g.scoreP2))) && !g.pendingResult ? 'completed' : 'pending'});
+  }
   const participants = Array.isArray(t.participants)
     ? t.participants.map(participantKey).filter(k => typeof k === 'string' && k !== 'x' && k.length) : null;
   const awards = Array.isArray(t.titleAwards) ? t.titleAwards.filter(a => a && a.scope) : null;
