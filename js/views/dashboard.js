@@ -648,40 +648,125 @@ window._spHomeJoin = async function () {
   var field = document.querySelector('#casual-match-overlay #casual-join-code');
   if (field) field.focus();
 };
-function _spHomeRender(container) {
-    var user = window.AppStore.currentUser || {};
+function _spHomeRecordedDate(value) {
+  if (typeof value === 'number') {
+    var timestamp = new Date(value);
+    return Number.isFinite(timestamp.getTime()) ? { date: timestamp } : null;
+  }
+  if (typeof value !== 'string') return null;
+  var day = /^\d{4}-\d{2}-\d{2}/.exec(value);
+  if (!day) return null;
+  var civil = new Date(day[0]);
+  if (!Number.isFinite(civil.getTime()) || civil.toISOString().slice(0, 10) !== day[0]) return null;
+  if (value === day[0]) return { date: civil, day: value };
+  // O histórico salva instantes com fuso em ISO. Um horário avulso não
+  // permite converter com segurança para o fuso do aparelho.
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return null;
+  var date = new Date(value);
+  return Number.isFinite(date.getTime()) ? { date: date } : null;
+}
+function _spHomeLatestCasual(records, uid) {
+  if (!Array.isArray(records)) return null;
+  var latest = null, latestTime = -Infinity;
+  records.forEach(function (record) {
+    if (!record || record.matchType !== 'casual' || typeof record.scoreSummary !== 'string' ||
+        !record.scoreSummary.trim() || !Array.isArray(record.playerUids) || !record.playerUids.includes(uid) ||
+        (typeof window._isPartidaEmRajada === 'function' && window._isPartidaEmRajada(record))) return;
+    var observed = _spHomeRecordedDate(record.finishedAt);
+    if (observed && +observed.date > latestTime) {
+      latest = record;
+      latestTime = +observed.date;
+    }
+  });
+  return latest;
+}
+function _spHomeLocalCasual(uid) {
+  try { return _spHomeLatestCasual(JSON.parse(localStorage.getItem('scoreplace_casual_history_v2') || '[]'), uid); }
+  catch (error) { return null; }
+}
+function _spHomeChooseCasual(local, remote) {
+  if (!remote) return local;
+  if (!local || _spHomeRecordedDate(remote.finishedAt).date > _spHomeRecordedDate(local.finishedAt).date) return remote;
+  if (_spHomeRecordedDate(remote.finishedAt).date < _spHomeRecordedDate(local.finishedAt).date) return local;
+  var sameMatch = (remote.matchId || remote._id) && (remote.matchId || remote._id) === (local.matchId || local._id);
+  if (!sameMatch || !remote.players || !Array.isArray(local.players)) return remote;
+  return Object.assign({}, remote, {players:remote.players.map(function (player) {
+    if (!player.uid || player.name) return player;
+    var cached = local.players.find(function (candidate) { return candidate && candidate.uid === player.uid && Number(candidate.team) === Number(player.team); });
+    return cached && cached.name ? Object.assign({}, player, {name:cached.name}) : player;
+  })});
+}
+var _spHomeCasualRead = null;
+function _spHomeAttachCasual(container, uid) {
+  var detail = container.querySelector('[data-home-casual]');
+  if (!detail || !uid) return;
+  var route = window.location.hash, deadline = Date.now() + 8000;
+  function current() {
+    return detail.isConnected && route === window.location.hash && window.AppStore.currentUser?.uid === uid;
+  }
+  function paint(last, status) {
+    if (!current()) return;
+    var content = _spHomeCasualMarkup(last, status);
+    if (detail.innerHTML !== content.html) detail.innerHTML = content.html;
+    var card = detail.closest('.sp-home-casual');
+    if (content.description) card.setAttribute('aria-describedby',content.description);
+    else card.removeAttribute('aria-describedby');
+  }
+  function attach() {
+    if (!current()) return;
+    var db = window.FirestoreDB;
+    if (!db?.db || typeof db.loadUserMatchHistory !== 'function') {
+      if (Date.now() < deadline) setTimeout(attach, 250);
+      else paint(_spHomeLocalCasual(uid), 'casualUnavailable');
+      return;
+    }
+    var entry = _spHomeCasualRead;
+    if (!entry || entry.uid !== uid || (entry.expires && entry.expires <= Date.now())) {
+      entry = {uid:uid, expires:0};
+      _spHomeCasualRead = entry;
+      var timer;
+      var timeout = new Promise(function (_, reject) {
+        timer = setTimeout(function () { reject(new Error('Histórico casual indisponível')); }, 8000);
+      });
+      entry.promise = Promise.race([timeout, Promise.resolve().then(function () {
+        return db.loadUserMatchHistory(uid, {matchType:'casual', skipProfilePreload:true});
+      })]).then(function (records) {
+        entry.expires = Date.now() + (Array.isArray(records) ? 60000 : 15000);
+        var last = _spHomeLatestCasual(records, uid);
+        return {status:Array.isArray(records) ? 'noMatch' : 'casualUnavailable', last:last && {
+          matchId:last.matchId, _id:last._id, startedAt:last.startedAt, finishedAt:last.finishedAt,
+          scoreSummary:last.scoreSummary, sport:last.sport, winnerTeam:last.winnerTeam,
+          players:Array.isArray(last.players) ? last.players.filter(Boolean).map(function(player) {
+            return {uid:player.uid, name:player.name, team:player.team};
+          }) : []
+        }};
+      }).catch(function () {
+        entry.expires = Date.now() + 15000;
+        return {status:'casualUnavailable'};
+      }).finally(function () {clearTimeout(timer);});
+    }
+    entry.promise.then(function (remote) {
+      if (!current()) return;
+      var last = _spHomeChooseCasual(_spHomeLocalCasual(uid), remote.last);
+      paint(last,remote.status);
+      var playerUids = last?.players?.filter(function (player) { return player && player.uid; })
+        .map(function (player) { return player.uid; }) || [];
+      if (playerUids.length && typeof window._preloadUserProfiles === 'function') {
+        if (!entry.profiles || entry.profileKey !== playerUids.join('|')) {
+          entry.profileKey = playerUids.join('|');
+          entry.profiles = Promise.resolve().then(function () { return window._preloadUserProfiles(playerUids); });
+        }
+        entry.profiles.then(function () { paint(last,remote.status); }).catch(function () {});
+      }
+    });
+  }
+  attach();
+}
+function _spHomeCasualMarkup(last, state) {
     var esc = window._safeHtml;
     var tr = function (key) { return esc(_t('home2027.' + key)); };
-    function recordedDate(value) {
-      if (typeof value === 'number') {
-        var timestamp = new Date(value);
-        return Number.isFinite(timestamp.getTime()) ? { date: timestamp } : null;
-      }
-      if (typeof value !== 'string') return null;
-      var day = /^\d{4}-\d{2}-\d{2}/.exec(value);
-      if (!day) return null;
-      var civil = new Date(day[0]);
-      if (!Number.isFinite(civil.getTime()) || civil.toISOString().slice(0, 10) !== day[0]) return null;
-      if (value === day[0]) return { date: civil, day: value };
-      // O histórico salva instantes com fuso em ISO. Um horário avulso não
-      // permite converter com segurança para o fuso do aparelho.
-      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return null;
-      var date = new Date(value);
-      return Number.isFinite(date.getTime()) ? { date: date } : null;
-    }
-    var last = null;
-    try {
-      var history = JSON.parse(localStorage.getItem('scoreplace_casual_history_v2') || '[]');
-      if (Array.isArray(history)) last = history.filter(function (r) {
-        return r && r.matchType === 'casual' && r.finishedAt && r.scoreSummary &&
-          Array.isArray(r.playerUids) && r.playerUids.includes(user.uid);
-      }).sort(function (a, b) {
-        var first = recordedDate(a.finishedAt), second = recordedDate(b.finishedAt);
-        return first && second ? second.date - first.date : Number(!!second) - Number(!!first);
-      })[0];
-    } catch (e) {}
-    var started = last && recordedDate(last.startedAt);
-    var finished = last && recordedDate(last.finishedAt);
+    var started = last && _spHomeRecordedDate(last.startedAt);
+    var finished = last && _spHomeRecordedDate(last.finishedAt);
     var useStart = started && !started.day && (!finished || finished.day || started.date <= finished.date);
     var recorded = useStart ? started : finished || started;
     var dateLabel = '';
@@ -703,8 +788,11 @@ function _spHomeRender(container) {
       function (_, first, second) { scorePairs.push([first, second]); return ''; });
     var teams = last ? [1, 2].map(function (team) {
       return (Array.isArray(last.players) ? last.players : []).filter(function (player) {
-        return player && Number(player.team) === team && typeof player.name === 'string' && player.name.trim();
-      }).map(function (player) { return player.name.trim(); });
+        return player && Number(player.team) === team;
+      }).map(function (player) {
+        var live = player.uid && typeof window._nameForUid === 'function' ? window._nameForUid(player.uid) : '';
+        return live || (typeof player.name === 'string' ? player.name.trim() : '');
+      }).filter(Boolean);
     }) : [];
     var pairedScore = !remainder.trim() && scorePairs.length > 0 && scorePairs.length <= 5 &&
       teams.length === 2 && teams.every(function (team) { return team.length > 0; });
@@ -724,6 +812,19 @@ function _spHomeRender(container) {
       teams.filter(function (team) { return team.length; }).map(function (team) {
         return '<p>' + esc(team.join(', ')) + '</p>';
       }).join('') + (summary ? '<p class="sp-home-score-fallback">' + esc(summary) + '</p>' : '');
+    return {
+      description:[winnerName ? 'home-casual-result' : '', dateLabel ? 'home-casual-date' : ''].filter(Boolean).join(' '),
+      html:last ? '<strong class="sp-home-last-match">' + tr('lastMatch') + '</strong>' + lastScore +
+        (winnerName ? '<span id="home-casual-result" class="sr-only">' + esc(_t('bui.matchWon', { winner: winnerName })) + ' ' + esc(summary) + '</span>' : '') +
+        (last.sport || dateLabel ? '<p>' + [last.sport ? esc(last.sport) : '', dateLabel].filter(Boolean).join(' · ') + '</p>' : '')
+        : '<p>' + tr(state) + '</p>'
+    };
+}
+function _spHomeRender(container) {
+    var user = window.AppStore.currentUser || {};
+    var esc = window._safeHtml;
+    var tr = function (key) { return esc(_t('home2027.' + key)); };
+    var casual = _spHomeCasualMarkup(_spHomeLocalCasual(user.uid), user.uid ? 'loading' : 'noMatch');
     var tours = [], seen = new Set();
     if (user.uid) (window.AppStore.getMyParticipations() || []).concat(window.AppStore.getMyOrganized() || [])
       .filter(function (t) { if (!t || seen.has(String(t.id))) return false; seen.add(String(t.id)); return true; })
@@ -735,7 +836,6 @@ function _spHomeRender(container) {
     var tour = tours[0], status = tour && (tour.status === 'finished' ? 'finished' : tour.status === 'active' || tour.tournamentStarted ? 'inProgress' : 'scheduled');
     var count = tour && typeof window._cardCompetidores === 'function' ? window._cardCompetidores(tour) : null;
     var people = count && typeof window._dashNum === 'function' ? window._dashNum(count.people, tour, count.confiavel) : null;
-    var casualDescription = [winnerName ? 'home-casual-result' : '', dateLabel ? 'home-casual-date' : ''].filter(Boolean).join(' ');
     container.innerHTML = `
       <section class="hero-box sp-home-hero mb-4" aria-label="${tr('subtitle')}">
         <div class="sp-home-greeting">
@@ -755,11 +855,9 @@ function _spHomeRender(container) {
           <p>${tr('subtitle')}</p>
         </div>
         <div class="sp-home-sections">
-          <section class="sp-home-section sp-home-casual" role="button" tabindex="0" aria-labelledby="home-casual-title"${casualDescription ? ' aria-describedby="' + casualDescription + '"' : ''} onclick="if(window._openCasualMatch)window._openCasualMatch()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+          <section class="sp-home-section sp-home-casual" role="button" tabindex="0" aria-labelledby="home-casual-title"${casual.description ? ' aria-describedby="' + casual.description + '"' : ''} onclick="if(window._openCasualMatch)window._openCasualMatch()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
             <h3 id="home-casual-title">${tr('casual')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 5v14M16 5v14M2 12h20"/></svg></h3>
-            <div class="sp-home-detail">${last ? '<strong class="sp-home-last-match">' + tr('lastMatch') + '</strong>' + lastScore +
-              (winnerName ? '<span id="home-casual-result" class="sr-only">' + esc(_t('bui.matchWon', { winner: winnerName })) + ' ' + esc(summary) + '</span>' : '') +
-              (last.sport || dateLabel ? '<p>' + [last.sport ? esc(last.sport) : '', dateLabel].filter(Boolean).join(' · ') + '</p>' : '') : '<p>' + tr('noMatch') + '</p>'}</div>
+            <div class="sp-home-detail" data-home-casual aria-live="polite">${casual.html}</div>
           </section>
           <a class="sp-home-section sp-home-tournaments" href="#meus-torneios" aria-labelledby="home-tournaments-title">
             <h3 id="home-tournaments-title">${tr('tournaments')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8"/></svg></h3>
@@ -773,6 +871,7 @@ function _spHomeRender(container) {
         <div class="sp-home-support"><a class="sp-ds-text-action" href="#support">Apoie</a></div>
       </section><!-- sp-home-end -->`;
     _spHomeLoadPresence(container, user);
+    _spHomeAttachCasual(container, user.uid);
     if (window.__dashLiveUnsub) { window.__dashLiveUnsub(); window.__dashLiveUnsub = null; }
 }
 function renderDashboard(container) {
@@ -4906,15 +5005,19 @@ function renderDashboard(container) {
     } catch (_eProfileUids) {}
     return out;
   }
+  var _dashNamesRoute = window.location.hash;
+  var _dashNamesUid = window.AppStore.currentUser?.uid;
+  var _dashNamesRoot = container.firstElementChild;
+  var _dashOtherProfiles;
+  function _dashNamesCurrent() {
+    return container.isConnected && container.firstElementChild === _dashNamesRoot &&
+      window.location.hash === _dashNamesRoute && window.AppStore.currentUser?.uid === _dashNamesUid;
+  }
   function _dashHydrateNames() {
-    if (typeof window._hydrateUidNames !== 'function') return Promise.resolve();
-    try {
-      var perfis = (typeof window._preloadUserProfiles === 'function')
-        ? window._preloadUserProfiles(_dashProfileUids()) : Promise.resolve();
-      return Promise.resolve(perfis).catch(function () {}).then(function () {
-        return window._hydrateUidNames(container);
-      }).catch(function () {});
-    } catch (e) { return Promise.resolve(); }
+    if (!_dashNamesCurrent() || typeof window._hydrateUidNames !== 'function') return Promise.resolve();
+    return Promise.resolve().then(function () {
+      if (_dashNamesCurrent()) return window._hydrateUidNames(container);
+    }).catch(function () {});
   }
   // O resultado traz uid e nome armazenado no mesmo slot. Guardamos essa associação
   // apenas como reserva para perfis que o preload confirmou inexistentes; um perfil
@@ -4953,6 +5056,11 @@ function renderDashboard(container) {
   // atualiza avatares que eventualmente chegaram depois.
   _dashSeedStoredNames();
   var _dashNamesReady = _dashHydrateNames();
+  _dashOtherProfiles = _dashNamesReady.then(function () {
+    if (_dashNamesCurrent() && typeof window._preloadUserProfiles === 'function') {
+      return window._preloadUserProfiles(_dashProfileUids());
+    }
+  }).catch(function () {});
   if (typeof _preloadPlayerPhotos === 'function' && typeof _dashMyTournaments !== 'undefined' && Array.isArray(_dashMyTournaments)) {
     // A mesma união que alimenta Novidades e Últimos Resultados. Organizadores que
     // acompanham um torneio sem jogar também recebem nomes e fotos corretos na abertura.
@@ -4960,8 +5068,8 @@ function renderDashboard(container) {
     Promise.all(_phTournaments.map(function(t) {
       try { return _preloadPlayerPhotos(t); } catch(e) { return Promise.resolve(); }
     })).then(function() {
-      if (typeof window._refreshPersonPhotos === 'function') window._refreshPersonPhotos(container);
-    }).catch(function() {}).then(function () { return _dashNamesReady; }).then(_dashHydrateNames);
+      if (_dashNamesCurrent() && typeof window._refreshPersonPhotos === 'function') window._refreshPersonPhotos(container);
+    }).catch(function() {}).then(function () { return _dashOtherProfiles; }).then(_dashHydrateNames);
   }
 
   // Entrada da dashboard: o destino operacional é "Seu próximo jogo". Sem

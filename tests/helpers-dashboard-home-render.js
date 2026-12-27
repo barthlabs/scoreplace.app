@@ -2,7 +2,7 @@
 const fs = require('fs');
 function renderHome(name = 'Rodrigo', casualMatch, lang = 'pt') {
   const source = fs.readFileSync(require.resolve('../js/views/dashboard.js'), 'utf8');
-  const start = source.indexOf('    var user = window.AppStore.currentUser || {};', source.indexOf('function _spHomeRender('));
+  const start = source.indexOf('function _spHomeRecordedDate(');
   const end = source.indexOf('    _spHomeLoadPresence(container, user);', start);
   if (start < 0 || end < start) throw new Error('Entrada não localizada');
   const container = {};
@@ -13,7 +13,7 @@ function renderHome(name = 'Rodrigo', casualMatch, lang = 'pt') {
   const window = { _lang:lang, _safeHtml:escape, _firstNameOnly:n => n, AppStore:{
     currentUser:{uid:'test',displayName:name}, getMyParticipations:() => [], getMyOrganized:() => []
   }};
-  new Function('window','container','_t','localStorage',source.slice(start,end))(
+  new Function('window','container','_t','localStorage',source.slice(start,end) + '\n}\n_spHomeRender(container);')(
     window, container, (key, values) => (translations[lang][key] || key).replace(/\{(\w+)\}/g, (token, field) => values?.[field] ?? token),
     {getItem: () => casualMatch ? JSON.stringify([casualMatch].flat().map(match => ({ matchType: 'casual', finishedAt: '2026-12-20',
       playerUids: ['test'], ...match }))) : null});

@@ -33,6 +33,7 @@ window._translations['en'] = {
   "home2027.playedAt": "{date} at {time}",
   "home2027.endedAt": "Ended {date} at {time}",
   "home2027.noMatch": "No recorded matches",
+  "home2027.casualUnavailable": "Casual match history unavailable",
   "home2027.noTournament": "No tournaments in your list",
   "home2027.noPresence": "No active presence",
   "home2027.preferredVenue": "Favorite venue",

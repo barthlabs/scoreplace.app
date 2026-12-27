@@ -11586,7 +11586,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
     if (_isPendingSlot) {
       html += `<div style="display:flex;align-items:center;gap:5px;overflow:hidden;flex-wrap:wrap;">` +
         _presenceDot +
-        `<img src="${photoSrc}"${_avatarUid} ${onerror} data-player-name="${window._safeHtml(_identityDisplayName)}" class="sp-av sp-av-p" style="--sp-av:${size}">` +
+        `<img alt="" ${photoSrc ? `src="${photoSrc}"` : ''}${_avatarUid} ${onerror} data-player-name="${window._safeHtml(_identityDisplayName)}" class="sp-av sp-av-p" style="--sp-av:${size}">` +
         `<div class="sp-mc-box sp-mc-mobile-grow"${_boxNomeAttrs} style="${_boxNome}"><span class="sp-name-fit sp-mc-pending-nm" data-maxrem="${_nomeMaxRem}" data-minrem="${_nomeMinRem}" data-two-line-maxrem="${_geo.twoLineMaxRem}" data-mobile-maxrem="${_geo.mobileMaxRem}" data-mobile-minpx="${_geo.mobileMinPx}" data-mobile-two-line-maxrem="${_geo.mobileTwoLineMaxRem}" style="font-weight:700;color:var(--sp-c-fbbf24,#fbbf24);">${window._safeHtml(dispName)}</span></div>` +
         `<span style="font-size:0.52rem;font-weight:800;color:var(--sp-c-fbbf24,#fbbf24);background:rgba(251,191,36,0.15);border:1px solid rgba(251,191,36,0.4);padding:1px 5px;border-radius:5px;letter-spacing:0.3px;text-transform:uppercase;white-space:nowrap;flex-shrink:0;">aguardando resposta</span>` +
       `</div>`;
@@ -11594,7 +11594,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
         ? '<div class="sp-match-team">' + _timeHtml + '<div class="sp-match-team-members">' + html + '</div></div>'
         : html;
     }
-    const _avatarHtml = `<img src="${photoSrc}"${_avatarUid} ${onerror} data-player-name="${window._safeHtml(_identityDisplayName)}" class="sp-av" style="--sp-av:${size}">`;
+    const _avatarHtml = `<img alt="" ${photoSrc ? `src="${photoSrc}"` : ''}${_avatarUid} ${onerror} data-player-name="${window._safeHtml(_identityDisplayName)}" class="sp-av" style="--sp-av:${size}">`;
     const _presenceAvatar = !dashboardPresentation && canCheckIn && t && t.id && _presenceIdentityResolved && !_manualNameUnresolved &&
       (_slotUid || _slotManualId)
       ? `<button type="button" class="sp-bracket-presence-button" data-bracket-presence-action data-presence-tid="${window._safeHtml(String(t.id))}" data-presence-uid="${window._safeHtml(_slotUid)}" data-presence-manual-id="${window._safeHtml(_slotManualId)}" data-presence-name="${window._safeHtml(_identityDisplayName)}" aria-label="${_isPresent ? 'Remover presença de ' : 'Marcar presença de '}${window._safeHtml(_identityDisplayName || 'jogador')}" title="${_isPresent ? 'Remover presença' : 'Marcar presença'}">${_avatarHtml}</button>`

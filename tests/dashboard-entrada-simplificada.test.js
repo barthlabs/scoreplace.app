@@ -11,10 +11,10 @@ assert.equal((entry.match(/class="sp-home-section(?: |")/g) || []).length, 3);
 const cards = entry.slice(entry.indexOf('<div class="sp-home-sections">'));
 assert.equal((cards.match(/<svg /g) || []).length, 3);
 assert.ok(entry.includes('sp-home-wide') && entry.indexOf('home-casual-title') < entry.indexOf('home-tournaments-title') && entry.indexOf('home-tournaments-title') < entry.indexOf('home-presence-title'));
-assert.ok(entry.includes('lastScore') && entry.includes('data-home-presence'));
+assert.ok(entry.includes('data-home-casual') && entry.includes('data-home-presence'));
 assert.ok(!entry.includes('sp-home-actions') && entry.includes('href="#presence"'));
 assert.ok(!cards.includes('<button') && !entry.includes('sp-home-actions'));
-assert.ok(entry.includes('home-casual-result'));
+assert.ok(dashboard.includes('home-casual-result'));
 assert.match(read('js/i18n-pt.js'), /"home2027.subtitle": "Jogue em outro nível"/);
 const explore = read('js/views/explore.js');
 assert.ok(explore.includes("stateKey: 'explorePeople', fullBleed: true") && explore.includes('sticky: true'));
@@ -107,6 +107,83 @@ try {
 }
 
 // Exercita o carregamento real da presença sem depender de rede ou relógio real.
+const casualStart = dashboard.indexOf('function _spHomeRecordedDate');
+const casualEnd = dashboard.indexOf('function _spHomeRender(',casualStart);
+async function checkCasualRefresh() {
+  const base = {matchType:'casual',matchId:'casual-1',finishedAt:'2026-12-20T10:20:00Z',
+    playerUids:['u'],scoreSummary:'6-3',winnerTeam:1,players:[{team:1,uid:'u'},{team:2,uid:'opponent'}]};
+  const mocks = new Function('window','_t','localStorage',dashboard.slice(casualStart,casualEnd) +
+    '\nreturn {_spHomeAttachCasual,_spHomeChooseCasual};');
+  for (const mode of ['remote','local-newer','empty','failure','permission-denied','navigated','account-changed','element-replaced']) {
+    let resolve, reject, calls=0, nameReads=[];
+    const pending = new Promise((ok,fail) => { resolve=ok; reject=fail; });
+    const attributes = new Map();
+    const detail = {isConnected:true,innerHTML:'initial',closest:() => ({
+      setAttribute:(key,value)=>attributes.set(key,value), removeAttribute:key=>attributes.delete(key)
+    })};
+    const users = {u:'Ana',opponent:'Bia'};
+    const window = {AppStore:{currentUser:{uid:'u'}},location:{hash:'#dashboard'},_safeHtml:String,
+      FirestoreDB:{db:{},loadUserMatchHistory:(uid,opts)=>{
+        assert.equal(uid,'u');
+        assert.deepEqual(opts,{matchType:'casual',skipProfilePreload:true});
+        calls++;return pending;
+      }},
+      _nameForUid:uid=>users[uid] || '',
+      _preloadUserProfiles:async uids=>nameReads.push(uids)
+    };
+    const local = mode==='local-newer' ? [{...base,finishedAt:'2026-12-20T14:00:00+02:00',
+      scoreSummary:'6-4'}] : [];
+    const { _spHomeAttachCasual, _spHomeChooseCasual } = mocks(window,(k,v)=>k + (v?.winner || ''),
+      {getItem:()=>JSON.stringify(local)});
+    const root={querySelector:()=>detail};
+    _spHomeAttachCasual(root,'u');
+    _spHomeAttachCasual(root,'u');
+    await new Promise(setImmediate);
+    assert.equal(calls,1);
+    if(mode==='navigated') window.location.hash='#profile';
+    if(mode==='account-changed') window.AppStore.currentUser.uid='u2';
+    if(mode==='element-replaced') detail.isConnected=false;
+    if(mode==='failure') reject(new Error('offline'));
+    else resolve(mode==='permission-denied' ? null : mode==='empty' ? [] :
+      [{...base,matchId:'not-mine',playerUids:['other'],finishedAt:'2026-12-20T12:05:00Z'},base]);
+    await new Promise(setImmediate);
+    if (['navigated','account-changed','element-replaced'].includes(mode)) assert.equal(detail.innerHTML,'initial');
+    else if (['failure','permission-denied'].includes(mode)) assert.match(detail.innerHTML,/home2027.casualUnavailable/);
+    else if (mode==='empty') assert.match(detail.innerHTML,/home2027.noMatch/);
+    else {
+      assert.match(detail.innerHTML,/Ana/);
+      assert.match(detail.innerHTML,/Bia/);
+      assert.equal(attributes.get('aria-describedby'),'home-casual-result home-casual-date');
+      assert.match(detail.innerHTML,mode==='local-newer'?/>4<\//:/>3<\//);
+      assert.deepEqual(nameReads,[['u','opponent']]);
+    }
+    const withName={...base,players:[{team:2,uid:'opponent',name:'Bia'}]};
+    const remoteElsewhere={...base,matchId:'different'};
+    assert.equal(_spHomeChooseCasual(withName,remoteElsewhere).players[1].name,undefined);
+    assert.equal(_spHomeChooseCasual(withName,base).players[1].name,'Bia');
+  }
+}
+const fullPreloadStart = dashboard.indexOf('  var _dashNamesReady =');
+const fullPreloadEnd = dashboard.indexOf('  if (typeof _preloadPlayerPhotos',fullPreloadStart);
+async function checkNamePriority() {
+  const calls = [];
+  let resolveVisible, attached=true;
+  const script = dashboard.slice(fullPreloadStart,fullPreloadEnd) + '\nreturn _dashOtherProfiles;';
+  const run = new Function('window','_dashHydrateNames','_dashNamesCurrent','_dashProfileUids','_dashOtherProfiles',script);
+  const result = run({_preloadUserProfiles:uids=>calls.push(uids)},()=>{
+    calls.push('visible');
+    return new Promise(resolve=>{resolveVisible=resolve;});
+  },()=>attached,()=>['all']);
+  assert.deepEqual(calls,['visible']);
+  attached=false;
+  resolveVisible();
+  await result;
+  assert.deepEqual(calls,['visible']);
+}
+Promise.all([checkCasualRefresh(),checkNamePriority()]).then(()=>{
+  console.log('✓ Dashboard: histórico remoto e local, isolamento de sessão e prioridade dos nomes');
+}).catch(error=>{console.error(error);process.exitCode=1;});
+
 const presenceStart = dashboard.indexOf('var _spHomePresenceEntries');
 const presenceEnd = dashboard.indexOf('window._spHomeJoin', presenceStart);
 async function checkHomePresence() {

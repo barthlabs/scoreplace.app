@@ -4391,7 +4391,7 @@ window.FirestoreDB = {
       // mantém todos os consumidores (histórico, ficha e análise) no mesmo
       // contrato de apresentação, via `usersPublic`, sem nunca consultar o perfil
       // privado de outra pessoa.
-      if (typeof window !== 'undefined' && typeof window._preloadUserProfiles === 'function') {
+      if (!options.skipProfilePreload && typeof window !== 'undefined' && typeof window._preloadUserProfiles === 'function') {
         var profileUids = [];
         out.forEach(function(record) {
           (record && Array.isArray(record.players) ? record.players : []).forEach(function(player) {
