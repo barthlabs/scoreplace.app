@@ -17182,66 +17182,6 @@ window._bracketApplyFilter = function (origin) {
 };
 
 
-// Extensão browser-only das ferramentas do organizador.
-(function installFinalReportTools() {
-  if (typeof MutationObserver !== 'function' || window._finalReportToolsObserver) return;
-  const selector = 'details[data-organizer-more]';
-  let view;
-
-  function mountFinalReportTool(details) {
-    const tournamentId = details?.getAttribute('data-tournament-id');
-    if (!tournamentId || !view.contains(details)) return;
-    const actions = details.querySelector('summary + div');
-    if (!actions) return;
-    const existing = actions.querySelector('[data-final-report-tool]');
-    const tournament = window.AppStore?.tournaments?.find(t => String(t.id) === tournamentId);
-    if (tournament?.status !== 'finished' || tournament.isSandbox || tournament.testModeEnabled === true ||
-        !window._souOrganizador(tournament)) {
-      existing?.remove();
-      return;
-    }
-    if (existing) return;
-
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'btn btn-outline hover-lift';
-    button.setAttribute('data-final-report-tool', '');
-    button.textContent = window._t('report.final');
-    button.addEventListener('click', event => {
-      event.stopPropagation();
-      window._openFinalTournamentReport(tournamentId);
-    });
-    const sumula = actions.querySelector('button[onclick*="_downloadTournamentSumula"]');
-    if (sumula) sumula.insertAdjacentElement('afterend', button);
-    else actions.prepend(button);
-  }
-
-  const observer = new MutationObserver(records => {
-    for (const record of records) {
-      for (const node of record.addedNodes) {
-        if (node.nodeType !== 1) continue;
-        const details = node.matches(selector) ? node : node.querySelector(selector);
-        if (details) mountFinalReportTool(details);
-      }
-    }
-  });
-  window._finalReportToolsObserver = observer;
-
-  function observeView() {
-    const nextView = document.getElementById('view-container');
-    if (view === nextView) return;
-    observer.disconnect();
-    view = nextView;
-    if (!view) return;
-    observer.observe(view, { childList: true, subtree: true });
-    mountFinalReportTool(view.querySelector(selector));
-  }
-
-  window.addEventListener('hashchange', observeView);
-  observeView();
-})();
-// Fim da extensão browser-only das ferramentas do organizador.
-
 // Consulta autenticada. O servidor decide a autorização e a disponibilidade.
 window._openFinalTournamentReport = async function(tid) {
   var t = window._t || function(k) { return k; };

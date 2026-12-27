@@ -82,6 +82,22 @@ assert.match(abandoned,/_reopenAbandonedTournament/);
 assert.doesNotMatch(abandoned,/data-organizer-more/);
 assert.doesNotMatch(abandoned,/_navigateToCreateTournament/);
 console.log('✓ organizador: ferramentas progressivas, papéis e restauração por torneio');
+const finished = {...torneio(), status:'finished'};
+const beforeSumula = W._downloadTournamentSumula;
+W._downloadTournamentSumula = () => {};
+const finishedTools = render(finished,org);
+W._downloadTournamentSumula = beforeSumula;
+const primaryReport = finishedTools.indexOf('data-final-report-tool');
+const additionalTools = finishedTools.indexOf('data-organizer-more');
+assert.ok(primaryReport >= 0 && additionalTools > primaryReport);
+assert.equal((finishedTools.match(/data-final-report-tool/g) || []).length,1);
+assert.match(finishedTools.slice(additionalTools),/_downloadTournamentSumula/);
+for (const markup of [
+  html,
+  render(finished,{uid:'visitor',email:'v@example.test'}),
+  render({...finished,isSandbox:true},org),
+  render({...finished,testModeEnabled:true},org)
+]) assert.doesNotMatch(markup,/data-final-report-tool/);
 if (process.env.SP_ORGANIZER_BROWSER === '1') {
   (async () => {
     const { chromium } = require('playwright');
@@ -101,84 +117,27 @@ if (process.env.SP_ORGANIZER_BROWSER === '1') {
       assert.equal(await details.locator('button[onclick*="_advanceMultiPhase"]').count(),0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       console.log('✓ navegador: expansão do organizador acessível em largura estreita');
-      const finished = {...torneio(), status:'finished'};
-      const beforeSumula = W._downloadTournamentSumula;
-      W._downloadTournamentSumula = () => {};
-      const fixtures = [
-        {tournament:finished, allowed:true, markup:render(finished, org)},
-        {tournament:finished, allowed:false, markup:render(finished, {uid:'visitor',email:'v@example.test'})},
-        {tournament:t, allowed:true, markup:html},
-        {tournament:{...finished, isSandbox:true}, allowed:true, markup:render({...finished, isSandbox:true}, org)},
-        {tournament:{...finished, testModeEnabled:true}, allowed:true, markup:render({...finished, testModeEnabled:true}, org)}
-      ];
-      W._downloadTournamentSumula = undefined;
-      fixtures.push({tournament:finished, allowed:true, markup:render(finished, org)});
-      W._downloadTournamentSumula = beforeSumula;
-      const source = fs.readFileSync('js/views/bracket.js','utf8');
-      const begin = source.indexOf('// Extensão browser-only das ferramentas do organizador.');
-      const end = source.indexOf('// Fim da extensão browser-only das ferramentas do organizador.', begin);
-      assert(begin >= 0 && end > begin, 'delimitadores da extensão real');
-      const extension = source.slice(begin,end);
-      await page.setContent('<main id="view-container"></main>');
-      await page.evaluate(fixtures => {
-        window.fixtures = fixtures;
-        window.AppStore = {};
-        window._souOrganizador = () => window.fixture.allowed;
-        window._t = key => key === 'report.final' ? 'Relatório final' : key;
-        window._openFinalTournamentReport = id => { window.clickedReportId = id; };
-        window.renderTournaments = (container,id) => {
-          container.innerHTML = window.fixture.markup;
-          return id;
-        };
-        window.originalTournamentRender = window.renderTournaments;
-        window.applyFixture = index => {
-          window.fixture = window.fixtures[index];
-          window.AppStore.tournaments = [window.fixture.tournament];
-          const id = window.fixture.tournament.id;
-          return window.renderTournaments(document.getElementById('view-container'), id);
-        };
-        window.applyFixture(0);
-      }, fixtures);
-      await page.addScriptTag({content:extension});
-      await page.addScriptTag({content:extension});
+      await page.setContent('<style>'+css+'</style>'+finishedTools);
       const report = page.locator('[data-final-report-tool]');
-      await report.waitFor({state:'attached'});
-      assert.equal(await report.count(),1,'montagem inicial e idempotência');
-      assert.ok(await page.evaluate(() => window.renderTournaments === window.originalTournamentRender),
-        'preserva a função original de render');
-      assert.equal(await page.locator('button[onclick*="_downloadTournamentSumula"] + [data-final-report-tool]').count(),1);
-      await page.locator('details[data-organizer-more] summary').click();
+      assert.equal(await report.count(),1);
+      assert.equal(await report.isVisible(),true,'visível sem abrir Mais ferramentas');
+      assert.equal(await details.locator('[data-final-report-tool]').count(),0);
+      await details.locator('summary').click();
+      assert.equal(await details.locator('button[onclick*="_downloadTournamentSumula"]').isVisible(),true);
+
+      const errors = [];
+      page.on('pageerror',error=>errors.push(error.message));
       await report.click();
-      assert.equal(await page.evaluate(() => window.clickedReportId),finished.id);
-      assert.equal(await page.evaluate(() => window.applyFixture(0)),finished.id,'preserva o retorno do render');
-      await report.waitFor({state:'attached'});
-      assert.equal(await report.count(),1,'repaint preserva um botão');
-      for (let i=1;i<5;i++) {
-        await page.evaluate(index => window.applyFixture(index),i);
-        assert.equal(await report.count(),0);
-      }
-      await page.evaluate(() => window.applyFixture(5));
-      await report.waitFor({state:'attached'});
-      assert.equal(await report.count(),1,'fallback sem Súmulas');
-      assert.equal(await page.locator('details[data-organizer-more] summary + div > [data-final-report-tool]:first-child').count(),1);
       await page.evaluate(() => {
-        document.getElementById('view-container').innerHTML = '<h1>Início</h1>';
+        window.reportClicks = [];
+        window._openFinalTournamentReport = id => window.reportClicks.push(id);
       });
-      assert.equal(await report.count(),0,'sair da ficha remove o botão');
-      await page.evaluate(() => window.applyFixture(0));
-      await report.waitFor({state:'attached'});
-      assert.equal(await report.count(),1,'voltar à ficha monta um botão');
-      await page.evaluate(() => {
-        const oldView = document.getElementById('view-container');
-        const newView = document.createElement('main');
-        newView.id = oldView.id;
-        oldView.replaceWith(newView);
-        location.hash = '#tournaments/fixture';
-        window.applyFixture(0);
-      });
-      await report.waitFor({state:'attached'});
-      assert.equal(await report.count(),1,'trocar o host na navegação reanexa o observador');
-      console.log('✓ navegador: relatório ao lado de Súmulas, clique, repaint, permissões, fallback e navegação');
+      await report.click();
+      assert.deepEqual(await page.evaluate(() => window.reportClicks),[finished.id]);
+      assert.deepEqual(errors,[]);
+      await page.setContent(html);
+      assert.equal(await report.count(),0,'torneio ativo');
+      console.log('✓ navegador: Relatório final direto, Súmulas acessível e clique protegido');
 
     } finally { await browser.close(); }
   })().catch(e=>{console.error(e);process.exitCode=1;});

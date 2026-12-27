@@ -4720,6 +4720,7 @@ function renderTournaments(container, tournamentId = null) {
               <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 ${/* create-tournament.js is deferred after this view; the hash fallback is intentional so a direct detail render never loses Editar during that load window. */ !isFinished ? `<button class="btn btn-indigo hover-lift btn-shine" onclick="event.stopPropagation(); if (typeof window._navigateToCreateTournament === 'function') { window._navigateToCreateTournament('${_escAttr(t.id)}'); } else { window.location.hash = '#novo-torneio/${_escAttr(t.id)}'; }">${_t('btn.edit')} ${window._editPencilHtml?.() || '<span class="sp-edit-pencil-fallback" aria-hidden="true">✏️</span>'}</button>` : ''}
                 ${hasDraw ? `<button class="btn btn-primary hover-lift" onclick="window._scrollToBracketSection('${t.id}')">🏆 ${_t('btn.viewBracket')}</button>` : ''}
+                ${isOrg && t.status === 'finished' && !t.isSandbox && t.testModeEnabled !== true ? `<button type="button" class="btn btn-outline hover-lift" data-final-report-tool="${window._safeHtml(t.id)}" onclick="event.stopPropagation(); if (typeof window._openFinalTournamentReport === 'function') window._openFinalTournamentReport(this.dataset.finalReportTool)">${_t('report.final')}</button>` : ''}
                 ${addParticipantBtns}
                 ${toggleRegBtn}
                 ${sortearBtn}
