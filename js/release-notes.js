@@ -1,3 +1,4 @@
+// 2.8.61 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.60 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.59 — O botão Criar novo torneio fica na faixa fixa de Voltar em Torneios e acompanha a rolagem.
 // 2.8.58 — Atualização consolidada de produção com as correções validadas desde a última publicação.
