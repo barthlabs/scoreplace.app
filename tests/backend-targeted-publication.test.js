@@ -2,6 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('node:vm');
 const { spawnSync } = require('child_process');
 const { autodrawExports, checkTargetedPublication } = require('../scripts/backend-publication-core');
 
@@ -18,6 +19,130 @@ assert(!checkTargetedPublication({ ...manifest, functions:[] }, receipt, sha, ex
 assert(!checkTargetedPublication({ ...manifest, functions:['missing'] }, receipt, sha, exported).ok);
 assert(!checkTargetedPublication(manifest, receipt, 'b'.repeat(40), exported).ok);
 assert(!checkTargetedPublication(manifest, { schema:1, entries:{ drawRound:{...receipt.entries.drawRound, mode:'dry-run'} } }, sha, exported).ok);
+
+// Exercita o CLI real com arquivos, Git e saída em memória. Nenhum recibo ou
+// manifesto de produção é escrito para simular o caso posterior à publicação.
+const cliSource = fs.readFileSync(path.join(root, 'scripts/check-backend-publicado.js'), 'utf8');
+const backendCommit = 'b'.repeat(40);
+const historical = 'c'.repeat(40);
+const later = 'd'.repeat(40);
+const deltaFixture = {
+  schema:1, backendCommit, functions:['deliverScoreNotification'],
+  requiredReceipts:[
+    { backendCommit:historical, functions:['createTournament', 'updateTournamentConfiguration'] },
+    { backendCommit:later, functions:['addTournamentPlaceholders'] },
+  ],
+};
+const receiptFixture = { schema:1, entries:Object.fromEntries(
+  [deltaFixture, ...deltaFixture.requiredReceipts].flatMap(block => block.functions.map(name =>
+    [name, { backendCommit:block.backendCommit, deployedAt:'2026-12-27T00:00:00Z', result:'success', mode:'only' }]
+  ))
+) };
+const legacyFixture = { schema:1, backendCommit:historical, functions:['createTournament'] };
+const codeFixture = [...Object.keys(receiptFixture.entries), 'unrelatedFunction'].map(name => 'exports.' + name + ' = 1;').join('\n');
+const actualLegacy = JSON.parse(fs.readFileSync(path.join(root, '.backend-requerido-autodraw-delta.json'), 'utf8'));
+
+function runGate(options = {}) {
+  const files = new Map([
+    ['.backend-publicado-rules', sha],
+    ['.backend-publicado-autodraw', options.stamp || sha],
+    ['.backend-requerido-autodraw.json', JSON.stringify(options.legacy || legacyFixture)],
+    ['.backend-publicado-autodraw-funcoes.json', JSON.stringify(options.receipt || receiptFixture)],
+    ['index.js', codeFixture],
+  ]);
+  if (!options.noDelta) {
+    files.set('.backend-requerido-autodraw-delta.json',
+      options.rawDelta ?? JSON.stringify(options.delta || deltaFixture));
+  }
+  const output = [];
+  const exitSignal = {};
+  let status;
+  const fixtureModule = {};
+  const dependencies = {
+    fs: {
+      existsSync: file => files.has(path.basename(file)),
+      readFileSync(file) {
+        const name = path.basename(file);
+        if (options.readError && name === '.backend-requerido-autodraw-delta.json') throw Error('EACCES');
+        assert(files.has(name), 'arquivo inesperado: ' + name);
+        return files.get(name);
+      },
+    },
+    path,
+    child_process: { execFileSync(_command, args) {
+      if (args[0] === 'log') return sha;
+      assert.equal(args[0], 'merge-base');
+      if (!options.descendant) throw Error('não é ancestral');
+      return '';
+    } },
+    './backend-publication-core': require('../scripts/backend-publication-core'),
+    './autodraw-publication-git': {
+      ultimoAutodrawImplantavel: () => backendCommit,
+      mesmoAutodrawPublicado: () => !!options.sameTree,
+    },
+  };
+  const load = Object.assign(name => dependencies[name], { main:fixtureModule });
+  try {
+    vm.runInNewContext(cliSource, {
+      require:load, module:fixtureModule, __dirname:path.join(root, 'scripts'),
+      console:{ log:message => output.push(message), error:message => output.push(message) },
+      process:{ argv:[], exit(code) { status = code; throw exitSignal; } },
+    });
+  } catch (error) {
+    if (error !== exitSignal) throw error;
+  }
+  assert.notEqual(status, undefined);
+  return { status, diagnostic:output.join('\n') };
+}
+function rejects(options, expected) {
+  const result = runGate(options);
+  assert.equal(result.status, 1, result.diagnostic);
+  assert.match(result.diagnostic, expected);
+}
+const missingPlaceholder = { ...receiptFixture, entries:{ ...receiptFixture.entries } };
+delete missingPlaceholder.entries.addTournamentPlaceholders;
+for (const route of [{stamp:backendCommit}, {descendant:true}, {sameTree:true}, {}]) {
+  rejects({ ...route, receipt:missingPlaceholder },
+    /requiredReceipts\[1\] @dddddddd: funções sem recibo confirmado: addTournamentPlaceholders/);
+  assert.equal(runGate(route).status, 0);
+}
+const aggregate = runGate({ sameTree:true });
+assert.match(aggregate.diagnostic, /NÃO verificadas neste corte: 2 funções/);
+const mismatchedLegacy = { ...legacyFixture, backendCommit:later };
+rejects({ sameTree:true, legacy:mismatchedLegacy }, /sem recibo confirmado: createTournament/);
+
+// O carimbo integral continua provando o codebase legado mesmo com recibo
+// individual posterior ao SHA do delta e sem uma lista de exigências adicionais.
+const priorManifest = { ...actualLegacy, requiredReceipts:undefined };
+assert.equal(runGate({ delta:priorManifest, stamp:backendCommit }).status, 0);
+assert.equal(runGate({ delta:priorManifest, descendant:true }).status, 0);
+rejects({ noDelta:true, stamp:backendCommit }, /manifesto delta ausente/);
+rejects({ rawDelta:'{', stamp:backendCommit }, /manifesto delta com JSON inválido/);
+rejects({ readError:true, descendant:true }, /manifesto delta com JSON inválido/);
+rejects({ rawDelta:'null', stamp:backendCommit }, /schema do manifesto delta inválido/);
+for (const invalid of [null, {}, [], 'texto', 1]) {
+  rejects({ delta:{ ...deltaFixture, requiredReceipts:invalid } }, /schema do manifesto delta inválido/);
+}
+for (const invalid of [sha.slice(1), sha + 'a', 'x'.repeat(40), sha.toUpperCase()]) {
+  rejects({ delta:{ ...deltaFixture, requiredReceipts:[{ backendCommit:invalid, functions:['createTournament'] }] } },
+    /requiredReceipts\[0\] @invalid: SHA inválida/);
+}
+for (const sample of [
+  { backendCommit:backendCommit.toUpperCase() }, { functions:[] }, { functions:['missing'] }
+]) {
+  rejects({ delta:{ ...deltaFixture, ...sample }, stamp:backendCommit }, /schema do manifesto delta inválido/);
+}
+rejects({ delta:{ ...deltaFixture, requiredReceipts:[{ backendCommit:historical, functions:[] }] } },
+  /requiredReceipts\[0\] @cccccccc: .*vazio/);
+rejects({ delta:{ ...deltaFixture, requiredReceipts:[{ backendCommit:historical, functions:['missing'] }] } },
+  /requiredReceipts\[0\] @cccccccc: .*inexistente/);
+rejects({ delta:{ ...deltaFixture, requiredReceipts:[deltaFixture] } },
+  /requiredReceipts\[0\] @bbbbbbbb: função repetida: deliverScoreNotification/);
+const copiedBlock = deltaFixture.requiredReceipts[0];
+rejects({ delta:{ ...deltaFixture, requiredReceipts:[copiedBlock, copiedBlock] } },
+  /requiredReceipts\[1\] @cccccccc: função repetida: createTournament/);
+rejects({ delta:{ ...deltaFixture, requiredReceipts:[copiedBlock, { ...copiedBlock, backendCommit:later }] } },
+  /requiredReceipts\[1\] @dddddddd: função repetida: createTournament/);
 
 // O ensaio não pode produzir recibo, mesmo com alvos válidos.
 const receiptPath = path.join(root, '.backend-publicado-autodraw-funcoes.json');
@@ -45,4 +170,4 @@ assert(!broadDry.stdout.includes('--force'), 'deploy amplo/recuperação nunca d
 const allDry = spawnSync('bash', ['scripts/deploy-functions.sh', 'all', '--all', '--dry-run'], { cwd:root, encoding:'utf8' });
 assert.strictEqual(allDry.status, 0, allDry.stderr);
 assert(!allDry.stdout.includes('--force'), 'caminho all nunca deve receber --force');
-console.log('✓ carimbo direcionado: 9 verificações');
+console.log('✓ Carimbo integral, recibos direcionados cumulativos e dry-run do publicador');

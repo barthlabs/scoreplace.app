@@ -22,7 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { autodrawExports, checkTargetedPublication } = require('./backend-publication-core');
+const { autodrawExports, checkTargetedPublication, validDeltaManifest, checkRequiredReceipts } = require('./backend-publication-core');
 const { ultimoAutodrawImplantavel, mesmoAutodrawPublicado } = require('./autodraw-publication-git');
 const RAIZ = path.join(__dirname, '..');
 /* ⛔ UM CARIMBO POR ESCOPO. Um carimbo único era furado: qualquer execução do publicador de
@@ -40,6 +40,20 @@ const manifestPath = path.join(RAIZ, '.backend-requerido-autodraw.json');
 const deltaManifestPath = path.join(RAIZ, '.backend-requerido-autodraw-delta.json');
 const exportsAutodraw = () => autodrawExports(fs.readFileSync(path.join(RAIZ, 'functions-autodraw/index.js'), 'utf8'));
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
+
+function checkAutodrawDelta() {
+  if (!fs.existsSync(deltaManifestPath)) return { ok:false, reason:'manifesto delta ausente' };
+  let delta;
+  try {
+    delta = JSON.parse(fs.readFileSync(deltaManifestPath, 'utf8'));
+  } catch (_) {
+    return { ok:false, reason:'manifesto delta com JSON inválido' };
+  }
+  const exported = exportsAutodraw();
+  if (!validDeltaManifest(delta, exported)) return { ok:false, reason:'schema do manifesto delta inválido' };
+  const receipt = readJson(receiptPath);
+  return { ...checkRequiredReceipts(delta, receipt, exported), delta, receipt, exported };
+}
 
 function main() {
 const iCarimbar = process.argv.indexOf('--carimbar');
@@ -113,20 +127,26 @@ Object.keys(ESCOPOS).forEach((nome) => {
     falhou = true;
     return;
   }
+  const autodraw = nome === 'autodraw' ? checkAutodrawDelta() : null;
+  if (autodraw && !autodraw.ok) {
+    console.error('✗ AUTODRAW: ' + autodraw.reason);
+    falhou = true;
+    return;
+  }
   if (carimbado === ultimo) { console.log('✓ ' + nome + ' publicado (' + ultimo.slice(0, 8) + ')'); return; }
   /* O carimbo pode estar num DESCENDENTE: quem publicou e depois só mexeu na web. */
   let jaContem = false;
   try { git(['merge-base', '--is-ancestor', ultimo, carimbado]); jaContem = true; } catch (e2) { jaContem = false; }
   if (jaContem) { console.log('✓ ' + nome + ' publicado (carimbo ' + carimbado.slice(0, 8) + ' já contém)'); return; }
-  if (nome === 'autodraw') {
+  if (autodraw) {
     const manifest = readJson(manifestPath);
     const sameTree = manifest && mesmoAutodrawPublicado(RAIZ, manifest.backendCommit);
-    const currentManifest = sameTree ? manifest : readJson(deltaManifestPath);
-    const result = checkTargetedPublication(currentManifest, readJson(receiptPath),
-      sameTree ? manifest.backendCommit : ultimo, exportsAutodraw());
+    const result = checkTargetedPublication(sameTree ? manifest : autodraw.delta, autodraw.receipt,
+      sameTree ? manifest.backendCommit : ultimo, autodraw.exported);
     if (result.ok) {
-      console.log('✓ autodraw direcionado — VERIFICADAS: ' + result.verified.join(', '));
-      console.log('  NÃO verificadas neste corte: ' + result.unverified + ' funções do codebase');
+      const verified = new Set([...result.verified, ...autodraw.verified]);
+      console.log('✓ autodraw direcionado — VERIFICADAS: ' + [...verified].join(', '));
+      console.log('  NÃO verificadas neste corte: ' + (autodraw.exported.size - verified.size) + ' funções do codebase');
       if (sameTree) console.log('  codebase idêntico ao commit publicado (' + manifest.backendCommit.slice(0, 8) + ')');
       return;
     }
