@@ -47,25 +47,17 @@ test.describe('Navegação pública (sem login)', () => {
   });
 });
 
-test.describe('Theme system', () => {
-  test('theme toggle cicla pelos 4 temas', async ({ page }) => {
+test.describe('Aparência única azul', () => {
+  test('ignora a preferência antiga no primeiro carregamento e após recarregar', async ({ page }) => {
+    await page.addInitScript(() => { localStorage.setItem('scoreplace_theme', 'light'); });
     await page.goto('/');
-    await page.waitForLoadState('load');
+    const root = page.locator('html');
+    await expect(root).toHaveAttribute('data-theme', 'dark');
+    expect(await page.evaluate(() => window._themeOrder)).toEqual(['dark']);
+    expect(await page.evaluate(() => typeof window._toggleTheme)).toBe('undefined');
 
-    // Lê tema inicial via data-theme do <html>
-    const initialTheme = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-    expect(['dark', 'light', 'sunset', 'ocean']).toContain(initialTheme);
-
-    // Em mobile o botão fica dentro do hamburger menu — chamar a função diretamente.
-    // Isso testa a lógica core sem depender do layout responsivo.
-    await page.evaluate(() => window._toggleTheme && window._toggleTheme());
-    const afterFirst = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-    expect(['dark', 'light', 'sunset', 'ocean']).toContain(afterFirst);
-    expect(afterFirst).not.toBe(initialTheme);
-
-    // localStorage deve persistir o novo tema
-    const stored = await page.evaluate(() => localStorage.getItem('scoreplace_theme'));
-    expect(stored).toBe(afterFirst);
+    await page.reload();
+    await expect(root).toHaveAttribute('data-theme', 'dark');
   });
 });
 
@@ -136,17 +128,6 @@ test.describe('Observability + version', () => {
 });
 
 test.describe('Resilience', () => {
-  test('reload preserva tema escolhido', async ({ page }) => {
-    await page.goto('/');
-    // v2.6.27: só 2 temas válidos (dark/light) — sunset/ocean removidos. Usa 'light'.
-    await page.evaluate(() => {
-      localStorage.setItem('scoreplace_theme', 'light');
-    });
-    await page.reload();
-    const theme = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
-    expect(theme).toBe('light');
-  });
-
   test('versão deployada bate com release-notes.js', async ({ page }) => {
     await page.goto('/');
     const v = await page.evaluate(() => window.SCOREPLACE_VERSION);

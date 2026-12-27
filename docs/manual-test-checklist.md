@@ -225,13 +225,12 @@ Este checklist guia uma validação manual completa antes de subir pra beta.
 
 ---
 
-## 11. Themes
+## 11. Aparência azul e escala da interface
 
-- [ ] Botão de tema na topbar (🌙)
-- [ ] Click → muda tema (cicla 4 temas: Noturno → Claro → Sunset → Oceano → repeat)
-- [ ] Em **Sunset (light cream)**: cards de torneio têm fundo amarelado, texto escuro
-- [ ] Em **Oceano**: tons de azul-marinho profundo, texto branco
-- [ ] Reload → tema persiste
+- [ ] A mesma paleta azul aparece ao abrir, ao entrar na conta e ao recarregar
+- [ ] Preferências de tema de versões antigas deixam a aparência azul intacta
+- [ ] O Perfil oferece Tamanho da interface e Restaurar padrão
+- [ ] Alterar a escala no Perfil preserva a leitura e o acesso aos controles
 
 ---
 
@@ -290,7 +289,7 @@ Comparar com `docs/beta-readiness.md`:
 
 - Itens 0-3: ~10 min (setup + landing + login + perfil)
 - Itens 4-7: ~25 min (torneios — coração do app)
-- Itens 8-12: ~15 min (casual + presença + PWA + temas + notif)
+- Itens 8-12: ~15 min (casual + presença + PWA + escala + notif)
 - Item 13: ~3 min (console review)
 - Item 14: ~5 min (resumo)
 - **Total: ~58 min** com calma

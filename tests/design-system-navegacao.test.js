@@ -29,13 +29,13 @@ function contrast(a,b) {
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
 
-async function checkPodium(page, theme) {
+async function checkPodium(page) {
   const { renderHome } = require('./helpers-dashboard-home-render');
   const winner = 'Alexandre Ribeiro de Albuquerque e Silva';
   const match = { players: [{ name:winner, team:1 },{ name:'Bia', team:2 }], winnerTeam:1, scoreSummary:'101 × 99' };
-  await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><style>' + baseCss + css + palette +
-    '</style><main id="view-container">' + renderHome('Ana', match) + '</main>');
-  await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+  await page.setContent('<!doctype html><html data-theme="dark"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' +
+    baseCss + css + palette + '</style><main id="view-container">' + renderHome('Ana', match) + '</main></html>');
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
   const greeting = await page.locator('.sp-home-greeting').evaluate(el => ({
     foreground: [...el.querySelectorAll('h2, p')].map(text => getComputedStyle(text).color),
     background: getComputedStyle(el, '::before').backgroundColor
@@ -44,7 +44,7 @@ async function checkPodium(page, theme) {
   const rgb = color => color.match(/\d+/g).map(Number);
   const greetingRatio = Math.min(...greeting.foreground
     .map(color => contrast(rgb(color), rgb(greeting.background))));
-  assert.ok(greetingRatio >= 4.5, `contraste da saudação ${theme}: ${greetingRatio.toFixed(2)}:1`);
+  assert.ok(greetingRatio >= 4.5, `contraste da saudação azul: ${greetingRatio.toFixed(2)}:1`);
   const sections = page.locator('.sp-home-section');
   assert.equal(await sections.nth(0).getByRole('button').getAttribute('aria-describedby'),'home-casual-result home-casual-date');
   assert.equal(await page.locator('#home-casual-result').textContent(), winner + ' venceu! 101 × 99');
@@ -152,7 +152,7 @@ async function checkPodium(page, theme) {
     await page.locator('main').evaluate((el, markup) => { el.innerHTML = markup; }, renderHome('Ana', casualMatch));
     assert.equal(await page.locator('#home-casual-result, .sp-home-winner').count(), 0);
   }
-  console.log(`✓ pódio ${theme} a ${page.viewportSize().width}px: saudação ${greetingRatio.toFixed(2)}:1, seções ${worst.toFixed(2)}:1, placar ${Math.min(...scoreContrast.text.map(color=>contrast(color,scoreContrast.background))).toFixed(2)}:1, verde/vermelho das chaves`);
+  console.log(`✓ pódio azul a ${page.viewportSize().width}px: saudação ${greetingRatio.toFixed(2)}:1, seções ${worst.toFixed(2)}:1, placar ${Math.min(...scoreContrast.text.map(color=>contrast(color,scoreContrast.background))).toFixed(2)}:1, verde/vermelho das chaves`);
 }
 
 (async () => {
@@ -334,7 +334,7 @@ async function checkPodium(page, theme) {
 
     for (const width of [320,390,430,768,1440]) {
       const page = await browser.newPage({viewport:{width,height:780}});
-      for (const theme of ['light','dark']) await checkPodium(page, theme);
+      await checkPodium(page);
       await page.emulateMedia({forcedColors:'active'});
       const firstSection = page.locator('.sp-home-section').first();
       await firstSection.getByRole('button').focus();
