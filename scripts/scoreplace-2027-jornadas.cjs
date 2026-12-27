@@ -35,7 +35,7 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
     const metrics=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,
       text:document.body.innerText.length,buttons:document.querySelectorAll('button,a[href]').length}));
     if(name==='inicio'){
-     const expected=['Fale com o desenvolvedor','Ler QR Code','Partida casual','Torneios','Presença'];
+     const expected=['Convidar','Fale com o desenvolvedor','Ler QR Code','Partida casual','Torneios','Presença'];
      for(const label of expected){
       await page.keyboard.press('Tab');
       const focused=await page.evaluate(()=>{

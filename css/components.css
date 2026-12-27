@@ -4397,15 +4397,36 @@ body.sp-ds-navigation .back-hdr-ham {
   border:0;
 }
 .sp-home-greeting { color:var(--text-bright); margin-bottom:16px; }
-.sp-home-greeting-row { display:flex; justify-content:space-between; align-items:center; gap:12px; }
-.sp-home-greeting-row h2 { min-width:0; overflow-wrap:anywhere; }
+.sp-home-greeting-row { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+.sp-home-greeting-copy { min-width:0; overflow-wrap:anywhere; }
 .sp-home-shortcuts { display:flex; flex:none; gap:8px; margin-inline-start:auto; }
-.sp-home-shortcuts .sp-ds-text-action { gap:8px; }
-.sp-home-shortcuts svg { width:20px; height:20px; }
+.sp-home-shortcuts .sp-ds-text-action, .sp-home-support .sp-ds-text-action {
+  gap:8px;
+  justify-content:center;
+  min-width:44px;
+  padding:8px 12px;
+  line-height:1.2;
+  text-align:center;
+}
+.sp-home-shortcuts .sp-ds-text-action { min-height:52px; }
+.sp-home-action-line { display:block; }
+.sp-home-shortcuts .sp-home-invite { background:#1956b3; color:#fff; }
+.sp-home-shortcuts .sp-home-contact { background:#25d366; color:#10251a; }
+.sp-home-shortcuts .sp-home-qr { background:#5b3ebf; color:#fff; }
 .sp-home-support { display:flex; justify-content:flex-end; margin-top:12px; }
-@media (max-width: 660px) {
-  .sp-home-shortcuts .sp-ds-text-action { width:44px; justify-content:center; padding:0; }
-  .sp-home-shortcuts .sp-ds-text-action span { display:none; }
+.sp-home-support .sp-ds-text-action { background:#164f37; color:#fff; }
+.sp-home-shortcuts svg, .sp-home-support svg { width:20px; height:20px; flex:none; }
+.sp-home-support svg { color:#73e6a0; }
+@media (max-width:660px) {
+  .sp-home-greeting-row { display:grid; grid-template-columns:minmax(0,1fr); }
+  .sp-home-shortcuts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:0; }
+  .sp-home-shortcuts .sp-ds-text-action {
+    flex-direction:column;
+    gap:4px;
+    padding:7px 4px;
+    font-size:.75rem;
+    overflow-wrap:anywhere;
+  }
 }
 .sp-home-greeting h2 { margin:0; font-size:clamp(1.8rem,6vw,2.8rem); line-height:1.12; color:inherit; font-weight:800; }
 .sp-home-greeting p { margin:5px 0 0; font-size:1rem; color:inherit; }
@@ -4461,6 +4482,7 @@ body.sp-ds-navigation .back-hdr-ham {
 .sp-home-detail { color:var(--home-ink); }
 .sp-home-detail strong { display:block; font-size:1.08rem; }
 .sp-home-detail p { margin:4px 0 0; color:var(--home-ink); font-size:.94rem; line-height:1.45; }
+.sp-home-detail .sp-home-casual-meta { font-size:.7rem; line-height:1.35; overflow-wrap:anywhere; }
 .sp-home-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-top:auto; }
 .sp-home-actions .sp-home-control, .sp-home-actions .sp-home-text {
   display:inline-flex;

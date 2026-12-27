@@ -817,7 +817,7 @@ function _spHomeCasualMarkup(last, state) {
       description:[winnerName ? 'home-casual-result' : '', dateLabel ? 'home-casual-date' : ''].filter(Boolean).join(' '),
       html:last ? '<strong class="sp-home-last-match">' + tr('lastMatch') + '</strong>' + lastScore +
         (winnerName ? '<span id="home-casual-result" class="sr-only">' + esc(_t('bui.matchWon', { winner: winnerName })) + ' ' + esc(summary) + '</span>' : '') +
-        (last.sport || dateLabel ? '<p>' + [last.sport ? esc(last.sport) : '', dateLabel].filter(Boolean).join(' · ') + '</p>' : '')
+        (last.sport || dateLabel ? '<p class="sp-home-casual-meta">' + [last.sport ? esc(last.sport) : '', dateLabel].filter(Boolean).join(' · ') + '</p>' : '')
         : '<p>' + tr(state) + '</p>'
     };
 }
@@ -841,19 +841,25 @@ function _spHomeRender(container) {
       <section class="hero-box sp-home-hero mb-4" aria-label="${tr('subtitle')}">
         <div class="sp-home-greeting">
           <div class="sp-home-greeting-row">
-            <h2>${tr('greeting')}${user.displayName ? ', ' + esc(window._firstNameOnly ? window._firstNameOnly(user.displayName) : user.displayName) : ''}</h2>
+            <div class="sp-home-greeting-copy">
+              <h2>${tr('greeting')}${user.displayName ? ', ' + esc(window._firstNameOnly ? window._firstNameOnly(user.displayName) : user.displayName) : ''}</h2>
+              <p>${tr('subtitle')}</p>
+            </div>
             <div class="sp-home-shortcuts">
-              <button type="button" class="sp-ds-text-action" aria-label="Fale com o desenvolvedor" title="Fale com o desenvolvedor" onclick="if(typeof window._openDevWhatsApp==='function')window._openDevWhatsApp()">
+              <a class="sp-ds-text-action sp-home-invite" href="#invite">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m4-13v6m-3-3h6"/></svg>
+                <span>${esc(_t('btn.invite'))}</span>
+              </a>
+              <button type="button" class="sp-ds-text-action sp-home-contact" aria-label="${tr('contactLead')} ${tr('contactTail')}" onclick="if(typeof window._openDevWhatsApp==='function')window._openDevWhatsApp()">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a7 7 0 0 1-7 7H9l-5 3 1.5-5A7 7 0 0 1 10 4h3a7 7 0 0 1 7 7Z"/><path d="M8.5 11h.01m3.5 0h.01m3.5 0h.01"/></svg>
-                <span>Fale com o desenvolvedor</span>
+                <span>${tr('contactLead')} <span class="sp-home-action-line">${tr('contactTail')}</span></span>
               </button>
-              <button type="button" class="sp-ds-text-action" aria-label="Ler QR Code" title="Ler QR Code" onclick="if(typeof window._openScanQR==='function')window._openScanQR()">
+              <button type="button" class="sp-ds-text-action sp-home-qr" aria-label="${tr('scanLead')} ${tr('scanTail')}" onclick="if(typeof window._openScanQR==='function')window._openScanQR()">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M3 12h18"/><path d="M8 8h2m4 8h2"/></svg>
-                <span>Ler QR Code</span>
+                <span>${tr('scanLead')} <span class="sp-home-action-line">${tr('scanTail')}</span></span>
               </button>
             </div>
           </div>
-          <p>${tr('subtitle')}</p>
         </div>
         <div class="sp-home-sections">
           <section class="sp-home-section sp-home-casual" aria-labelledby="home-casual-title">
@@ -869,7 +875,12 @@ function _spHomeRender(container) {
             <div class="sp-home-detail" data-home-presence aria-live="polite">${tr('loading')}</div>
           </section>
         </div>
-        <div class="sp-home-support"><a class="sp-ds-text-action" href="#support">Apoie</a></div>
+        <div class="sp-home-support">
+          <a class="sp-ds-text-action" href="#support">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21 3.9 13A5.3 5.3 0 0 1 11.4 5.5l.6.6.6-.6a5.3 5.3 0 0 1 7.5 7.5Z"/></svg>
+            <span>${esc(_t('common.support'))}</span>
+          </a>
+        </div>
       </section><!-- sp-home-end -->`;
     _spHomeLoadPresence(container, user);
     _spHomeAttachCasual(container, user.uid);

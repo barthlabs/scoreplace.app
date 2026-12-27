@@ -8,7 +8,7 @@ assert.ok(entry.includes('href="#meus-torneios"'));
 assert.ok(entry.includes('window._openCasualMatch'));
 assert.ok(entry.includes('href="#presence"'));
 assert.equal((entry.match(/class="sp-home-section(?: |")/g) || []).length, 3);
-const cards = entry.slice(entry.indexOf('<div class="sp-home-sections">'));
+const cards = entry.slice(entry.indexOf('<div class="sp-home-sections">'), entry.indexOf('<div class="sp-home-support">'));
 assert.equal((cards.match(/<svg /g) || []).length, 3);
 assert.ok(entry.includes('sp-home-wide') && entry.indexOf('home-casual-title') < entry.indexOf('home-tournaments-title') && entry.indexOf('home-tournaments-title') < entry.indexOf('home-presence-title'));
 assert.ok(entry.includes('data-home-casual') && entry.includes('data-home-presence'));
@@ -43,7 +43,8 @@ for (const dest of ['todas-pessoas', 'invite']) {
 const profile = read('js/views/auth.js');
 assert.match(profile, /sp-profile-name-actions[\s\S]*?logoutButton.addEventListener[\s\S]*?handleLogout\(\)/);
 assert.doesNotMatch(profile, /data-profile-qr|data-profile-dev|_renderTournamentFinanceAdminEntry/);
-assert.match(entry, /href="#support">Apoie/);
+assert.match(entry, /href="#support">[\s\S]*?common\.support/);
+assert.match(entry, /href="#invite">[\s\S]*?btn\.invite/);
 const hub = dashboard.slice(dashboard.indexOf('const createTournamentButton'), dashboard.indexOf('<!-- ⛔ 2.1.13'));
 assert.match(hub, /_renderBackHeader\(\{\s*href: '#dashboard',[\s\S]*?rightHtml: createTournamentButton/);
 assert.ok(hub.includes("${tournamentBackHeader ? '' : createTournamentButton}"), 'criação só reaparece no conteúdo se faltar a barra');
@@ -69,7 +70,7 @@ for (const summary of ['6-', '6-4 W.O.', '6-4 6-3 6-4 6-4 6-4 6-4', '6-4 ajuste 
   const html = renderHome('Ana', {...match, scoreSummary:summary});
   assert.doesNotMatch(html,/class="sp-home-score"|sp-home-winner|sp-home-loser/);
   assert.ok(html.includes('<p class="sp-home-score-fallback">' + summary + '</p>'));
-  assert.equal(html.replace(/<time\b[^>]*>[^<]*<\/time>/g, '').split(summary).length - 1,1);
+  assert.equal(html.slice(html.indexOf('<section class="sp-home-section sp-home-casual"'), html.indexOf('<section class="sp-home-section sp-home-tournaments"')).replace(/<time\b[^>]*>[^<]*<\/time>/g, '').split(summary).length - 1,1);
 }
 const unknownSide = renderHome('Ana',{...match, players:[{name:'Bia',team:2}],scoreSummary:'6-4'});
 assert.match(unknownSide,/class="sp-home-score-fallback">6-4/);
@@ -279,3 +280,5 @@ checkHomePresence().then(checkProfileAfterPresence).catch(err => { console.error
 for (const section of dashboard.matchAll(/<a class="sp-home-section[\s\S]*?<\/a>/g)) {
   assert.equal((section[0].match(/<a\s/g) || []).length, 1, 'seção sem links aninhados');
 }
+
+assert.match(renderHome("Ana", undefined, "en"), /aria-label="Contact the developer"/);

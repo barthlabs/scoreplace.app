@@ -58,7 +58,7 @@ comportamento de botão. Ações usam ícone, texto e superfície própria; esta
 resultado preservam suas cores semânticas. A migração deve verificar cada tela
 consumidora e não declarar a cobertura completa por aplicar apenas os tokens.
 
-Na entrada autenticada, use a Hero Box com Partida casual, Torneios e Presença. A navegação global permanece no menu inferior. Em Presença mantenha acesso a Pessoas e ao convite. Ler QR Code, contato com o desenvolvedor e Apoie ficam no Perfil, sob demanda. Preserve o fluxo de entrada sem sessão.
+Na entrada autenticada, use a Hero Box com Partida casual, Torneios e Presença. A navegação global permanece no menu inferior. Em Presença mantenha acesso a Pessoas e ao convite. No Início, alinhe Convidar, Fale com o desenvolvedor e Ler QR Code junto à saudação, nessa ordem. No celular, mantenha os três rótulos abaixo do slogan. Apoie fica abaixo das seções, à direita. No cartão casual, modalidade e data/hora usam tamanho de detalhe, menor que nomes e placar. Preserve o fluxo de entrada sem sessão.
 
 ## Referências visuais da página inicial
 
