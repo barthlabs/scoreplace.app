@@ -55,6 +55,50 @@ assert.deepEqual(openingForecast.phaseMatches,[{label:'Rei/Rainha',matches:90},{
 assert.equal(openingForecast.minutes,600);
 assert.equal(openingForecast.pairCount,0,'rodízio não é rotulado como 60 duplas fixas');
 assert.equal(openingForecast.format,'Rei/Rainha + Eliminatórias');
+// Mantém a final direta nas regras gerais, com duas semifinais em uma categoria.
+const smallCategory=categories[sizes.indexOf(8)];
+const mixedCut=structuredClone(opening);
+const defaultCut=mixedCut.fmt2.eliminatoria.reiRainhaCut;
+const expandedCut=4;
+mixedCut.fmt2.eliminatoria.formationQualificationCategoryRules=categories.map(category=>({
+  category,perGroup:category===smallCategory ? expandedCut : defaultCut
+}));
+const openingSnapshot=JSON.stringify(opening);
+const mixedSnapshot=JSON.stringify(mixedCut);
+const mixedProjection=G.project(mixedCut,w);
+const unchangedPositions=jobs=>jobs
+  .filter(job=>job.phaseIndex===0 || job.category!==smallCategory)
+  .map(job=>[job.category,job.phaseIndex,G.positionKey(job),job.games,job.display])
+  .sort((a,b)=>a[2].localeCompare(b[2]));
+assert.deepEqual(unchangedPositions(mixedProjection.jobs),unchangedPositions(openingProjection.jobs),
+  'mudar o corte de uma categoria preserva a abertura inteira e as chaves das outras categorias');
+const smallCategoryStages=jobs=>jobs
+  .filter(job=>job.category===smallCategory && job.phaseIndex===1)
+  .map(job=>job.display.stage).sort();
+assert.deepEqual(smallCategoryStages(openingProjection.jobs),['Final']);
+const smallGroupCount=opening.maxParticipantsByCategory[smallCategory]/4;
+const advancingPairs=smallGroupCount*expandedCut/2;
+const semifinals=advancingPairs/2;
+const thirdPlace=opening.fmt2.eliminatoria.terceiro && semifinals===2 ? ['3º lugar'] : [];
+const expectedStages=[...Array(semifinals).fill('Semifinal'),'Final',...thirdPlace].sort();
+assert.deepEqual(smallCategoryStages(mixedProjection.jobs),expectedStages,
+  'quatro classificados por grupo geram duas semifinais e as decisões previstas');
+const addedMatches=advancingPairs-1+thirdPlace.length-(smallGroupCount*defaultCut/2-1);
+const mixedForecast=G.estimateOperation(mixedCut,w);
+assert.equal(mixedForecast.matches,openingForecast.matches+addedMatches);
+assert.deepEqual(mixedForecast.phaseMatches,[
+  openingForecast.phaseMatches[0],
+  {label:'Eliminatória',matches:openingForecast.phaseMatches[1].matches+addedMatches}
+]);
+for (const candidate of [opening,mixedCut]) {
+  const schedule=G.suggestProjected(candidate,eventDays,w);
+  assert(!schedule.error,schedule.error);
+  G.assertPlan(candidate,schedule.plan,eventDays,w);
+}
+assert.equal(JSON.stringify(opening),openingSnapshot);
+assert.equal(JSON.stringify(mixedCut),mixedSnapshot);
+console.log('✓ corte por categoria: '+openingForecast.matches+' jogos com final direta, '+mixedForecast.matches+' com semifinais');
+
 // Duas categorias iniciam juntas às 09:00 e dividem seis quadras (4 + 2).
 // A chave de uma categoria começa assim que seu próprio Rei/Rainha termina;
 // a preliminar da outra ainda pode estar em andamento.
