@@ -1,3 +1,4 @@
+// 2.8.64 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.63 — Atalhos coloridos na tela inicial, barra inferior mais compacta com Perfil à direita e placar móvel com nomes e números maiores.
 // 2.8.62 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.61 — Atualização consolidada de produção com as correções validadas desde a última publicação.
