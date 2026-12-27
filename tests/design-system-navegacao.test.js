@@ -48,9 +48,11 @@ async function checkPodium(page, theme) {
   });
   assert.ok(fontSizes.meta < fontSizes.name && fontSizes.meta < fontSizes.points);
 
-  assert.equal(await sections.nth(0).locator('.sp-home-winner [aria-hidden="true"]').textContent(), '✓');
+  assert.equal(await sections.nth(0).locator('.sp-home-winner [aria-hidden="true"]').count(), 0);
   const score = page.locator('.sp-home-score');
   const rows = score.locator('tr');
+  assert.equal(await score.locator('.sp-home-winner .sp-home-points').evaluate(el => getComputedStyle(el).fontWeight), '900');
+  assert.equal(await score.locator('.sp-home-loser .sp-home-points').evaluate(el => getComputedStyle(el).fontWeight), '650');
   assert.equal(await rows.count(),2);
   assert.equal(await rows.nth(0).locator('td').textContent(),'101');
   assert.equal(await rows.nth(1).locator('td').textContent(),'99');
@@ -130,7 +132,13 @@ async function checkPodium(page, theme) {
   assert.equal(await page.locator('.sp-home-score tr').first().locator('td').count(), 5);
   assert.ok(await page.locator('.sp-home-score th').first().evaluate(el => el.getBoundingClientRect().width >= 25));
   assert.ok(await sections.first().evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-  for (const casualMatch of [{ ...match, winnerTeam: 0 }, { ...match, scoreSummary:'W.O.' },
+  await page.locator('main').evaluate((el, markup) => { el.innerHTML = markup; },
+    renderHome('Ana', { ...match, winnerTeam:0 }));
+  assert.equal(await score.locator('.sp-home-winner, .sp-home-loser').count(), 0);
+  assert.deepEqual(await score.locator('.sp-home-points').evaluateAll(cells =>
+    cells.map(cell => getComputedStyle(cell).fontWeight)), ['800', '800']);
+
+  for (const casualMatch of [{ ...match, scoreSummary:'W.O.' },
     { ...match, players: [{ name:'Bia', team:2 }] }, undefined]) {
     await page.locator('main').evaluate((el, markup) => { el.innerHTML = markup; }, renderHome('Ana', casualMatch));
     assert.equal(await page.locator('#home-casual-result, .sp-home-winner').count(), 0);
@@ -141,7 +149,7 @@ async function checkPodium(page, theme) {
 (async () => {
   const browser = await chromium.launch({headless:true});
   try {
-    for (const width of [320, 390, 768, 1280, 1440]) {
+    for (const width of [320, 390, 430, 768, 1280, 1440]) {
       const page = await browser.newPage({viewport:{width,height:800}});
       await page.setContent('<header class="topbar"><button class="hamburger-btn">Menu</button><a id="header-notif-bell">Avisos</a><nav class="topbar-menu">Menu</nav></header><button class="back-hdr-ham">Menu interno</button><main id="view-container"><div class="sp-dashboard-entry"><button data-ds-action="blue"><span class="sp-ds-action-icon"></span><span>Partida</span></button></div><div class="sp-ds-tournament-zone">Torneio</div><div class="sp-moveer-finals-card">MOVEER</div></main>' + nav);
       await page.addStyleTag({content:css});
@@ -163,10 +171,36 @@ async function checkPodium(page, theme) {
       await page.getByRole('link', {name:'Ajuda', exact:true}).click();
       await page.evaluate(() => window._syncDesignNavigation());
       assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '#help');
+      const footer = await page.evaluate(() => {
+        const view = document.getElementById('view-container');
+        const nav = document.getElementById('sp-design-nav');
+        const action = document.createElement('button');
+        action.textContent = 'Última ação da tela';
+        const content = document.createElement('div');
+        content.style.marginTop = '100vh';
+        content.append(action);
+        view.append(content);
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        const footerBounds = nav.getBoundingClientRect();
+        const measurements = {
+          bottom: footerBounds.bottom,
+          viewport: innerHeight,
+          clearance: footerBounds.top - action.getBoundingClientRect().bottom,
+          height: footerBounds.height
+        };
+        content.remove();
+        window.scrollTo(0, 0);
+        return measurements;
+      });
+      assert.equal(footer.bottom, footer.viewport);
+      assert.ok(footer.clearance >= 0, 'a última ação da Ajuda precisa ficar acima do menu');
+      assert.equal(footer.height, width < 768 ? 56 : 64);
       const navFit = await page.locator('.sp-ds-nav-item').evaluateAll(items => items.map(item => ({
         width:item.clientWidth, height:item.clientHeight,
         labelWidth:item.querySelector('span').getBoundingClientRect().width
       })));
+      assert.deepEqual(await page.locator('.sp-ds-nav-item').evaluateAll(items => items.map(item => item.hash)),
+        ['#dashboard', '#explore', '#notifications', '#help', '#profile']);
       assert.equal(navFit.length, 5);
       assert.ok(navFit.every(item => item.width >= 44 && item.height >= 44 && item.labelWidth <= item.width));
 
@@ -259,7 +293,7 @@ async function checkPodium(page, theme) {
       assert.deepEqual(await page.evaluate(()=>window.cardActions),['casual','casual','casual','presenca']);
       await page.close();
     }
-    for (const width of [320,390,768,1440]) {
+    for (const width of [320,390,430,768,1440]) {
       const page = await browser.newPage({viewport:{width,height:780}});
       for (const theme of ['light','dark']) await checkPodium(page, theme);
       await page.emulateMedia({forcedColors:'active'});

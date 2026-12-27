@@ -803,9 +803,8 @@ function _spHomeCasualMarkup(last, state) {
       teams.map(function (team, index) {
         var isWinner = winnerName && winnerTeam === index + 1;
         var result = isWinner ? 'sp-home-winner' : winnerName ? 'sp-home-loser' : '';
-        var names = team.map(function (name, playerIndex) {
-          var mark = isWinner && playerIndex === team.length - 1 ? ' <span aria-hidden="true">✓</span>' : '';
-          return '<span class="sp-home-player">' + esc(name) + mark + '</span>';
+        var names = team.map(function (name) {
+          return '<span class="sp-home-player">' + esc(name) + '</span>';
         }).join('');
         return '<tr class="' + result + '"><th scope="row">' + names + '</th>' +
           scorePairs.map(function (pair) { return '<td class="sp-home-points">' + esc(pair[index]) + '</td>'; }).join('') + '</tr>';
