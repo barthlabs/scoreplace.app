@@ -2776,7 +2776,12 @@ window._formatLabel = function (t) {
         // Slot começa display:none (não reserva espaço quando o local não tem
         // logo). Ao preencher, revela. Anel claro + sombra destaca o brasão.
         if (el.style.display === 'none') el.style.display = 'block';
-        el.innerHTML = '<img src="' + info.logoData + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:' + radius + ';display:block;box-shadow:0 0 0 3px rgba(255,255,255,0.92),0 2px 8px rgba(0,0,0,0.45);">';
+        var logo = document.createElement('img');
+        logo.src = info.logoData;
+        logo.alt = '';
+        logo.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;box-shadow:0 0 0 3px rgba(255,255,255,0.92),0 2px 8px rgba(0,0,0,0.45);';
+        logo.style.borderRadius = radius;
+        el.replaceChildren(logo);
       });
     });
   };
