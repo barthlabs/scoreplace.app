@@ -7,7 +7,7 @@ window._syncDesignNavigation = function () {
   nav.hidden = !signedIn;
   document.body.classList.toggle('sp-ds-navigation', signedIn);
   var section = ['explore','tournaments','todos-torneios','todas-pessoas','venues','my-venues','place'].indexOf(view) >= 0 ? 'explore' :
-    view === 'notifications' ? 'notifications' : view === 'profile' ? 'profile' : (view === 'dashboard' || view === 'meus-torneios') ? 'dashboard' : '';
+    view === 'help' ? 'help' : view === 'notifications' ? 'notifications' : view === 'profile' ? 'profile' : (view === 'dashboard' || view === 'meus-torneios') ? 'dashboard' : '';
   nav.querySelectorAll('[data-ds-route]').forEach(function (link) {
     if (link.dataset.dsRoute === section) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');

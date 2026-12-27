@@ -8,11 +8,12 @@ assert.ok(entry.includes('href="#meus-torneios"'));
 assert.ok(entry.includes('window._openCasualMatch'));
 assert.ok(entry.includes('href="#presence"'));
 assert.equal((entry.match(/class="sp-home-section(?: |")/g) || []).length, 3);
-assert.equal((entry.match(/<svg /g) || []).length, 3);
+const cards = entry.slice(entry.indexOf('<div class="sp-home-sections">'));
+assert.equal((cards.match(/<svg /g) || []).length, 3);
 assert.ok(entry.includes('sp-home-wide') && entry.indexOf('home-casual-title') < entry.indexOf('home-tournaments-title') && entry.indexOf('home-tournaments-title') < entry.indexOf('home-presence-title'));
 assert.ok(entry.includes('lastScore') && entry.includes('data-home-presence'));
 assert.ok(!entry.includes('sp-home-actions') && entry.includes('href="#presence"'));
-assert.ok(!entry.includes('<button') && !entry.includes('sp-home-actions'));
+assert.ok(!cards.includes('<button') && !entry.includes('sp-home-actions'));
 assert.ok(entry.includes('home-casual-result'));
 assert.match(read('js/i18n-pt.js'), /"home2027.subtitle": "Jogue em outro nível"/);
 const explore = read('js/views/explore.js');
@@ -39,7 +40,9 @@ for (const dest of ['todas-pessoas', 'invite']) {
   assert.ok(link && link[0].includes('_spMarcarVolta') && link[0].includes('#presence') && link[0].includes('aplicaEm:this.hash'));
 }
 const profile = read('js/views/auth.js');
-for (const action of ['data-profile-qr', 'data-profile-dev', 'href="#support"']) assert.ok(profile.includes(action));
+assert.match(profile, /sp-profile-name-actions[\s\S]*?logoutButton.addEventListener[\s\S]*?handleLogout\(\)/);
+assert.doesNotMatch(profile, /data-profile-qr|data-profile-dev|_renderTournamentFinanceAdminEntry/);
+assert.match(entry, /href="#support">Apoie/);
 const hub = dashboard.slice(dashboard.indexOf('const createTournamentButton'), dashboard.indexOf('<!-- ⛔ 2.1.13'));
 assert.match(hub, /_renderBackHeader\(\{\s*href: '#dashboard',[\s\S]*?rightHtml: createTournamentButton/);
 assert.ok(hub.includes("${tournamentBackHeader ? '' : createTournamentButton}"), 'criação só reaparece no conteúdo se faltar a barra');

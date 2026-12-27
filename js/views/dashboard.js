@@ -738,7 +738,22 @@ function _spHomeRender(container) {
     var casualDescription = [winnerName ? 'home-casual-result' : '', dateLabel ? 'home-casual-date' : ''].filter(Boolean).join(' ');
     container.innerHTML = `
       <section class="hero-box sp-home-hero mb-4" aria-label="${tr('subtitle')}">
-        <div class="sp-home-greeting"><h2>${tr('greeting')}${user.displayName ? ', ' + esc(window._firstNameOnly ? window._firstNameOnly(user.displayName) : user.displayName) : ''}</h2><p>${tr('subtitle')}</p></div>
+        <div class="sp-home-greeting">
+          <div class="sp-home-greeting-row">
+            <h2>${tr('greeting')}${user.displayName ? ', ' + esc(window._firstNameOnly ? window._firstNameOnly(user.displayName) : user.displayName) : ''}</h2>
+            <div class="sp-home-shortcuts">
+              <button type="button" class="sp-ds-text-action" aria-label="Fale com o desenvolvedor" title="Fale com o desenvolvedor" onclick="if(typeof window._openDevWhatsApp==='function')window._openDevWhatsApp()">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a7 7 0 0 1-7 7H9l-5 3 1.5-5A7 7 0 0 1 10 4h3a7 7 0 0 1 7 7Z"/><path d="M8.5 11h.01m3.5 0h.01m3.5 0h.01"/></svg>
+                <span>Fale com o desenvolvedor</span>
+              </button>
+              <button type="button" class="sp-ds-text-action" aria-label="Ler QR Code" title="Ler QR Code" onclick="if(typeof window._openScanQR==='function')window._openScanQR()">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M3 12h18"/><path d="M8 8h2m4 8h2"/></svg>
+                <span>Ler QR Code</span>
+              </button>
+            </div>
+          </div>
+          <p>${tr('subtitle')}</p>
+        </div>
         <div class="sp-home-sections">
           <section class="sp-home-section sp-home-casual" role="button" tabindex="0" aria-labelledby="home-casual-title"${casualDescription ? ' aria-describedby="' + casualDescription + '"' : ''} onclick="if(window._openCasualMatch)window._openCasualMatch()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
             <h3 id="home-casual-title">${tr('casual')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 5v14M16 5v14M2 12h20"/></svg></h3>
@@ -755,6 +770,7 @@ function _spHomeRender(container) {
             <div class="sp-home-detail" data-home-presence aria-live="polite">${tr('loading')}</div>
           </a>
         </div>
+        <div class="sp-home-support"><a class="sp-ds-text-action" href="#support">Apoie</a></div>
       </section><!-- sp-home-end -->`;
     _spHomeLoadPresence(container, user);
     if (window.__dashLiveUnsub) { window.__dashLiveUnsub(); window.__dashLiveUnsub = null; }

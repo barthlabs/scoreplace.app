@@ -5133,22 +5133,21 @@ async function simulateLoginSuccess(user) {
       : '';
 
     container.innerHTML = hdr;
-    var accountActions = document.createElement('div');
-    accountActions.className = 'sp-ds-account-actions';
-    accountActions.innerHTML = '<button type="button" class="sp-ds-text-action" data-profile-qr>Ler QR Code</button>' +
-      '<button type="button" class="sp-ds-text-action" data-profile-dev>Fale com o desenvolvedor</button>' +
-      '<a class="sp-ds-text-action" href="#support">Apoie</a>' +
-      '<a class="sp-ds-text-action" href="#help">Ajuda</a>' +
-      '<button type="button" class="sp-ds-text-action">Sair da conta</button>';
-    accountActions.querySelector('[data-profile-qr]').addEventListener('click', function () { if (window._openScanQR) window._openScanQR(); });
-    accountActions.querySelector('[data-profile-dev]').addEventListener('click', function () { if (window._openDevWhatsApp) window._openDevWhatsApp(); });
-    accountActions.querySelector('button:last-child').addEventListener('click', function () { handleLogout(); });
-    container.appendChild(accountActions);
-    var financeSlot = document.createElement('div');
-    container.appendChild(financeSlot);
-    if (typeof window._renderTournamentFinanceAdminEntry === 'function') {
-      window._renderTournamentFinanceAdminEntry(financeSlot);
+    var nameLabel = modalInner.querySelector('label[for="profile-edit-name"]');
+    var nameActions = document.createElement('div');
+    nameActions.className = 'sp-profile-name-actions';
+    var logoutButton = document.createElement('button');
+    logoutButton.type = 'button';
+    logoutButton.className = 'sp-ds-text-action';
+    logoutButton.textContent = 'Sair da conta';
+    logoutButton.addEventListener('click', function () { handleLogout(); });
+    if (nameLabel) {
+      nameLabel.before(nameActions);
+      nameActions.appendChild(nameLabel);
+    } else {
+      modalInner.prepend(nameActions);
     }
+    nameActions.appendChild(logoutButton);
     // Mover o .modal pra dentro do container (preserva listeners + state).
     container.appendChild(modalInner);
     // v1.3.29-beta: limpar inline `overflow-y: auto` que setupProfileModal

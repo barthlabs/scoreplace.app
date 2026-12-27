@@ -59,6 +59,19 @@ async function checkPodium(page, theme) {
   assert.ok((await rows.nth(0).boundingBox()).y < (await rows.nth(1).boundingBox()).y);
   assert.equal(await sections.nth(1).getAttribute('href'), '#meus-torneios');
   assert.equal(await sections.nth(2).getAttribute('href'), '#presence');
+  const shortcuts = page.locator('.sp-home-shortcuts button, .sp-home-support a');
+  for (const button of await shortcuts.all()) {
+    const { foreground, background } = await button.evaluate(el => {
+      const rgb = value => value.match(/\d+/g).slice(0,3).map(Number);
+      const css = getComputedStyle(el);
+      return { foreground:rgb(css.color), background:rgb(css.backgroundColor) };
+    });
+    assert.ok(contrast(foreground, background) >= 4.5);
+  }
+  await page.keyboard.press('Tab');
+  assert.ok(await shortcuts.nth(0).evaluate(el => el.matches(':focus-visible')));
+  await page.keyboard.press('Tab');
+  assert.ok(await shortcuts.nth(1).evaluate(el => el.matches(':focus-visible')));
   const bySection = [podiumColors[0], podiumColors[1], podiumColors[2]];
   let worst = Infinity;
   for (let i = 0; i < bySection.length; i++) {
@@ -120,7 +133,7 @@ async function checkPodium(page, theme) {
 (async () => {
   const browser = await chromium.launch({headless:true});
   try {
-    for (const width of [390, 1280]) {
+    for (const width of [320, 390, 1280]) {
       const page = await browser.newPage({viewport:{width,height:800}});
       await page.setContent('<header class="topbar"><button class="hamburger-btn">Menu</button><a id="header-notif-bell">Avisos</a><nav class="topbar-menu">Menu</nav></header><button class="back-hdr-ham">Menu interno</button><main id="view-container"><div class="sp-dashboard-entry"><button data-ds-action="blue"><span class="sp-ds-action-icon"></span><span>Partida</span></button></div><div class="sp-ds-tournament-zone">Torneio</div><div class="sp-moveer-finals-card">MOVEER</div></main>' + nav);
       await page.addStyleTag({content:css});
@@ -139,6 +152,16 @@ async function checkPodium(page, theme) {
       assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '#dashboard');
       await page.evaluate(() => { location.hash = 'explore'; window._syncDesignNavigation(); });
       assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '#explore');
+      await page.getByRole('link', {name:'Ajuda', exact:true}).click();
+      await page.evaluate(() => window._syncDesignNavigation());
+      assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'), '#help');
+      const navFit = await page.locator('.sp-ds-nav-item').evaluateAll(items => items.map(item => ({
+        width:item.clientWidth, height:item.clientHeight,
+        labelWidth:item.querySelector('span').getBoundingClientRect().width
+      })));
+      assert.equal(navFit.length, 5);
+      assert.ok(navFit.every(item => item.width >= 44 && item.height >= 44 && item.labelWidth <= item.width));
+
       assert.equal(await page.locator('[data-ds-action]').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(231, 241, 244)');
       assert.equal(await page.locator('.sp-ds-tournament-zone').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(240, 248, 250)');
       const notifications = fs.readFileSync(require.resolve('../js/views/notifications-view.js'), 'utf8');
@@ -175,6 +198,29 @@ async function checkPodium(page, theme) {
       assert.ok(boxes[0].x < boxes[1].x && boxes[0].y === boxes[1].y, 'duas colunas');
       assert.ok(boxes[2].y > boxes[0].y && boxes[2].width > boxes[0].width, 'presença em largura total');
       assert.equal(await page.locator('.sp-home-hero .hamburger-btn, .sp-home-hero #header-notif-bell').count(), 0);
+      const contact = page.getByRole('button', {name:'Fale com o desenvolvedor', exact:true});
+      const qr = page.getByRole('button', {name:'Ler QR Code', exact:true});
+      const [contactBox, qrBox, headingBox, tournamentBox] = await Promise.all([
+        contact.boundingBox(), qr.boundingBox(), page.locator('.sp-home-greeting h2').boundingBox(),
+        sections.nth(1).boundingBox()
+      ]);
+      assert.ok(Math.abs(qrBox.x + qrBox.width - tournamentBox.x - tournamentBox.width) <= 1);
+      assert.ok(contactBox.x + contactBox.width <= qrBox.x && contactBox.y === qrBox.y);
+      assert.ok(Math.abs(headingBox.y + headingBox.height / 2 - qrBox.y - qrBox.height / 2) <= 1);
+      assert.ok([contactBox, qrBox].every(box => box.width >= 44 && box.height >= 44));
+      assert.equal(await contact.locator('span').isVisible(), width > 660);
+      await page.evaluate(() => {
+        window.shortcutCalls = [];
+        window._openDevWhatsApp = () => window.shortcutCalls.push('contact');
+        window._openScanQR = () => window.shortcutCalls.push('qr');
+      });
+      await contact.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Space');
+      assert.deepEqual(await page.evaluate(() => window.shortcutCalls), ['contact', 'qr']);
+      assert.equal(await page.getByRole('link', {name:'Apoie', exact:true}).getAttribute('href'), '#support');
+
       await page.close();
     }
     for (const width of [320,390]) {
@@ -186,6 +232,24 @@ async function checkPodium(page, theme) {
       assert.equal(await firstSection.evaluate(el => getComputedStyle(el).outlineStyle),'solid');
       await page.close();
     }
+    const fees = await browser.newPage();
+    await fees.addScriptTag({path:require.resolve('../js/views/tournament-billing.js')});
+    await fees.evaluate(async () => {
+      window._callCF = async () => ({data:{financeAdmin:true, legacy:true}});
+      window._openTournamentFeePixQueue = () => { window.pixQueueOpened = true; };
+      await window._openTournamentFeeModal('fixture');
+    });
+    const pix = fees.getByRole('button', {name:'Conferir Pix de torneios', exact:true});
+    await pix.click();
+    assert.equal(await fees.evaluate(() => window.pixQueueOpened), true);
+    await fees.evaluate(async () => {
+      window._callCF = async () => ({data:{financeAdmin:false, legacy:true}});
+      await window._openTournamentFeeModal('fixture');
+    });
+    assert.equal(await pix.count(), 0);
+    assert.match(fs.readFileSync(require.resolve('../js/views/tournaments.js'), 'utf8'),
+      /t\.billingContract && !t\.isSandbox[^\n]*window\._openTournamentFeeModal/);
+    await fees.close();
     console.log('✓ design system: navegação, sessão e superfícies em desktop e mobile');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

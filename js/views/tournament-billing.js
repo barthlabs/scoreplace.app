@@ -52,22 +52,6 @@
     }).catch(function(error) { qrLoader = null; throw error; });
     return qrLoader;
   };
-  window._renderTournamentFinanceAdminEntry = async function(container) {
-    if (!container || !container.isConnected) return;
-    var userId = window.AppStore && window.AppStore.currentUser && window.AppStore.currentUser.uid;
-    if (!userId) return;
-    try {
-      var status = await call('getTournamentFinanceAdminStatus', {});
-      if (!status.financeAdmin || !container.isConnected
-        || !window.AppStore || !window.AppStore.currentUser
-        || window.AppStore.currentUser.uid !== userId) return;
-      var entry = el('div', 'sp-fee-admin-entry');
-      entry.append(button('Conferir Pix dos torneios', function() {
-        window._openTournamentFeePixQueue();
-      }));
-      container.append(entry);
-    } catch (_) { /* Perfil continua utilizável se a consulta financeira falhar. */ }
-  };
   window._openTournamentFeeModal = async function(tournamentId) {
     var old = document.getElementById('tournament-fee-overlay');
     if (old) old.remove();
