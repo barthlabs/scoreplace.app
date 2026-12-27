@@ -344,6 +344,57 @@ async function run() {
   assert.equal(replayMixed.reason,'no-next-phase');
   assert.equal((await concurrentRef.get()).data().phaseStartedAt['1'],completedMixed.phaseStartedAt['1']);
   assert.deepEqual(await concurrentRead(),completedGames);
+  // O torneio antigo tem jogos e marcadores corretos, mas seu índice não acompanhou a chave.
+  await concurrentRef.update({status:'active',finishedAt:null,titleAwards:null,currentPhaseIndex:0,_phaseMaterialized:0});
+  const beforeFinish=(await concurrentRef.get()).data();
+  assert.equal(beforeFinish.currentPhaseIndex,0);
+  assert(reviewCategories.every(category=>beforeFinish.phaseCategoryMaterialized[category]));
+  await assert.rejects(invoke('finishTournament',{tournamentId:concurrentId},'intruso'),{code:'permission-denied'});
+  assert.deepEqual((await concurrentRef.get()).data(),beforeFinish);
+  const requestFinish=()=>invoke('finishTournament',{tournamentId:concurrentId,operationId:randomUUID()});
+  async function verifyRefusal(message) {
+    const before=(await concurrentRef.get()).data();
+    const games=await concurrentRead();
+    await assert.rejects(requestFinish(),error=>error.code==='failed-precondition' && message.test(error.message));
+    assert.deepEqual((await concurrentRef.get()).data(),before);
+    assert.deepEqual(await concurrentRead(),games);
+    assert.equal((await concurrentRef.collection('notificationOutbox').doc('manual-finished').get()).exists,false);
+  }
+  const finalGame=completedGames.find(game=>game.phaseIndex===1 && !game.isBye && !game.isSitOut);
+  const finalRef=concurrentRef.collection('matches').doc(finalGame.id);
+  const originalFinal=(await finalRef.get()).data();
+  const localPending=structuredClone(originalFinal);
+  delete localPending.jogo.winner;
+  await finalRef.set(localPending);
+  await verifyRefusal(/jogos ou rodadas pendentes/);
+  await finalRef.set(originalFinal);
+
+  await concurrentRef.update({phaseCategoryMaterialized:{Alpha:beforeFinish.phaseCategoryMaterialized.Alpha}});
+  await verifyRefusal(/Ainda há uma fase por disputar/);
+  await concurrentRef.update({phaseCategoryMaterialized:beforeFinish.phaseCategoryMaterialized});
+  await concurrentRef.update({phaseTieDecisions:{'0':{synthetic:{status:'pending'}}}});
+  await verifyRefusal(/Ainda há uma fase por disputar/);
+  await concurrentRef.update({phaseTieDecisions:beforeFinish.phaseTieDecisions || {}});
+  const [finishAttempts, legacyAdvance]=await Promise.all([
+    Promise.allSettled([requestFinish(),requestFinish()]),
+    invoke('advanceTournamentPhase',{tournamentId:concurrentId})
+  ]);
+  assert.equal(legacyAdvance.ok,false);
+  assert(['prepared-phase-advances-on-calls','no-next-phase'].includes(legacyAdvance.reason));
+
+  assert(finishAttempts.every(result=>result.status==='fulfilled'&&result.value.ok),
+    'o encerramento recupera a fase antiga: '+finishAttempts.map(result=>result.status==='rejected'?result.reason.message:result.value.ok).join(' | '));
+  assert.equal(finishAttempts.filter(result=>result.value.changed).length,1);
+  const finished=(await concurrentRef.get()).data();
+  assert.equal(finished.status,'finished');
+  assert.equal(finished.currentPhaseIndex,1);
+  assert.equal(finished._phaseMaterialized,1);
+  assert.equal(finished.phaseStartedAt['1'],beforeFinish.phaseStartedAt['1']);
+  assert.equal(finished.titleAwards?.length,2);
+  assert.deepEqual(await concurrentRead(),completedGames);
+  const outbox=(await concurrentRef.collection('notificationOutbox').get()).docs.filter(doc=>doc.id==='manual-finished');
+  assert.equal(outbox.length,1);
+
   // Chave oficial completa, como na fotografia do Paineiras. O teste de corte misto acima
   // mantém uma categoria de classificação normal, sem suas partidas no plano oficial inicial.
   const phaseId='tour_'+Date.now()+'_'+randomBytes(16).toString('hex');

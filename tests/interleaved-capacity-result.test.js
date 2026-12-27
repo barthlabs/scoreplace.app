@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const {officialBracketForCategory} = require('./headless').E;
 
 const source = fs.readFileSync('functions-autodraw/index.js', 'utf8');
-const start = source.indexOf('function _materializeInterleavedReadyCategories(');
+const start = source.indexOf('function _canPromoteInstalledInterleavedPhase(');
 const end = source.indexOf('\n// A chamada de fase é usada pelo navegador.', start);
 assert(start > 0 && end > start);
 

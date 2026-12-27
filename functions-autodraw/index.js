@@ -8283,13 +8283,18 @@ function _applyProjectedSchedule(t) {
   drawWindow._schAplicarGrade(t);
 }
 
-function _materializeInterleavedReadyCategories(t, tId, nowIso) {
+function _canPromoteInstalledInterleavedPhase(t) {
+  return Number(t.currentPhaseIndex || 0) === 0 && t.scheduleWindow?.interleavedPlan?.schema === 2 &&
+    t.phaseBracketPlanVersion === 1 && t.phaseBracketPlanV1?.phaseIndex === 1 && !!t.phases?.[1];
+}
+
+function _interleavedPhaseContext(t) {
   const plan = t && t.scheduleWindow && t.scheduleWindow.interleavedPlan;
   // Na grade v2, a chave oficial foi planejada no sorteio, mas sua ativação
   // por chamada é desabilitada. Os resultados precisam instalar os jogos.
-  if (t && t.phaseBracketPlanVersion === 1 && plan?.schema !== 2) return [];
-  if (plan?.schema===2 && !drawWindow.ScoreplacePhaseGridPlan.canInterleave(t)) return [];
-  if (!plan || Number(t.currentPhaseIndex || 0) !== 0 || (t.phases?.[0]?.classification?.rotationCategoryRules && !t.phases[1])) return [];
+  if (t && t.phaseBracketPlanVersion === 1 && plan?.schema !== 2) return null;
+  if (plan?.schema===2 && !drawWindow.ScoreplacePhaseGridPlan.canInterleave(t)) return null;
+  if (!plan || Number(t.currentPhaseIndex || 0) !== 0 || (t.phases?.[0]?.classification?.rotationCategoryRules && !t.phases[1])) return null;
   const phaseEngine = drawWindow && drawWindow._phasesEngine;
   if (!phaseEngine || typeof phaseEngine.prevPhaseGroups !== 'function' ||
       typeof phaseEngine.materializeNextPhase !== 'function' ||
@@ -8359,6 +8364,52 @@ function _materializeInterleavedReadyCategories(t, tId, nowIso) {
       }) &&
       [...actual.keys()].every(key => expected.has(key));
   };
+  return { plan, phaseEngine, currentCfg, standings, tieRuntime, rotation, poolsForCategory, groupsMatchSchedule,
+    categoryOf, nextPhaseMatches, exactScheduledBracket, coversSchedule };
+}
+
+function _promoteInstalledInterleavedPhase(t, nowIso, context) {
+  if (!context || !_canPromoteInstalledInterleavedPhase(t)) return false;
+  const { phaseEngine, groupsMatchSchedule, poolsForCategory, nextPhaseMatches,
+    exactScheduledBracket, coversSchedule } = context;
+  if (!phaseEngine.phaseComplete(t) ||
+      phaseEngine.phaseGames(t, 0).some(entry => entry.match?.pendingResult) ||
+      Object.values(t.phaseTieDecisions?.['0'] || {}).some(decision => decision && decision.status !== 'complete')) return false;
+  return phaseEngine.promoteInterleavedElimination(t, 1, nowIso, category => {
+    if (!groupsMatchSchedule(poolsForCategory(category), category)) return false;
+    const planned = nextPhaseMatches(t.phaseBracketPlanV1.matches, category);
+    const existing = nextPhaseMatches(t.matches, category);
+    try {
+      const valid = planned.length ? exactScheduledBracket(planned, existing) :
+        !phaseEngine.officialBracketForCategory(t.phases[1], category) && coversSchedule(category, existing);
+      if (valid) return true;
+    } catch (_) {
+      // O resultado continua válido se o leitor técnico não conseguir provar a cobertura da fase seguinte.
+    }
+    console.warn('interleaved-phase-schedule-unverified');
+    return false;
+  });
+}
+
+function _reconcileInstalledPhaseForFinish(t, nowIso) {
+  if (!_canPromoteInstalledInterleavedPhase(t)) return;
+  // A prova não pode alterar a chave ou interferir no encerramento legado.
+  try {
+    const candidate = structuredClone(t);
+    if (!_promoteInstalledInterleavedPhase(candidate, nowIso, _interleavedPhaseContext(candidate))) return;
+    t.currentPhaseIndex = candidate.currentPhaseIndex;
+    t._phaseMaterialized = candidate._phaseMaterialized;
+    if (!t.phaseStartedAt?.['1']) t.phaseStartedAt = { ...t.phaseStartedAt, '1':candidate.phaseStartedAt['1'] };
+  } catch (_) {
+    // Sem prova de avanço, a validação canônica de encerramento permanece responsável pela recusa.
+  }
+}
+
+function _materializeInterleavedReadyCategories(t, tId, nowIso) {
+  const context = _interleavedPhaseContext(t);
+  if (!context) return [];
+  const { plan, phaseEngine, currentCfg, standings, tieRuntime, rotation, poolsForCategory, groupsMatchSchedule,
+    categoryOf, nextPhaseMatches, exactScheduledBracket } = context;
   const materialized = [];
   for (const category of (t.combinedCategories || []).map(String)) {
     if ((currentCfg.classification && currentCfg.classification.rotationCategoryRules && phaseEngine.categoryEndsInRanking(t, category)) || (t.phaseCategoryMaterialized && t.phaseCategoryMaterialized[category])) continue;
@@ -8489,25 +8540,7 @@ function _materializeInterleavedReadyCategories(t, tId, nowIso) {
     materialized.push(category);
   }
   // Uma chave pré-instalada pode ter todos os marcadores sem passar por materializeNextPhase.
-  if (plan.schema === 2 && t.phaseBracketPlanVersion === 1 && t.phaseBracketPlanV1?.phaseIndex === 1 &&
-      Number(t.currentPhaseIndex || 0) === 0 && phaseEngine.phaseComplete(t) &&
-      !phaseEngine.phaseGames(t, 0).some(entry => entry.match?.pendingResult) &&
-      !Object.values(t.phaseTieDecisions?.['0'] || {}).some(decision => decision && decision.status !== 'complete')) {
-    phaseEngine.promoteInterleavedElimination(t, 1, nowIso, category => {
-      if (!groupsMatchSchedule(poolsForCategory(category), category)) return false;
-      const planned = nextPhaseMatches(t.phaseBracketPlanV1.matches, category);
-      const existing = nextPhaseMatches(t.matches, category);
-      try {
-        const valid = planned.length ? exactScheduledBracket(planned, existing) :
-          !phaseEngine.officialBracketForCategory(t.phases[1], category) && coversSchedule(category, existing);
-        if (valid) return true;
-      } catch (_) {
-        // O resultado continua válido se o leitor técnico não conseguir provar a cobertura da fase seguinte.
-      }
-      console.warn('interleaved-phase-schedule-unverified');
-      return false;
-    });
-  }
+  _promoteInstalledInterleavedPhase(t, nowIso, context);
   return materialized;
 }
 
@@ -9824,6 +9857,7 @@ exports.finishTournament = onCall(async request => {
     const before = _antesDoMotor(t);
     if (t.rulesContractVersion >= 2) {
       _hidrataGrupos(t, 'finishTournament', tId);
+      _reconcileInstalledPhaseForFinish(t, nowIso);
       const courtStateSnap = await tx.get(ref.collection('courtState').doc('main'));
       const courtState = courtStateSnap.exists ? courtStateSnap.data() || {} : {};
       const tieFlow = _resolveFinalClassificationTie(t, request.data && request.data.tieAction, nowIso, courtState.released);

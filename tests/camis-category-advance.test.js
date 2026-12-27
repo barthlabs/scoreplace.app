@@ -154,7 +154,7 @@ const freshEngine = { prevPhaseGroups:freshGroups, projectPhaseCfg:() => ({}),
 const freshWindow = { _phasesEngine:freshEngine, _schGradeEstimada:() => ({cabe:true,interleaved:true,slots:[]}),
   _schAplicarGrade:() => {}, _collectAllMatches:() => [],
   ScoreplacePhaseGridPlan:{canInterleave:() => true} };
-const freshAdvance = vm.runInNewContext(source.slice(source.indexOf('function _materializeInterleavedReadyCategories('), to) +
+const freshAdvance = vm.runInNewContext(source.slice(source.indexOf('function _canPromoteInstalledInterleavedPhase('), to) +
   '\n_materializeInterleavedReadyCategories;', {
   drawWindow:freshWindow, phaseStandingsFn:g => g.rows,
   _buildPhaseTieRuntime:(_, __, groups) => ({ overall:false, pools:groups.map((group,index) =>
