@@ -106,6 +106,10 @@
         a área real (95vw) com teto alto só pra não esticar linha de texto ao absurdo
         em ultrawide. A topbar continua largura total; só o conteúdo é centralizado. */
      .main-content { display: block !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+     /* Reserva inicial do layout móvel. O reflow assume a altura medida quando inicia. */
+     @media (max-width: 767px) and (display-mode: browser) {
+       html:not(.sp-native) .main-content { padding-top: 76px !important; }
+     }
      /* GUTTER LATERAL FLUIDO CANÔNICO — regra única por onde TODO render passa
         (.view-container). Antes havia DOIS desperdícios somados no celular estreito:
         max-width:95vw (~2.5vw de margem morta de cada lado) + padding 1rem (16px).
