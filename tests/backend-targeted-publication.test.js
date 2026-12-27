@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('node:vm');
 const { spawnSync } = require('child_process');
-const { autodrawExports, checkTargetedPublication } = require('../scripts/backend-publication-core');
+const { autodrawExports, checkTargetedPublication, checkRequiredReceipts } = require('../scripts/backend-publication-core');
 
 const root = path.join(__dirname, '..');
 const exported = autodrawExports('exports.drawRound = onCall(() => {});\nexports.review = onCall(() => {});\n');
@@ -143,6 +143,29 @@ rejects({ delta:{ ...deltaFixture, requiredReceipts:[copiedBlock, copiedBlock] }
   /requiredReceipts\[1\] @cccccccc: função repetida: createTournament/);
 rejects({ delta:{ ...deltaFixture, requiredReceipts:[copiedBlock, { ...copiedBlock, backendCommit:later }] } },
   /requiredReceipts\[1\] @dddddddd: função repetida: createTournament/);
+
+// Garante que atualizar o alvo nominal mantenha os três recibos do Super 8.
+const super8 = {
+  createTournament:'1f5a9817dcf4e8c05173a00fb1b5318af8b8a773',
+  updateTournamentConfiguration:'1f5a9817dcf4e8c05173a00fb1b5318af8b8a773',
+  addTournamentPlaceholders:'37d9f6d4bb814804c1d220e9a96c3022f2027657',
+};
+const maintained = new Map(actualLegacy.requiredReceipts.flatMap(block =>
+  block.functions.map(name => [name, block.backendCommit])));
+for (const [name, expected] of Object.entries(super8)) {
+  assert.equal(maintained.get(name), expected, 'SHA do recibo preservado: ' + name);
+}
+const actualTargets = autodrawExports(fs.readFileSync(path.join(root, 'functions-autodraw/index.js'), 'utf8'));
+const actualReceipt = JSON.parse(fs.readFileSync(path.join(root, '.backend-publicado-autodraw-funcoes.json'), 'utf8'));
+assert(checkRequiredReceipts(actualLegacy, actualReceipt, actualTargets).ok);
+assert(checkTargetedPublication(actualLegacy, actualReceipt, actualLegacy.backendCommit, actualTargets).ok);
+for (const name of Object.keys(super8)) {
+  const entries = { ...actualReceipt.entries };
+  delete entries[name];
+  const outcome = checkRequiredReceipts(actualLegacy, { ...actualReceipt, entries }, actualTargets);
+  assert.equal(outcome.ok, false);
+  assert(outcome.reason.includes(name));
+}
 
 // O ensaio não pode produzir recibo, mesmo com alvos válidos.
 const receiptPath = path.join(root, '.backend-publicado-autodraw-funcoes.json');

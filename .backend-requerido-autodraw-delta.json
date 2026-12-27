@@ -1,10 +1,23 @@
 {
   "schema": 1,
-  "backendCommit": "1f5a9817dcf4e8c05173a00fb1b5318af8b8a773",
-  "scopeNote": "Publicação direcionada do corte Super 8: placeholders/create/config e módulo compartilhado phase-call-order.",
+  "backendCommit": "7611a4b44810eb8d12ddcfa8bc32dc13710b7ff1",
+  "scopeNote": "Publicação direcionada da rodada nos avisos de placar confirmado. Os três recibos do Super 8 continuam exigidos nos seus cortes.",
   "functions": [
-    "createTournament",
-    "addTournamentPlaceholders",
-    "updateTournamentConfiguration"
+    "deliverScoreNotification"
+  ],
+  "requiredReceipts": [
+    {
+      "backendCommit": "1f5a9817dcf4e8c05173a00fb1b5318af8b8a773",
+      "functions": [
+        "createTournament",
+        "updateTournamentConfiguration"
+      ]
+    },
+    {
+      "backendCommit": "37d9f6d4bb814804c1d220e9a96c3022f2027657",
+      "functions": [
+        "addTournamentPlaceholders"
+      ]
+    }
   ]
 }
