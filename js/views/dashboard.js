@@ -708,9 +708,9 @@ function _spHomeAttachCasual(container, uid) {
     if (!current()) return;
     var content = _spHomeCasualMarkup(last, status);
     if (detail.innerHTML !== content.html) detail.innerHTML = content.html;
-    var card = detail.closest('.sp-home-casual');
-    if (content.description) card.setAttribute('aria-describedby',content.description);
-    else card.removeAttribute('aria-describedby');
+    var action = detail.closest('.sp-home-casual').querySelector('.sp-home-card-action');
+    if (content.description) action.setAttribute('aria-describedby',content.description);
+    else action.removeAttribute('aria-describedby');
   }
   function attach() {
     if (!current()) return;
@@ -855,18 +855,18 @@ function _spHomeRender(container) {
           <p>${tr('subtitle')}</p>
         </div>
         <div class="sp-home-sections">
-          <section class="sp-home-section sp-home-casual" role="button" tabindex="0" aria-labelledby="home-casual-title"${casual.description ? ' aria-describedby="' + casual.description + '"' : ''} onclick="if(window._openCasualMatch)window._openCasualMatch()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
-            <h3 id="home-casual-title">${tr('casual')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 5v14M16 5v14M2 12h20"/></svg></h3>
+          <section class="sp-home-section sp-home-casual" aria-labelledby="home-casual-title">
+            <h3 id="home-casual-title"><button type="button" class="sp-home-card-action"${casual.description ? ' aria-describedby="' + casual.description + '"' : ''} onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch()">${tr('casual')}</button><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 5v14M16 5v14M2 12h20"/></svg></h3>
             <div class="sp-home-detail" data-home-casual aria-live="polite">${casual.html}</div>
           </section>
-          <a class="sp-home-section sp-home-tournaments" href="#meus-torneios" aria-labelledby="home-tournaments-title">
-            <h3 id="home-tournaments-title">${tr('tournaments')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8"/></svg></h3>
+          <section class="sp-home-section sp-home-tournaments" aria-labelledby="home-tournaments-title">
+            <h3 id="home-tournaments-title"><a class="sp-home-card-action" href="#meus-torneios">${tr('tournaments')}</a><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8"/></svg></h3>
             <div class="sp-home-detail">${tour ? '<strong>' + esc(tour.name || '') + '</strong><p>' + (typeof people === 'number' ? people + ' ' + tr('participants') + ' · ' : '') + tr(status) + '</p>' : '<p>' + tr('noTournament') + '</p>'}</div>
-          </a>
-          <a class="sp-home-section sp-home-wide" href="#presence" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca')" aria-labelledby="home-presence-title">
-            <h3 id="home-presence-title">${tr('presence')}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 10c0 4-7 11-7 11S5 14 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg></h3>
+          </section>
+          <section class="sp-home-section sp-home-wide" aria-labelledby="home-presence-title">
+            <h3 id="home-presence-title"><a class="sp-home-card-action" href="#presence" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca')">${tr('presence')}</a><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 10c0 4-7 11-7 11S5 14 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg></h3>
             <div class="sp-home-detail" data-home-presence aria-live="polite">${tr('loading')}</div>
-          </a>
+          </section>
         </div>
         <div class="sp-home-support"><a class="sp-ds-text-action" href="#support">Apoie</a></div>
       </section><!-- sp-home-end -->`;

@@ -14,7 +14,7 @@ W.AppStore.getMyOrganized=()=>[];
 W.AppStore.getMyParticipations=()=>[];
 const capture=route=>{
  W.location.hash=route;
- const container={innerHTML:''};
+ const container={innerHTML:'',querySelector:()=>null};
  W.renderDashboard(container);
  return container.innerHTML;
 };

@@ -4714,19 +4714,42 @@ body.sp-ds-navigation .back-hdr-ham {
 .sp-presence-sport:focus-visible { outline:2px solid var(--border-focus); outline-offset:2px; }
 
 /* Cada seção da entrada é uma única área de navegação. */
-.sp-home-section { text-decoration:none; cursor:pointer; }
-.sp-home-section:focus-visible {
+.sp-home-section { position:relative; }
+.sp-home-card-action {
+  background:none;
+  border:0;
+  margin:0;
+  padding:0;
+  min-width:0;
+  color:inherit;
+  font:inherit;
+  text-align:start;
+  text-decoration:none;
+  cursor:pointer;
+}
+.sp-home-card-action::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+}
+/* Navegadores sem :has ainda sinalizam o foco no controle nativo. */
+.sp-home-card-action:focus-visible { outline:2px solid var(--home-ink); outline-offset:2px; }
+@supports selector(:has(:focus-visible)) {
+  .sp-home-card-action:focus-visible { outline:none; }
+}
+.sp-home-section:has(.sp-home-card-action:focus-visible) {
   outline:2px solid var(--ds-text-on-blue);
   outline-offset:2px;
   box-shadow:inset 0 0 0 2px var(--home-ink),0 0 0 2px var(--home-ink);
 }
 @media (hover:hover) {
   .sp-home-section:hover { box-shadow:inset 0 0 0 1px var(--home-ink); }
-  .sp-home-section:focus-visible:hover { box-shadow:inset 0 0 0 2px var(--home-ink),0 0 0 2px var(--home-ink); }
+  .sp-home-section:has(.sp-home-card-action:focus-visible):hover { box-shadow:inset 0 0 0 2px var(--home-ink),0 0 0 2px var(--home-ink); }
 }
 .sp-home-section:active { transform:translateY(1px); }
 @media (forced-colors:active) {
-  .sp-home-section:focus-visible { outline-color:Highlight; }
+  .sp-home-section:has(.sp-home-card-action:focus-visible) { outline-color:Highlight; }
 }
 .sp-home-casual, .sp-home-tournaments { min-height:170px; }
 .sp-home-detail .sp-home-last-match { font-size:.9rem; margin-bottom:5px; }

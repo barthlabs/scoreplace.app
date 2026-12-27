@@ -36,7 +36,7 @@ async function checkPodium(page, theme) {
     '</style><main id="view-container">' + renderHome('Ana', match) + '</main>');
   await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
   const sections = page.locator('.sp-home-section');
-  assert.equal(await sections.nth(0).getAttribute('aria-describedby'),'home-casual-result home-casual-date');
+  assert.equal(await sections.nth(0).getByRole('button').getAttribute('aria-describedby'),'home-casual-result home-casual-date');
   assert.equal(await page.locator('#home-casual-result').textContent(), winner + ' venceu! 101 × 99');
   const matchDate = sections.nth(0).locator('time#home-casual-date');
   assert.equal(await matchDate.getAttribute('datetime'), '2026-12-20');
@@ -57,8 +57,8 @@ async function checkPodium(page, theme) {
   });
   assert.ok(scoreContrast.text.every(color => contrast(color,scoreContrast.background)>=4.5));
   assert.ok((await rows.nth(0).boundingBox()).y < (await rows.nth(1).boundingBox()).y);
-  assert.equal(await sections.nth(1).getAttribute('href'), '#meus-torneios');
-  assert.equal(await sections.nth(2).getAttribute('href'), '#presence');
+  assert.equal(await sections.nth(1).getByRole('link').getAttribute('href'), '#meus-torneios');
+  assert.equal(await sections.nth(2).getByRole('link').getAttribute('href'), '#presence');
   const shortcuts = page.locator('.sp-home-shortcuts button, .sp-home-support a');
   for (const button of await shortcuts.all()) {
     const { foreground, background } = await button.evaluate(el => {
@@ -77,7 +77,7 @@ async function checkPodium(page, theme) {
   for (let i = 0; i < bySection.length; i++) {
     const section = sections.nth(i);
     await page.keyboard.press('Tab');
-    assert.ok(await section.evaluate(el => el.matches(':focus-visible')));
+    assert.ok(await section.locator('.sp-home-card-action').evaluate(el => el.matches(':focus-visible')));
     const measure = () => section.evaluate(el => {
       const paint = getComputedStyle(el);
       const parse = color => {
@@ -221,6 +221,29 @@ async function checkPodium(page, theme) {
       assert.deepEqual(await page.evaluate(() => window.shortcutCalls), ['contact', 'qr']);
       assert.equal(await page.getByRole('link', {name:'Apoie', exact:true}).getAttribute('href'), '#support');
 
+      const casualAction = page.getByRole('button',{name:'Partida casual',exact:true});
+      const tournamentAction = page.getByRole('link',{name:'Torneios',exact:true});
+      const presenceAction = page.getByRole('link',{name:'Presença',exact:true});
+      await page.evaluate(() => {
+        window.cardActions=[];
+        window._openCasualMatch=()=>window.cardActions.push('casual');
+        window._marcarFamiliaridade=value=>window.cardActions.push(value);
+      });
+      const corners = await sections.evaluateAll(cards=>cards.map(card=>{
+        const rect=card.getBoundingClientRect();
+        const x=rect.right-16, y=rect.bottom-16;
+        return {x,y,hit:document.elementFromPoint(x,y)===card.querySelector('.sp-home-card-action')};
+      }));
+      assert.ok(corners.every(corner=>corner.hit));
+      await page.mouse.click(corners[0].x,corners[0].y);
+      await casualAction.press('Enter');
+      await casualAction.press('Space');
+      await page.mouse.click(corners[1].x,corners[1].y);
+      assert.equal(await tournamentAction.getAttribute('href'),'#meus-torneios');
+      assert.equal(await page.evaluate(()=>location.hash),'#meus-torneios');
+      await presenceAction.press('Enter');
+      assert.equal(await page.evaluate(()=>location.hash),'#presence');
+      assert.deepEqual(await page.evaluate(()=>window.cardActions),['casual','casual','casual','presenca']);
       await page.close();
     }
     for (const width of [320,390]) {
@@ -228,7 +251,7 @@ async function checkPodium(page, theme) {
       for (const theme of ['light','dark']) await checkPodium(page, theme);
       await page.emulateMedia({forcedColors:'active'});
       const firstSection = page.locator('.sp-home-section').first();
-      await firstSection.focus();
+      await firstSection.getByRole('button').focus();
       assert.equal(await firstSection.evaluate(el => getComputedStyle(el).outlineStyle),'solid');
       await page.close();
     }

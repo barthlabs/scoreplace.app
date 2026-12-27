@@ -13,7 +13,8 @@ assert.equal((cards.match(/<svg /g) || []).length, 3);
 assert.ok(entry.includes('sp-home-wide') && entry.indexOf('home-casual-title') < entry.indexOf('home-tournaments-title') && entry.indexOf('home-tournaments-title') < entry.indexOf('home-presence-title'));
 assert.ok(entry.includes('data-home-casual') && entry.includes('data-home-presence'));
 assert.ok(!entry.includes('sp-home-actions') && entry.includes('href="#presence"'));
-assert.ok(!cards.includes('<button') && !entry.includes('sp-home-actions'));
+assert.equal((cards.match(/<button type="button" class="sp-home-card-action"/g) || []).length, 1);
+assert.ok(!entry.includes('sp-home-actions') && !cards.includes('onkeydown'));
 assert.ok(dashboard.includes('home-casual-result'));
 assert.match(read('js/i18n-pt.js'), /"home2027.subtitle": "Jogue em outro nível"/);
 const explore = read('js/views/explore.js');
@@ -118,9 +119,9 @@ async function checkCasualRefresh() {
     let resolve, reject, calls=0, nameReads=[];
     const pending = new Promise((ok,fail) => { resolve=ok; reject=fail; });
     const attributes = new Map();
-    const detail = {isConnected:true,innerHTML:'initial',closest:() => ({
+    const detail = {isConnected:true,innerHTML:'initial',closest:() => ({querySelector:() => ({
       setAttribute:(key,value)=>attributes.set(key,value), removeAttribute:key=>attributes.delete(key)
-    })};
+    })})};
     const users = {u:'Ana',opponent:'Bia'};
     const window = {AppStore:{currentUser:{uid:'u'}},location:{hash:'#dashboard'},_safeHtml:String,
       FirestoreDB:{db:{},loadUserMatchHistory:(uid,opts)=>{
