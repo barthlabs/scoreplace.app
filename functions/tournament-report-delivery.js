@@ -7,7 +7,7 @@ const BATCH = 400;
 const DELIVERY_CUTOFF_MS = Date.parse('2026-12-26T00:00:00Z');
 function closureAt(report) {
   if (report?.version===2) return report.actualEnd;
-  if (report?.version===3) return report.administrativeClosedAt;
+  if (report?.version===3 || report?.version===4) return report.administrativeClosedAt;
   return null;
 }
 function eligible(report) {

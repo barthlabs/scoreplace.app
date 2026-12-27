@@ -20,6 +20,8 @@ assert(!eligible(buildFinalReport({administrativeClosedAt:prior,lastResultAt:clo
 assert(eligible(buildFinalReport({administrativeClosedAt:closure,lastResultAt:prior}).report));
 assert(!eligible({version:2,actualEnd:prior}));
 assert(eligible({version:2,actualEnd:closure}));
+assert(eligible({version:4,administrativeClosedAt:closure,podiums:[]}));
+assert(!eligible({version:4,administrativeClosedAt:prior,podiums:[]}));
 assert(!eligible({version:99,actualEnd:closure,administrativeClosedAt:closure}));
 assert(!eligible({actualEnd:closure}));
 assert(!allowed(t,'a','dev',()=>true));

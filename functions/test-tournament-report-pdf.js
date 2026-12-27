@@ -30,5 +30,25 @@ const {renderReport,clean,reportForDisplay}=require('./tournament-report-pdf');
     assert.equal(extract.stdout.includes('Último placar registrado'),report.version===3);
     if(report.version===3) assert.match(extract.stdout,/2026-12-20 21:00 UTC/);
   }
-  console.log('✓ PDF final em duas páginas');
+  const podiums = Array.from({length:12},(_,i)=>({category:'Categoria '+(i+1),tier:'Chave Ouro',
+    positions:[{rank:1,names:['Ana de Almeida','Bia da Costa']},{rank:2,names:['Cris Silva','Dani Leite']},
+      {rank:3,names:['Lúcia de Souza','Luísa Gomes']}]}));
+  for (const sections of [podiums.slice(0,1),podiums]) {
+    const pdf=await renderReport({name:'Torneio de teste',report:{...current,version:4,podiums:sections}});
+    const pages=Number(pdf.toString('latin1').match(/\/Count (\d+)/)?.[1]);
+    assert.ok(pages>=3);
+    if(sections.length===1) assert.equal(pages,3);
+    else assert.ok(pages>3);
+    const extract=spawnSync('pdftotext',['-layout','-','-'],{input:pdf,encoding:'utf8'});
+    if (extract.error?.code!=='ENOENT') {
+      assert.equal(extract.status,0,extract.stderr);
+      const [summary,operational,...sports]=extract.stdout.split('\f');
+      assert.match(summary,/120/);assert.match(summary,/122/);
+      assert.doesNotMatch(summary + operational,/Audiência|Pódios/);
+      assert.match(sports.join(' '),/Lúcia de Souza/);
+      assert.match(sports.join(' '),new RegExp('Categoria '+sections.length+'\\b'));
+      assert.match(sports.join(' '),new RegExp(pages+'\\s*/\\s*'+pages));
+    }
+  }
+  console.log('✓ PDF preserva duas páginas e pagina pódios oficiais quando disponíveis');
 })().catch(e=>{console.error(e);process.exit(1);});

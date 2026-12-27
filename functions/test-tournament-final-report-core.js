@@ -72,11 +72,11 @@ assert.equal(reportWriteAction({status:'active'}, closed, nowClosed, false, unde
 assert.equal(reportWriteAction(closed, closed, nowClosed, false), 'skip');
 assert.equal(reportWriteAction(null, closed, nowClosed, false), 'skip');
 assert.equal(reportWriteAction({status:'active'}, closed, {...nowClosed, finishedAt:nowClosed.finishedAt+1000}, false), 'skip');
-assert.equal(reportWriteAction(closed, closed, nowClosed, true, 3), 'update');
-assert.equal(reportWriteAction(closed, {...closed,lastResultAt:1}, {...nowClosed,lastResultAt:2}, true, 3), 'update');
+assert.equal(reportWriteAction(closed, closed, nowClosed, true, 4), 'update');
+assert.equal(reportWriteAction(closed, {...closed,lastResultAt:1}, {...nowClosed,lastResultAt:2}, true, 4), 'update');
 assert.equal(reportWriteAction(closed, closed, {...nowClosed, finishedAt:nowClosed.finishedAt+1}, true, 2), 'skip');
 assert.equal(reportWriteAction(closed, closed, {...nowClosed, status:'active'}, true, 2), 'skip');
-for (const version of [undefined, 1, 2]) {
+for (const version of [undefined, 1, 2, 3]) {
   assert.equal(reportWriteAction(closed, closed, nowClosed, true, version), 'skip');
 }
 assert.equal(reportWriteAction({status:'active'}, closed, {status:'active'}, false), 'skip');
@@ -146,7 +146,7 @@ assert.equal(normalized(typedClock).report.lastResultAt,lastSportResult);
 
 const corrected = normalized(tournament);
 assert.deepEqual(corrected.errors, []);
-assert.equal(corrected.report.version, 3);
+assert.equal(corrected.report.version, 4);
 assert.equal(corrected.report.completedMatches, 6);
 assert.equal(normalized({...tournament, thirdPlaceMatch:{...finalMatch}}).report.completedMatches, 6);
 assert.equal(corrected.report.actualStart, 1600);
@@ -156,13 +156,57 @@ assert.equal(normalized({}).report.completedMatches, null);
 const correctionConflict = normalized({...tournament, thirdPlaceMatch:{...finalMatch, pendingResult:{}}});
 assert.match(correctionConflict.errors.join('\n'), /ID com fatos conflitantes/);
 
+const manual = ['Ana','Bia','Cris','Dani','Eva','Fabi','Gabi','Helo'].map(name => ({name}));
+const final = {id:'final',phaseIndex:1,category:'Feminino',bracket:'main',
+  p1:'Ana / Bia', p2:'Cris / Dani',winner:'Ana / Bia',scoreP1:6,scoreP2:3};
+const bronze = {id:'third',phaseIndex:1,category:'Feminino',bracket:'thirdplace',
+  p1:'Eva / Fabi',p2:'Gabi / Helo',winner:'Gabi / Helo',scoreP1:1,scoreP2:6};
+const sample = {status:'finished',rulesContractVersion:2,participants:manual,
+  matches:[final,bronze],titleAwards:[{scope:'category',label:'Feminino',sourceMatchId:'final',winnerName:'Ana / Bia'}]};
+const podiumReport = buildFinalReport(adaptTournament(sample,p=>p.name));
+const podiums = podiumReport.report.podiums;
+assert.deepEqual(podiums,[{category:'Feminino',tier:'',positions:[
+  {rank:1,names:['Ana','Bia']},{rank:2,names:['Cris','Dani']},{rank:3,names:['Gabi','Helo']}
+]}]);
+function project(t) { return buildFinalReport(adaptTournament(t,p=>p.name)).report.podiums; }
+assert.equal(project({...sample,matches:[final]})[0].positions.length,2);
+for (const patch of [{status:'active'},{rulesContractVersion:1},{isSandbox:true},{testModeEnabled:true},
+  {participants:[...manual,{name:'Ana'}]},
+  {matches:[{...final,p2:'Ana / Dani'},bronze]},
+  {matches:[{...final,scoreP1:3,scoreP2:6},bronze]}]) {
+  assert.deepEqual(project({...sample,...patch}),[]);
+}
+const seriesFirst = {...final,seriesBestOf:3,seriesGameNumber:1};
+const seriesLast = {...final,id:'final-S2',seriesBestOf:3,seriesGameNumber:2,seriesRootId:'final'};
+const series = {...sample,matches:[seriesFirst,seriesLast,bronze],
+  titleAwards:[{...sample.titleAwards[0],sourceMatchId:seriesLast.id}]};
+assert.deepEqual(project(series),podiums);
+assert.deepEqual(project({...series,matches:[{...seriesFirst,winner:'Cris / Dani',scoreP1:2,scoreP2:6},seriesLast]}),[]);
+const another={...final,id:'final2',bracket:'prata',tierLabel:'Prata'};
+const multi={...sample,matches:[final,bronze,another],titleAwards:[...sample.titleAwards,
+  {...sample.titleAwards[0],sourceMatchId:another.id,label:'Feminino · Prata'}]};
+assert.deepEqual(project(multi).map(section=>section.tier),['','Prata']);
+const withConflict = project({...multi,matches:[...multi.matches,{...final,winner:'Cris / Dani',scoreP1:2,scoreP2:6}]});
+assert.equal(withConflict.length,1);
+assert.equal(withConflict[0].positions.length,2,'bronze sem chave explícita não é atribuído à linha restante');
+const ranking = {...sample,matches:[],participants:manual.map(p=>({...p,uid:p.name})),
+  titleAwards:[{scope:'category',label:'Feminino',winnerName:'Ana',winnerUids:['Ana'],rank:1},
+    {scope:'category',label:'Feminino',winnerName:'Bia',winnerUids:['Bia'],rank:2}]};
+assert.deepEqual(project(ranking)[0].positions,[{rank:1,names:['Ana']},{rank:2,names:['Bia']}]);
+
 (async () => {
-  const v3 = {report:corrected.report, highlights:[{metric:'participants', value:2}]};
-  assert.deepEqual(await resolveStoredReport(v3, () => { throw Error('não deve recalcular v3'); }), v3);
+  const v4 = {report:corrected.report, highlights:[{metric:'participants', value:2}]};
+  assert.deepEqual(await resolveStoredReport(v4, () => { throw Error('não deve recalcular v4'); }), v4);
+  const {podiums:absent,...historicalReport} = corrected.report;
+  const v3 = {report:{...historicalReport,version:3},highlights:v4.highlights};
+  const enriched = await resolveStoredReport(v3, async()=>podiumReport);
+  assert.deepEqual(enriched,{report:{...historicalReport,version:4,podiums},highlights:v4.highlights});
+  assert.equal(v3.report.version,3);
+  assert.equal(v3.report.podiums,undefined);
   const v2 = {report:{...corrected.report,version:2,actualEnd:5000,durationMs:3400},highlights:[{metric:'duration',value:1}]};
   const v2Stamp=JSON.stringify(v2);
   const rebuiltV2=await resolveStoredReport(v2, async()=>normalized(tournament));
-  assert.equal(rebuiltV2.report.version,3);
+  assert.equal(rebuiltV2.report.version,4);
   assert.equal(rebuiltV2.report.completedMatches,6);
   assert(!rebuiltV2.highlights.some(item=>item.metric==='duration'));
   const fallbackV2=await resolveStoredReport(v2, async()=>correctionConflict);

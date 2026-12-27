@@ -1,9 +1,10 @@
 'use strict';
 const {collectMatches} = require('./match-roster');
 const {selectHighlights} = require('./tournament-report-highlights-core');
-const REPORT_VERSION = 3;
+const {projectPodiums} = require('./tournament-report-podiums');
+const REPORT_VERSION = 4;
 
-// Entrada normalizada. Nenhuma identidade é copiada para a saída agregada.
+// Entrada normalizada. O pódio é a única parte nominal e usa inscrições oficiais.
 function buildFinalReport(input = {}) {
   const errors = [];
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -74,6 +75,7 @@ function buildFinalReport(input = {}) {
   }
   return {
     report:{version:REPORT_VERSION, periodLabel:typeof input.periodLabel === 'string' ? input.periodLabel.slice(0,80) : null, participants, completedMatches, titleWinnerCounts, spectators,
+      podiums:Array.isArray(input.podiums) ? input.podiums : [],
       actualStart:start, actualEnd:end, administrativeClosedAt, lastResultAt,
       startSource:start == null ? null : (input.actual?.startSource || 'tournament'),
       durationMs:start != null && end != null && end >= start ? end - start : null,
@@ -110,6 +112,9 @@ async function resolveStoredReport(stored, recompute) {
     return {report:stored.report, highlights:stored.highlights};
   }
   const result = await recompute();
+  if (stored?.report?.version === 3 && result.report?.version === REPORT_VERSION) {
+    return {report:{...stored.report, version:REPORT_VERSION, podiums:result.report.podiums}, highlights:stored.highlights};
+  }
   if (result.errors.length === 0) {
     return {report:result.report, highlights:selectHighlights(result).items};
   }
@@ -155,7 +160,7 @@ function adaptTournament(t, participantKey) {
   const awards = Array.isArray(t.titleAwards) ? t.titleAwards.filter(a => a && a.scope) : null;
   // Nomes iguais não identificam pessoas. Sem IDs, a contagem de títulos é desconhecida.
   const titles = awards && awards.every(a => a.winnerId || a.winnerUids?.length)
-    ? awards.map(a => ({scopeId:String(a.scope), winnerIds:a.winnerUids?.length ? a.winnerUids.map(String) : [String(a.winnerId)]})) : null;
+    ? awards.map(a => ({scopeId:JSON.stringify([a.scope, a.label || '', a.titleName || '', a.rank || null]), winnerIds:a.winnerUids?.length ? a.winnerUids.map(String) : [String(a.winnerId)]})) : null;
   const calendarDate = v => {
     if (typeof v !== 'string' || !/^\d{4}-\d\d-\d\d(?:$|T)/.test(v)) return null;
     const day=v.slice(0,10), n=Date.parse(day+'T00:00:00Z');
@@ -181,6 +186,7 @@ function adaptTournament(t, participantKey) {
     ? times.reduce((latest,value)=>Math.max(latest,value)) : null;
   return {periodLabel,planned:{start:planned},
     actual:{start,end:null,startSource:hasOfficialStart ? 'tournament' : starts.length ? 'first_match_startedAt' : null},
-    administrativeClosedAt,lastResultAt,participants,matches:games.length ? games : null,titles,spectators:null};
+    administrativeClosedAt,lastResultAt,participants,matches:games.length ? games : null,titles,spectators:null,
+    podiums:projectPodiums(t,[...candidates])};
 }
 module.exports.adaptTournament = adaptTournament;

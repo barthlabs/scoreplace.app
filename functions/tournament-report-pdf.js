@@ -43,10 +43,34 @@ function renderReport({name,report}) {
       text('ScorePlace',76,24,13,P.white,true);text('.app',144,24,13,P.gold,true);
       text('RELATÓRIO FINAL',W-205,29,9,P.white,true,{width:140,align:'right'});
     };
+    const podiumPages=[];
+    const podiumNameWidth=C-78;
+    const medalColors={1:P.gold,2:'#A7BED0',3:'#ED922D'};
+    const podiumBottom=H-53;
+    let pageRows, podiumY;
+    const newPodiumPage=()=>{
+      pageRows=[];
+      podiumPages.push(pageRows);
+      podiumY=130;
+    };
+    for (const section of r.podiums || []) {
+      const heading=clean([section.category,section.tier].filter(Boolean).join(' · '),215);
+      const headingHeight=d.font('Bold').fontSize(13).heightOfString(heading,{width:C-22})+15;
+      const rows=section.positions.map(({rank,names})=>{
+        const nameText=names.map(name=>clean(name,100)).join(' / ');
+        const height=d.font('Regular').fontSize(10).heightOfString(nameText,{width:podiumNameWidth})+16;
+        return {rank,nameText,height};
+      });
+      const height=headingHeight+rows.reduce((sum,row)=>sum+row.height,0)+12;
+      if (!pageRows || podiumY+height>podiumBottom) newPodiumPage();
+      pageRows.push({heading,headingHeight,rows,y:podiumY});
+      podiumY+=height;
+    }
+    const pageCount=2+podiumPages.length;
     const footer=n=>{
       rect(M,H-39,C,0.7,'#BCD3DB');
       text('ScorePlace  •  Relatório final',M,H-29,8,P.muted);
-      text(n+' / 2',W-M-40,H-29,8,P.muted,false,{width:40,align:'right'});
+      text(n+' / '+pageCount,W-M-40,H-29,8,P.muted,false,{width:40,align:'right'});
     };
     header();
     gradient(M,82,C,153,15);
@@ -119,7 +143,27 @@ function renderReport({name,report}) {
     section('Audiência medida',[
       ['Espectadores únicos',num(unique)],['Sessões de acompanhamento',num(sessions)]
     ],y);
-    footer(2);d.end();
+    footer(2);
+    podiumPages.forEach((sections,index)=>{
+      d.addPage({size:'A4',margin:0});header();
+      text('Pódios por categoria',M,85,22,P.ink,true);
+      for (const {heading,headingHeight,rows,y:top} of sections) {
+        let yy=top;
+        rect(M,yy,C,headingHeight,P.header,5);
+        text(heading,M+11,yy+7,13,P.white,true,{width:C-22,lineBreak:true});
+        yy+=headingHeight;
+        for (const {rank,nameText,height} of rows) {
+          rect(M,yy,C,height,rank===1 ? P.row : P.row2,4);
+          rect(M,yy+3,3,height-6,medalColors[rank]);
+          d.font('Bold').fontSize(11).fillColor(P.ink).text(rank+'º',M+12,yy+8,{lineBreak:false});
+          d.font('Regular').fontSize(10).fillColor(P.ink)
+            .text(nameText,M+56,yy+8,{width:podiumNameWidth});
+          yy+=height;
+        }
+      }
+      footer(index+3);
+    });
+    d.end();
   });
 }
 module.exports={renderReport,clean,reportForDisplay};
