@@ -396,34 +396,26 @@ Ao salvar edicao de torneio, compara campos antes/depois:
 - Campos monitorados: name, startDate, endDate, venue, format, maxParticipants, enrollmentMode, registrationLimit
 - Se houver alteracoes, notifica participantes via `_notifyTournamentParticipants` (level: 'important')
 
-### ⛔ CONTRASTE — regra permanente, nos DOIS temas (ordem do dono, 16/ago/2026)
-> _"tudo sempre tem que apresentar essa regra de contraste. nos temas claro e escuro. sempre.
-> em tudo o que temos agora e em tudo o que viermos a criar."_
+### Contraste na aparência azul do ScorePlace
 
-Todo texto tem que passar **WCAG AA (4.5:1; 3:1 se grande)** e toda caixa tem que se separar do
-fundo **nos dois temas**. Travado por `tests/contraste-nos-dois-temas.test.js` (no `npm test`, que
-roda no `hosting.predeploy` → quebrou, **não publica**).
+Por decisão do proprietário, reafirmada em 27/dez/2026, a interface tem uma única aparência azul.
+A chave interna `dark` mantém a compatibilidade com os seletores existentes.
+Essa decisão substitui a orientação de manter duas aparências, de 16/ago/2026.
 
-Ao escrever UI nova:
-- **Não use hex pálido inline** (`color:#fde68a`) como cor de texto: no tema claro ele cai sobre
-  fundo claro. Ou use token (`var(--text-*)`), ou acrescente a tradução no bloco `[data-theme="light"]`
-  de `css/style.css` — o teste cobra.
-- **Fundo/borda translúcidos** (`rgba(255,255,255,α)`, `rgba(0,0,0,α)`) precisam da tradução do
-  tema claro. Alpha novo = teste vermelho.
-- **Superfície INVERTIDA** (`.stat-box`, `.tourn-config-box`, `window._photoReadBox()`) é tarja
-  ESCURA com texto CLARO **nos dois temas** — ali o remap se desliga. Texto de acento sobre ela
-  vem de **CLASSE** (ex.: `.stat-accent`), nunca de hex inline (o remap só reescreve `style` inline).
-- **A régua não é `#fff`**: quase todo texto secundário mora numa caixa com tinta de 6%, então meça
-  contra `rgb(238,233,247)`. Foi o que reprovou um `--text-muted` que passava no branco puro.
-- Texto sobre botão de cor **sólida** renderiza igual nos dois temas → não é bug de tema claro.
+Aplique WCAG AA ao texto (4,5:1 para texto normal e 3:1 para texto grande). Use os tokens de cor
+do app e meça o contraste sobre a superfície em que o texto aparece, incluindo fundos translúcidos
+e degradês. Mantenha os limites dos controles visíveis.
+- Para texto, use tokens como `var(--text-*)` e evite hex pálido inline como `#fde68a`.
+- Em fundos e bordas translúcidos, verifique a cor resultante da composição.
+- Em superfícies escuras como `.stat-box` e `.tourn-config-box`, aplique acento por classe, como `.stat-accent`.
+- Meça texto secundário sobre a caixa em que aparece, inclusive sobre fundos com tinta de 6%.
 
-Detalhe e histórico: memória `feedback_contraste_sempre_nos_dois_temas`.
+Valide a interface com a aparência oficial
+em telas pequenas e grandes. O placar ao vivo para TV mantém sua superfície escura fixa e seu
+contraste é medido sobre essa superfície.
 
-**Exceção de escopo registrada em 18/dez/2026:** a classificação/tabelas do placar ao vivo na
-TV usam um único padrão escuro fixo, conforme decisão do dono. Esses seletores de TV mantêm
-fundo e cores de destaque fixos e são medidos contra essa superfície escura; não se deve
-adicionar um tema claro à transmissão. Esta exceção vale apenas para a tela de transmissão e
-não altera a regra dos dois temas para as outras telas.
+A suíte ainda verifica a compatibilidade dos seletores antigos em `tests/contraste-nos-dois-temas.test.js`.
+Essa verificação cobre CSS legado. O cenário “Aparência única azul” de `tests/e2e/navigation.spec.js` verifica o carregamento e a recarga do app com uma preferência legada gravada.
 
 ### CSS / Responsividade
 - Mobile-first com breakpoints: `max-width: 767px`, `768px-1199px`, `min-width: 1200px`
@@ -431,7 +423,7 @@ não altera a regra dos dois temas para as outras telas.
 - Modais viram bottom-sheets em mobile
 - Datas empilham verticalmente em mobile (classe `dates-row`)
 - Botao hero (`.btn-create-hero`) e absolute no desktop, static no mobile
-- Variaveis CSS em `:root` para temas (dark padrao, light, high-contrast, catppuccin)
+- Variáveis CSS em `:root` definem os tokens da aparência azul.
 
 ### Busca de Local (Venue)
 - Google Places API (New) â `AutocompleteSuggestion.fetchAutocompleteSuggestions()` (programmatic, sem UI do Google)
