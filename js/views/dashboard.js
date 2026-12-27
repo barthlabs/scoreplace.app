@@ -708,7 +708,8 @@ function _spHomeAttachCasual(container, uid) {
     if (!current()) return;
     var content = _spHomeCasualMarkup(last, status);
     if (detail.innerHTML !== content.html) detail.innerHTML = content.html;
-    var action = detail.closest('.sp-home-casual').querySelector('.sp-home-card-action');
+    var action = detail.closest('.sp-home-casual')?.querySelector('.sp-home-card-action');
+    if (!action) return;
     if (content.description) action.setAttribute('aria-describedby',content.description);
     else action.removeAttribute('aria-describedby');
   }
