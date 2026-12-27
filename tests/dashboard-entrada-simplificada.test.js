@@ -52,6 +52,17 @@ assert.ok(hub.includes('Criar novo torneio</button>') && hub.includes("openModal
 console.log('✓ Entrada simplificada, presença e ações do perfil');
 
 const { renderHome } = require('./helpers-dashboard-home-render');
+const localTournament = {id:'t', name:'Copa', venue:'Clube Azul', venuePlaceId:'custom:clube-azul'};
+const withVenueLogo = renderHome('Ana', undefined, 'pt', [localTournament]);
+assert.match(withVenueLogo, /Clube Azul<\/p><span class="sp-home-venue-logo" data-vlogo-pid="custom:clube-azul"/);
+for (const tour of [
+  {...localTournament, venuePlaceId:'pref_fake'},
+  {...localTournament, venuePlaceId:''},
+  {...localTournament, venue:''}
+]) {
+  assert.doesNotMatch(renderHome('Ana', undefined, 'pt', [tour]), /data-vlogo-pid/);
+}
+
 const match = {winnerTeam:2, players:[{name:'Bia',team:2},{name:'Ana',team:1},{name:'Rafa',team:2}]};
 function scoreRows(summary) {
   const html = renderHome('Ana', {...match, scoreSummary:summary});
@@ -188,18 +199,25 @@ Promise.all([checkCasualRefresh(),checkNamePriority()]).then(()=>{
 
 const presenceStart = dashboard.indexOf('var _spHomePresenceEntries');
 const presenceEnd = dashboard.indexOf('window._spHomeJoin', presenceStart);
+const storeSource = read('js/store.js');
+const escapeStart = storeSource.indexOf('window._safeHtml = function(str)');
+const escapeEnd = storeSource.indexOf('\n};', escapeStart) + 3;
+assert.ok(escapeStart >= 0 && escapeEnd > escapeStart);
+const safeHtml = new Function('window', storeSource.slice(escapeStart, escapeEnd) + '\nreturn window._safeHtml;')({});
+assert.equal(safeHtml(`"&<>'`), '&quot;&amp;&lt;&gt;&#039;');
+
 async function checkHomePresence() {
   for (const mode of ['failure', 'timeout', 'success', 'detached', 'ready', 'empty', 'late', 'switched-user', 'no-favorite', 'muted']) {
     const target = {isConnected:true, textContent:'', innerHTML:''};
     const root = {querySelector:() => target};
     const user = {uid:'u', preferredLocations: mode === 'no-favorite' ? [null, { name: '  ' }] :
-      [null, {name:50}, {name:'  ', label:'Clube <Azul> — Rua X'}, {name:'Outro Clube'}]};
+      [null, {name:50}, {name:'  ', label:'Clube <Azul> — Rua X', placeId:'local-"preferido'}, {name:'Outro Clube'}]};
     const active = () => [{uid:'u',placeId:'p',venueName:'Quadra',type:'checkin',startsAt:Date.now()-1000,endsAt:Date.now()+10000}];
     if (mode === 'muted') user.presenceMuteUntil = Date.now() + 60000;
     let timeout, finish, reads=0;
     const win = {location:{hash:'#dashboard'}, AppStore:{currentUser:user},
       _cleanVenueName: value => value.split(' — ')[0].trim(),
-      _safeHtml: value => String(value).replaceAll('<','&lt;').replaceAll('>','&gt;'),
+      _safeHtml: safeHtml,
       addEventListener() {}, PresenceDB:{db:{}, loadMyActive:() => {
         reads++;
         if (mode === 'failure') return Promise.reject(new Error('offline'));
@@ -213,6 +231,7 @@ async function checkHomePresence() {
     load(root,user);
     if (mode !== 'no-favorite') {
       assert.match(target.innerHTML,/Clube &lt;Azul&gt;.*home2027.preferredVenue/);
+      assert.match(target.innerHTML,/data-vlogo-pid="local-&quot;preferido"/);
       assert.doesNotMatch(target.innerHTML,/Outro Clube|Rua X|<Azul>/);
     }
     if (mode === 'ready') { win.PresenceDB.db = {}; timeout(); }
@@ -271,6 +290,7 @@ async function checkProfileAfterPresence() {
     if (mode === 'empty') assert.match(target.innerHTML,/Local salvo.*preferredVenue/);
     if (mode === 'active') {
       assert.match(target.innerHTML,/Quadra ativa/);
+      assert.match(target.innerHTML,/data-vlogo-pid="p"/);
       assert.doesNotMatch(target.innerHTML,/Local salvo/);
     }
     if (mode === 'navigated') assert.doesNotMatch(target.innerHTML,/Local salvo/);

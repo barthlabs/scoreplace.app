@@ -542,6 +542,12 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   if ((_spHomePresenceRoute || '').split(/[/?]/)[0] === '#presence') _spHomePresenceEntries.clear();
   _spHomePresenceRoute = window.location.hash;
 });
+function _spHomeVenueLogoMarkup(placeId) {
+  var key = typeof placeId === 'string' ? placeId.trim() : '';
+  if (!key || key.indexOf('pref_') === 0) return '';
+  return '<span class="sp-home-venue-logo" data-vlogo-pid="' + window._safeHtml(key) +
+    '" style="display:none" aria-hidden="true"></span>';
+}
 function _spHomeLoadPresence(root, user) {
   var target = root.querySelector('[data-home-presence]');
   if (!target) return;
@@ -552,7 +558,7 @@ function _spHomeLoadPresence(root, user) {
     var profile = window.AppStore.currentUser;
     if (!profile || String(profile.uid) !== String(user.uid)) return;
     var preferred = Array.isArray(profile.preferredLocations) ? profile.preferredLocations : [];
-    var venue = '';
+    var venue = '', selectedPlace = null;
     for (var place of preferred) {
       if (!place) continue;
       var label = [place.name, place.label].find(function (value) {
@@ -560,12 +566,14 @@ function _spHomeLoadPresence(root, user) {
       });
       if (!label) continue;
       venue = window._cleanVenueName ? window._cleanVenueName(label) : label.trim();
-      if (venue) break;
+      if (venue) { selectedPlace = place; break; }
     }
     if (!venue) { target.textContent = _t('home2027.' + key); return; }
     var paused = key === 'muted' || key === 'unavailable';
-    target.innerHTML = '<strong>' + esc(venue) + '</strong><p>' + text('preferredVenue') +
-      (paused ? ' · ' + text(key) : '') + '</p>';
+    target.innerHTML = '<div class="sp-home-venue-row"><div><strong>' + esc(venue) + '</strong><p>' +
+      text('preferredVenue') + (paused ? ' · ' + text(key) : '') + '</p></div>' +
+      _spHomeVenueLogoMarkup(selectedPlace.placeId) + '</div>';
+    if (typeof window._hydrateVenueLogos === 'function') window._hydrateVenueLogos(target);
   }
   function showStatus(key) {
     _spHomePresenceFallbacks.set(target, { uid: String(user.uid), route: route, key: key, paint: paintStatus });
@@ -637,9 +645,11 @@ function _spHomeLoadPresence(root, user) {
     var atPlace = active.filter(function (p) { return p.placeId === place; });
     var first = atPlace[0], sports = Array.isArray(first.sports) ? first.sports.join(' · ') : '';
     var names = atPlace.map(function (p) { return p.displayName || p.name || ''; }).filter(Boolean);
-    target.innerHTML = '<strong>' + esc(first.venueName || '') + '</strong><p>' +
+    target.innerHTML = '<div class="sp-home-venue-row"><div><strong>' + esc(first.venueName || '') + '</strong><p>' +
       atPlace.length + ' ' + text('present') + (sports ? ' · ' + esc(sports) : '') + '</p>' +
-      (names.length ? '<p class="sp-home-people">' + esc(names.join(', ')) + '</p>' : '');
+      (names.length ? '<p class="sp-home-people">' + esc(names.join(', ')) + '</p>' : '') +
+      '</div>' + _spHomeVenueLogoMarkup(place) + '</div>';
+    if (typeof window._hydrateVenueLogos === 'function') window._hydrateVenueLogos(target);
   }, function () { if (visible() && !_spHomePresenceEntries.has(key)) showStatus('unavailable'); });
 }
 window._spHomeJoin = async function () {
@@ -834,6 +844,9 @@ function _spHomeRender(container) {
       return rank(a) - rank(b) || (Date.parse(b.startDate) || 0) - (Date.parse(a.startDate) || 0);
     });
     var tour = tours[0], status = tour && (tour.status === 'finished' ? 'finished' : tour.status === 'active' || tour.tournamentStarted ? 'inProgress' : 'scheduled');
+    var venueName = tour && typeof tour.venue === 'string' ? tour.venue.trim() : '';
+    var tourVenue = venueName ? '<div class="sp-home-venue-row"><p>' + esc(venueName) + '</p>' +
+      _spHomeVenueLogoMarkup(tour.venuePlaceId) + '</div>' : '';
     var count = tour && typeof window._cardCompetidores === 'function' ? window._cardCompetidores(tour) : null;
     var people = count && typeof window._dashNum === 'function' ? window._dashNum(count.people, tour, count.confiavel) : null;
     container.innerHTML = `
@@ -867,7 +880,7 @@ function _spHomeRender(container) {
           </section>
           <section class="sp-home-section sp-home-tournaments" aria-labelledby="home-tournaments-title">
             <h3 id="home-tournaments-title"><a class="sp-home-card-action" href="#meus-torneios">${tr('tournaments')}</a><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v6c0 3-2.1 5-5 5s-5-2-5-5V3ZM7 5H4v2c0 2.7 1.4 4.2 3.7 4.5M17 5h3v2c0 2.7-1.4 4.2-3.7 4.5M12 14v4m-4 3h8"/></svg></h3>
-            <div class="sp-home-detail">${tour ? '<strong>' + esc(tour.name || '') + '</strong><p>' + (typeof people === 'number' ? people + ' ' + tr('participants') + ' · ' : '') + tr(status) + '</p>' : '<p>' + tr('noTournament') + '</p>'}</div>
+            <div class="sp-home-detail">${tour ? '<strong>' + esc(tour.name || '') + '</strong><p>' + (typeof people === 'number' ? people + ' ' + tr('participants') + ' · ' : '') + tr(status) + '</p>' + tourVenue : '<p>' + tr('noTournament') + '</p>'}</div>
           </section>
           <section class="sp-home-section sp-home-wide" aria-labelledby="home-presence-title">
             <h3 id="home-presence-title"><a class="sp-home-card-action" href="#presence" onclick="if(window._marcarFamiliaridade)window._marcarFamiliaridade('presenca')">${tr('presence')}</a><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 10c0 4-7 11-7 11S5 14 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg></h3>
@@ -881,6 +894,7 @@ function _spHomeRender(container) {
           </a>
         </div>
       </section><!-- sp-home-end -->`;
+    if (typeof window._hydrateVenueLogos === 'function') window._hydrateVenueLogos(container);
     _spHomeLoadPresence(container, user);
     _spHomeAttachCasual(container, user.uid);
     if (window.__dashLiveUnsub) { window.__dashLiveUnsub(); window.__dashLiveUnsub = null; }

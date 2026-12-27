@@ -4482,6 +4482,15 @@ body.sp-ds-navigation .back-hdr-ham {
 .sp-home-detail { color:var(--home-ink); }
 .sp-home-detail strong { display:block; font-size:1.08rem; }
 .sp-home-detail p { margin:4px 0 0; color:var(--home-ink); font-size:.94rem; line-height:1.45; }
+.sp-home-venue-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.sp-home-venue-row > :first-child { min-width:0; overflow-wrap:anywhere; }
+.sp-home-venue-logo { flex:0 0 auto; width:clamp(30px,8vw,46px); aspect-ratio:1; }
+.sp-home-venue-logo img { object-fit:contain !important; }
 .sp-home-detail .sp-home-casual-meta { font-size:.7rem; line-height:1.35; overflow-wrap:anywhere; }
 .sp-home-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-top:auto; }
 .sp-home-actions .sp-home-control, .sp-home-actions .sp-home-text {
