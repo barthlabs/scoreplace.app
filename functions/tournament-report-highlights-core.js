@@ -26,7 +26,7 @@ function selectHighlights(result, options = {}) {
   add('completedMatches', count(r.completedMatches), 'jogos');
   if (r.durationMs != null && (typeof r.durationMs !== 'number' || !Number.isFinite(r.durationMs) || r.durationMs < 0))
     throw new TypeError('Duração inválida');
-  add('duration', r.durationMs == null ? null : Math.floor(r.durationMs / 60000), 'minutos');
+  add('duration', r.version===1 || r.version===2 || r.durationMs==null ? null : Math.floor(r.durationMs / 60000), 'minutos');
   if (r.titleWinnerCounts != null && !Array.isArray(r.titleWinnerCounts)) throw new TypeError('Títulos inválidos');
   add('titles', r.titleWinnerCounts == null ? null : r.titleWinnerCounts.length, 'títulos');
   add('uniqueSpectators', count(r.spectators?.uniqueCount), 'espectadores únicos', minUnique);

@@ -1,7 +1,7 @@
 'use strict';
 const {collectMatches} = require('./match-roster');
 const {selectHighlights} = require('./tournament-report-highlights-core');
-const REPORT_VERSION = 2;
+const REPORT_VERSION = 3;
 
 // Entrada normalizada. Nenhuma identidade é copiada para a saída agregada.
 function buildFinalReport(input = {}) {
@@ -30,6 +30,8 @@ function buildFinalReport(input = {}) {
   const planned = time(input.planned?.start, 'planned.start');
   const start = time(input.actual?.start, 'actual.start');
   const end = time(input.actual?.end, 'actual.end');
+  const administrativeClosedAt = time(input.administrativeClosedAt, 'administrativeClosedAt');
+  const lastResultAt = time(input.lastResultAt, 'lastResultAt');
   if (start != null && end != null && end < start) errors.push('actual: fim anterior ao início');
   const participants = unique(input.participants, 'participants');
   const matches = list(input.matches, 'matches');
@@ -72,7 +74,7 @@ function buildFinalReport(input = {}) {
   }
   return {
     report:{version:REPORT_VERSION, periodLabel:typeof input.periodLabel === 'string' ? input.periodLabel.slice(0,80) : null, participants, completedMatches, titleWinnerCounts, spectators,
-      actualStart:start, actualEnd:end,
+      actualStart:start, actualEnd:end, administrativeClosedAt, lastResultAt,
       startSource:start == null ? null : (input.actual?.startSource || 'tournament'),
       durationMs:start != null && end != null && end >= start ? end - start : null,
       delayMs:start != null && planned != null ? Math.max(0, start - planned) : null},
@@ -89,6 +91,8 @@ function millis(v) {
     return Number.isFinite(n) && n > 0 && n <= 8640000000000000 ? n : null;
   } catch (_) { return null; }
 }
+
+module.exports.millis = millis;
 
 // A criação agenda uma entrega. Eventos históricos só podem atualizar relatórios existentes.
 function reportWriteAction(previous, eventTournament, currentTournament, hasReport, storedVersion) {
@@ -113,7 +117,7 @@ async function resolveStoredReport(stored, recompute) {
   // O coletor antigo pode ter omitido partidas e o primeiro horário. Preserve
   // somente os fatos que não dependem dessa contagem quando ela for inconclusiva.
   const report = {...stored.report};
-  for (const key of ['completedMatches','actualStart','startSource','durationMs','delayMs']) delete report[key];
+  for (const key of ['completedMatches','actualStart','actualEnd','startSource','durationMs','delayMs']) delete report[key];
   return {report, highlights:selectHighlights({report, errors:[]}).items};
 }
 module.exports.resolveStoredReport = resolveStoredReport;
@@ -131,14 +135,20 @@ function adaptTournament(t, participantKey) {
   visit(t);
   const games = [];
   const starts = [];
+  const resultTimes = new Map();
   for (const g of candidates) {
     if (g?.id == null) continue;
     const isBye = !!(g.isBye || g.isSitOut);
     const startedAt = isBye ? null : millis(g.startedAt);
     if (startedAt != null) starts.push(startedAt);
-    games.push({id:String(g.id), isBye,
-      status:(g.winner || g.winnerKey || g.winnerUid ||
-        (g.resultAt != null && Number.isFinite(g.scoreP1) && Number.isFinite(g.scoreP2))) && !g.pendingResult ? 'completed' : 'pending'});
+    const id=String(g.id);
+    const confirmed=!!((g.winner || g.winnerKey || g.winnerUid ||
+      (g.resultAt != null && Number.isFinite(g.scoreP1) && Number.isFinite(g.scoreP2))) && !g.pendingResult);
+    games.push({id, isBye, status:confirmed ? 'completed' : 'pending'});
+    if (!isBye) {
+      const observed=confirmed ? millis(g.resultAt) : null;
+      resultTimes.set(id,resultTimes.has(id) && resultTimes.get(id)!==observed ? null : observed);
+    }
   }
   const participants = Array.isArray(t.participants)
     ? t.participants.map(participantKey).filter(k => typeof k === 'string' && k !== 'x' && k.length) : null;
@@ -159,8 +169,18 @@ function adaptTournament(t, participantKey) {
   const officialStart = typeof rawStart === 'number' ? rawStart :
     typeof rawStart === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(rawStart) ? Date.parse(rawStart) : NaN;
   const hasOfficialStart = Number.isFinite(officialStart) && officialStart > 0 && officialStart <= 8640000000000000;
-  return {periodLabel,planned:{start:planned},actual:{start:hasOfficialStart ? officialStart : starts.length ? Math.min(...starts) : null,end:millis(t.finishedAt),
-    startSource:hasOfficialStart ? 'tournament' : starts.length ? 'first_match_startedAt' : null},
-    participants,matches:games.length ? games : null,titles,spectators:null};
+  const firstGameStart=starts.length ? Math.min(...starts) : null;
+  const start=hasOfficialStart ? officialStart : firstGameStart;
+  // O carimbo oficial pode ser gravado depois do primeiro jogo. O início
+  // exibido tem sua própria fonte; o intervalo abaixo só valida os placares.
+  const floor=firstGameStart===null ? start : Math.min(start,firstGameStart);
+  const administrativeClosedAt=millis(t.finishedAt);
+  const times=[...resultTimes.values()];
+  const lastResultAt=floor!==null && administrativeClosedAt!==null && times.length &&
+    times.every(value=>value!==null && value>=floor && value<=administrativeClosedAt)
+    ? times.reduce((latest,value)=>Math.max(latest,value)) : null;
+  return {periodLabel,planned:{start:planned},
+    actual:{start,end:null,startSource:hasOfficialStart ? 'tournament' : starts.length ? 'first_match_startedAt' : null},
+    administrativeClosedAt,lastResultAt,participants,matches:games.length ? games : null,titles,spectators:null};
 }
 module.exports.adaptTournament = adaptTournament;

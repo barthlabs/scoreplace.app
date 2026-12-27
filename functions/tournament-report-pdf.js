@@ -6,7 +6,11 @@ function clean(v,max=120) {
   return String(v??'').normalize('NFKC').replace(/[\u0000-\u001f\u007f-\u009f]/g,' ')
     .replace(/[^\u0020-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2022]/gu,'').trim().slice(0,max);
 }
-function renderReport({name,report:r}) {
+function reportForDisplay(report) {
+  return report?.version===1 || report?.version===2 ? {...report,actualEnd:null,durationMs:null} : report;
+}
+function renderReport({name,report}) {
+  const r=reportForDisplay(report);
   return new Promise((resolve,reject)=>{
     const d=new PDFDocument({size:'A4',margin:0,info:{Title:clean(name)+' — Relatório final | ScorePlace',Author:'ScorePlace'}});
     d.registerFont('Regular',require('path').join(__dirname,'fonts/arimo-400.ttf'));
@@ -103,6 +107,7 @@ function renderReport({name,report:r}) {
     y=section('Horários e pontualidade',[
       ['Período previsto no cadastro',period],
       ['Início registrado',r.actualStart ? date(r.actualStart) : null],
+      ['Último placar registrado',r.lastResultAt ? date(r.lastResultAt) : null],
       ['Término registrado',r.actualEnd ? date(r.actualEnd) : null],
       ['Duração total',r.durationMs==null?null:duration(r.durationMs)],
       ['Atraso no início',r.delayMs==null?null:duration(r.delayMs)]
@@ -117,4 +122,4 @@ function renderReport({name,report:r}) {
     footer(2);d.end();
   });
 }
-module.exports={renderReport,clean};
+module.exports={renderReport,clean,reportForDisplay};
