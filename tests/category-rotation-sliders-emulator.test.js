@@ -291,6 +291,117 @@ async function run() {
   const reviewedGames=(await reviewRef.collection('matches').get()).docs.map(doc=>doc.data().jogo);
   assert.equal(reviewedGames.filter(game=>game.phaseIndex===0).length,18);
   assert.equal(new Set(reviewedGames.map(game=>game.id)).size,reviewedGames.length);
+  const mixedOpening=reviewedGames.filter(game=>Number(game.phaseIndex || 0)===0);
+  for (const category of ['Beta','Alpha']) {
+    const games=mixedOpening.filter(game=>game.category===category);
+    assert(games.length>0);
+    for(const game of games) {
+      const result=await invoke('applyMatchResult',{tournamentId:reviewId,matchId:game.id,operationId:randomUUID(),
+        payload:{s1:6,s2:4,useSets:false}});
+      assert.equal(result.ok,true,JSON.stringify(result));
+    }
+    if(category==='Beta') {
+      const partial=(await reviewRef.get()).data();
+      const games=(await reviewRef.collection('matches').get()).docs.map(doc=>doc.data().jogo);
+      assert.equal(games.filter(game=>game.category==='Beta' && game.phaseIndex===1).length,4);
+      assert.equal(partial.currentPhaseIndex || 0,0,'Alpha ainda está em disputa');
+      assert.equal(partial.phaseCategoryMaterialized.Beta.count,4);
+    }
+  }
+  const mixedFinishedGroups=(await reviewRef.get()).data();
+  assert.equal(mixedFinishedGroups.phaseCategoryMaterialized.Alpha.count,4);
+  assert.equal(mixedFinishedGroups.phaseCategoryMaterialized.Beta.count,4);
+  assert.equal(mixedFinishedGroups.currentPhaseIndex,1,
+    'o último resultado na categoria oficial promove todas as chaves da grade mista');
+  const concurrentId='tour_'+Date.now()+'_'+randomBytes(16).toString('hex');
+  const concurrentRef=db.collection('tournaments').doc(concurrentId);
+  await concurrentRef.set({...structuredClone(reviewTournament),id:concurrentId});
+  assert((await invoke('drawRound',{tournamentId:concurrentId,operationId:randomUUID()})).ok);
+  const concurrentRead=async()=>(await concurrentRef.collection('matches').get()).docs.map(doc=>doc.data().jogo);
+  const concurrentOpening=(await concurrentRead()).filter(game=>Number(game.phaseIndex || 0)===0);
+  const concurrentLast=reviewCategories.map(category=>concurrentOpening.filter(game=>game.category===category).at(-1));
+  assert(concurrentLast.every(Boolean));
+  const concurrentScore=async game=>{
+    const result=await invoke('applyMatchResult',{tournamentId:concurrentId,matchId:game.id,
+      operationId:randomUUID(),payload:{s1:6,s2:4,useSets:false}});
+    assert.equal(result.ok,true,JSON.stringify(result));
+  };
+  for (const game of concurrentOpening.filter(game=>!concurrentLast.includes(game))) await concurrentScore(game);
+  assert.equal((await concurrentRef.get()).data().currentPhaseIndex || 0,0);
+  await Promise.all(concurrentLast.map(concurrentScore));
+  const concurrentAdvanced=(await concurrentRef.get()).data();
+  assert.equal(concurrentAdvanced.currentPhaseIndex,1);
+  const afterMixedRace=await concurrentRead();
+  const expectedCount=proposed.plan.blocks.reduce((count,block)=>count+block.games,0);
+  assert.equal(afterMixedRace.length,expectedCount);
+  assert.equal(new Set(afterMixedRace.map(game=>game.id)).size,expectedCount);
+  const mixedResults=afterMixedRace.filter(game=>game.phaseIndex===1).sort((a,b)=>a.round-b.round);
+  for(const game of mixedResults) await concurrentScore(game);
+  const completedMixed=(await concurrentRef.get()).data();
+  const completedGames=await concurrentRead();
+  assert(completedGames.every(game=>game.winner || game.isBye || game.isSitOut));
+  const replayMixed=await invoke('advanceTournamentPhase',{tournamentId:concurrentId});
+  assert.equal(replayMixed.reason,'no-next-phase');
+  assert.equal((await concurrentRef.get()).data().phaseStartedAt['1'],completedMixed.phaseStartedAt['1']);
+  assert.deepEqual(await concurrentRead(),completedGames);
+  // Chave oficial completa, como na fotografia do Paineiras. O teste de corte misto acima
+  // mantém uma categoria de classificação normal, sem suas partidas no plano oficial inicial.
+  const phaseId='tour_'+Date.now()+'_'+randomBytes(16).toString('hex');
+  const phaseFixture=structuredClone(reviewTournament);
+  phaseFixture.id=phaseId;
+  phaseFixture.fmt2.eliminatoria.formationQualificationCategoryRules[1].perGroup=2;
+  const phaseCompiled=format.compileToPhases(phaseFixture.fmt2,{categories:reviewCategories,sport:'Beach Tennis'});
+  Object.assign(phaseFixture,phaseCompiled.topLevel,{phases:phaseCompiled.phases});
+  const phaseSchedule=grid.suggestProjected(phaseFixture,reviewDays,drawWindow);
+  assert(!phaseSchedule.error,phaseSchedule.error);
+  phaseFixture.scheduleWindow.interleavedPlan=phaseSchedule.plan;
+  const phaseRef=db.collection('tournaments').doc(phaseId);
+  await phaseRef.set(phaseFixture);
+  const phaseDraw=await invoke('drawRound',{tournamentId:phaseId,operationId:randomUUID()});
+  assert(phaseDraw.ok,JSON.stringify(phaseDraw));
+  const physicalGames=(await phaseRef.collection('matches').get()).docs.map(doc=>doc.data().jogo);
+  const opening=physicalGames.filter(game=>Number(game.phaseIndex || 0)===0);
+  const seededBracket=(await phaseRef.get()).data().phaseBracketPlanV1;
+  const phaseOne=physicalGames.filter(game=>game.phaseIndex===1 && !game.isBye && !game.isSitOut);
+  assert(seededBracket?.matches?.length && phaseOne.length>0,'drawRound instala o plano e a chave física');
+  assert(reviewCategories.every(category=>phaseOne.some(game=>game.category===category)),
+    'a prova tem chave oficial instalada para todas as categorias');
+  const ids=games=>games.map(game=>game.id).sort();
+  assert.deepEqual(ids(phaseOne),ids(seededBracket.matches.filter(game=>!game.isBye && !game.isSitOut)));
+  const lastTwo=reviewCategories.map(category=>opening.filter(game=>game.category===category).at(-1));
+  assert(lastTwo.every(Boolean));
+  const submit=game=>invoke('applyMatchResult',{tournamentId:phaseId,matchId:game.id,operationId:randomUUID(),
+    payload:{s1:6,s2:4,useSets:false}});
+  for(const game of opening.filter(game=>!lastTwo.includes(game))) {
+    const result=await submit(game);
+    assert.equal(result.ok,true,JSON.stringify(result));
+  }
+  // Reproduz o legado com chaves que já existem e marcadores gravados antes do avanço geral.
+  const storedMarkerTime='2030-07-13T12:00:00.000Z';
+  const materialized=Object.fromEntries(reviewCategories.map(category=>[category,{
+    at:storedMarkerTime,count:phaseOne.filter(game=>game.category===category).length
+  }]));
+  await phaseRef.update({phaseCategoryMaterialized:materialized,
+    'phaseStartedAt.1':storedMarkerTime});
+  assert.equal((await phaseRef.get()).data().currentPhaseIndex || 0,0);
+  const parallel=await Promise.all(lastTwo.map(submit));
+  assert(parallel.every(result=>result.ok),JSON.stringify(parallel));
+  const advanced=(await phaseRef.get()).data();
+  assert.equal(advanced.currentPhaseIndex,1,'placares classificatórios completos promovem a chave existente');
+  assert.equal(advanced._phaseMaterialized,1);
+  assert.equal(advanced.phaseStartedAt['1'],storedMarkerTime,'avanço não sobrescreve início publicado');
+  const after=(await phaseRef.collection('matches').get()).docs.map(doc=>doc.data().jogo);
+  assert.deepEqual(ids(after),ids(physicalGames));
+  assert(lastTwo.every(game=>after.find(persisted=>persisted.id===game.id)?.winner));
+  assert(after.some(game=>game.phaseIndex===1&&!game.winner && !game.isBye),'placares da nova fase continuam pendentes');
+  const replay=await invoke('advanceTournamentPhase',{tournamentId:phaseId});
+  assert.equal(replay.ok,false);
+  assert.equal(replay.reason,'phase-incomplete','a chamada antiga lê os jogos ainda pendentes da fase 1');
+  const afterReplay=(await phaseRef.get()).data();
+  assert.equal(afterReplay.currentPhaseIndex,1);
+  assert.equal(afterReplay._phaseMaterialized,advanced._phaseMaterialized);
+  assert.equal(afterReplay.phaseStartedAt['1'],storedMarkerTime);
+  assert.deepEqual(ids((await phaseRef.collection('matches').get()).docs.map(doc=>doc.data().jogo)),ids(after));
   console.log('Revisão de corte em transação: cotas, agenda e elenco antigos recusados; sorteio concorrente instala uma única chave.');
   console.log('category sliders physical: OK');
 }

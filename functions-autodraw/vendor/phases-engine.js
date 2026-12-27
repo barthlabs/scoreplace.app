@@ -3552,6 +3552,24 @@
    * (sha256(operationId|tournamentId|toPhaseIndex), em advance-core.js).
    * ⛔ TODO parâmetro é OPCIONAL: sem `det`, o comportamento é EXATAMENTE o de antes —
    * o cliente e os fluxos antigos não mudam. */
+  function interleavedEliminationCategories(t) {
+    return (t.combinedCategories || []).map(String).filter(function (category) {
+      return !categoryEndsInRanking(t, category);
+    });
+  }
+
+  function promoteInterleavedElimination(t, nextIdx, agoraIso, ready) {
+    if (Number(t.currentPhaseIndex || 0) !== nextIdx - 1) return false;
+    var categories = interleavedEliminationCategories(t);
+    if (!categories.length || !categories.every(function (category) {
+      return !!t.phaseCategoryMaterialized?.[category] && (!ready || ready(category));
+    })) return false;
+    t.currentPhaseIndex = nextIdx;
+    t._phaseMaterialized = nextIdx;
+    _carimbaInicioDaFase(t, nextIdx, agoraIso);
+    return true;
+  }
+
   function materializeNextPhase(t, computeStandings, idPrefix, det, opts) {
     det = det || {};
     opts = opts || {};
@@ -3666,12 +3684,7 @@
       t.phaseCategoryMaterialized = t.phaseCategoryMaterialized || {};
       t.phaseCategoryMaterialized[interleavedCategory] = { at:det.agoraIso || new Date().toISOString(),
         count:built.matches.filter(function (m) { return !m.isBye; }).length };
-      var categories = (t.combinedCategories || []).map(String).filter(function (category) { return !categoryEndsInRanking(t, category); });
-      if (categories.length && categories.every(function (c) { return !!t.phaseCategoryMaterialized[c]; })) {
-        t.currentPhaseIndex = nextIdx;
-        t._phaseMaterialized = nextIdx;
-        _carimbaInicioDaFase(t, nextIdx, det.agoraIso);
-      }
+      promoteInterleavedElimination(t, nextIdx, det.agoraIso);
       return { ok:true, matches:built.matches, built:built, phaseIndex:nextIdx,
         category:interleavedCategory };
     }
@@ -4607,6 +4620,7 @@
     officialBracketForCategory: officialBracketForCategory,
     resolveOfficialGroupSlot: resolveOfficialGroupSlot,
     categoryEndsInRanking: categoryEndsInRanking,
+    promoteInterleavedElimination: promoteInterleavedElimination,
     rotationRankingPools: rotationRankingPools,
     buildCategorizedPhaseBrackets: buildCategorizedPhaseBrackets,
     buildPhaseGroupStage: buildPhaseGroupStage,

@@ -110,8 +110,14 @@ assert.equal(prior.matches.filter(m => m.phaseIndex > 0).length, 0);
   const advanceStart=source.indexOf('function _buildPhaseTieRuntime(');
   const advanceEnd=source.indexOf('exports.advanceTournamentPhase = onCall',advanceStart);
   assert(advanceStart>0 && advanceEnd>advanceStart);
+  const warnings=[];
+  let unavailablePositions=false;
   const run=vm.runInNewContext(source.slice(advanceStart,advanceEnd)+'\n_materializeInterleavedReadyCategories;', {
-    drawWindow:W,
+    drawWindow:W, console:{warn:(...args)=>warnings.push(args[0])},
+    _phaseGridPlan:{...W.ScoreplacePhaseGridPlan,technicalPositions:(...args)=>{
+      if(unavailablePositions) throw new Error('Grade indisponível no ensaio');
+      return W.ScoreplacePhaseGridPlan.technicalPositions(...args);
+    }},
     _standingsAdapter:require('../functions-autodraw/vendor/standings-core'),
     _phaseTieCore:tieCore,
     phaseStandingsFn:(group,t,opts,monarch)=>W._phasesEngine.standingsDaFaseAnterior(group,t,opts,monarch,0),
@@ -146,6 +152,47 @@ assert.equal(prior.matches.filter(m => m.phaseIndex > 0).length, 0);
   assert.equal(op.install(integral),true);
   assert.equal(op.signature(integral,1),'4862338739d6dffc6a10664aa96f268ad2ab13acc77c2f388e79b69c6d037b94',
     'a assinatura da chave integral permanece a mesma da base anterior');
+  const complete=structuredClone(integral);
+  const verifiedSchedule=G.suggestProjected(complete,days,W);
+  assert(!verifiedSchedule.error,verifiedSchedule.error);
+  complete.scheduleWindow.interleavedPlan=verifiedSchedule.plan;
+  W._schAplicarGrade(complete);
+  W._assignGlobalGameNumbers(complete);
+  const stamp='2026-12-19T13:01:00Z';
+  delete complete.phaseStartedAt?.['1'];
+  const phaseOne=complete.matches.filter(m=>m.phaseIndex===1 && !m.isBye && !m.isSitOut);
+  const gamesBefore=JSON.stringify(complete.matches);
+  assert(phaseOne.some(match=>match.isThirdPlace),'a fixture inclui disputa de terceiro');
+  complete.phaseCategoryMaterialized=Object.fromEntries(categories.map(category=>[category,{
+    at:stamp,count:phaseOne.filter(match=>match.category===category).length
+  }]));
+  complete.matches.filter(m=>m.phaseIndex===0).forEach(m=>{m.scoreP1=6;m.scoreP2=4;m.winner=m.p1;});
+  assert(W._phasesEngine.phaseComplete(complete),'todos os jogos classificatórios têm resultado');
+  for (const invalidate of [
+    candidate=>{candidate.matches=candidate.matches.filter(m=>m.id!==phaseOne.find(m=>m.isThirdPlace).id);},
+    candidate=>{candidate.matches.find(m=>m.phaseIndex===1).id='unplanned-game';},
+    candidate=>{candidate.matches.find(m=>m.phaseIndex===0 && m.category==='E').pendingResult={proposedBy:'synthetic'};},
+    candidate=>{delete candidate.matches.find(m=>m.phaseIndex===0 && m.category==='G').winner;},
+    candidate=>{candidate.phaseTieDecisions={'0':{synthetic:{status:'pending'}}};},
+    candidate=>{candidate.scheduleWindow.interleavedPlan.schema=1;},
+    candidate=>{delete candidate.phaseBracketPlanVersion; delete candidate.phaseBracketPlanV1;}
+  ]) {
+    const candidate=structuredClone(complete);
+    invalidate(candidate);
+    const before=JSON.stringify(candidate);
+    assert.deepEqual(Array.from(run(candidate,candidate.id,stamp)),[]);
+    assert.equal(JSON.stringify(candidate),before,'marcador isolado não prova conclusão');
+  }
+  assert.notEqual(JSON.stringify(complete.matches),gamesBefore);
+  const decided=JSON.stringify(complete.matches);
+  assert.deepEqual(Array.from(run(complete,complete.id,stamp)),[]);
+  assert.equal(complete.currentPhaseIndex,1);
+  assert.equal(complete._phaseMaterialized,1);
+  assert.equal(complete.phaseStartedAt['1'],stamp);
+  assert.equal(JSON.stringify(complete.matches),decided,'avanço da fase não reconstrói jogos');
+  const finalState=JSON.stringify(complete);
+  assert.deepEqual(Array.from(run(complete,complete.id,'2026-12-19T14:00:00Z')),[]);
+  assert.equal(JSON.stringify(complete),finalState);
   assert.equal(draw.compileFromFmt2(t).ok,true);
   assert.deepEqual(Array.from(t.phases[1].officialGroupBracketOrder),categories);
   assert.equal(W._autoStructuredOpeningEligible(t),false,
@@ -283,6 +330,51 @@ assert.equal(prior.matches.filter(m => m.phaseIndex > 0).length, 0);
   assert.equal(applyScore(final).ok,true);
   assert.equal(applyScore(third).ok,true);
   assert.notEqual(t.status,'finished','outras categorias ainda têm partidas pendentes');
+
+  const mixedComplete=structuredClone(t);
+  mixedComplete.matches.filter(match=>match.phaseIndex===0).forEach(match=>{
+    match.winner=match.p1; match.scoreP1=6; match.scoreP2=4;
+  });
+  mixedComplete.phaseCategoryMaterialized=Object.fromEntries(categories.map(category=>[category,{
+    at:stamp,count:mixedComplete.matches.filter(match=>match.phaseIndex===1 && match.category===category).length
+  }]));
+  const commonBlocks=candidate=>candidate.scheduleWindow.interleavedPlan.blocks;
+  const isCommonBlock=block=>block.category==='E' && block.phaseIndex===1;
+  const commonMatches=candidate=>candidate.matches.filter(match=>match.category==='E' && match.phaseIndex===1);
+  for (const invalidate of [
+    candidate=>{candidate.scheduleWindow.interleavedPlan.blocks=commonBlocks(candidate).filter(block=>!isCommonBlock(block));},
+    candidate=>{commonBlocks(candidate).filter(isCommonBlock).forEach(block=>{block.optional=true;});},
+    candidate=>{const block=commonBlocks(candidate).find(isCommonBlock); commonBlocks(candidate).push({...block});},
+    candidate=>{const block=commonBlocks(candidate).find(isCommonBlock); block.optional=true; block.games++;},
+    candidate=>{commonMatches(candidate)[0].round=99;},
+    candidate=>{commonMatches(candidate)[0].isBye=true;},
+    candidate=>{commonMatches(candidate)[0].isTieBreak=true;},
+    candidate=>{commonMatches(candidate)[0].id=commonMatches(candidate)[1].id;},
+    candidate=>{candidate.phaseBracketPlanV1.matches=candidate.phaseBracketPlanV1.matches.filter(match=>match.category!=='A');},
+    candidate=>{candidate.phaseBracketPlanV1.matches.push({...commonMatches(candidate)[0],id:'partial-official-plan'});}
+  ]) {
+    const candidate=structuredClone(mixedComplete);
+    invalidate(candidate);
+    const before=JSON.stringify(candidate), count=warnings.length;
+    assert.deepEqual(Array.from(run(candidate,candidate.id,stamp)),[]);
+    assert.equal(JSON.stringify(candidate),before,'grade parcial não pode promover nem sobrescrever');
+    assert.equal(warnings.length,count+1);
+    assert.equal(warnings.at(-1),'interleaved-phase-schedule-unverified');
+  }
+  const withOptional=structuredClone(mixedComplete);
+  const slot=commonBlocks(withOptional).find(isCommonBlock);
+  commonBlocks(withOptional).push({...slot,sequence:991,optional:true});
+  const beforeUnavailable=JSON.stringify(withOptional);
+  unavailablePositions=true;
+  assert.deepEqual(Array.from(run(withOptional,withOptional.id,stamp)),[]);
+  assert.equal(JSON.stringify(withOptional),beforeUnavailable,'exceção do verificador não muda o torneio');
+  assert.equal(warnings.at(-1),'interleaved-phase-schedule-unverified');
+  unavailablePositions=false;
+  const mixedMatches=JSON.stringify(withOptional.matches);
+  assert.deepEqual(Array.from(run(withOptional,withOptional.id,stamp)),[]);
+  assert.equal(withOptional.currentPhaseIndex,1,'posição opcional ausente não impede avanço');
+  assert.equal(JSON.stringify(withOptional.matches),mixedMatches,'chave mista materializada é reutilizada');
+
 }
 
 console.log('✓ sorteio de quartetos formados instala eliminatória real pendente, estável e única');
