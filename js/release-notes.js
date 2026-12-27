@@ -1,3 +1,4 @@
+// 2.8.67 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.66 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.65 — Os atalhos da tela inicial ficam alinhados à direita abaixo de Presença, com menos espaço acima da saudação.
 // 2.8.64 — Na tela inicial, números maiores no placar da última partida e logos dos locais nos cards de Presença e Torneios quando vinculados ao cadastro.
