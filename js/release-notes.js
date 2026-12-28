@@ -1,3 +1,4 @@
+// 2.8.68 — Alinha o código do histórico casual à proteção contra jogador repetido já ativa no servidor.
 // 2.8.67 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.66 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.65 — Os atalhos da tela inicial ficam alinhados à direita abaixo de Presença, com menos espaço acima da saudação.
