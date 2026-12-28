@@ -2241,7 +2241,7 @@ if (window.AppStore && window.AppStore._loadFromCache) {
 
 // Inicia o Roteador SPA
 // Firebase onAuthStateChanged will handle auto-login and real-time data from Firestore
-initRouter();
+initRouter(true);
 
 window._log("scoreplace.app v" + (window.SCOREPLACE_VERSION || '?') + " Inicializado com Sucesso");
 

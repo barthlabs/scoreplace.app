@@ -21,7 +21,7 @@ window._openTournamentRouteId = function (hash) {
     ? parts[1] || null : null;
 };
 
-function initRouter() {
+function initRouter(initialDocumentBoot) {
   // Disable browser scroll restoration — we manage scroll ourselves. Without
   // this, bfcache + hashchange combinations let the browser repopulate scrollY
   // AFTER our jump-to-top runs, leaving Voltar looking broken.
@@ -324,6 +324,9 @@ function initRouter() {
     // O usuário NÃO deve ver a landing — apenas o spinner por ~300 ms até o
     // onAuthStateChanged resolver com o usuário de volta.
     var _isLoggedInNow = !!(window.AppStore && window.AppStore.currentUser);
+    if (window._publicBootWithoutAuthSdk && (_isLoggedInNow || window._authStateResolved)) {
+      window._publicBootWithoutAuthSdk = false;
+    }
     var _hasAuthCacheNow = false;
     try { _hasAuthCacheNow = !!localStorage.getItem('scoreplace_authCache'); } catch(e) {}
     window._log('[scoreplace-router] route', (view === 'claim-registration' || view === 'tournament-claim' || view === 'role-invite') ? '#' + view : hash,
@@ -411,6 +414,30 @@ function initRouter() {
       }
 
       if (!window._authStateResolved) {
+        // main.js roda depois das tags defer do Firebase. Se a Auth não
+        // carregou, preservar a página pública até em uma reentrada do router.
+        if ((initialDocumentBoot === true || window._publicBootWithoutAuthSdk) &&
+            _shouldPreservePrerender && !_hasAuthCacheNow && !window.location.hash &&
+            !_refMatch && !window._prerendering && document.readyState !== 'loading') {
+          let canRevealPublicPage = false;
+          try {
+            canRevealPublicPage = !window.Capacitor?.isNativePlatform?.() &&
+              !(window.firebase && typeof window.firebase.auth === 'function') &&
+              !window._pendingInviteHash && !window._pendingEnrollTournamentId &&
+              !sessionStorage.getItem('_pendingInviteHash') &&
+              !sessionStorage.getItem('_pendingEnrollTournamentId') &&
+              !sessionStorage.getItem('_inviteRefUid');
+          } catch (e) {}
+          if (canRevealPublicPage) {
+            clearTimeout(window._authNoCacheFallback);
+            window._authNoCacheFallback = null;
+            window._publicBootWithoutAuthSdk = true;
+            _firstRoute = false;
+            window._markBootReady('router-sem-sdk');
+            return;
+          }
+        }
+
         // Sem cache mas Firebase ainda não respondeu — pode ser usuário
         // com sessão no IndexedDB mas localStorage limpo pelo iOS.
         // Mostra spinner e aguarda até 3 s pelo onAuthStateChanged.
