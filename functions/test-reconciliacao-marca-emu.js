@@ -80,6 +80,137 @@ async function chamar(nome, token, dados) {
   }
 }
 
+async function duranteLoteAlvo(alvo, injetar, acao) {
+  const batchOriginal = db.batch;
+  let injetado = false;
+  db.batch = function () {
+    const batch = batchOriginal.call(this);
+    const commit = batch.commit;
+    let escreveAlvo = false;
+    for (const metodo of ['update', 'set', 'delete']) {
+      const escrever = batch[metodo];
+      batch[metodo] = function (ref, ...args) {
+        if (ref.path === alvo.path) escreveAlvo = true;
+        return escrever.call(this, ref, ...args);
+      };
+    }
+    batch.commit = async function (...args) {
+      if (!injetado && escreveAlvo) {
+        injetado = true;
+        await injetar();
+      }
+      return commit.apply(this, args);
+    };
+    return batch;
+  };
+  try {
+    const resultado = await acao();
+    ok(injetado, 'a falha dirigida atingiu o lote do torneio sintético');
+    return resultado;
+  } finally {
+    db.batch = batchOriginal;
+  }
+}
+
+async function testarRecusaAoPerderPerfil() {
+  console.log('\\n── mergePhoneAccount: perfil excluído durante a fusão ──');
+  const antigo = 'telefone-concorrente-antigo';
+  const atual = 'telefone-concorrente-atual';
+  const telefone = '+5511955550002';
+  const provaAntiga = await criarConta(antigo, 'telefone-concorrente-antigo@teste.local');
+  const tokenAtual = await criarConta(atual, 'telefone-concorrente-atual@teste.local');
+  await admin.auth().updateUser(antigo, { phoneNumber: telefone });
+  const perfil = db.doc('users/' + antigo);
+  const torneio = db.doc('tournaments/telefone-concorrente');
+  const partida = db.doc('casualMatches/telefone-concorrente');
+  await perfil.set({ uid: antigo, displayName: 'Antigo', phone: telefone });
+  await db.doc('users/' + atual).set({ uid: atual, displayName: 'Atual' });
+  await torneio.set({ name: 'Torneio concorrente sintético', creatorUid: antigo, memberUids: [antigo] });
+  await partida.set({
+    createdBy: antigo, status: 'finished',
+    players: [{ uid: antigo, slot: 0, team: 1 }, { uid: 'outra-conta', slot: 1, team: 2 }],
+    result: { winner: 1, summary: '6 × 0' }
+  });
+  const dados = { oldUid: antigo, proofIdToken: provaAntiga };
+  const fundir = () => chamar('mergePhoneAccount', tokenAtual, dados);
+  const falha = await duranteLoteAlvo(torneio, () => perfil.delete(), fundir);
+  ok(falha.status === 400 && /Os perfis mudaram/.test(falha.body.error),
+    'a leitura final recusa o perfil removido pelo fixture antes da amizade');
+  ok(!(await perfil.get()).exists, 'o cache de amizade não recriou o perfil removido');
+  // Comportamento observado, pendência de lifecycle (amizade-lock.js:217 e :264–272).
+  for (const uid of [antigo, atual]) {
+    const lock = await db.doc('userLifecycle/' + uid).get();
+    eq([lock.get('estado'), lock.get('operationId')], ['active', null],
+      'a tentativa sintética soltou o lease de ' + uid);
+  }
+  const simulado = await chamar('mergePhoneAccount', tokenAtual, { ...dados, dryRun: true });
+  const repetido = await fundir();
+  for (const tentativa of [simulado, repetido]) {
+    ok(tentativa.status === 400 && /ainda tem partidas vinculadas e está sem perfil/.test(tentativa.body.error),
+      'guard do ramo sem perfil rejeita transferência em simulação e execução');
+  }
+  eq((await admin.auth().getUser(antigo)).phoneNumber, telefone, 'telefone original permanece no Auth');
+  eq((await admin.auth().getUser(atual)).phoneNumber, undefined, 'a outra conta não recebeu número');
+  eq((await partida.get()).get('createdBy'), antigo, 'nenhuma chamada transferiu a partida');
+  eq((await partida.get()).get('result.summary'), '6 × 0', 'placar sobreviveu');
+}
+
+async function testarConfirmacaoSemPartidas() {
+  console.log("\n── mergePhoneAccount: zero partidas e falha depois da confirmação ──");
+  const antigo = "telefone-sem-partidas-antigo";
+  const atual = "telefone-sem-partidas-atual";
+  const provaAntiga = await criarConta(antigo, "telefone-sem-partidas-antigo@teste.local");
+  const tokenAtual = await criarConta(atual, "telefone-sem-partidas-atual@teste.local");
+  const perfil = db.doc("users/" + antigo);
+  const perfilAtual = db.doc("users/" + atual);
+  const dados = { oldUid: antigo, proofIdToken: provaAntiga };
+  await perfil.set({ _socialProjetadoEm: "data", friends: [] });
+  const somenteProjecao = await chamar("mergePhoneAccount", tokenAtual, dados);
+  ok(somenteProjecao.status === 400 && /sem perfil/.test(somenteProjecao.body.error),
+    "perfil composto só pela projeção social é recusado antes de migrar");
+  ok(!(await perfilAtual.get()).exists, "a recusa antecipada não criou o perfil sobrevivente");
+  await perfil.set({ uid: antigo, displayName: "Conta sem partidas" });
+
+  const logOriginal = console.log;
+  let resumoDaConfirmacao;
+  const prefixo = "[mergePhoneAccount] DONE ";
+  console.log = (mensagem, ...args) => {
+    if (typeof mensagem === "string" && mensagem.startsWith(prefixo)) {
+      resumoDaConfirmacao = JSON.parse(mensagem.slice(prefixo.length));
+      throw new Error("resposta sintética perdida depois da confirmação");
+    }
+    return logOriginal.call(console, mensagem, ...args);
+  };
+  let falhaNaResposta;
+  try {
+    falhaNaResposta = await chamar("mergePhoneAccount", tokenAtual, dados);
+  } finally {
+    console.log = logOriginal;
+  }
+  ok(falhaNaResposta.status === 500 && /resposta sintética perdida/.test(falhaNaResposta.body.error),
+    "o teste interrompeu apenas a resposta depois da confirmação");
+  eq(resumoDaConfirmacao?.casualMatches, 0, "a confirmação contou zero partidas");
+  const antesDoRetry = await perfil.get();
+  eq(antesDoRetry.get("mergedInto"), atual, "a marca é gravada mesmo sem partidas");
+  ok((await perfilAtual.get()).exists, "o caminho completo criou o perfil sobrevivente");
+  const lockAntigo = await db.doc("userLifecycle/" + antigo).get();
+  eq([lockAntigo.get("estado"), lockAntigo.get("operationId")], ["merged", null],
+    "uma resposta perdida não desfaz a confirmação terminal");
+  const retry = await chamar("mergePhoneAccount", tokenAtual, dados);
+  eq(retry.status, 409, "retry após a marca é barrado pela trava terminal");
+  eq((await perfil.get()).get("mergedAt"), antesDoRetry.get("mergedAt"), "retry não regrava a marca");
+}
+
+async function testarProjecaoPadrao() {
+  const { amizadeNoMerge } = require("./amizade-lifecycle");
+  const antigo = "telefone-controle-projecao-antigo";
+  const atual = "telefone-controle-projecao-atual";
+  await db.doc("users/" + atual).set({ uid: atual, displayName: "Controle de projeção" });
+  await amizadeNoMerge(db, antigo, atual);
+  ok(Boolean((await db.doc("users/" + antigo).get()).get("_socialProjetadoEm")),
+    "rotas sem a opção nova continuam criando a projeção mínima padrão");
+}
+
 const fonteDe = async (uid) => ((await db.collection("users").doc(uid).get()).data() || {}).skillBySportSource;
 const catDe = async (uid) => ((await db.collection("users").doc(uid).get()).data() || {}).skillBySport;
 
@@ -159,14 +290,122 @@ const catDe = async (uid) => ((await db.collection("users").doc(uid).get()).data
 
   /* A prova de posse do número é um ID token DA CONTA VELHA, emitido pelo emulador. */
   const provaVelha = await criarTokenDe(velha, "velha@teste.local");
-  r = await chamar("mergePhoneAccount", tokenNovo, { oldUid: velha, proofIdToken: provaVelha });
-  ok(r.status === 200, "fusão por telefone respondeu 200 (" + JSON.stringify(r.body).slice(0, 200) + ")");
+  const partidas = db.collection("casualMatches");
+  const jogoValido = partidas.doc("marca-fusao-casual-valida");
+  const jogoEmConflito = partidas.doc("marca-fusao-casual-conflito");
+  const placar = { winner: 1, summary: "6 × 3" };
+  const primeiraVaga = { uid: velha, slot: 0, name: "Alex", team: 1 };
+  const vagaAdversaria = { uid: "terceira-conta-emulada", slot: 1, name: "Alex", team: 2 };
+  const jogoOriginal = { createdBy: velha, status: "finished", players: [primeiraVaga, vagaAdversaria], result: placar };
+  await jogoValido.set(jogoOriginal);
+  await jogoEmConflito.set({ ...jogoOriginal, players: [primeiraVaga, { ...vagaAdversaria, uid: novoUid }] });
+
+  let simulacao = await chamar("mergePhoneAccount", tokenNovo, { oldUid: velha, proofIdToken: provaVelha, dryRun: true });
+  ok(simulacao.status === 400 && /lados opostos/.test(simulacao.body.error), "simulação acusa as contas adversárias");
+  const recusada = await chamar("mergePhoneAccount", tokenNovo, { oldUid: velha, proofIdToken: provaVelha });
+  ok(recusada.status === 400 && /lados opostos/.test(recusada.body.error), "fusão recusa as contas adversárias antes de gravar");
+  eq((await jogoValido.get()).get("players").map(jogador => jogador.uid),
+    [velha, vagaAdversaria.uid], "recusa preserva a partida válida da mesma conta");
+  eq((await db.collection("users").doc(velha).get()).get("mergedInto"), undefined, "recusa preserva as duas contas");
+
+  await jogoEmConflito.delete();
+  const cadernoPendente = db.collection("mergeUndo").doc(velha);
+  await cadernoPendente.set({ casualPending: { from: velha, to: novoUid, count: 1 } });
+  const rotaErrada = await chamar("mergePhoneAccount", tokenNovo, { oldUid: velha, proofIdToken: provaVelha });
+  ok(rotaErrada.status === 400 && /Retome a confirmação original/.test(rotaErrada.body.error),
+    "telefone preserva o caderno e pede retomada pelo e-mail");
+  eq((await jogoValido.get()).get("createdBy"), velha, "a recusa mantém o dono da partida");
+  await cadernoPendente.delete();
+  simulacao = await chamar("mergePhoneAccount", tokenNovo, { oldUid: velha, proofIdToken: provaVelha, dryRun: true });
+  ok(simulacao.status === 200 && simulacao.body.result.casualMatches === 1, "simulação conta uma partida a migrar");
+  eq((await jogoValido.get()).get("createdBy"), velha, "simulação mantém o dono original");
+
+  const torneioDaFusao = db.doc("tournaments/telefone-lote-sintetico");
+  await torneioDaFusao.set({ name: "Torneio da fusão", creatorUid: velha, memberUids: [velha] });
+  const fundir = () => chamar("mergePhoneAccount", tokenNovo, { oldUid: velha, proofIdToken: provaVelha });
+  const erroLote = await duranteLoteAlvo(torneioDaFusao, () => {
+    throw new Error("falha sintética no lote de torneios");
+  }, fundir);
+  ok(erroLote.status === 500 && /falha sintética no lote/.test(erroLote.body.error), "o lote falhou antes da confirmação");
+  eq((await jogoValido.get()).get("createdBy"), velha, "falha anterior não transfere a partida");
+  eq((await db.doc("users/" + velha).get()).get("mergedInto"), undefined, "falha anterior não grava a marca");
+  eq((await torneioDaFusao.get()).get("creatorUid"), velha, "lote rejeitado não transfere o torneio");
+
+  const { pairId, parOrdenado } = require("./amizade-authority-core");
+  const terceiro = "amizade-controle-telefone";
+  await db.doc("users/" + terceiro).set({ uid: terceiro, displayName: "Amigo de controle" });
+  const relacaoAnterior = db.doc("friendships/" + pairId(velha, terceiro));
+  const relacaoNova = db.doc("friendships/" + pairId(novoUid, terceiro));
+  await relacaoAnterior.set({
+    ...parOrdenado(velha, terceiro), status: "accepted", requestedBy: velha,
+    createdAt: "2026-12-01T12:00:00Z", acceptedAt: "2026-12-02T12:00:00Z"
+  });
+  const erroAmizade = await duranteLoteAlvo(relacaoNova, () => {
+    throw new Error("falha sintética no lote de amizade");
+  }, fundir);
+  ok(erroAmizade.status === 500 && /falha sintética no lote de amizade/.test(erroAmizade.body.error),
+    "a falha de amizade ocorreu depois do torneio e antes da transação final");
+  eq((await torneioDaFusao.get()).get("memberUids"), [novoUid], "torneio já transferido mantém um único UID");
+  ok((await relacaoAnterior.get()).exists && !(await relacaoNova.get()).exists,
+    "lote de amizade rejeitado preserva exatamente a relação original");
+  eq((await jogoValido.get()).get("createdBy"), velha, "falha na amizade não transfere a partida");
+  eq((await db.doc("users/" + velha).get()).get("mergedInto"), undefined, "falha na amizade não antecipa a marca");
+
+  const torneioDoConflito = db.doc("tournaments/telefone-conflito-sintetico");
+  await torneioDoConflito.set({ name: "Torneio do conflito", creatorUid: velha, memberUids: [velha] });
+  let conflitoInserido = false;
+  const erroFinal = await duranteLoteAlvo(torneioDoConflito, async () => {
+    await jogoEmConflito.set({ ...jogoOriginal, players: [primeiraVaga, { ...vagaAdversaria, uid: novoUid }] });
+    conflitoInserido = true;
+  }, fundir);
+  ok(conflitoInserido && erroFinal.status === 400 && /lados opostos/.test(erroFinal.body.error),
+    "a transação final revalida conflito inserido depois da análise");
+  eq((await jogoValido.get()).get("createdBy"), velha, "conflito final preserva a partida válida");
+  eq((await db.doc("users/" + velha).get()).get("mergedInto"), undefined, "conflito final preserva o perfil antigo");
+  await jogoEmConflito.delete();
+
+  const torneioDoLimite = db.doc("tournaments/telefone-limite-sintetico");
+  await torneioDoLimite.set({ name: "Torneio do limite", creatorUid: velha, memberUids: [velha] });
+  const extras = Array.from({ length: 499 }, (_, i) => partidas.doc("telefone-limite-sintetico-" + i));
+  try {
+    const porCapacidade = await duranteLoteAlvo(torneioDoLimite, async () => {
+      const gravacao = db.batch();
+      for (const ref of extras) gravacao.set(ref, jogoOriginal);
+      await gravacao.commit();
+    }, fundir);
+    ok(porCapacidade.status === 429, "crescimento após a análise recusa a transação inteira por capacidade");
+    eq((await jogoValido.get()).get("createdBy"), velha, "a partida permanece na origem após o limite");
+    eq((await db.doc("users/" + velha).get()).get("mergedInto"), undefined, "limite não grava a marca");
+  } finally {
+    const limpeza = db.batch();
+    for (const ref of extras) limpeza.delete(ref);
+    await limpeza.commit();
+  }
+
+  r = await fundir();
+  ok(r.status === 200 && r.body.result.casualMatches === 1,
+    "retry conclui com uma partida na contagem (" + JSON.stringify(r.body).slice(0, 200) + ")");
+  eq((await torneioDaFusao.get()).get("memberUids"), [novoUid], "retry não duplica inscrições do torneio");
+  eq((await torneioDoConflito.get()).get("memberUids"), [novoUid], "torneio do conflito também migrou uma vez");
+  ok(!(await relacaoAnterior.get()).exists && (await relacaoNova.get()).get("status") === "accepted",
+    "retry conserva uma única relação canônica para o sobrevivente");
+  eq((await db.doc("users/" + velha).get()).get("mergedInto"), novoUid, "partida e marca foram confirmadas");
+  eq((await db.doc("userLifecycle/" + velha).get()).get("estado"), "merged", "o UID antigo se tornou terminal");
+  const jogoMigrado = (await jogoValido.get()).data();
+  eq(jogoMigrado.players.map(jogador => [jogador.uid, jogador.slot, jogador.team]),
+    [[novoUid, 0, 1], [vagaAdversaria.uid, 1, 2]], "migra somente a vaga comprovada, com homônimos");
+  eq(jogoMigrado.createdBy, novoUid, "migra a referência real do dono");
+  eq(jogoMigrado.result.summary, placar.summary, "preserva o placar gravado");
   const fCat = await catDe(novoUid), fFonte = await fonteDe(novoUid);
   eq(Object.keys(fCat || {}).sort(), ["Beach Tennis", "Futevôlei", "Padel", "Squash", "Tênis"],
     "as categorias das duas contas estão no sobrevivente");
   ok(fCat && fCat["Tênis"] === "3ª", "em conflito, a categoria do sobrevivente vence (3ª, não 4ª)");
   eq(fFonte, { "Beach Tennis": "letzplay", "Padel": "letzplay", "Squash": "letzplay" },
     "⭐ marca conservada/viajada/apagada exatamente como manda a regra — e ÓRFÃ (Vôlei) some de verdade");
+
+  await testarRecusaAoPerderPerfil();
+  await testarConfirmacaoSemPartidas();
+  await testarProjecaoPadrao();
 
   console.log("\n── ATAQUE PONTA A PONTA: scan plantado NÃO alcança o perfil ──");
   /* ⛔ ESTE É O CENÁRIO QUE VALE, e ele tem de atravessar as FRONTEIRAS REAIS. Operar o Firestore

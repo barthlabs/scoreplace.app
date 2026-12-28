@@ -43,6 +43,10 @@ function isPlainContainer(v) {
          !!proto.constructor && proto.constructor.name === "Object";
 }
 
+function remapExactUid(uid, from, to) {
+  return uid === from ? to : uid;
+}
+
 /**
  * Troca `from` → `to` em QUALQUER profundidade: valores string, itens de array e CHAVES de
  * mapa. Usado pelo merge — a troca é segura porque os dois uids são a mesma pessoa.
@@ -58,7 +62,7 @@ function remapUid(node, from, to) {
 
   function walk(v) {
     if (typeof v === "string") {
-      if (v === from) { changed = true; return to; }
+      if (v === from) { changed = true; return remapExactUid(v, from, to); }
       // ⚠️ uid EMBUTIDO em string maior (chave/valor COMPOSTO). Achado em produção 05/ago/2026:
       // `opponentHistory` do Confra guarda o par de adversários numa chave
       // `uid:<A>|||uid:<B>` — e a troca por igualdade exata não a enxergava. Resultado: depois
@@ -170,4 +174,4 @@ function removerPares(obj, uid) {
   return novo;
 }
 
-module.exports = { remapUid, findUidPaths, isPlainContainer, PARES_NOME_UID, paresParaRemover, removerPares };
+module.exports = { remapUid, remapExactUid, findUidPaths, isPlainContainer, PARES_NOME_UID, paresParaRemover, removerPares };

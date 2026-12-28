@@ -90,7 +90,8 @@ const KEEP = 'I061h3pJ7ifGgrjjo7dMVQOswOM2';   // eduardo@mange.adv.br (a sobrev
   ok('coleção NOVA que ninguém cadastrou já nasce coberta',
     C.shouldSweepCollection('umaColecaoQueAindaNaoExiste'));
   ok('presences é varrida', C.shouldSweepCollection('presences'));
-  ok('casualMatches é varrida (o no-op do creatorUid morre aqui)', C.shouldSweepCollection('casualMatches'));
+  ok('casualMatches migra pela transação que confere as vagas', !C.shouldSweepCollection('casualMatches'));
+  ok('mergeUndo preserva registro e andamento originais', !C.shouldSweepCollection('mergeUndo'));
   ok('venues é varrida (courts[].contributorUid é aninhado)', C.shouldSweepCollection('venues'));
   ok('discoveryFeed é varrida sem ninguém ter lembrado dela', C.shouldSweepCollection('discoveryFeed'));
 

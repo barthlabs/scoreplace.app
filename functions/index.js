@@ -46,6 +46,7 @@ const _mergeSweep = require("./merge-sweep-core");
 const _profileMerge = require("./profile-merge-core");
 const _uidSweep = require("./uid-sweep");
 const _mergeCols = require("./merge-collections-core");
+const { isSocialProjectionOnly, migrateCasualMatches } = require("./casual-account-merge");
 const _dupPerson = require("./duplicate-person-core");
 const _casualStats = require("./casual-stats-core");
 const _pendingMail = require("./pending-mail-core");
@@ -591,6 +592,27 @@ async function _executeMerge(db, keepDoc, dropDoc) {
   throw new HttpsError("failed-precondition", "fusão automática de contas está desativada");
 }
 
+async function _mergeCasualMatches(db, dropUid, keepUid, options) {
+  try {
+    return await migrateCasualMatches(db, dropUid, keepUid, options);
+  } catch (error) {
+    if (error.code === "failed-precondition") {
+      throw new HttpsError("failed-precondition", error.message);
+    }
+    if (error.code === 8 || error.code === "resource-exhausted" ||
+        (error.code === 3 && /(?:too many|maximum|too large|size|limit)/i.test(error.message))) {
+      throw new HttpsError("resource-exhausted", "As partidas casuais excederam a capacidade de uma única transação. A fusão precisa de revisão.");
+    }
+    if (error.code === 10 || error.code === "aborted") {
+      throw new HttpsError("aborted", "Houve uma alteração simultânea nas partidas casuais. Tente a fusão novamente.");
+    }
+    if (error.code === 4 || error.code === "deadline-exceeded") {
+      throw new HttpsError("deadline-exceeded", "A verificação das partidas casuais excedeu o tempo. Tente a fusão novamente.");
+    }
+    throw error;
+  }
+}
+
 /** ⚠️ PRESSUPÕE (a) a trava de fase JÁ conferida e (b) o lock JÁ adquirido pelos dois uids.
  * Quem entra por fora usa `_executeMerge`, que faz as duas coisas. Chamar esta direto sem
  * isso fura o freeze e roda sem exclusão mútua. */
@@ -610,6 +632,9 @@ async function _executeMergeInterno(db, keepDoc, dropDoc) {
    * mais adiante, só para a varredura genérica — e os torneios, que são reescritos ANTES e por
    * outra função, ficavam de fora da volta. */
   const anotacoes = [];
+  const casualChanges = await _mergeCasualMatches(db, dropUid, keepUid, { reversible: true });
+  for (const change of casualChanges) anotacoes.push(change);
+  const casualFixed = casualChanges.length;
 
   const tourFixed = await _repairTournaments(
     db, dropUid, dropEmail, dropName, keepUid, keepEmail, keepName, anotacoes
@@ -699,8 +724,7 @@ async function _executeMergeInterno(db, keepDoc, dropDoc) {
   const amizadeFixed = await _amizadeNoMerge(db, dropUid, keepUid);
 
   const sweptFixed = await _sweepAllCollectionsByUid(db, dropUid, keepUid, anotacoes);
-  const casualFixed = sweptFixed.casualMatches || 0;
-  const colFixed = sweptFixed;
+  const colFixed = { ...sweptFixed, casualMatches: casualFixed };
 
   // ── Notificações: a caixa da conta absorvida vai pra do sobrevivente, SEM duplicar ──
   const notifFixed = await _migrateNotifications(db, dropUid, keepUid);
@@ -729,6 +753,7 @@ async function _executeMergeInterno(db, keepDoc, dropDoc) {
     /* ⛔ NÃO ENGOLIR, E NÃO MENTIR DEPOIS. Sem o registro a fusão continua válida, mas não
      * pode mais ser prometida como reversível — e é a marca `completo` que a porta de
      * reversão lê para dizer isso à pessoa, em vez de tentar e estragar. */
+    if (casualFixed) throw e; // A nova tentativa precisa reencontrar o caderno casual pendente.
     console.error("[_executeMerge] registro da volta FALHOU — esta fusão não será reversível:", e && e.message);
     try {
       await db.collection("mergeUndo").doc(dropUid).set({
@@ -738,11 +763,16 @@ async function _executeMergeInterno(db, keepDoc, dropDoc) {
     } catch (e2) { console.error("[_executeMerge] nem a marca de incompleto gravou:", e2 && e2.message); }
   }
 
-  // Mark old doc as merged
-  await db.collection("users").doc(dropUid).set(
-    { mergedInto: keepUid, mergedAt: admin.firestore.FieldValue.serverTimestamp() },
-    { merge: true }
-  );
+  // A conclusão da fusão e a retirada do ponteiro casual acontecem juntas.
+  const tombstone = { mergedInto: keepUid, mergedAt: admin.firestore.FieldValue.serverTimestamp() };
+  if (casualFixed) {
+    const concluir = db.batch();
+    concluir.set(db.collection("mergeUndo").doc(dropUid), { casualPending: null }, { merge: true });
+    concluir.set(db.collection("users").doc(dropUid), tombstone, { merge: true });
+    await concluir.commit();
+  } else {
+    await db.collection("users").doc(dropUid).set(tombstone, { merge: true });
+  }
 
   // v1.3.18: loginRedirects — cobre TODO caminho de fusão que passa por aqui (inclui o SCAN
   // automático: _scanAndMergeByField / autoMergeOnProfileUpdate), não só os merges interativos.
@@ -801,7 +831,7 @@ async function _executeMergeInterno(db, keepDoc, dropDoc) {
 const _relacoesDe = (db, uid) => _amizadeVida.relacoesDe(db, uid);
 const _mergeAmizade = (db, o, k) => _amizadeVida.mergeAmizade(db, o, k);
 const _reconstruirCacheAmizade = (db, uids) => _amizadeVida.reconstruirCache(db, uids);
-const _amizadeNoMerge = (db, o, k) => _amizadeVida.amizadeNoMerge(db, o, k);
+const _amizadeNoMerge = (db, o, k, opts) => _amizadeVida.amizadeNoMerge(db, o, k, opts);
 const _excluirAmizade = (db, uid) => _amizadeVida.excluirAmizade(db, uid);
 
 async function _sweepAllCollectionsByUid(db, dropUid, keepUid, registro) {
@@ -1070,7 +1100,11 @@ async function _mergeAccountsKeepOlder(db, uidA, uidB) {
   // 1) Move TODOS os dados (torneios, matchHistory, casuais) + tombstone do dropDoc.
   if (keepDoc.exists && dropDoc.exists) {
     await _executeMergeInterno(db, keepDoc, dropDoc);    // já chama _amizadeNoMerge dentro
-  } else if (dropDoc.exists) {
+  } else {
+    // Sem os dois perfis, a união não oferece a separação completa.
+    await _mergeCasualMatches(db, dropU.uid, keepU.uid, { dryRun: true });
+  }
+  if (!keepDoc.exists && dropDoc.exists) {
     // keep sem doc Firestore (raro) — só marca tombstone apontando pro keep.
     /* ⛔ 3ª auditoria (ponto 1): ESTA RAMIFICAÇÃO NÃO PASSAVA POR NENHUMA MIGRAÇÃO DE
      * AMIZADE. Gravava a lápide e pronto — as relações do uid absorvido continuariam
@@ -12801,6 +12835,11 @@ exports.mergePhoneAccount = onCall(
         try { const _d = await admin.auth().verifyIdToken(String(ghProof)); if (_d && _d.uid === oldUid) ghProven = true; } catch (e) { /* inválido */ }
       }
       if (!ghProven) throw new HttpsError("permission-denied", "sem prova de posse do número");
+      const orfas = await _mergeCasualMatches(db, oldUid, callerUid, { dryRun: true, phoneMerge: true });
+      if (orfas.length) {
+        throw new HttpsError("failed-precondition",
+          "A conta antiga ainda tem partidas vinculadas e está sem perfil. Recupere o perfil antes de reivindicar o número.");
+      }
       let ghPhone = null;
       try { const _gu = await admin.auth().getUser(oldUid); ghPhone = _gu.phoneNumber || null; } catch (e) { /* nada */ }
       if (dryRun) return { ok: true, merged: false, claimedPhone: ghPhone };
@@ -12875,6 +12914,12 @@ exports.mergePhoneAccount = onCall(
     const oldName = oldData.displayName || oldData.name || "";
 
     console.log(`[mergePhoneAccount] ${dryRun ? "DRY-RUN " : ""}Merging oldUid=${oldUid} (${oldName}/${oldEmail}) → newUid=${callerUid} (${newName}/${newEmail})`);
+
+    if (isSocialProjectionOnly(oldData)) {
+      throw new HttpsError("failed-precondition", "A conta antiga está sem perfil. Recupere o perfil antes de mesclar as contas.");
+    }
+    const casualAnalysis = await _mergeCasualMatches(db, oldUid, callerUid, { dryRun: true, phoneMerge: true });
+    if (dryRun) report.casualMatches = casualAnalysis.length;
 
     // ── 2. Torneios: re-aponta exclusivamente referências pelo oldUid ──────────
     const tourSnaps = await db.collection("tournaments").get();
@@ -13038,31 +13083,6 @@ exports.mergePhoneAccount = onCall(
     }
     if (!dryRun && batchCount > 0) await batch1.commit();
 
-    // ── 3. Partidas casuais: creatorUid + playerUids[] + players[].uid ────────
-    const casualSnap = await db.collection("casualMatches").get();
-    let cbatch = db.batch(); let ccount = 0;
-    for (const doc of casualSnap.docs) {
-      const c = doc.data(); const cu = {}; let cChanged = false;
-      if (c.creatorUid === oldUid) { cu.creatorUid = callerUid; cChanged = true; }
-      if (Array.isArray(c.playerUids) && c.playerUids.indexOf(oldUid) !== -1) {
-        const pu = c.playerUids.filter(x => x !== oldUid);
-        if (pu.indexOf(callerUid) === -1) pu.push(callerUid);
-        cu.playerUids = pu; cChanged = true;
-      }
-      if (Array.isArray(c.players) && c.players.some(p => p && p.uid === oldUid)) {
-        cu.players = c.players.map(p => (p && p.uid === oldUid)
-          ? Object.assign({}, p, { uid: callerUid, displayName: newName || p.displayName, name: newName || p.name })
-          : p);
-        cChanged = true;
-      }
-      if (cChanged) {
-        if (!dryRun) cbatch.update(doc.ref, cu);
-        report.casualMatches++; ccount++;
-        if (ccount >= 400) { if (!dryRun) await cbatch.commit(); cbatch = db.batch(); ccount = 0; }
-      }
-    }
-    if (!dryRun && ccount > 0) await cbatch.commit();
-
     // ── 4. users sobrevivente: UNIÃO de amigos/pedidos/e-mails/locais/sports ──
     const unionArr = (a, b) => {
       const out = Array.isArray(a) ? a.slice() : [];
@@ -13197,7 +13217,7 @@ exports.mergePhoneAccount = onCall(
      *   · reconstrói o cache dos DOIS e de todo terceiro afetado A PARTIR DO CÂNONE.
      * ⚠️ `dryRun` continua respeitado: nada é escrito no ensaio. */
     if (!dryRun) {
-      const _amz = await _amizadeNoMerge(db, oldUid, callerUid);
+      const _amz = await _amizadeNoMerge(db, oldUid, callerUid, { impedirCriacaoDoAbsorvido: true });
       report.friendRefsRepointed = (_amz.relacoesReescritas || 0) + (_amz.relacoesApagadas || 0);
       report.friendCachesRebuilt = (_amz.afetados || []).length;
     }
@@ -13265,12 +13285,11 @@ exports.mergePhoneAccount = onCall(
       report.emailVerifications = evSnap.size;
     }
 
-    // ── 10. Tombstone da conta antiga ─────────────────────────────────────────
     if (!dryRun) {
-      await db.collection("users").doc(oldUid).set({
-        mergedInto: callerUid,
-        mergedAt: admin.firestore.FieldValue.serverTimestamp(),
-      }, { merge: true });
+      const casualChanges = await _mergeCasualMatches(db, oldUid, callerUid, {
+        phoneMerge: true, phoneMergedAt: _FV.serverTimestamp(), reversible: false
+      });
+      report.casualMatches = casualChanges.length;
       // loginRedirects: logar depois com a credencial da conta antiga cai no caller (item 9).
       await _recordLoginRedirects(db, callerUid, _oldAuth && _oldAuth.email, _oldAuth && _oldAuth.phoneNumber);
     }

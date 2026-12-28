@@ -133,8 +133,10 @@ const _iKO = idx.indexOf('async function _mergeAccountsKeepOlder');
 const corpoKeepOlder = idx.slice(_iKO, idx.indexOf('\nasync function ', _iKO + 10));
 ok(/_amizadeNoMerge\(db, dropU\.uid, keepU\.uid\)/.test(corpoKeepOlder),
   '⛔ a ramificação RARA (keep sem doc Firestore) também migra amizade antes da lápide');
+ok((idx.match(/impedirCriacaoDoAbsorvido: true/g) || []).length === 1,
+  'só a fusão por telefone impede recriar o perfil absorvido de uma projeção social');
 const corpoPhone = idx.slice(idx.indexOf('exports.mergePhoneAccount'), idx.indexOf('exports.mergePhoneAccount') + 30000);
-ok(/_amizadeNoMerge\(db, oldUid, callerUid\)/.test(corpoPhone), 'mergePhoneAccount usa a porta única');
+ok(/_amizadeNoMerge\(db, oldUid, callerUid, \{ impedirCriacaoDoAbsorvido: true \}\)/.test(corpoPhone), 'mergePhoneAccount usa a porta única');
 ok(!/surv\.friends\s*=/.test(corpoPhone) && !/surv\.friendRequests/.test(corpoPhone),
   '⛔ e NÃO une mais os arrays de amizade no perfil do sobrevivente');
 

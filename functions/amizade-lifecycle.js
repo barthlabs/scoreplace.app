@@ -166,7 +166,7 @@ async function conferirUidMortoSumiu(db, uid) {
   return sobras;
 }
 
-async function amizadeNoMerge(db, oldUid, keepUid) {
+async function amizadeNoMerge(db, oldUid, keepUid, { impedirCriacaoDoAbsorvido = false } = {}) {
   const r = await mergeAmizade(db, oldUid, keepUid);
   /* ⛔ a descoberta roda DEPOIS da escrita da autoridade também: se o cânone já estava
    * migrado (retry), `mergeAmizade` devolve plano vazio e é ESTA busca que acha o terceiro
@@ -185,6 +185,10 @@ async function amizadeNoMerge(db, oldUid, keepUid) {
     if (n) await b.commit();
     out_orfas(orfas.length, oldUid);
     r.acessosOrfaosRemovidos = orfas.length;
+  }
+  if (impedirCriacaoDoAbsorvido) {
+    alvos.delete(oldUid);
+    await reconstruirCache(db, [oldUid]);
   }
   await reconstruirCache(db, [...alvos], { criarSeAusente: true });
   r.posCondicao = await conferirUidMortoSumiu(db, oldUid);

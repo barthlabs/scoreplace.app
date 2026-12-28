@@ -41,6 +41,8 @@ const SWEEP_EXCLUDED_COLLECTIONS = {
   // de TERCEIROS precisam ser varridos. Medido em 05/ago/2026: depois de fundir, o uid morto
   // continuava em `friends[]` do dono e em `friendRequestsSent[]` da Raquel — a amizade some
   // em silêncio. Excluir a coleção inteira era jogar fora a parte que importa.
+  casualMatches: 'transação própria que valida a identidade por vaga',
+  mergeUndo: 'histórico privado de reversão e andamento da fusão',
   tournaments: 'varredura própria com a trava anti-encolhimento (_repairTournaments)',
   letzplayScans: 'regra ATÔMICA (pickLetzplayScan) — fundir campo a campo corrompe os totais',
   // Indexadas pela CREDENCIAL, não pelo uid; a própria fusão as escreve

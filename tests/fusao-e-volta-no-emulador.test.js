@@ -86,6 +86,14 @@ const TOUR='tour_prova';
       participants:[{uid:NOVA,name:'Deborah Perestrello Monteiro',enrollSeq:1}]});
   }
 
+  const casual=db.doc('casualMatches/partida-email-prova');
+  const casualConflict=db.doc('casualMatches/partida-email-conflito');
+  const roster=[{uid:VELHA,slot:0,team:1,name:'Alex'},{uid:'terceira',slot:1,team:2,name:'Alex'}];
+  const score={winner:1,summary:'6 × 3'};
+  await casual.set({createdBy:VELHA,status:'finished',players:roster,
+    playerUids:[VELHA,'terceira'],participants:[{uid:VELHA}],result:score});
+  await casualConflict.set({createdBy:VELHA,status:'finished',players:[roster[0],{...roster[1],uid:NOVA}],result:score});
+
   const perfilVelhaAntes=(await db.doc('users/'+VELHA).get()).data();
   const perfilNovaAntes=(await db.doc('users/'+NOVA).get()).data();
 
@@ -111,6 +119,27 @@ const TOUR='tour_prova';
   try{ const d=await chamarCF('confirmEmailMerge',{token:token},NOVA);
     R['tentativaDaSolicitante']={ok:true,d:d}; }
   catch(e){ R['tentativaDaSolicitante']={ok:false,erro:String(e&&e.message),codigo:String(e&&e.code)}; }
+  try { await chamarCF('confirmEmailMerge',{token:token},VELHA); R['recusouCasual']=false; }
+  catch(e) { R['recusouCasual']=e.code==='failed-precondition' && /lados opostos/.test(e.message); }
+  R['recusaPreservouPartida']=(await casual.get()).get('players')[0].uid===VELHA;
+  R['recusaPreservouTorneio']=canon(await retrato())===canon(R['antes']);
+  R['recusaPreservouToken']=(await db.doc('mergeTokens/'+token).get()).get('used')===false;
+  await casualConflict.delete();
+  const originalCollection=db.collection;
+  db.collection=function(name) {
+    const collection=originalCollection.call(this,name);
+    if (name==='tournaments') {
+      collection.get=async()=>{ throw new Error('falha emulada depois da migração casual'); };
+    }
+    return collection;
+  };
+  try { await chamarCF('confirmEmailMerge',{token:token},VELHA); R['falhaIntermediaria']=false; }
+  catch(e) { R['falhaIntermediaria']=/falha emulada/.test(e.message); }
+  finally { db.collection=originalCollection; }
+  R['jornalNoRetry']=(await db.doc('mergeUndo/'+VELHA).get()).get('casualPending')?.count===1 &&
+    (await casual.get()).get('createdBy')===NOVA &&
+    !(await db.doc('users/'+VELHA).get()).get('mergedInto') &&
+    (await db.doc('mergeTokens/'+token).get()).get('used')===false;
   try{ const d=await chamarCF('confirmEmailMerge',{token:token},VELHA);
     R['uniu']={ok:true,d:d}; }
   catch(e){ R['uniu']={ok:false,erro:String(e&&e.message),codigo:String(e&&e.code)}; }
@@ -138,6 +167,11 @@ const TOUR='tour_prova';
     R['contaAbsorvida']={existe:true,desligada:!!a.disabled,email:a.email||'',fone:a.phoneNumber||''}; }
   catch(e){ R['contaAbsorvida']={existe:false,codigo:String(e&&e.code)}; }
 
+  const casualMigrou=(await casual.get()).data();
+  R['casualMigrouSemTrocarVaga']=
+    casualMigrou.createdBy===sobrevivente && casualMigrou.players[0].uid===sobrevivente &&
+    casualMigrou.players[0].slot===0 && casualMigrou.players[0].team===1 &&
+    casualMigrou.players[1].uid==='terceira' && canon(casualMigrou.result)===canon(score);
   const und=await db.doc('mergeUndo/'+absorvida).get();
   R['caderno']=und.exists?{existe:true,completo:(und.data()||{}).completo===true,
     documentos:(und.data()||{}).documentos||0,passos:(und.data()||{}).passos||0}:{existe:false};
@@ -149,6 +183,12 @@ const TOUR='tour_prova';
     R['separou']={ok:true,d:d}; }
   catch(e){ R['separou']={ok:false,erro:String(e&&e.message),codigo:String(e&&e.code)}; }
 
+  const casualVoltou=(await casual.get()).data();
+  R['casualVoltou'] = casualVoltou.createdBy===VELHA &&
+    canon(casualVoltou.players)===canon(roster) &&
+    canon(casualVoltou.playerUids)===canon([VELHA,'terceira']) &&
+    canon(casualVoltou.participants)===canon([{uid:VELHA}]) &&
+    canon(casualVoltou.result)===canon(score);
   R['depoisDaVolta']=await retrato();
   try{ const a=await admin.auth().getUser(absorvida);
     R['contaDepoisDaVolta']={existe:true,desligada:!!a.disabled,email:a.email||'',fone:a.phoneNumber||''}; }
@@ -166,6 +206,21 @@ const TOUR='tour_prova';
   try{ const d=await chamarCF('desfazerFusao',{absorvida:absorvida},sobrevivente);
     R['segundaVez']={ok:true,d:d}; }
   catch(e){ R['segundaVez']={ok:false,erro:String(e&&e.message)}; }
+
+  const semPerfil='conta_sem_perfil', comPerfil='conta_com_perfil';
+  await admin.auth().createUser({uid:comPerfil,email:'com-perfil@example.test',emailVerified:true});
+  await admin.auth().createUser({uid:semPerfil,email:'sem-perfil@example.test',emailVerified:true});
+  await db.doc('users/'+comPerfil).set({uid:comPerfil,email:'com-perfil@example.test',displayName:'Conta com perfil'});
+  await db.doc('tournaments/tour_perfil_existente').set({creatorUid:comPerfil,memberUids:[comPerfil]});
+  const raro = db.doc('casualMatches/partida-sem-perfil');
+  const raroAntes = {createdBy:semPerfil,status:'finished',
+    players:[{uid:semPerfil,slot:0,team:1},{uid:'outra-conta',slot:1,team:2}],result:score};
+  await raro.set(raroAntes);
+  await db.doc('mergeTokens/tok_sem_perfil').set({requesterUid:comPerfil,targetUid:semPerfil,
+    expiresAt:new Date(Date.now()+3600000),used:false});
+  const raroResult=await chamarCF('confirmEmailMerge',{token:'tok_sem_perfil'},semPerfil);
+  R['semPerfilPreservaPartida']=raroResult.ok && raroResult.survivorUid===comPerfil &&
+    canon((await raro.get()).data())===canon(raroAntes);
 
   console.log('__JSON__'+JSON.stringify(R));
   process.exit(0);
@@ -208,7 +263,14 @@ const J = (v) => JSON.stringify(v);
 console.log('\n──── unir e separar, no emulador de verdade ────\n');
 console.log('── ① a união fez o que tinha de fazer ──');
 ok('a solicitante sozinha não consome a prova da outra conta', R.tentativaDaSolicitante.ok === false, J(R.tentativaDaSolicitante));
+ok('recusa a fusão quando as duas contas ocupam vagas adversárias', R.recusouCasual);
+ok('a recusa preserva a partida válida, o torneio e o link de confirmação',
+  R.recusaPreservouPartida && R.recusaPreservouTorneio && R.recusaPreservouToken);
+ok('a falha entre partidas e torneios deixa caderno e link para a próxima tentativa',
+  R.falhaIntermediaria && R.jornalNoRetry, J(R));
 ok('a união rodou', R.uniu.ok, R.uniu.erro);
+ok('a fusão mantém a vaga e o placar da partida válida', R.casualMigrouSemTrocarVaga);
+
 ok('⭐ quem ficou foi a conta mais ativa (a que está no torneio)',
   R.quemFicou.sobrevivente && R.quemFicou.absorvida && R.quemFicou.sobrevivente !== R.quemFicou.absorvida,
   J(R.quemFicou));
@@ -261,6 +323,8 @@ ok('⭐ e anotou documentos de verdade', (R.caderno.documentos || 0) > 0, J(R.ca
 
 console.log('\n── ③ a separação devolveu o que a união moveu ──');
 ok('a separação rodou', R.separou.ok, R.separou.erro);
+ok('a separação restaura dono, vagas e espelhos da partida casual', R.casualVoltou);
+
 ok('⭐⭐ o torneio VOLTOU para a conta separada — é isto que faz alguém querer separar',
   J(R.depoisDaVolta.memberUids) === J(R.antes.memberUids), 'antes=' + J(R.antes) + ' depois=' + J(R.depoisDaVolta));
 ok('⭐⭐ a inscrição voltou com o uid de antes',
@@ -277,6 +341,7 @@ ok('⛔⛔ o desvio de login sumiu: sem isso, entrar pela credencial devolvida c
   R.desviosDepoisDaUniao > 0 && R.desviosDepoisDaVolta === 0,
   'depois da união=' + R.desviosDepoisDaUniao + ' depois da volta=' + R.desviosDepoisDaVolta);
 
+ok('e-mail com perfil ausente conserva a partida e sua autoria', R.semPerfilPreservaPartida);
 console.log('\n── ④ e não separa duas vezes ──');
 ok('⛔ a segunda tentativa é recusada',
   R.segundaVez.ok === false || (R.segundaVez.d && R.segundaVez.d.ok === false), J(R.segundaVez));
