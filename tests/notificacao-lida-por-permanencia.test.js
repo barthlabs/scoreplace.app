@@ -45,6 +45,10 @@ function ok(c, m) { if (c) pass++; else { fail++; fails.push(m); } }
 
 const SRC = fs.readFileSync(path.join(ROOT, 'js', 'views', 'notifications-view.js'), 'utf8');
 
+ok(/isUnread && n\.type !== 'casual_link_request' \? 'onclick="_markNotifRead/.test(SRC),
+  'Tocar no corpo do pedido de vínculo não marca como lido antes de aceitar ou recusar.');
+
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Harness: DOM mínimo + IntersectionObserver DIRIGIDO + relógio controlado
 // ═══════════════════════════════════════════════════════════════════════════

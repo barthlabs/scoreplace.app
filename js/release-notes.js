@@ -1,3 +1,4 @@
+// 2.8.69 — Novo beta das partidas casuais com proteção da escalação, vínculo por consentimento e avanço confirmado das rodadas do Rei/Rainha.
 // 2.8.68 — Alinha o código do histórico casual à proteção contra jogador repetido já ativa no servidor.
 // 2.8.67 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.66 — Atualização consolidada de produção com as correções validadas desde a última publicação.

@@ -70,6 +70,7 @@
     window._openLiveScoring(null, null, {
       casual: true,
       replay: rep,
+      casualLinkMatchId: record.casualLinkMatchId || null,
       // O placar de cada SET já fechado. Só é lido quando o registro veio truncado
       // (partida longa): ali o diário começa no meio e o motor precisa ser semeado
       // com os sets anteriores, senão reproduziria um placar menor que o real.
@@ -165,6 +166,7 @@
     return {
       matchId: m._docId || m.roomCode || null,
       matchType: 'casual',
+      casualLinkMatchId: m._docId || null,
       sport: m.sport || '',
       tournamentName: null,
       players: Array.isArray(m.players) ? m.players : [],

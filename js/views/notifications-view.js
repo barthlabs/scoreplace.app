@@ -346,18 +346,11 @@ function renderNotifications(container) {
           '<button class="btn btn-sm sp-notification-action sp-notification-action--danger" onclick="event.stopPropagation(); window.location.hash=\'#live/' + safeLive + '\'; _markNotifRead(\'' + safeNotifId + '\')">👀 Assistir</button>' +
         '</div>';
       } else if (n.type === 'casual_link_request' && isUnread && n.casualMatchDocId) {
-        // v1.3.33-beta: amigo do usuário sugere que ele jogou esta partida
-        // casual. 2 botões: "Sim, era eu" / "Não". Sim → atualiza match doc
-        // pra atribuir uid; Não → só registra rejeição. Ambos notificam de
-        // volta o solicitante.
         var notifJsonSafe = JSON.stringify({
           _id: n._id,
-          casualMatchDocId: n.casualMatchDocId,
-          casualRoomCode: n.casualRoomCode || '',
-          casualSlotIndex: n.casualSlotIndex,
-          casualGuestName: n.casualGuestName || '',
-          casualSport: n.casualSport || ''
-        }).replace(/"/g, '&quot;').replace(/'/g, '\\\'');
+          requestId: n.requestId || null,
+          casualMatchDocId: n.casualMatchDocId
+        }).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
         actionHtml = '<div style="display: flex; gap: 6px; margin-top: 8px; flex-wrap:wrap;">' +
           '<button class="btn btn-sm sp-notification-action sp-notification-action--danger" onclick="event.stopPropagation(); var n=JSON.parse(this.getAttribute(\'data-notif\')); if(window._confirmCasualLinkRequest)window._confirmCasualLinkRequest(n,false);" data-notif="' + notifJsonSafe + '">❌ Não, era outra pessoa</button>' +
           '<button class="btn btn-sm sp-notification-action sp-notification-action--success" onclick="event.stopPropagation(); var n=JSON.parse(this.getAttribute(\'data-notif\')); if(window._confirmCasualLinkRequest)window._confirmCasualLinkRequest(n,true);" data-notif="' + notifJsonSafe + '">✅ Sim, era eu</button>' +
@@ -442,7 +435,7 @@ function renderNotifications(container) {
         (_autoRead ? ' data-notif-autoread="1"' : '') +
         ' style="border-left: 4px solid ' + window._spCor(accentColor, 'borda') + ';' +
         (isUnread ? ' background: rgba(37, 99, 235, 0.05);' : ' opacity: 1;') + '" ' +
-        (isUnread ? 'onclick="_markNotifRead(\'' + safeNotifIdOnclick + '\', this)"' : '') + '>' +
+        (isUnread && n.type !== 'casual_link_request' ? 'onclick="_markNotifRead(\'' + safeNotifIdOnclick + '\', this)"' : '') + '>' +
         '<div style="font-size: 1.5rem; flex-shrink: 0; line-height: 1;">' + icon + '</div>' +
         '<div class="sp-notification-content' + (scoreboardHtml ? ' sp-notification-has-score' : '') + '"><div class="sp-notification-text">' +
           '<div class="sp-notification-heading">' +

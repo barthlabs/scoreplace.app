@@ -58,18 +58,18 @@ let p1Players = [], p2Players = [], isDoubles = true, autoShuffle = true;
 let _mixedDoublesEnabled = false, _coachMode = false;
 let _sessionGameHistory = [];
 let _reiRainhaPlayers = null, _reiRainhaWins = [0, 0, 0, 0];
-const _playerMeta = {};
-// v1.9.62: `_ancorarUsuario` passou a consultar quais NOMES estão duplicados na
-// partida, pra recuar em vez de ancorar a pessoa errada quando há homônimo. Aqui
-// nenhum nome se repete, então o mapa é vazio e o comportamento travado abaixo é o
-// mesmo de sempre. O caso do homônimo é coberto em `formacao-de-duplas-casual`.
-// ⚠️ Este harness declara à mão o escopo de `_openLiveScoring` — foi exatamente
-// assim que ele ficou VERDE por semanas sobre um `_ancorarUsuario` que lançava
-// ReferenceError em produção (`_coachMode` nunca esteve declarado lá). A suíte nova
-// recorta a declaração de dentro da função real em vez de inventá-la.
-const _nomesAmbiguos = {};
 const _gmap = {};
-function _genderByNameLS() { return _gmap; }
+const _casualSeatBook = new Map();
+let _casualSeatOrder = [];
+const _casualSeatRosterInvalid = false;
+function setTeams(first, second) {
+  p1Players = first;
+  p2Players = second;
+  _casualSeatOrder = first.concat(second);
+}
+const _validCasualSeatOrder = eval('(' + extrai('_validCasualSeatOrder') + ')');
+const _currentCasualTeams = eval('(' + extrai('_currentCasualTeams') + ')');
+const _historyCasualTeams = eval('(' + extrai('_historyCasualTeams') + ')');
 function _shuffleArrLS(a) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
   return a;
@@ -81,13 +81,12 @@ const _rrCreditar = eval('(' + extrai('_rrCreditar') + ')');
 
 const USER = 'Rodrigo';
 window.AppStore = { currentUser: { uid: 'u1', displayName: USER } };
-_playerMeta[USER] = { uid: 'u1' };
-_playerMeta['Kelly'] = { uid: 'u2' };
-_playerMeta['Nelson'] = { uid: 'u3' };
-_playerMeta['Ana'] = { uid: 'u4' };
+for (const [key, uid] of [[USER,'u1'], ['Kelly','u2'], ['Nelson','u3'], ['Ana','u4']]) {
+  _casualSeatBook.set(key, { uid, get gender() { return _gmap[key]; } });
+}
 
 // ── (1) A REGRA ───────────────────────────────────────────────────────────
-const uidOf = (n) => (_playerMeta[n] ? _playerMeta[n].uid : null);
+const uidOf = (key) => _casualSeatBook.get(key)?.uid || null;
 let r = anchor(['Kelly', 'Ana'], [USER, 'Nelson'], uidOf, 'u1', USER);
 ok(r.t1[0] === USER, 'usuário no vermelho → vem pro azul, primeiro slot');
 ok(r.t1.indexOf('Nelson') === 1, 'e leva o parceiro junto — a dupla não se desfaz');
@@ -120,7 +119,7 @@ ok(r.t1[0] === USER, 'sem uid, o nome do usuário ainda ancora');
 const N = 2000;
 let fora = 0;
 for (let n = 0; n < N; n++) {
-  p1Players = [USER, 'Kelly']; p2Players = ['Nelson', 'Ana'];
+  setTeams([USER, 'Kelly'], ['Nelson', 'Ana']);
   const t = _computeRestartTeams();
   if (t.t1[0] !== USER) fora++;
 }
@@ -133,7 +132,7 @@ ok(fora === 0, '🔒 "Jogar novamente": em ' + N + ' sorteios o usuário NUNCA s
 // fixo, ainda varia" — segue travado, agora no número certo.
 const vistas = {};
 for (let n = 0; n < 600; n++) {
-  p1Players = [USER, 'Kelly']; p2Players = ['Nelson', 'Ana'];
+  setTeams([USER, 'Kelly'], ['Nelson', 'Ana']);
   _sessionGameHistory = [];
   const t = _computeRestartTeams();
   vistas[part(t.t1, t.t2)] = true;
@@ -147,7 +146,7 @@ _gmap[USER] = 'masculino'; _gmap['Nelson'] = 'masculino';
 _gmap['Kelly'] = 'feminino'; _gmap['Ana'] = 'feminino';
 let foraM = 0, misturaQuebrada = 0;
 for (let n = 0; n < N; n++) {
-  p1Players = [USER, 'Kelly']; p2Players = ['Nelson', 'Ana'];
+  setTeams([USER, 'Kelly'], ['Nelson', 'Ana']);
   const t = _computeRestartTeams();
   if (t.t1[0] !== USER) foraM++;
   const g1 = t.t1.map((x) => _gmap[x]).sort().join(',');
@@ -178,7 +177,7 @@ _mixedDoublesEnabled = false;
 const kJogo1 = _parKey([USER, 'Kelly'], ['Nelson', 'Ana']);
 let repetiu = 0;
 for (let n = 0; n < 1500; n++) {
-  p1Players = [USER, 'Kelly']; p2Players = ['Nelson', 'Ana'];
+  setTeams([USER, 'Kelly'], ['Nelson', 'Ana']);
   _sessionGameHistory = [];
   const t = _computeRestartTeams();
   if (_parKey(t.t1, t.t2) === kJogo1) repetiu++;
@@ -189,7 +188,7 @@ ok(repetiu === 0, '🔒 o jogo 2 NUNCA repete a dupla do jogo 1 (repetiu ' + rep
 let terceiroErrado = 0;
 const kJogo2 = _parKey([USER, 'Nelson'], ['Kelly', 'Ana']);
 for (let n = 0; n < 1500; n++) {
-  p1Players = [USER, 'Nelson']; p2Players = ['Kelly', 'Ana'];
+  setTeams([USER, 'Nelson'], ['Kelly', 'Ana']);
   _sessionGameHistory = [{ p1: [USER, 'Kelly'], p2: ['Nelson', 'Ana'], winner: 1 }];
   const t = _computeRestartTeams();
   const k = _parKey(t.t1, t.t2);
@@ -203,7 +202,7 @@ _sessionGameHistory = [
   { p1: [USER, 'Nelson'], p2: ['Kelly', 'Ana'], winner: 1 },
   { p1: [USER, 'Ana'], p2: ['Kelly', 'Nelson'], winner: 1 }
 ];
-p1Players = [USER, 'Kelly']; p2Players = ['Nelson', 'Ana'];
+setTeams([USER, 'Kelly'], ['Nelson', 'Ana']);
 const esgot = _computeRestartTeams();
 ok(esgot.t1.length === 2 && esgot.t2.length === 2 && esgot.t1[0] === USER,
    'com as 3 duplas já jogadas ele volta a sortear (e ainda ancora o usuário)');
@@ -212,14 +211,14 @@ ok(esgot.t1.length === 2 && esgot.t2.length === 2 && esgot.t1[0] === USER,
 _sessionGameHistory = [{ p1: ['Bia', 'Caio'], p2: ['Dora', 'Edu'], winner: 1 }];
 const vistas2 = {};
 for (let n = 0; n < 900; n++) {
-  p1Players = [USER, 'Kelly']; p2Players = ['Nelson', 'Ana'];
+  setTeams([USER, 'Kelly'], ['Nelson', 'Ana']);
   vistas2[_parKey(...Object.values(_computeRestartTeams()))] = true;
 }
 ok(Object.keys(vistas2).length === 2,
    'jogo de outro quarteto não conta: sobram as 2 divisões novas deste (' + Object.keys(vistas2).length + ')');
 _sessionGameHistory = [];
 
-// ── (3) O CRÉDITO DE VITÓRIA É POR NOME ───────────────────────────────────
+// ── (3) O CRÉDITO DE VITÓRIA É POR VAGA ───────────────────────────────────
 // É isto que torna a troca de lado segura. Com índices de pairing, ancorar
 // daria a vitória à dupla errada.
 _reiRainhaPlayers = [USER, 'Kelly', 'Nelson', 'Ana'];

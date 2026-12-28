@@ -149,7 +149,7 @@ console.log('\n── nome e foto: uma medida só, proporcional ──');
   const sz = src.slice(src.indexOf('function _lsSizes('), src.indexOf('var _lsTint'));
   ok(/av = Math\.round\(fs \* 0\.85\)/.test(sz),
      'a foto é uma FRAÇÃO do corpo do nome — proporcional por construção');
-  ok(/_liveAvatarHtml\(pn, av\)/.test(src),
+  ok(/_liveAvatarHtml\(pn, av, team, [a-zA-Z_$][\w$]*\)/.test(src),
      'e é esse valor calculado que chega no avatar');
   ok(!/_liveAvatarHtml\(pn, \d/.test(src),
      'nenhum tamanho de foto cravado sobrou no placar ao vivo');

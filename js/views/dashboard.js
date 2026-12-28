@@ -676,12 +676,17 @@ function _spHomeRecordedDate(value) {
   return Number.isFinite(date.getTime()) ? { date: date } : null;
 }
 function _spHomeLatestCasual(records, uid) {
-  if (!Array.isArray(records)) return null;
+  var core = window.CasualStatsCore;
+  if (!uid || !Array.isArray(records) || !core || typeof core.hasRepeatedPlayerUid !== 'function') return null;
   var latest = null, latestTime = -Infinity;
   records.forEach(function (record) {
     if (!record || record.matchType !== 'casual' || typeof record.scoreSummary !== 'string' ||
         !record.scoreSummary.trim() || !Array.isArray(record.playerUids) || !record.playerUids.includes(uid) ||
         (typeof window._isPartidaEmRajada === 'function' && window._isPartidaEmRajada(record))) return;
+    if (!Array.isArray(record.players) || core.hasRepeatedPlayerUid(record.players) ||
+        record.players.filter(function (player) {
+          return player && player.uid != null && String(player.uid) === String(uid);
+        }).length !== 1) return;
     var observed = _spHomeRecordedDate(record.finishedAt);
     if (observed && +observed.date > latestTime) {
       latest = record;
@@ -5927,7 +5932,9 @@ function _hydrateCasualLinkWidget() {
             var d = ms.exists ? (ms.data() || {}) : {};
             var viva = Array.isArray(d.pendingLinkRequests) && d.pendingLinkRequests.some(function (r) {
               return r && String(r.suggestedUid) === String(cu.uid) &&
-                (n.casualSlotIndex == null || r.slotIndex === n.casualSlotIndex);
+                (n.requestId
+                  ? r.id === n.requestId
+                  : !r.id && r.slotIndex === n.casualSlotIndex);
             });
             if (viva) return n;
             try { if (n._ref) n._ref.update({ read: true, readAt: new Date().toISOString() }); } catch (e) {}
@@ -5953,7 +5960,7 @@ function _hydrateCasualLinkWidget() {
         var sport = _safe(n.casualSport || '');
         var sportLabel = sport ? ' de <b>' + sport + '</b>' : '';
         var safeId = (n._id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-        var organizer = _safe(n.senderName || n.senderEmail || 'O organizador');
+        var organizer = _safe(n.fromName || n.senderName || n.senderEmail || 'O organizador');
         var roomBadge = n.casualRoomCode
           ? ' · <span style="font-family:monospace;color:var(--sp-c-fbbf24,#fbbf24);letter-spacing:1px;font-size:0.78rem;">' + _safe(n.casualRoomCode) + '</span>'
           : '';

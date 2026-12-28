@@ -1526,16 +1526,16 @@ service cloud.firestore {
          a SI MESMO: entrar (acrescentar o próprio uid) ou sair (tirar o próprio uid).
          `hasOnly` sobre conjunto vazio é verdadeiro, então "não mexeu na lista" também passa. */
       function soMexeEmSiNaLista() {
-        return !('playerUids' in request.resource.data)
-          || !('playerUids' in resource.data)
-          || (
-               // quem SAIU da lista: no máximo eu mesmo
-               resource.data.playerUids.removeAll(request.resource.data.playerUids)
-                 .hasOnly([request.auth.uid])
-               // quem ENTROU na lista: no máximo eu mesmo
-               && request.resource.data.playerUids.removeAll(resource.data.playerUids)
-                 .hasOnly([request.auth.uid])
-             );
+        let hasRoster = 'playerUids' in resource.data;
+        let keepsValidRoster = 'playerUids' in request.resource.data
+          && request.resource.data.playerUids is list;
+        return hasRoster
+          ? keepsValidRoster
+            && resource.data.playerUids.removeAll(request.resource.data.playerUids)
+              .hasOnly([request.auth.uid])
+            && request.resource.data.playerUids.removeAll(resource.data.playerUids)
+              .hasOnly([request.auth.uid])
+          : !('playerUids' in request.resource.data) || keepsValidRoster;
       }
 
       /* ⛔ A SALA NÃO FICA SEM DONO, E A PROPRIEDADE NÃO SE ROUBA.
@@ -1554,7 +1554,26 @@ service cloud.firestore {
              );
       }
 
-      allow create: if request.auth != null;
+      // O servidor controla o avanço e os documentos históricos de séries compartilhadas.
+      function preservesCasualSeries() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        return !changed.hasAny(['casualSeriesAuthority', 'casualSeriesReceipt', 'pendingLinkRequests'])
+          && (!('casualSeriesAuthority' in resource.data) || (
+            !changed.hasAny(['status', 'result', 'finishedAt', 'setupAt', 'players'])
+            && (!changed.hasAny(['liveState']) || (
+              resource.data.casualSeriesAuthority.finished == false
+              && request.auth.uid in resource.data.casualSeriesAuthority.playerUids
+              && request.auth.uid in resource.data.playerUids
+              && request.resource.data.liveState.casualSeriesId == resource.data.casualSeriesAuthority.id
+              && request.resource.data.liveState.casualSeriesRound == resource.data.casualSeriesAuthority.round
+              && request.resource.data.liveState.casualSeatOrder == resource.data.casualSeriesAuthority.order
+            ))
+          ));
+      }
+
+      allow create: if request.auth != null
+        && !matchId.matches('^rr_.*')
+        && !request.resource.data.keys().hasAny(['casualSeriesAuthority', 'casualSeriesReceipt', 'pendingLinkRequests']);
 
       /* ⛔ LANÇAR É DE QUEM ESTÁ JOGANDO — MAS ENTRAR TAMBÉM É UM UPDATE.
          Ordem do dono (12/set/2026): _"lançar, qualquer um que esteja jogando na sala"_.
@@ -1564,24 +1583,11 @@ service cloud.firestore {
          MEDIDO em produção (24 salas, 12/set/2026): 2 salas NÃO têm `playerUids` — seriam
          trancadas para sempre sem a 2ª cláusula; e em 0 salas o criador está fora da lista.
          As quatro portas, nesta ordem: */
-      /* ⛔ JOGO CONCLUÍDO VIROU HISTÓRIA — NINGUÉM MAIS ESCREVE.
-         Regra de persistência do dono (12/set/2026): _"jogos concluídos viram história; jogos
-         abandonados e sem atividade são deletados depois de x horas; em qualquer dessas
-         situações ninguém mais escreve nada neles — salvo aquilo de aceitar o apontamento de
-         que era eu mesmo jogando, que pode acontecer dias depois"_.
-         A faxina das abandonadas já existe (`cleanupOldCasualMatches`, a cada 30min, TTL de 2h).
-         O que faltava é isto: hoje QUALQUER pessoa logada reescreve o placar de uma partida
-         JÁ ENCERRADA. MEDIDO em 12/set/2026: as 24 salas em produção têm TODAS resultado
-         gravado — ou seja, a coleção inteira é história, e toda ela estava aberta para escrita.
-         A única exceção que o dono nomeou é o "era eu jogando": ele acontece dias depois e
-         mexe só em `players`, `playerUids` e `participants` (js/views/bracket-ui.js). */
-      allow update: if request.auth != null && soMexeEmSiNaLista() && propriedadePassaCerto() && (
-        'result' in resource.data
-          /* ── HISTÓRIA: só o "era eu jogando", e só nos três campos dele ── */
-          ? request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['players', 'playerUids', 'participants', 'createdBy'])
-          /* ── SALA VIVA: como o dono pediu, "tudo como está hoje" para lançar ── */
-          : (
+      // Após um resultado, o vínculo por consentimento passa pela função do servidor.
+      // A transição de sala ativa para final ainda grava o resultado normalmente.
+      allow update: if request.auth != null && preservesCasualSeries() &&
+        soMexeEmSiNaLista() && propriedadePassaCerto() &&
+        resource.data.get('result', null) == null && (
               // ① quem criou a sala
               request.auth.uid == resource.data.createdBy
               // ② sala antiga, sem lista de jogadores: segue como era (senão fica órfã)
@@ -1592,9 +1598,9 @@ service cloud.firestore {
                  acrescenta a si mesmo e não tira ninguém; aqui basta exigir que esteja na
                  lista nova. */
               || request.auth.uid in request.resource.data.playerUids
-            )
       );
       allow delete: if request.auth != null
+        && !('casualSeriesReceipt' in resource.data)
         && request.auth.uid == resource.data.createdBy;
     }
 

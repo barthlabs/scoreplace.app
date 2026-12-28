@@ -32,7 +32,7 @@ function contrast(a,b) {
 async function checkPodium(page) {
   const { renderHome } = require('./helpers-dashboard-home-render');
   const winner = 'Alexandre Ribeiro de Albuquerque e Silva';
-  const match = { players: [{ name:winner, team:1 },{ name:'Bia', team:2 }], winnerTeam:1, scoreSummary:'101 × 99' };
+  const match = { players: [{ name:winner, team:1, uid:'test' },{ name:'Bia', team:2 }], winnerTeam:1, scoreSummary:'101 × 99' };
   await page.setContent('<!doctype html><html data-theme="dark"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' +
     baseCss + css + palette + '</style><main id="view-container">' + renderHome('Ana', match) + '</main></html>');
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
@@ -148,7 +148,7 @@ async function checkPodium(page) {
     cells.map(cell => getComputedStyle(cell).fontWeight)), ['800', '800']);
 
   for (const casualMatch of [{ ...match, scoreSummary:'W.O.' },
-    { ...match, players: [{ name:'Bia', team:2 }] }, undefined]) {
+    { ...match, players: [{ name:'Bia', team:2, uid:'test' }] }, undefined]) {
     await page.locator('main').evaluate((el, markup) => { el.innerHTML = markup; }, renderHome('Ana', casualMatch));
     assert.equal(await page.locator('#home-casual-result, .sp-home-winner').count(), 0);
   }

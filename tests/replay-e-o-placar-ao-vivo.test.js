@@ -291,8 +291,8 @@ function sequencia() {
   // A FIAÇÃO: que o clique do card passe por aqui ANTES de cair na tela de stats.
   // É varredura de fonte de propósito — o handler é aninhado e não existe fora da tela
   // casual (ver a nota acima). O que ele FAZ está medido ao vivo logo abaixo.
-  const handler = bui.slice(bui.indexOf('window._casualOpenPastMatch = function'),
-                            bui.indexOf('window._casualOpenPastMatch = function') + 1800);
+  const handlerStart = bui.indexOf('window._casualOpenPastMatch = function');
+  const handler = bui.slice(handlerStart, bui.indexOf('// Drag-and-drop to form teams:', handlerStart));
   ok(/_openCasualMatchReplay\(match\)\)\s*return;/.test(handler),
      'o clique do card tenta a REPRODUÇÃO antes de qualquer outro caminho');
   ok(handler.indexOf('_openCasualMatchReplay') < handler.indexOf('_openLiveScoring'),

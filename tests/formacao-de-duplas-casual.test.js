@@ -97,8 +97,7 @@ secao('âncora existe', function () {
 
   const ctx = `
     ${declCoach || ''}
-    var _playerMeta = ${JSON.stringify({ Rodrigo: { uid: 'u1' }, Kelly: { uid: 'u2' }, Nelson: { uid: 'u3' }, Ana: { uid: 'u4' } })};
-    var _nomesAmbiguos = {};
+    var _casualSeatBook = new Map(Object.entries(${JSON.stringify({ Rodrigo: { uid: 'u1' }, Kelly: { uid: 'u2' }, Nelson: { uid: 'u3' }, Ana: { uid: 'u4' } })}));
     ${extraiFn(OLS, '_ancorarUsuario')}
     return _ancorarUsuario(t1, t2);
   `;
@@ -118,32 +117,26 @@ secao('âncora existe', function () {
   ok(comTecnico && comTecnico.t1[0] === 'Kelly', 'no modo técnico não ancora (ele não está em campo)');
 });
 
-// ═══ 2. HOMÔNIMO: NÃO ANCORAR > ANCORAR A PESSOA ERRADA ════════════════════
+// ═══ 2. HOMÔNIMOS COM CONTAS DISTINTAS ════════════════════════════════════
 secao('homônimo', function () {
-  const declCoach = (OLS.match(/^ {2}var _coachMode = [^\n]*$/m) || [])[0] || 'var _coachMode = false;';
+  const declCoach = (OLS.match(/^ {2}var _coachMode = [^\n]*$/m) || [])[0];
   const ctx = `
     ${declCoach}
-    var _playerMeta = meta; var _nomesAmbiguos = amb;
     ${extraiFn(OLS, '_ancorarUsuario')}
-    return _ancorarUsuario(t1, t2);
+    return _ancorarUsuario([2, 3], [0, 1]);
   `;
-  const rodar = (t1, t2, meta, amb) =>
-    new Function('t1', 't2', 'meta', 'amb', 'opts', 'window', ctx)(t1, t2, meta, amb, {}, global.window);
-
-  // Duas "Kelly" na mesma partida; o usuário É uma delas, e o mapa name→uid guardou
-  // a OUTRA. Sem o guard, a âncora move a Kelly errada pro slot do usuário.
+  const seats = new Map([
+    [0, {name:'Kelly', uid:'kellyB'}], [1, {name:'Kelly', uid:'kellyA'}],
+    [2, {name:'Nelson', uid:'u3'}], [3, {name:'Ana', uid:'u4'}]
+  ]);
   global.window.AppStore = { currentUser: { uid: 'kellyA', displayName: 'Kelly' } };
-  const metaAmbiguo = { Kelly: { uid: 'kellyB' }, Nelson: { uid: 'u3' }, Ana: { uid: 'u4' } };
-  const r = rodar(['Nelson', 'Ana'], ['Kelly', 'Kelly'], metaAmbiguo, { Kelly: true });
-  ok(r.t1[0] === 'Nelson' && r.t2[0] === 'Kelly',
-     'nome ambíguo e uid não resolve → deixa como veio, não chuta um lado');
+  const run = new Function('_casualSeatBook', 'opts', 'window', ctx);
+  const anchored = run(seats, {}, global.window);
+  ok(anchored.t1.join() === '1,0', 'a vaga autenticada, e não a homônima, abre o time azul');
 
-  // Mesmo cenário, mas o uid do usuário está gravado sob um nome NÃO ambíguo:
-  // aí dá pra identificar e a âncora volta a agir.
-  global.window.AppStore = { currentUser: { uid: 'u9', displayName: 'Rodrigo' } };
-  const metaOk = { Kelly: { uid: 'kellyB' }, Rodrigo: { uid: 'u9' }, Ana: { uid: 'u4' } };
-  const r2 = rodar(['Kelly', 'Kelly'], ['Rodrigo', 'Ana'], metaOk, { Kelly: true });
-  ok(r2.t1[0] === 'Rodrigo', 'com o uid identificável, ancora normalmente mesmo havendo homônimo na quadra');
+  global.window.AppStore = { currentUser: { uid: 'missing', displayName: 'Kelly' } };
+  const notInMatch = run(seats, {}, global.window);
+  ok(notInMatch.t1.join() === '2,3', 'nome igual sem UID na partida não troca de lado');
 });
 
 // ═══ 3. OS TIMES SAEM DO ROSTER, NÃO DE FATIAR TEXTO ═══════════════════════
@@ -289,12 +282,44 @@ secao('regra aceita identidade', function () {
 // ═══ 7. ÍNDICE SEMEIA, NUNCA CREDITA ═══════════════════════════════════════
 ok(/_SEMENTE_POR_ORDEM/.test(BUI),
    'a divisão por ordem das caixas está nomeada como SEMENTE, não como escolha de dupla');
-ok(/var idx = \(typeof p\.slot === 'number'\) \? p\.slot : ordem;/.test(BUI),
-   'sugestão de vínculo lê o `slot` do jogador, não a posição na lista (que os times reordenam)');
 ok(/_savedPlayerNames\[_slotSv\]/.test(BUI),
    'nomes digitados voltam pela caixa em que foram digitados, não pela ordem dos times');
 
-console.log(falhas === 0
-  ? '\nformacao-de-duplas-casual: ' + 0 + ' falhas\n'
-  : '\nformacao-de-duplas-casual: ' + falhas + ' FALHAS\n');
-process.exit(falhas === 0 ? 0 : 1);
+async function verificaVagaDaSugestao() {
+  const begin = BUI.indexOf('  window._hydrateCasualLinkSuggestions = async function()');
+  const end = BUI.indexOf('  window._suggestCasualLink = async function', begin);
+  if (begin < 0 || end <= begin) throw new Error('Renderizador de sugestões de vínculo não encontrado');
+  const slot = { innerHTML: '' };
+  const friend = { uid: 'amiga', displayName: 'Amiga' };
+  const players = [{ uid: 'atleta', slot: 1, name: 'Atleta' }, { slot: 0, name: 'Convidada' }];
+  const match = { players, result: { winner: 1 }, status: 'finished' };
+  const win = {
+    AppStore: { currentUser: { uid: 'atleta', friends: [friend.uid] } },
+    FirestoreDB: { db: { collection: () => ({
+      doc: () => ({ get: async () => ({ exists: true, data: () => match }) })
+    }) } },
+    _safeHtml: String,
+    _loadFriendProfilesCached: async () => {},
+    _suggestFriendsForGuestName: name => name === 'Convidada' ? [friend] : []
+  };
+  const doc = { getElementById: () => slot };
+  new Function('window', 'document', 'casualLinkMatchId', BUI.slice(begin, end))(win, doc, () => 'partida');
+  await win._hydrateCasualLinkSuggestions();
+  ok(slot.innerHTML.includes('window._suggestCasualLink(0,this.dataset.friend,this.dataset.guest)'),
+     'sugestão usa a vaga 0 da convidada mesmo quando ela está na posição 1 do elenco');
+
+  match.players = players.map(({ slot, ...player }) => player);
+  await win._hydrateCasualLinkSuggestions();
+  ok(slot.innerHTML.includes('window._suggestCasualLink(1,this.dataset.friend,this.dataset.guest)'),
+     'elenco legado sem vagas mantém a posição para o servidor conferir');
+}
+
+verificaVagaDaSugestao().then(() => {
+  console.log(falhas === 0
+    ? '\nformacao-de-duplas-casual: 0 falhas\n'
+    : '\nformacao-de-duplas-casual: ' + falhas + ' FALHAS\n');
+  process.exitCode = falhas === 0 ? 0 : 1;
+}).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

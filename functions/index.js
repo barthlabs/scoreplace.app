@@ -32,6 +32,8 @@ const { FieldValue: _ResultFenceFieldValue } = require('firebase-admin/firestore
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const _operationReceipt = require("./operation-receipt-core");
+const _casualSeriesStore = require("./casual-series-store");
+const _casualLinkStore = require("./casual-link-store");
 const _testMode = require('./test-mode-core');
 const _operationProbeReply = () => ({
   ok: true,
@@ -3521,6 +3523,52 @@ exports.recordPhoneVerificationAttempt = onCall(
       }));
     });
     return { ok: true };
+  }
+);
+
+// A abertura e a confirmação compartilham o mesmo protocolo de série.
+exports.casualSeriesOperation = onCall(
+  { region: "us-central1", memory: "256MiB", timeoutSeconds: 30, cors: APP_ORIGINS },
+  async (request) => {
+    const uid = request.auth && request.auth.uid;
+    if (!uid) throw new HttpsError("unauthenticated", "Login obrigatório.");
+    const { action, roomId, intent } = request.data || {};
+    if (action === "open" && process.env.SP_CASUAL_SERIES_ENABLED !== "true") return { available: false };
+    if (action !== "open" && action !== "confirm") {
+      throw new HttpsError("invalid-argument", "Operação de série inválida.");
+    }
+    const db = admin.firestore();
+    try {
+      if (action === "open") return await _casualSeriesStore.start(db, roomId, uid);
+      return await _casualSeriesStore.confirm(db, roomId, uid, intent);
+    } catch (error) {
+      if (["invalid-argument", "not-found", "permission-denied", "failed-precondition"].includes(error.code)) {
+        throw new HttpsError(error.code, error.message);
+      }
+      throw error;
+    }
+  }
+);
+
+// O vínculo de um convidado é decidido pelo servidor a partir da vaga e do consentimento.
+exports.casualLinkOperation = onCall(
+  { region: "us-central1", memory: "256MiB", timeoutSeconds: 30, cors: APP_ORIGINS },
+  async (request) => {
+    const uid = request.auth && request.auth.uid;
+    if (!uid) throw new HttpsError("unauthenticated", "Login obrigatório.");
+    const { action, matchId, targetUid, slot, expectedGuest, requestId, notificationId } = request.data || {};
+    try {
+      const db = admin.firestore();
+      if (action === "propose") {
+        return await _casualLinkStore.propose(db, uid, { matchId, targetUid, slot, expectedGuest });
+      }
+      return await _casualLinkStore.resolve(db, uid, { matchId, requestId, notificationId, action });
+    } catch (error) {
+      if (["invalid-argument", "permission-denied", "failed-precondition"].includes(error.code)) {
+        throw new HttpsError(error.code, error.message);
+      }
+      throw error;
+    }
   }
 );
 

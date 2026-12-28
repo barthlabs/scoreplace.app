@@ -67,7 +67,8 @@ for (const tour of [
   assert.doesNotMatch(renderHome('Ana', undefined, 'pt', [tour]), /data-vlogo-pid/);
 }
 
-const match = {winnerTeam:2, players:[{name:'Bia',team:2},{name:'Ana',team:1},{name:'Rafa',team:2}]};
+const CasualStatsCore = require('../js/casual-stats-core');
+const match = {winnerTeam:2, players:[{name:'Bia',team:2},{name:'Ana',team:1,uid:'test'},{name:'Rafa',team:2}]};
 function scoreRows(summary) {
   const html = renderHome('Ana', {...match, scoreSummary:summary});
   const rows = [...html.matchAll(/<tr class="([^"]*)">([\s\S]*?)<\/tr>/g)];
@@ -87,9 +88,19 @@ for (const summary of ['6-', '6-4 W.O.', '6-4 6-3 6-4 6-4 6-4 6-4', '6-4 ajuste 
   assert.ok(html.includes('<p class="sp-home-score-fallback">' + summary + '</p>'));
   assert.equal(html.slice(html.indexOf('<section class="sp-home-section sp-home-casual"'), html.indexOf('<section class="sp-home-section sp-home-tournaments"')).replace(/<time\b[^>]*>[^<]*<\/time>/g, '').split(summary).length - 1,1);
 }
-const unknownSide = renderHome('Ana',{...match, players:[{name:'Bia',team:2}],scoreSummary:'6-4'});
+const unknownSide = renderHome('Ana',{...match, players:[{name:'Bia',team:2,uid:'test'}],scoreSummary:'6-4'});
 assert.match(unknownSide,/class="sp-home-score-fallback">6-4/);
 assert.doesNotMatch(unknownSide,/sp-home-winner|sp-home-loser/);
+const ambiguous = [
+  { ...match, players:undefined, scoreSummary:'1-6', finishedAt:'2026-12-25' },
+  { ...match, players:[{name:'Outra pessoa',uid:'outro',team:1}], scoreSummary:'2-6', finishedAt:'2026-12-24' },
+  { ...match, players:[{name:'Ana',uid:'test',team:1},{name:'Ana',uid:'test',team:1}], scoreSummary:'3-6', finishedAt:'2026-12-23' },
+];
+const validHomonyms = { ...match, players:[{name:'Ana',uid:'test',team:1},{name:'Ana',uid:'outra',team:2}],
+  scoreSummary:'6-5', finishedAt:'2026-12-22' };
+assert.match(renderHome('Ana', [...ambiguous, validHomonyms]), /home-casual-date" datetime="2026-12-22"/);
+assert.doesNotMatch(renderHome('Ana', ambiguous), /home-casual-date|sp-home-score/);
+
 const tied = renderHome('Ana',{...match, winnerTeam:0, scoreSummary:'6-6'});
 assert.match(tied,/class="sp-home-score"/);
 assert.doesNotMatch(tied,/sp-home-winner|sp-home-loser/);
@@ -139,7 +150,7 @@ async function checkCasualRefresh() {
       setAttribute:(key,value)=>attributes.set(key,value), removeAttribute:key=>attributes.delete(key)
     })})};
     const users = {u:'Ana',opponent:'Bia'};
-    const window = {AppStore:{currentUser:{uid:'u'}},location:{hash:'#dashboard'},_safeHtml:String,
+    const window = {CasualStatsCore,AppStore:{currentUser:{uid:'u'}},location:{hash:'#dashboard'},_safeHtml:String,
       FirestoreDB:{db:{},loadUserMatchHistory:(uid,opts)=>{
         assert.equal(uid,'u');
         assert.deepEqual(opts,{matchType:'casual',skipProfilePreload:true});
@@ -162,7 +173,12 @@ async function checkCasualRefresh() {
     if(mode==='element-replaced') detail.isConnected=false;
     if(mode==='failure') reject(new Error('offline'));
     else resolve(mode==='permission-denied' ? null : mode==='empty' ? [] :
-      [{...base,matchId:'not-mine',playerUids:['other'],finishedAt:'2026-12-20T12:05:00Z'},base]);
+      [
+        {...base,matchId:'not-mine',playerUids:['other'],finishedAt:'2026-12-20T12:05:00Z'},
+        {...base,players:[{team:1,uid:'u'},{team:2,uid:'u'}],finishedAt:'2026-12-20T12:10:00Z',scoreSummary:'2-6'},
+        {...base,players:undefined,finishedAt:'2026-12-20T12:30:00Z',scoreSummary:'0-6'},
+        base
+      ]);
     await new Promise(setImmediate);
     if (['navigated','account-changed','element-replaced'].includes(mode)) assert.equal(detail.innerHTML,'initial');
     else if (['failure','permission-denied'].includes(mode)) assert.match(detail.innerHTML,/home2027.casualUnavailable/);

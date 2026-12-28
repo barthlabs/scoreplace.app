@@ -84,6 +84,8 @@ const TABELA = [
   { nome: "cancelTournamentPairRequest", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
   { nome: "cancelTournamentFeeCardAttempt", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
   { nome: "castDrawPollVote", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
+  { nome: "casualLinkOperation", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
+  { nome: "casualSeriesOperation", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "checkAccount", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "claimTeamInvite", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "closeDrawPoll", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },

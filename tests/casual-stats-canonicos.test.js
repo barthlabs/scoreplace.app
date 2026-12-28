@@ -23,11 +23,44 @@ const base = {
 };
 
 ok(Core.isQualified(base), 'partida no schema real é qualificada');
+ok(!Core.isQualified({ ...base, casualSeriesAuthority: { finished: true, round: 3 } }),
+  'sala encerrada da série não conta como quarta partida');
+const seriesHistory = { ...base, casualSeriesReceipt: { intent: { round: 2 } } };
+ok(Core.isQualified({ ...seriesHistory, startedAt: null }),
+  'rodada sem início conhecido não recebe duração inferida para qualificação');
+ok(!Core.isQualified({ ...seriesHistory, startedAt: '2026-09-08T10:03:00.000Z' }),
+  'rodada registrada abaixo de três minutos não entra nas estatísticas');
+ok(Core.isQualified({ ...seriesHistory, startedAt: '2026-09-08T10:01:00.000Z' }),
+  'rodada de quatro minutos pelo início medido qualifica');
 eq(Core.didUidWin(base, 'ana'), true, 'time 1 vence por result.winner');
 eq(Core.didUidWin(base, 'bia'), false, 'adversário não recebe vitória');
 eq(Core.didUidWin(Object.assign({}, base, { result: { winner: 'draw' } }), 'ana'), false, 'empate não credita vitória');
 eq(Core.participantUids({ playerUids: ['ana'], players: [{ uid: 'bia' }], participants: [{ uid: 'caio' }] }).sort().join(','), 'ana,bia,caio', 'união cobre os três espelhos de identidade');
 ok(!Core.isQualified(Object.assign({}, base, { playerUids: ['ana'], players: [{ uid: 'ana', team: 1 }] })), 'autojogo não qualifica');
+const doubles = {
+  ...base,
+  playerUids: ['ana', 'bia', 'caio', 'dani'],
+  players: [
+    { uid: 'ana', team: 1 }, { uid: 'bia', team: 1 },
+    { uid: 'caio', team: 2 }, { uid: 'dani', team: 2 }
+  ]
+};
+const [ana, bia, caio, dani] = doubles.players;
+ok(!Core.isQualified({ ...doubles, players: [ana, { ...bia, uid: 'ana' }, caio, dani] }),
+  'UID repetido na mesma dupla não qualifica, mesmo com outros participantes reais');
+ok(!Core.isQualified({ ...doubles, players: [ana, bia, { ...caio, uid: 'ana' }, dani] }),
+  'UID repetido em times opostos não qualifica, mesmo com outros participantes reais');
+ok(Core.isQualified({
+  ...doubles,
+  playerUids: ['ana', 'ana ', 'caio', 'dani'],
+  players: [{ ...ana, name: 'Homônimo' }, { ...bia, uid: 'ana ', name: 'Homônimo' }, caio, dani]
+}), 'homônimos com UIDs distintos continuam elegíveis');
+ok(Core.isQualified({ ...doubles, players: [ana, { ...bia, uid: null }, caio, dani] }),
+  'convidado sem UID não impede a qualificação de uma partida com outras contas');
+const legacy = { ...base };
+delete legacy.players;
+ok(Core.isQualified(legacy), 'partida antiga sem roster continua elegível pelo índice de participantes');
+
 ok(!Core.isQualified(Object.assign({}, base, { playerUids: ['ana', 'bot_1'] })), 'bot não qualifica');
 ok(!Core.isQualified(Object.assign({}, base, { finishedAt: '2026-09-08T10:02:00.000Z' })), 'partida menor que três minutos não qualifica');
 eq(Core.applyDailyLimit([base, Object.assign({}, base), Object.assign({}, base), Object.assign({}, base), Object.assign({}, base), Object.assign({}, base)]).length, 5, 'limite diário preserva no máximo cinco partidas');

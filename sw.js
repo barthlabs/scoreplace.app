@@ -97,7 +97,7 @@ self.addEventListener('notificationclick', function(event) {
   );
 });
 
-var CACHE_NAME = 'scoreplace-v2.8.68';
+var CACHE_NAME = 'scoreplace-v2.8.69';
 // NOTE: js/release-notes.js NÃO entra aqui de propósito — é lazy-loaded só
 // quando o usuário abre "Notas de versões" no Help. Adicioná-lo ao precache
 // faria cache.addAll baixar 1MB durante o SW install, anulando o ganho do
@@ -137,6 +137,7 @@ var STATIC_ASSETS = [
   '/js/domain/phase-advance-options.js',
   '/js/domain/referee-roster.js',
   '/js/domain/regulation-upload-policy.js',
+  '/js/casual-stats-core.js',
   '/js/firebase-db.js',
   '/js/notifications.js',
   '/js/ui.js',

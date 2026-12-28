@@ -14,7 +14,7 @@
 // com o criador fora da lista.
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
-import { doc, setDoc, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, deleteDoc, deleteField, getDoc } from 'firebase/firestore';
 
 const DONO = 'uid_dono', JOGA = 'uid_joga', CHEGANDO = 'uid_chegando', ESTRANHO = 'uid_estranho';
 let pass = 0, fail = 0;
@@ -94,6 +94,29 @@ ok(await tenta(updateDoc(doc(como(ESTRANHO), 'casualMatches', 's3'), { liveState
 ok(!(await tenta(deleteDoc(doc(como(ESTRANHO), 'casualMatches', 's3')))),
   '④ ⛔ mas apagar continua sendo só de quem criou, mesmo na sala antiga');
 
+// A sala mantém o elenco registrado mesmo quando uma escrita omite a lista.
+const elencoOriginal = [DONO, JOGA];
+await semear('elenco-integridade', { createdBy: DONO, playerUids: elencoOriginal, liveState: {} });
+for (const uid of elencoOriginal) {
+  const ref = doc(como(uid), 'casualMatches', 'elenco-integridade');
+  const alteracoesInvalidas = [
+    ['lista ausente', () => updateDoc(ref, { playerUids: deleteField() })],
+    ['lista em texto', () => updateDoc(ref, { playerUids: 'inválido' })],
+    ['lista nula', () => updateDoc(ref, { playerUids: null })],
+    ['substituição sem lista', () => setDoc(ref, { createdBy: DONO, liveState: {} })],
+  ];
+  for (const [descricao, gravar] of alteracoesInvalidas) {
+    ok(!(await tenta(gravar())), `④ o elenco rejeita ${descricao} de ${uid}`);
+    const persisted = (await getDoc(ref)).data().playerUids;
+    ok(JSON.stringify(persisted) === JSON.stringify(elencoOriginal), '④ o elenco original permanece íntegro');
+  }
+}
+
+const salaHistorica = doc(como(DONO), 'casualMatches', 's3');
+ok(!(await tenta(updateDoc(salaHistorica, { playerUids: null }))), '④ sala antiga rejeita lista nula');
+ok(!(await tenta(updateDoc(salaHistorica, { playerUids: 'inválido' }))), '④ sala antiga rejeita lista em texto');
+ok(await tenta(updateDoc(salaHistorica, { playerUids: [DONO] })), '④ sala antiga aceita início com lista válida');
+
 // ── ④b A SALA NÃO FICA SEM DONO, E A PROPRIEDADE NÃO SE ROUBA ───────────────
 // Ordem do dono: "se quem criou sai da sala, os outros que ficam assumem a propriedade na
 // ordem da entrada". Sem isso `createdBy` apontaria para quem saiu — e como APAGAR é só de
@@ -123,9 +146,25 @@ ok(!(await tenta(updateDoc(doc(como(JOGA), 'casualMatches', 'h1'), { result: { p
   '⑤ ⛔ nem quem jogou');
 ok(!(await tenta(updateDoc(doc(como(ESTRANHO), 'casualMatches', 'h1'), { liveState: { p1: 1 } }))),
   '⑤ ⛔ e estranho não mexe em nada — era isto que estava aberto em TODA a coleção');
-ok(await tenta(updateDoc(doc(como(CHEGANDO), 'casualMatches', 'h1'),
-  { playerUids: [DONO, JOGA, CHEGANDO], participants: [], players: [] })),
-  '⑤ mas o "era eu jogando" passa, dias depois — é a única exceção que o dono nomeou');
+ok(!(await tenta(updateDoc(doc(como(CHEGANDO), 'casualMatches', 'h1'),
+  { playerUids: [DONO, JOGA, CHEGANDO], participants: [], players: [] }))),
+  '⑤ confirmação de participação só passa pela função autenticada');
+for (const changes of [{ players: [{ uid: DONO }] }, { participants: [{ uid: DONO }] },
+  { pendingLinkRequests: [{ suggestedUid: JOGA }] }]) {
+  ok(!(await tenta(updateDoc(doc(como(DONO), 'casualMatches', 'h1'), changes))),
+    '⑤ mesmo o dono não altera ' + Object.keys(changes)[0] + ' de uma partida encerrada');
+}
+await semear('terminando', { createdBy: DONO, playerUids: [DONO, JOGA], result: null, status: 'active' });
+const terminando = doc(como(JOGA), 'casualMatches', 'terminando');
+ok(!(await tenta(updateDoc(terminando, { pendingLinkRequests: [{ suggestedUid: JOGA }] }))),
+  '⑤ reserva da vaga não pode ser criada antes do resultado');
+ok(await tenta(updateDoc(terminando, { status: 'finished', result: { winner: 1 } })),
+  '⑤ jogador ainda consegue finalizar a sala ativa');
+ok(await tenta(getDoc(terminando)), '⑤ o histórico pode ser consultado após fechar');
+ok(!(await tenta(getDoc(doc(como(JOGA), 'casualMatches', 'terminando', 'linkRequests', 'pedido')))),
+  '⑤ registro privado da autoridade não pode ser lido pelo cliente');
+ok(!(await tenta(setDoc(doc(como(JOGA), 'casualMatches', 'terminando', 'linkRequests', 'pedido'), { suggestedUid: JOGA }))),
+  '⑤ cliente não pode criar registro privado de autoridade');
 ok(!(await tenta(updateDoc(doc(como(CHEGANDO), 'casualMatches', 'h1'),
   { playerUids: [DONO, JOGA, CHEGANDO], result: { p1: 9, p2: 0 } }))),
   '⑤ ⛔ e não dá para pegar carona nele para mexer no placar junto');
@@ -135,6 +174,70 @@ ok(await tenta(setDoc(doc(como(ESTRANHO), 'casualMatches', 's4'), { createdBy: E
   '⑥ qualquer pessoa logada cria sala, como antes');
 ok(await tenta(getDoc(doc(env.unauthenticatedContext().firestore(), 'casualMatches', 's2'))),
   '⑥ leitura segue ABERTA sem login — é o que faz o entrar-por-QR funcionar');
+
+// ── ⑦ Séries protegidas: cliente atualiza só a rodada vigente ──────────────
+const series = { id: 'serie-1', round: 1, finished: false, order: [0, 2, 1, 3], playerUids: [DONO, JOGA] };
+const currentRound = {
+  casualSeriesId: series.id, casualSeriesRound: series.round, casualSeatOrder: series.order
+};
+await semear('serie-protegida', {
+  createdBy: DONO, playerUids: [DONO, JOGA], status: 'active', casualSeriesAuthority: series, result: null
+});
+const protectedRoom = doc(como(JOGA), 'casualMatches', 'serie-protegida');
+ok(await tenta(updateDoc(protectedRoom, {
+  liveState: { ...currentRound, currentGameP1: 6, currentGameP2: 3, isFinished: true }
+})), '⑦ participante publica o placar final da rodada vigente');
+ok(!(await tenta(updateDoc(protectedRoom, { liveState: { ...currentRound, casualSeriesRound: 0 } }))),
+  '⑦ estado antigo não substitui o placar vigente');
+ok(!(await tenta(updateDoc(protectedRoom, {
+  liveState: { ...currentRound, casualSeatOrder: [0, 1, 1, 3] }
+}))), '⑦ vagas diferentes do elenco corrente não substituem o placar');
+ok(!(await tenta(updateDoc(protectedRoom, { casualSeriesAuthority: { ...series, round: 2 } }))),
+  '⑦ cliente não altera o turno canônico');
+ok(!(await tenta(updateDoc(protectedRoom, { status: 'finished', result: { winner: 1 } }))),
+  '⑦ cliente antigo não encerra a série ao salvar resultado diretamente');
+ok(await tenta(updateDoc(doc(como(CHEGANDO), 'casualMatches', 'serie-protegida'), {
+  playerUids: [DONO, JOGA, CHEGANDO]
+})), '⑦ entrada por QR continua autorizada');
+ok(!(await tenta(updateDoc(doc(como(CHEGANDO), 'casualMatches', 'serie-protegida'), {
+  liveState: { ...currentRound, currentGameP1: 7, currentGameP2: 3, isFinished: true }
+}))), '⑦ visitante entra pelo QR apenas para acompanhar a série');
+ok(!(await tenta(updateDoc(protectedRoom, {
+  players: [{ slot: 0, team: 1, uid: JOGA }]
+}))), '⑦ o elenco da série não ganha nem perde vagas por escrita direta');
+ok(await tenta(updateDoc(protectedRoom, { playerUids: [DONO, CHEGANDO], participants: [] })),
+  '⑦ participante sai da sala sem alterar a escalação');
+ok(!(await tenta(updateDoc(protectedRoom, {
+  liveState: { ...currentRound, currentGameP1: 7, currentGameP2: 3, isFinished: true }
+}))), '⑦ participante que saiu precisa voltar à sala antes de lançar');
+ok(await tenta(updateDoc(protectedRoom, { playerUids: [DONO, CHEGANDO, JOGA] })),
+  '⑦ participante original volta sem tomar uma segunda vaga');
+ok(await tenta(updateDoc(protectedRoom, {
+  liveState: { ...currentRound, currentGameP1: 7, currentGameP2: 3, isFinished: true }
+})), '⑦ atleta que voltou volta a lançar no mesmo elenco');
+await semear('serie-protegida-final', {
+  createdBy: DONO, playerUids: [DONO, JOGA], status: 'finished',
+  casualSeriesAuthority: { ...series, finished: true, round: 3 }
+});
+ok(await tenta(setDoc(doc(como(DONO), 'casualMatches', 'nova-preparacao-da-serie'), {
+  createdBy: DONO, playerUids: [DONO, JOGA], status: 'setup'
+})), '⑦ nova preparação pode abrir em outra sala');
+ok(await tenta(updateDoc(doc(como(DONO), 'casualMatches', 'serie-protegida-final'), { nextRoomCode: 'NOVA123' })),
+  '⑦ a série encerrada aponta para a sala seguinte');
+ok(!(await tenta(updateDoc(doc(como(DONO), 'casualMatches', 'serie-protegida-final'), { status: 'setup' }))),
+  '⑦ reabrir a preparação não reabre a série encerrada');
+
+ok(!(await tenta(setDoc(doc(como(DONO), 'casualMatches', 'rr_serie-protegida_serie-1_1'), {
+  createdBy: DONO
+}))), '⑦ cliente não cria documento no espaço das rodadas canônicas');
+ok(!(await tenta(setDoc(doc(como(DONO), 'casualMatches', 'serie-imitada'), {
+  createdBy: DONO, casualSeriesAuthority: series
+}))), '⑦ cliente não instala marcador canônico');
+await semear('rr_serie-protegida_serie-1_1', {
+  createdBy: DONO, playerUids: [DONO, JOGA], result: { winner: 1 }, casualSeriesReceipt: {}
+});
+ok(!(await tenta(deleteDoc(doc(como(DONO), 'casualMatches', 'rr_serie-protegida_serie-1_1')))),
+  '⑦ cliente não remove o recibo da rodada');
 
 await env.cleanup();
 console.log(`\n${fail ? '❌' : '✅'} casual: apagar e lançar — ${pass} ok, ${fail} falhas`);

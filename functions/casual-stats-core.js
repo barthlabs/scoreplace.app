@@ -52,10 +52,12 @@
   }
 
   function isQualified(match) {
-    if (!match || match.status !== 'finished') return false;
+    if (!match || match.status !== 'finished' || match.casualSeriesAuthority) return false;
+    if (hasRepeatedPlayerUid(match.players)) return false;
     var ids = participantUids(match);
     if (ids.length < 2 || ids.some(isBot)) return false;
-    var started = timestamp(match.createdAt || match.startedAt);
+    var recordedStart = match.casualSeriesReceipt ? match.startedAt : (match.createdAt || match.startedAt);
+    var started = recordedStart == null ? null : timestamp(recordedStart);
     var finished = timestamp(match.finishedAt || match.updatedAt);
     if (started !== null && finished !== null && finished > started && finished - started < 3 * 60 * 1000) return false;
     return true;

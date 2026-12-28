@@ -152,109 +152,60 @@ window._computeMatchTimeStats = function(intervals) {
   };
 };
 
-// v1.3.33-beta: handler de confirmação do casual_link_request. Chamado
-// pelo botão da notificação na inbox quando o amigo aceita ou rejeita.
-// Atualiza match doc:
-//   - aceita: players[slotIndex].uid = userUid + remove pending. Notifica
-//     o solicitante (casual_link_accepted).
-//   - rejeita: remove pending. Notifica o solicitante (casual_link_rejected).
+function _casualHistoryKey(match) {
+  if (!match) return '';
+  var docId = match._docId;
+  if (match.casualSeriesReceipt && typeof docId === 'string' &&
+      /^[A-Za-z0-9_.-]+$/.test(docId) && docId !== '.' && docId !== '..') return 'round:' + docId;
+  return typeof match.roomCode === 'string' ? match.roomCode : '';
+}
+
+function _casualCanReplayFromHistory(match) {
+  var winner = match.result && match.result.winner;
+  return !!_casualHistoryKey(match) && (winner === 1 || winner === 2 || (winner === 0 && !!match.casualSeriesReceipt));
+}
+
+function _cacheCasualPastMatches(matches) {
+  if (!window._casualPastMatchesCache) window._casualPastMatchesCache = Object.create(null);
+  matches.forEach(function(match) { window._casualPastMatchesCache[_casualHistoryKey(match)] = match; });
+}
+
+// Compartilhado pelo banner da dashboard e pela caixa de notificações.
 window._confirmCasualLinkRequest = async function(notif, accept) {
   if (!notif || !notif.casualMatchDocId) return;
-  var cu = window.AppStore && window.AppStore.currentUser;
-  if (!cu || !cu.uid) return;
-  if (!window.FirestoreDB || !window.FirestoreDB.db) return;
+  var user = window.AppStore && window.AppStore.currentUser;
+  var db = window.FirestoreDB;
+  if (!user || !user.uid || !db || !db.casualLinkOperation) return;
   try {
-    var docRef = window.FirestoreDB.db.collection('casualMatches').doc(notif.casualMatchDocId);
-    var snap = await docRef.get();
-    if (!snap.exists) {
-      if (typeof showNotification === 'function') showNotification('Partida não encontrada', 'Pode ter sido apagada.', 'warning');
-      return;
-    }
-    var data = snap.data();
-    var pending = Array.isArray(data.pendingLinkRequests) ? data.pendingLinkRequests.slice() : [];
-    var matchIdx = pending.findIndex(function(r) {
-      return r.slotIndex === notif.casualSlotIndex && r.suggestedUid === cu.uid;
+    var result = await db.casualLinkOperation({
+      action: accept ? 'accept' : 'reject',
+      matchId: notif.casualMatchDocId,
+      requestId: notif.requestId || null,
+      notificationId: notif._id || null
     });
-    if (matchIdx === -1) {
-      // Já processado ou expirou
-      if (typeof showNotification === 'function') showNotification('Já processado', 'Esta sugestão já foi resolvida.', 'info');
-      return;
+    if (!result || !['accepted', 'rejected', 'already-linked'].includes(result.outcome)) {
+      throw new Error('Resposta de vínculo inesperada.');
     }
-    var req = pending[matchIdx];
-    pending.splice(matchIdx, 1);
-    var updates = { pendingLinkRequests: pending };
-    if (accept) {
-      // Atualiza players[slotIndex].uid + denormalized arrays
-      var players = Array.isArray(data.players) ? data.players.slice() : [];
-      if (players[notif.casualSlotIndex]) {
-        players[notif.casualSlotIndex] = Object.assign({}, players[notif.casualSlotIndex], {
-          uid: cu.uid,
-          displayName: cu.displayName || players[notif.casualSlotIndex].displayName || '',
-          photoURL: cu.photoURL || players[notif.casualSlotIndex].photoURL || '',
-          linkedViaConfirmation: true,
-          linkedAt: new Date().toISOString()
-        });
-        updates.players = players;
-        var playerUids = Array.isArray(data.playerUids) ? data.playerUids.slice() : [];
-        if (playerUids.indexOf(cu.uid) === -1) {
-          playerUids.push(cu.uid);
-          updates.playerUids = playerUids;
-        }
-        var participants = Array.isArray(data.participants) ? data.participants.slice() : [];
-        if (!participants.some(function(p) { return p.uid === cu.uid; })) {
-          participants.push({
-            uid: cu.uid,
-            displayName: cu.displayName || '',
-            photoURL: cu.photoURL || '',
-            joinedAt: new Date().toISOString(),
-            linkedViaConfirmation: true
-          });
-          updates.participants = participants;
-        }
+    if (db.markNotificationRead && notif._id) {
+      try { await db.markNotificationRead(user.uid, notif._id); } catch (error) {
+        window._warn('[casual link] mark read:', error);
       }
-    } else {
-      // Rejeição: remove uid/photoURL do slot e tira o uid da lista denormalizada
-      var rPlayers = Array.isArray(data.players) ? data.players.slice() : [];
-      if (rPlayers[notif.casualSlotIndex]) {
-        rPlayers[notif.casualSlotIndex] = Object.assign({}, rPlayers[notif.casualSlotIndex], { uid: null, photoURL: null });
-        updates.players = rPlayers;
-      }
-      var rUids = Array.isArray(data.playerUids) ? data.playerUids.slice() : [];
-      var rUidIdx = rUids.indexOf(cu.uid);
-      if (rUidIdx !== -1) { rUids.splice(rUidIdx, 1); updates.playerUids = rUids; }
-    }
-    await docRef.update(updates);
-    // Rejeição: apaga o registro do matchHistory do usuário que recusou
-    if (!accept) {
-      try {
-        await window.FirestoreDB.removeOwnCasualMatchHistory(notif.casualMatchDocId);
-      } catch (_mhE) { window._warn('[casual link] delete matchHistory err:', _mhE); }
-    }
-    // Marca notif como lida + envia confirmação de volta pro solicitante
-    if (window.FirestoreDB.markNotificationRead && notif._id) {
-      try { await window.FirestoreDB.markNotificationRead(cu.uid, notif._id); } catch(e) {}
-    }
-    if (typeof window._sendUserNotification === 'function' && req.suggestedBy) {
-      await window._sendUserNotification(req.suggestedBy, {
-        type: accept ? 'casual_link_accepted' : 'casual_link_rejected',
-        level: 'all',
-        message: (cu.displayName || 'Usuário') + (accept
-          ? ' confirmou que jogou a partida casual com você. As estatísticas foram atribuídas a ele/ela.'
-          : ' disse que não era ele/ela na partida casual.'),
-        casualMatchDocId: notif.casualMatchDocId,
-        casualRoomCode: notif.casualRoomCode || ''
-      });
     }
     if (typeof showNotification === 'function') {
-      showNotification(
-        accept ? '✅ Vínculo confirmado' : '❌ Sugestão rejeitada',
-        accept ? 'Esta partida agora conta nas suas estatísticas.' : 'O solicitante foi avisado.',
-        accept ? 'success' : 'info'
-      );
+      if (result.outcome === 'rejected') {
+        showNotification('Sugestão recusada', 'A escalação da partida foi preservada.', 'info');
+      } else if (result.outcome === 'already-linked') {
+        showNotification('Participação já vinculada', '', 'info');
+      } else {
+        showNotification('Participação confirmada', 'A partida foi adicionada ao seu histórico.', 'success');
+      }
     }
-  } catch (e) {
-    window._warn('[casual link] confirm err:', e);
-    if (typeof showNotification === 'function') showNotification('Erro', 'Não foi possível processar. Tente novamente.', 'error');
+  } catch (error) {
+    window._warn('[casual link] confirm:', error);
+    if (typeof showNotification === 'function') {
+      var known = error.code === 'functions/failed-precondition' || error.code === 'functions/permission-denied';
+      showNotification('Não foi possível confirmar a participação', known ? error.message : 'Tente novamente.', 'warning');
+    }
   }
 };
 
@@ -4438,6 +4389,11 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // no-op e o CSS esconde/desarma os controles. Nível (b) sozinho é aparência; nível
   // (a) sozinho deixaria botão vivo que não faz nada.
   var _spectate = !!(opts && opts.spectate);
+  if (opts && opts.casualSeriesAuthority) {
+    var seriesUser = window.AppStore && window.AppStore.currentUser;
+    var seriesPlayerUids = opts.casualSeriesAuthority.playerUids || [];
+    _spectate = _spectate || !seriesUser || !seriesPlayerUids.includes(seriesUser.uid);
+  }
   // ── MODO REPRODUÇÃO / REPLAY (1.9.60) ─────────────────────────────────────────
   // Ordem do dono: _"tem que ser como o placar ao vivo, mesma apresentação, mesma
   // mecânica, mas reproduzindo a ordem dos pontos da partida e apresentando as
@@ -4627,6 +4583,92 @@ window._openLiveScoring = function(tId, matchId, opts) {
   }
   _localizeRoleLabels();
 
+  // Slots do elenco carregado são a fonte de identidade. Nomes do placar
+  // podem mudar ou se repetir e só são usados para apresentação.
+  var _casualSeatBook = new Map();
+  var _casualSeatOrder = null;
+  var _casualSeatRosterInvalid = false;
+  if (isCasual && _roster && opts.players.length === p1Players.length + p2Players.length) {
+    var hasSourceSlots = opts.players.every(function(p) { return Number.isInteger(p.slot) && p.slot >= 0; }) &&
+      new Set(opts.players.map(function(p) { return p.slot; })).size === opts.players.length;
+    var seatedUids = new Set();
+    var orderedSeats = [[], []];
+    opts.players.forEach(function(p, index) {
+      var key = hasSourceSlots ? p.slot : index;
+      if (p.uid && seatedUids.has(p.uid)) _casualSeatRosterInvalid = true;
+      if (p.uid) seatedUids.add(p.uid);
+      _casualSeatBook.set(key, { uid: p.uid || null, photoURL: p.photoURL || null, gender: p.gender || null });
+      orderedSeats[p.team - 1].push(key);
+    });
+    _casualSeatOrder = orderedSeats[0].concat(orderedSeats[1]);
+  } else if (isCasual) {
+    // Uma escalação legada parcial com contas não pode ser sobrescrita
+    // por uma escalação anônima. O placar ainda pode exibir as duas equipes.
+    _casualSeatRosterInvalid = !!(opts && Array.isArray(opts.players) && opts.players.some(function(p) { return p && p.uid; }));
+    _casualSeatOrder = p1Players.concat(p2Players).map(function(_, index) {
+      _casualSeatBook.set(index, { uid: null, photoURL: null, gender: null });
+      return index;
+    });
+  }
+
+  function _validCasualSeatOrder(order) {
+    return Array.isArray(order) && order.length === _casualSeatBook.size &&
+      new Set(order).size === order.length &&
+      Array.from(order).every(function(key) { return _casualSeatBook.has(key); });
+  }
+
+  function _casualSeatName(key) {
+    var index = _casualSeatOrder ? _casualSeatOrder.indexOf(key) : -1;
+    return index < 0 ? '' : p1Players.concat(p2Players)[index];
+  }
+
+  function _currentCasualTeams() {
+    if (_casualSeatRosterInvalid || !_validCasualSeatOrder(_casualSeatOrder)) return null;
+    return { t1: _casualSeatOrder.slice(0, p1Players.length), t2: _casualSeatOrder.slice(p1Players.length) };
+  }
+
+  function _setCasualSeatNames(first, second, remoteOrder) {
+    if (!Array.isArray(first) || !Array.isArray(second) ||
+        first.length !== p1Players.length || second.length !== p2Players.length ||
+        !first.concat(second).every(function(name) { return typeof name === 'string'; })) return;
+    if (isCasual && _casualSeatBook.size) {
+      var next = first.concat(second);
+      if (_validCasualSeatOrder(remoteOrder)) {
+        _casualSeatOrder = remoteOrder.slice();
+      } else if (remoteOrder === undefined && _casualSeatOrder) {
+        // Estado legado: recuperar apenas a permutação inequívoca.
+        var previous = p1Players.concat(p2Players);
+        var uniquePrevious = new Set(previous);
+        _casualSeatOrder = uniquePrevious.size === previous.length &&
+          new Set(next).size === next.length &&
+          next.every(function(name) { return uniquePrevious.has(name); })
+          ? next.map(function(name) { return _casualSeatOrder[previous.indexOf(name)]; }) : null;
+      } else {
+        _casualSeatOrder = null;
+      }
+    }
+    first.forEach(function(name, index) { p1Players[index] = name; });
+    second.forEach(function(name, index) { p2Players[index] = name; });
+    _localizeRoleLabels();
+  }
+
+  function _casualResultPlayers() {
+    if (!_currentCasualTeams()) return null;
+    var names = p1Players.concat(p2Players);
+    return names.map(function(name, index) {
+      var key = _casualSeatOrder ? _casualSeatOrder[index] : null;
+      var player = _casualSeatBook.get(key);
+      return {
+        slot: key == null ? index : key,
+        name: name,
+        team: index < p1Players.length ? 1 : 2,
+        uid: player ? player.uid : null,
+        photoURL: player ? player.photoURL : null,
+        gender: player ? player.gender : null
+      };
+    });
+  }
+
   // ⚠️ O RÓTULO DO LADO TEM QUE SEGUIR O LADO — senão o placar credita errado.
   // `p1Name`/`p2Name` não são decoração: `_saveResult` faz
   // `state.winner === 1 ? p1Name : p2Name` pra anunciar e gravar o vencedor, e o
@@ -4640,28 +4682,20 @@ window._openLiveScoring = function(tId, matchId, opts) {
     p2Name = p2Players.join(' / ');
   }
 
-  // Player metadata map (name → { uid, photoURL }) for avatar display
-  var _playerMeta = {};
-  // ⚠️ NOME NÃO É IDENTIDADE — e este mapa é indexado por nome. Duas pessoas com o
-  // mesmo nome na mesma partida colapsam numa entrada só: a última escrita vence e o
-  // uid guardado passa a ser o da PESSOA ERRADA. Como a âncora do time azul resolve
-  // "quem é o usuário" perguntando o uid deste mapa, um homônimo a faria ancorar
-  // outra pessoa — e ancorar errado é pior que não ancorar. Por isso a colisão é
-  // REGISTRADA (`ambiguo`) em vez de silenciada; quem pergunta decide o que fazer.
-  var _nomesAmbiguos = {};
-  if (opts && Array.isArray(opts.players)) {
+  // O placar de torneio ainda usa os metadados por rótulo. Em casual,
+  // a identidade e os avatares vêm das vagas.
+  var _playerMeta = Object.create(null);
+  if (!isCasual && opts && Array.isArray(opts.players)) {
     for (var pmi = 0; pmi < opts.players.length; pmi++) {
       var pm = opts.players[pmi];
       if (!pm || !pm.name) continue;
-      var _ant = _playerMeta[pm.name];
-      if (_ant && _ant.uid && pm.uid && _ant.uid !== pm.uid) _nomesAmbiguos[pm.name] = true;
       _playerMeta[pm.name] = { uid: pm.uid || null, photoURL: pm.photoURL || null };
     }
   }
   // Also add current user's info for self-matching.
   // Coach mode: técnico não é jogador — pular para não atribuir foto/uid do
   // técnico a um jogador cujo nome coincida com o primeiro nome do técnico.
-  if (!opts || !opts.coachMode) (function() {
+  if (!isCasual && (!opts || !opts.coachMode)) (function() {
     var cu = window.AppStore && window.AppStore.currentUser;
     // ⚠️ v1.8.83: o UID deixou de depender da FOTO. Este bloco inteiro vivia dentro de
     // `if (cu && cu.photoURL)`, então quem não tem foto de perfil nunca recebia `uid` no
@@ -4693,7 +4727,22 @@ window._openLiveScoring = function(tId, matchId, opts) {
   window._LS_BOLA_GLIFO = 0.94;  // quanto do font-size o SVG pinta (círculo r=47 de 50)
   window._LS_AV_BASE    = 30;    // px que o CSS !important crava no avatar
 
-  function _liveAvatarHtml(name, size) {
+  function _liveAvatarHtml(name, size, team, playerIndex) {
+    if (isCasual) {
+      var index = -1;
+      if ((team === 1 || team === 2) && Number.isInteger(playerIndex)) {
+        var side = team === 1 ? p1Players : p2Players;
+        if (playerIndex >= 0 && playerIndex < side.length) {
+          index = (team === 1 ? 0 : p1Players.length) + playerIndex;
+        }
+      } else {
+        var all = p1Players.concat(p2Players);
+        index = all.indexOf(name);
+        if (index !== all.lastIndexOf(name)) index = -1;
+      }
+      var seat = index >= 0 && _casualSeatOrder ? _casualSeatBook.get(_casualSeatOrder[index]) : null;
+      return window._avatarHtml({ photoURL: seat && seat.photoURL, displayName: name }, size || 28);
+    }
     var meta = _playerMeta[name];
     if (!meta || !meta.photoURL) {
       // Try first-name / substring fallback
@@ -4924,6 +4973,16 @@ window._openLiveScoring = function(tId, matchId, opts) {
   var _hydrateStatsLastMatchesSlotFn = null;
   var _statsSlotWriteConfirmed = false;
 
+  async function _refreshCasualHistoryAfterWrite(id, update, hydrate) {
+    var saved = false;
+    try {
+      saved = await update();
+    } catch (error) {
+      window._warn('[casual history] write failed:', error);
+    }
+    hydrate(saved === true ? id : null);
+  }
+
   // Initialize first set
   state.sets.push({ gamesP1: 0, gamesP2: 0, tiebreak: null });
 
@@ -4953,11 +5012,8 @@ window._openLiveScoring = function(tId, matchId, opts) {
     if (_ils.courtLeft) _courtLeft = _ils.courtLeft;
     if (_ils.matchStartTime) _matchStartTime = _ils.matchStartTime;
     if (_ils.matchEndTime) _matchEndTime = _ils.matchEndTime;
-    if (Array.isArray(_ils.p1Players)) {
-      for (var _ilsI = 0; _ilsI < _ils.p1Players.length && _ilsI < p1Players.length; _ilsI++) p1Players[_ilsI] = _ils.p1Players[_ilsI];
-    }
-    if (Array.isArray(_ils.p2Players)) {
-      for (var _ilsJ = 0; _ilsJ < _ils.p2Players.length && _ilsJ < p2Players.length; _ilsJ++) p2Players[_ilsJ] = _ils.p2Players[_ilsJ];
+    if (Array.isArray(_ils.p1Players) || Array.isArray(_ils.p2Players)) {
+      _setCasualSeatNames(_ils.p1Players || p1Players.slice(), _ils.p2Players || p2Players.slice(), _ils.casualSeatOrder);
     }
     _localizeRoleLabels();
   }
@@ -4980,6 +5036,11 @@ window._openLiveScoring = function(tId, matchId, opts) {
         window.FirestoreDB.db.collection('casualMatches').doc(_initDocId).get().then(function(doc) {
           if (doc.exists && doc.data().liveState && doc.data().liveState._ts) {
             var remote = doc.data().liveState;
+            if (doc.data().casualSeriesAuthority) {
+              _applyProtectedReiRainha(doc.data().casualSeriesAuthority, remote, true);
+              return;
+            }
+            if (_rrProtected) return;
             // Apply remote state
             state.sets = remote.sets || state.sets;
             state.currentGameP1 = remote.currentGameP1 != null ? remote.currentGameP1 : 0;
@@ -5000,12 +5061,10 @@ window._openLiveScoring = function(tId, matchId, opts) {
             if (remote.courtLeft) _courtLeft = remote.courtLeft;
             if (remote.matchStartTime) _matchStartTime = remote.matchStartTime;
             if (remote.matchEndTime) _matchEndTime = remote.matchEndTime;
-            if (Array.isArray(remote.p1Players)) {
-              for (var i = 0; i < remote.p1Players.length && i < p1Players.length; i++) p1Players[i] = remote.p1Players[i];
+            if (Array.isArray(remote.p1Players) || Array.isArray(remote.p2Players)) {
+              _setCasualSeatNames(remote.p1Players || p1Players.slice(), remote.p2Players || p2Players.slice(), remote.casualSeatOrder);
             }
-            if (Array.isArray(remote.p2Players)) {
-              for (var j = 0; j < remote.p2Players.length && j < p2Players.length; j++) p2Players[j] = remote.p2Players[j];
-            }
+            if (remote.casualSeries) _applyReiRainhaSeries(remote.casualSeries, remote._ts);
             // Re-localize role labels from the viewer's perspective — the host
             // pushes its own perspective (e.g. "Parceiro" for their partner)
             // and without this, every client would see the host's labels.
@@ -5324,6 +5383,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // Add point to player
   function _addPoint(player) {
     if (_spectate) return;              // assistindo: o placar é dos participantes
+    if (_rrProtected && (!_rrAuthority || _rrTransitionPending || _rrAuthority.finished)) return;
     // ⚠️ A CHAVE DO REPLAY (1.9.60): esta é a única porta de mutação do placar, então
     // é AQUI que se decide quem produz os pontos. Reproduzindo, o dedo não marca —
     // quem marca é o diário, e só ele levanta `_replayFeeding`. Trocar isto por um
@@ -5699,8 +5759,20 @@ window._openLiveScoring = function(tId, matchId, opts) {
     Object.keys(plrs).forEach(function(k) { delete plrs[k]._streak; });
 
     // Player list with uid/photo (for each registered participant)
-    var recordPlayers = [];
-    for (var k = 0; k < allNames.length; k++) {
+    var recordPlayers = isCasual ? _casualResultPlayers() : [];
+    if (!recordPlayers) return;
+    if (isCasual) {
+      // O log antigo de saque guarda nomes. Um homônimo não pode receber
+      // os indicadores pessoais do outro, mas o agregado da equipe permanece.
+      var ambiguousStats = new Set();
+      var seenStats = new Set();
+      allNames.forEach(function(name) {
+        if (seenStats.has(name)) ambiguousStats.add(name);
+        seenStats.add(name);
+      });
+      ambiguousStats.forEach(function(name) { delete plrs[name]; });
+    }
+    for (var k = 0; !isCasual && k < allNames.length; k++) {
       var nm = allNames[k];
       var meta = _playerMeta[nm] || {};
       recordPlayers.push({
@@ -5926,12 +5998,22 @@ window._openLiveScoring = function(tId, matchId, opts) {
     // torneio, na chave; no casual, duplicando no matchHistory de cada jogador).
     // Saindo aqui, os dois flags nunca são tocados durante uma reprodução.
     if (_replay) return;
+    if (_rrProtected) {
+      if (_rrAuthority) _syncLiveState();
+      else _notifyReiRainhaSaveFailure('casual.seriesStateUnavailable');
+      return;
+    }
     opts = opts || {};
     if (_resultSaved) {
       if (!opts.keepOpen) {
         var _ovDup = document.getElementById('live-scoring-overlay');
         if (_ovDup) _ovDup.remove();
       }
+      return;
+    }
+    var finalCasualPlayers = isCasual ? _casualResultPlayers() : null;
+    if (isCasual && !finalCasualPlayers) {
+      if (typeof showNotification === 'function') showNotification(_t('casual.resultLineupInvalid'), '', 'error');
       return;
     }
     _resultSaved = true;
@@ -5985,8 +6067,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
           p2Score: useSets ? null : state.currentGameP2
         };
         if (setsData) resultData.sets = setsData;
-        var _plForUids = (opts && opts.players && opts.players.length) ? opts.players : _casualPlayers;
-        var playerUids = _plForUids.filter(function(p) { return !!p.uid; }).map(function(p) { return p.uid; });
+        var playerUids = finalCasualPlayers.filter(function(p) { return !!p.uid; }).map(function(p) { return p.uid; });
         try { clearTimeout(_syncTimer); } catch(_e) {}
         var _finalLiveState = null;
         try { _finalLiveState = _serializeState(); } catch(_e) {}
@@ -5998,28 +6079,16 @@ window._openLiveScoring = function(tId, matchId, opts) {
         // aconteceu". Com _lastSyncTs = _ts do finish, qualquer 'active' mais
         // antigo é ignorado; só um Jogar Novamente real (com _ts maior) reverte.
         if (_finalLiveState && _finalLiveState._ts) { _lastSyncTs = _finalLiveState._ts; }
-        var _playersForUpdate = [];
-        var _allForUpdate = p1Players.concat(p2Players);
-        for (var _upi = 0; _upi < _allForUpdate.length; _upi++) {
-          var _upnm = _allForUpdate[_upi];
-          var _upmt = _playerMeta[_upnm] || {};
-          _playersForUpdate.push({
-            name: _upnm,
-            team: _upi < p1Players.length ? 1 : 2,
-            uid: _upmt.uid || null,
-            photoURL: _upmt.photoURL || null
-          });
-        }
         var _finishedAt = new Date().toISOString();
 
         // Helper to trigger history refresh after write confirms
         function _afterSave(savedCasualMatchId) {
+          if (savedCasualMatchId) _statsSlotWriteConfirmed = true;
           if (savedCasualMatchId && window.FirestoreDB && window.FirestoreDB.materializeOwnCasualMatchHistory) {
             window.FirestoreDB.materializeOwnCasualMatchHistory(savedCasualMatchId).catch(function(e) {
               window._warn('[casual history] materialization err:', e);
             });
           }
-          _statsSlotWriteConfirmed = true;
           setTimeout(function() {
             if (typeof window._casualLoadLastMatches === 'function') window._casualLoadLastMatches();
             if (typeof _hydrateStatsLastMatchesSlotFn === 'function') _hydrateStatsLastMatchesSlotFn();
@@ -6033,7 +6102,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
             finishedAt: _finishedAt,
             result: resultData,
             playerUids: playerUids,
-            players: _playersForUpdate,
+            players: finalCasualPlayers,
             isDoubles: isDoubles
           };
           if (_finalLiveState) _updatePayload.liveState = _finalLiveState;
@@ -6044,16 +6113,10 @@ window._openLiveScoring = function(tId, matchId, opts) {
               at: _finishedAt
             };
           } catch(_e) {}
-          var _updatePromise = window.FirestoreDB.updateCasualMatch(_casualDocId, _updatePayload);
-          if (_updatePromise && typeof _updatePromise.then === 'function') {
-            _updatePromise.then(function() { _afterSave(_casualDocId); }).catch(function() {
-              // v1.7.7-beta: mesmo em erro de write, tenta mostrar seção
-              _statsSlotWriteConfirmed = true;
-              setTimeout(function() {
-                if (typeof _hydrateStatsLastMatchesSlotFn === 'function') _hydrateStatsLastMatchesSlotFn();
-              }, 200);
-            });
-          }
+          var _matchIdToUpdate = _casualDocId;
+          _refreshCasualHistoryAfterWrite(_matchIdToUpdate, function() {
+            return window.FirestoreDB.updateCasualMatch(_matchIdToUpdate, _updatePayload);
+          }, _afterSave);
         } else if (_casualCreatedBy) {
           // v1.8.5-beta: fallback — _casualDocId é null porque saveCasualMatch
           // falhou em "Iniciar" (rede ou Firestore indisponível). Criar doc
@@ -6070,7 +6133,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
             status: 'finished',
             result: resultData,
             playerUids: playerUids,
-            players: _playersForUpdate
+            players: finalCasualPlayers
           };
           if (_finalLiveState) _fallbackPayload.liveState = _finalLiveState;
           var _createPromise = window.FirestoreDB.saveCasualMatch(_fallbackPayload);
@@ -6092,19 +6155,6 @@ window._openLiveScoring = function(tId, matchId, opts) {
         matchType: 'casual',
         sport: opts && opts.sportName
       });
-      // v1.6.52-beta: auto-dispara sugestão de vínculo para slots vinculados
-      // via autocomplete. O matchHistory já foi gravado com o uid do amigo —
-      // se ele rejeitar a notificação, o registro é apagado.
-      var _preLinked = _slotLinkedUid ? _slotLinkedUid.slice() : [];
-      if (_preLinked.some(function(u) { return !!u; })) {
-        setTimeout(function() {
-          for (var _sli = 0; _sli < _preLinked.length; _sli++) {
-            if (_preLinked[_sli] && window._suggestCasualLink) {
-              window._suggestCasualLink(_sli, _preLinked[_sli]);
-            }
-          }
-        }, 1000);
-      }
       return;
     }
 
@@ -6416,7 +6466,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
         // deixaria sobra dentro da própria coluna (que já é metade da tela).
         'style="box-sizing:border-box;width:100%;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:clamp(12px,2.2vh,20px) 16px;border-radius:12px;cursor:pointer;text-align:left;' +
         'border:2px solid ' + window._spCor(bd, 'borda') + ';background:' + window._spCor(bg, 'background') + ';transition:background 0.12s,border-color 0.12s;">' +
-          ball + _liveAvatarHtml(p.name, 34) +
+          ball + _liveAvatarHtml(p.name, 34, p.team, p.idx) +
           // v1.7.72: fonte maior (ordem do dono, "para leitura melhor"). Cabe porque agora
           // é UMA coluna em pé e só o primeiro nome — antes 1rem já cortava ("Nelson Ba…").
           '<span style="flex:1;min-width:0;font-size:clamp(1.5rem,7.5vw,2.6rem);font-weight:800;line-height:1.05;color:' + window._spCor(clr, 'color') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + window._safeHtml(_pkNome[p.name] || p.name) + '</span>' +
@@ -7361,19 +7411,9 @@ window._openLiveScoring = function(tId, matchId, opts) {
           if (!cu || !cu.uid || !window.FirestoreDB || typeof window.FirestoreDB.loadRecentCasualMatchesForUser !== 'function') return;
           window.FirestoreDB.loadRecentCasualMatchesForUser(cu.uid, 15).then(function(allMatches) {
             if (!allMatches || allMatches.length === 0) return;
-            // Apenas partidas concluídas com vencedor definido
-            allMatches = allMatches.filter(function(m) {
-              var w = m.result && m.result.winner;
-              return w === 1 || w === 2;
-            });
+            allMatches = allMatches.filter(_casualCanReplayFromHistory);
             // Filtro por modalidade quando disponível
             var filtered = _statsSlotSport
-              ? allMatches.filter(function(m) { return (m.sport || '') === _statsSlotSport; })
-              : allMatches;
-            // v1.7.7-beta: filtro de segurança — só exibe partidas com roomCode
-            // (partidas antigas podem não ter roomCode; sem ele o botão navega pra fora do overlay)
-            allMatches = allMatches.filter(function(m) { return !!m.roomCode; });
-            filtered = _statsSlotSport
               ? allMatches.filter(function(m) { return (m.sport || '') === _statsSlotSport; })
               : allMatches;
             // Máximo 3 partidas; se não há para a modalidade, usa todas
@@ -7381,8 +7421,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
             if (matches.length === 0) return;
 
             // Atualiza cache global (para _casualOpenPastMatch)
-            if (!window._casualPastMatchesCache) window._casualPastMatchesCache = {};
-            matches.forEach(function(m) { if (m.roomCode) window._casualPastMatchesCache[m.roomCode] = m; });
+            _cacheCasualPastMatches(matches);
 
             var cardsHtml = window._buildCasualMatchCardsHtml(matches, cu);
 
@@ -8011,7 +8050,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
       var f = _fBase;
       while (f < fTeto && _lsW(pnCurto, f + 1, 700) <= util) f++;
       while (f > 10 && _lsW(pnCurto, f, 700) > util) f--;
-      var avatar = '<span class="live-av-wrap" style="display:inline-flex;flex:0 0 auto;">' + _liveAvatarHtml(pn, av) + '</span>';
+      var avatar = '<span class="live-av-wrap" style="display:inline-flex;flex:0 0 auto;">' + _liveAvatarHtml(pn, av, team, idx) + '</span>';
       var nome = '<span onclick="window._liveEditName(' + team + ',' + idx + ')" class="ls-name" style="cursor:pointer;font-size:' + f + 'px;font-weight:' + (serving ? 800 : 700) + ';color:' + window._spCor((serving ? '#fbbf24' : _lsNameClr(team)), 'color') + ';white-space:nowrap;line-height:1.1;">' + window._safeHtml(pnCurto) + '</span>';
       var bola = '';
       if (serving) {
@@ -8467,15 +8506,18 @@ window._openLiveScoring = function(tId, matchId, opts) {
         newName = (newName || '').trim();
         if (!newName) return;
         // Transfer avatar metadata to new name
-        if (_playerMeta[current]) {
+        if (!isCasual && _playerMeta[current]) {
           _playerMeta[newName] = _playerMeta[current];
           if (current !== newName) delete _playerMeta[current];
         }
         players[playerIdx] = newName;
         // Also update serveOrder if this player is there
         for (var i = 0; i < state.serveOrder.length; i++) {
-          if (state.serveOrder[i].team === team && state.serveOrder[i].name === current) {
-            state.serveOrder[i].name = newName;
+          var server = state.serveOrder[i];
+          if (server.team !== team) continue;
+          if (Number.isInteger(server.pIdx) ? server.pIdx === playerIdx
+              : server.name === current && players.indexOf(current) === -1) {
+            server.name = newName;
           }
         }
         _render();
@@ -8485,6 +8527,9 @@ window._openLiveScoring = function(tId, matchId, opts) {
 
   // ── Firestore real-time sync for casual matches ──
   var _casualDocId = isCasual && opts ? opts.casualDocId : null;
+  function casualLinkMatchId() {
+    return isCasual && opts && (opts.casualLinkMatchId || _casualDocId);
+  }
   var _casualCreatedBy = isCasual && opts ? (opts.createdBy || null) : null;
   var _casualRoomCode = isCasual && opts ? (opts.roomCode || null) : null;
   // v1.3.56-beta: flag para saber se o overlay foi aberto sobre uma partida
@@ -8506,6 +8551,9 @@ window._openLiveScoring = function(tId, matchId, opts) {
     : [null, null, null, null];
 
   // v1.6.11-beta: Rei/Rainha da Praia state (inside live-scoring closure)
+  var _rrProtected = !!(opts && opts.casualSeriesAuthority);
+  var _rrAuthority = null;
+  var _rrMaterialized = new Set();
   var _reiRainhaMode = !!(opts && opts.reiRainhaMode);
   var _reiRainhaRound = 0;          // 0=1º jogo, 1=2º, 2=3º
   var _reiRainhaPlayers = null;     // [P1,P2,P3,P4] fixo após 1º jogo
@@ -8518,6 +8566,105 @@ window._openLiveScoring = function(tId, matchId, opts) {
     { t1: [0, 2], t2: [1, 3] },
     { t1: [0, 3], t2: [1, 2] }
   ];
+  var _lastCasualSeriesTimestamp = 0;
+
+  function _applyReiRainhaSeries(series, timestamp) {
+    if (!Number.isFinite(timestamp) || timestamp <= _lastCasualSeriesTimestamp) return;
+    if (!isCasual || !_reiRainhaMode || !series || !_validCasualSeatOrder(series.seats) ||
+        series.seats.length !== 4 || !Number.isInteger(series.round) || series.round < 0 || series.round > 3 ||
+        !Array.isArray(series.wins) || series.wins.length !== 4 ||
+        !Array.from(series.wins).every(function(wins) { return Number.isInteger(wins) && wins >= 0 && wins <= 3; }) ||
+        !Array.isArray(series.pairings) || series.pairings.length !== 3 ||
+        !Array.from(series.pairings).every(function(pair) {
+          if (!pair || !Array.isArray(pair.t1) || !Array.isArray(pair.t2) ||
+              pair.t1.length !== 2 || pair.t2.length !== 2) return false;
+          var seats = pair.t1.concat(pair.t2);
+          return new Set(seats).size === 4 && seats.every(function(index) {
+            return Number.isInteger(index) && index >= 0 && index < 4;
+          });
+        })) return;
+    if (new Set(series.pairings.map(function(pair) { return _parKey(pair.t1, pair.t2); })).size !== 3) return;
+    _lastCasualSeriesTimestamp = timestamp;
+    _reiRainhaRound = series.round;
+    _reiRainhaPlayers = series.seats.slice();
+    _reiRainhaWins = series.wins.slice();
+    _reiRainhaPairings = series.pairings.map(function(pair) { return { t1: pair.t1.slice(), t2: pair.t2.slice() }; });
+  }
+
+  if (_ils && !(opts && opts.casualSeriesAuthority)) _applyReiRainhaSeries(_ils.casualSeries, _ils._ts);
+
+  var _lastProtectedLiveState = null;
+
+  function _applyProtectedReiRainha(authority, remote, render, refreshCurrent) {
+    if (authority) _rrProtected = true;
+    if (!authority || !remote || !Number.isFinite(remote._ts) || authority.id !== remote.casualSeriesId ||
+        authority.round !== remote.casualSeriesRound || !_validCasualSeatOrder(authority.order) ||
+        !_validCasualSeatOrder(remote.casualSeatOrder) ||
+        !authority.order.every(function(slot, index) { return slot === remote.casualSeatOrder[index]; }) ||
+        !authority.pairings || !authority.pairings[0] || !_validCasualSeatOrder(authority.pairings[0].order) ||
+        !Array.isArray(authority.wins) || authority.wins.length !== 4) return false;
+    if (_rrAuthority && (authority.id !== _rrAuthority.id || authority.round < _rrAuthority.round ||
+        (_rrAuthority.finished && !authority.finished))) return false;
+
+    var advanced = !!_rrAuthority && authority.round > _rrAuthority.round;
+    var completed = !!_rrAuthority && !_rrAuthority.finished && authority.finished;
+    if (!advanced && !completed && !refreshCurrent && _rrAuthority) {
+      var older = remote._ts < _lastSyncTs;
+      var repeated = remote._ts === _lastSyncTs &&
+        (remote === _lastProtectedLiveState || JSON.stringify(remote) === JSON.stringify(_lastProtectedLiveState));
+      if (older || repeated) {
+        _materializeProtectedRound(authority);
+        return true;
+      }
+    }
+    _lastProtectedLiveState = remote;
+    _rrAuthority = authority;
+    _reiRainhaMode = true;
+    _reiRainhaRound = authority.round;
+    _reiRainhaPlayers = authority.pairings[0].order.slice();
+    _reiRainhaWins = authority.wins.slice();
+    _lastSyncTs = remote._ts;
+    clearTimeout(_syncTimer);
+    _isRemoteUpdate = true;
+    try {
+      _applyRemoteState(remote);
+      state.winner = remote.winner == null ? null : remote.winner;
+      _matchStartTime = remote.matchStartTime || null;
+      _matchEndTime = remote.matchEndTime || null;
+      state.tieRule = remote.tieRule || null;
+      if (advanced || refreshCurrent) {
+        state._undoSnapshots = [];
+        state._recentUndoStack = [];
+      }
+      if (advanced) {
+        _resultSaved = authority.finished;
+        _liveRecId = null;
+        _newMatchEpoch();
+      }
+      if (render) {
+        _render();
+        _watchNotify();
+      }
+    } finally {
+      _isRemoteUpdate = false;
+    }
+    _materializeProtectedRound(authority);
+    return true;
+  }
+
+  function _materializeProtectedRound(authority) {
+    var uid = window.AppStore && window.AppStore.currentUser && window.AppStore.currentUser.uid;
+    var matchId = authority.lastMatchId;
+    if (!uid || !matchId || _spectate || _rrMaterialized.has(matchId) ||
+        !Array.isArray(authority.roster) || !authority.roster.some(function(player) { return player.uid === uid; }) ||
+        !window.FirestoreDB || !window.FirestoreDB.materializeOwnCasualMatchHistory) return;
+    _rrMaterialized.add(matchId);
+    window.FirestoreDB.materializeOwnCasualMatchHistory(matchId).catch(function(error) {
+      _rrMaterialized.delete(matchId);
+      window._warn('[ReiRainha] round history:', error);
+    });
+  }
+
   // v2.2.1-beta: histórico de jogos na sessão para ativação retroativa do Rei/Rainha.
   // Cada entrada: { p1:[names], p2:[names], winner:1|2|0 }
   // v2.2.33-beta: SEMEADO de opts.sessionHistory — cada partida é um closure
@@ -8527,8 +8674,33 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // histórico flui pelo encadeamento de docs (_doRestartNow grava sessionHistory
   // no doc novo; _renderCasualJoin repassa em opts).
   var _sessionGameHistory = (opts && Array.isArray(opts.sessionHistory))
-    ? opts.sessionHistory.map(function(g) { return { p1: (g.p1||[]).slice(), p2: (g.p2||[]).slice(), winner: g.winner || 0 }; })
+    ? opts.sessionHistory.filter(function(g) { return g && Array.isArray(g.p1) && Array.isArray(g.p2); }).map(function(g) {
+        return { p1: g.p1.slice(), p2: g.p2.slice(), winner: g.winner || 0,
+          seats: Array.isArray(g.seats) ? g.seats.slice() : null };
+      })
     : [];
+
+  function _rememberCasualPairing() {
+    if (!isCasual || !isDoubles || !state.isFinished || state.winner == null) return;
+    _sessionGameHistory.push({
+      p1: p1Players.slice(), p2: p2Players.slice(), winner: state.winner || 0,
+      seats: _casualSeatOrder ? _casualSeatOrder.slice() : null
+    });
+  }
+
+  function _historyCasualTeams(game) {
+    if (!game || !Array.isArray(game.p1) || !Array.isArray(game.p2) ||
+        game.p1.length !== p1Players.length || game.p2.length !== p2Players.length) return null;
+    var order = game.seats;
+    if (!order && _casualSeatOrder) {
+      var names = p1Players.concat(p2Players);
+      var previous = game.p1.concat(game.p2);
+      if (new Set(names).size !== names.length || new Set(previous).size !== previous.length) return null;
+      order = previous.map(function(name) { return _casualSeatOrder[names.indexOf(name)]; });
+    }
+    if (!_validCasualSeatOrder(order)) return null;
+    return { t1: order.slice(0, game.p1.length), t2: order.slice(game.p1.length), winner: game.winner };
+  }
 
   // v1.3.33-beta: render das sugestões de vínculo guest→friend.
   // Pra cada slot SEM uid em _casualPlayers, busca matches em
@@ -8538,46 +8710,53 @@ window._openLiveScoring = function(tId, matchId, opts) {
   window._hydrateCasualLinkSuggestions = async function() {
     var slot = document.getElementById('casual-link-suggestions-slot');
     if (!slot) return;
-    if (!isCasual || !_casualDocId) { slot.innerHTML = ''; return; }
+    var matchId = casualLinkMatchId();
+    if (!matchId) { slot.innerHTML = ''; return; }
     var cu = window.AppStore && window.AppStore.currentUser;
     if (!cu || !cu.uid || !Array.isArray(cu.friends) || cu.friends.length === 0) {
       slot.innerHTML = ''; return;
     }
-    // Hidrata cache de perfis dos amigos (idempotente)
-    try { await window._loadFriendProfilesCached(); } catch(e) {}
-    // Coleta uids já logados (incluindo o current user) pra excluir das sugestões
-    var loggedUids = [cu.uid];
-    _casualPlayers.forEach(function(p) { if (p && p.uid) loggedUids.push(p.uid); });
-    // Coleta pending requests do match (carregados quando _applyRemoteState rodou)
-    var pendingByName = {};
-    if (Array.isArray(_casualPendingLinks)) {
-      _casualPendingLinks.forEach(function(req) {
-        if (req && req.guestName) pendingByName[window._normalizeName(req.guestName) + '|' + req.suggestedUid] = req;
-      });
+    var db = window.FirestoreDB && window.FirestoreDB.db;
+    if (!db) return;
+    var match;
+    try {
+      var snapshot = await db.collection('casualMatches').doc(matchId).get();
+      match = snapshot.exists && snapshot.data();
+    } catch (error) {
+      window._warn('[casual link] load match:', error);
+      return;
     }
+    if (!match || match.status !== 'finished' || !match.result || match.casualSeriesAuthority ||
+        !Array.isArray(match.players) || !match.players.some(function(player) { return player && player.uid === cu.uid; })) {
+      slot.innerHTML = '';
+      return;
+    }
+    try { await window._loadFriendProfilesCached(); } catch (error) {
+      window._warn('[casual link] load friends:', error);
+    }
+    if (matchId !== casualLinkMatchId() || document.getElementById('casual-link-suggestions-slot') !== slot) return;
+
+    var loggedUids = match.players.filter(Boolean).map(function(player) { return player.uid; });
+    if (Array.isArray(match.slotLinkedUid)) loggedUids = loggedUids.concat(match.slotLinkedUid);
+    var pending = Array.isArray(match.pendingLinkRequests) ? match.pendingLinkRequests : [];
     var suggestions = [];
-    _casualPlayers.forEach(function(p, ordem) {
-      if (!p || p.uid) return; // já vinculado via lobby/login
-      // ⚠️ SLOT ≠ POSIÇÃO NA LISTA. `_slotLinkedUid` e os inputs do setup são
-      // indexados pelo SLOT em que a pessoa foi digitada; `_casualPlayers` é a lista
-      // da partida, cuja ordem segue os TIMES (e o sorteio já a embaralhava desde
-      // sempre). Usar a posição do laço fazia o vínculo de um slot silenciar a
-      // sugestão de OUTRA pessoa. Cada entrada carrega o próprio `slot` — é ele que
-      // vale; a posição só serve de reserva pra doc antigo que não o tenha.
-      var idx = (typeof p.slot === 'number') ? p.slot : ordem;
-      // Slot autocompletado: vínculo já registrado e notificação disparada pelo
-      // auto-trigger ao fim da partida — não exibir sugestão redundante.
-      if (_slotLinkedUid && _slotLinkedUid[idx]) return;
+    match.players.forEach(function(p, position) {
+      if (!p || p.uid) return;
+      // A posição só identifica a vaga em registros legados sem chave explícita.
+      var slotKey = Number.isSafeInteger(p.slot) ? p.slot : position;
+      if (Array.isArray(match.slotLinkedUid) && match.slotLinkedUid[slotKey]) return;
       var typed = (p.name || p.displayName || '').trim();
       if (!typed) return;
       var matches = window._suggestFriendsForGuestName(typed, loggedUids);
-      matches.slice(0, 3).forEach(function(fr) {
-        var key = window._normalizeName(typed) + '|' + fr.uid;
+      matches.slice(0, 3).forEach(function(friend) {
         suggestions.push({
           guestName: typed,
-          slotIndex: idx,
-          friend: fr,
-          pending: !!pendingByName[key]
+          slotIndex: slotKey,
+          friend: friend,
+          pending: pending.some(function(request) {
+            return request && request.slotIndex === slotKey && request.guestName === typed &&
+              request.suggestedUid === friend.uid;
+          })
         });
       });
     });
@@ -8588,7 +8767,8 @@ window._openLiveScoring = function(tId, matchId, opts) {
         : '<div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#fbbf24,#f59e0b);display:flex;align-items:center;justify-content:center;font-size:13px;color:white;font-weight:700;flex-shrink:0;">' + window._safeHtml((s.friend.displayName || '?')[0].toUpperCase()) + '</div>';
       var btnHtml = s.pending
         ? '<span style="padding:7px 12px;border-radius:8px;font-size:0.7rem;font-weight:700;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.3);color:var(--sp-c-fbbf24,#fbbf24);flex-shrink:0;">⏳ Aguardando</span>'
-        : '<button onclick="window._suggestCasualLink(' + s.slotIndex + ',\'' + s.friend.uid.replace(/'/g, "\\'") + '\')" style="padding:7px 12px;border-radius:8px;font-size:0.7rem;font-weight:700;cursor:pointer;background:rgba(251,191,36,0.15);border:1px solid rgba(251,191,36,0.35);color:var(--sp-c-fbbf24,#fbbf24);flex-shrink:0;white-space:nowrap;">🤝 Sugerir vínculo</button>';
+        : '<button data-guest="' + window._safeHtml(s.guestName) + '" data-friend="' + window._safeHtml(s.friend.uid) +
+          '" onclick="window._suggestCasualLink(' + s.slotIndex + ',this.dataset.friend,this.dataset.guest)" style="padding:7px 12px;border-radius:8px;font-size:0.7rem;font-weight:700;cursor:pointer;background:rgba(251,191,36,0.15);border:1px solid rgba(251,191,36,0.35);color:var(--sp-c-fbbf24,#fbbf24);flex-shrink:0;white-space:nowrap;">🤝 Sugerir vínculo</button>';
       return '<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--sp-g-255-255-255-004,rgba(255,255,255,0.04));border:1px solid var(--sp-b-255-255-255-008,rgba(255,255,255,0.08));">' +
         photo +
         '<div style="flex:1;min-width:0;">' +
@@ -8609,84 +8789,35 @@ window._openLiveScoring = function(tId, matchId, opts) {
       '</div>';
   };
 
-  // Action: dispara sugestão pro amigo. Cria entry em pendingLinkRequests
-  // do match doc + envia notificação casual_link_request com payload pro
-  // friend confirmar.
-  window._suggestCasualLink = async function(slotIndex, friendUid) {
-    if (!_casualDocId || !window.FirestoreDB || !window.FirestoreDB.db) return;
-    var cu = window.AppStore && window.AppStore.currentUser;
-    if (!cu || !cu.uid) return;
-    var slotPlayer = _casualPlayers[slotIndex];
-    if (!slotPlayer) return;
-    var guestName = (slotPlayer.name || slotPlayer.displayName || '').trim();
-    if (!guestName) return;
+  window._suggestCasualLink = async function(slotKey, friendUid, guestName) {
+    var db = window.FirestoreDB;
+    var matchId = casualLinkMatchId();
+    if (!matchId || !db || !db.casualLinkOperation || !guestName) return;
     var friend = window._friendProfilesCache && window._friendProfilesCache[friendUid];
     if (!friend) return;
     try {
-      // Adiciona ao pendingLinkRequests do match (atomic update via firestore arrayUnion-like)
-      var docRef = window.FirestoreDB.db.collection('casualMatches').doc(_casualDocId);
-      var snap = await docRef.get();
-      if (!snap.exists) return;
-      var data = snap.data();
-      var pending = Array.isArray(data.pendingLinkRequests) ? data.pendingLinkRequests.slice() : [];
-      // Idempotente: não duplica
-      /* ⛔ QUEM JÁ ESTÁ NA PARTIDA NÃO PODE SER "SUGERIDO" COMO OUTRA PESSOA (18/set/2026).
-       * Caso real (sala NABY4T): a Kelly já jogava na partida e o organizador sugeriu que a
-       * convidada "Ciça Mange" era ela — a Kelly recebeu "o organizador sugeriu que Ciça era
-       * você", que não faz sentido nenhum. A mesma conta não pode ocupar dois lugares. */
-      var _jaNaPartida = (Array.isArray(data.players) && data.players.some(function (p, i) {
-        return p && String(p.uid || '') === String(friendUid) && i !== slotIndex;
-      })) || (Array.isArray(data.slotLinkedUid) && data.slotLinkedUid.some(function (u, i) {
-        return u && String(u) === String(friendUid) && i !== slotIndex;
-      }));
-      if (_jaNaPartida) {
-        if (typeof showNotification === 'function') showNotification('Já está na partida', (friend.displayName || 'Essa pessoa') + ' já é jogador(a) desta partida — não pode ser outra pessoa ao mesmo tempo.', 'warning');
-        return;
-      }
-      var dup = pending.some(function(r) { return r.slotIndex === slotIndex && r.suggestedUid === friendUid; });
-      if (dup) {
-        if (typeof showNotification === 'function') showNotification('Sugestão já enviada', 'Aguardando confirmação de ' + friend.displayName + '.', 'info');
-        return;
-      }
-      pending.push({
-        slotIndex: slotIndex,
-        guestName: guestName,
-        suggestedUid: friendUid,
-        suggestedAt: new Date().toISOString(),
-        suggestedBy: cu.uid,
-        suggestedByName: cu.displayName || ''
+      var result = await db.casualLinkOperation({
+        action: 'propose', matchId: matchId, slot: slotKey, targetUid: friendUid, expectedGuest: guestName
       });
-      await docRef.update({ pendingLinkRequests: pending });
-      // Atualiza cópia local pra UI refletir
-      _casualPendingLinks = pending;
-      // Notificação pro amigo
-      if (typeof window._sendUserNotification === 'function') {
-        var sportLabel = (opts && opts.sportName) || (opts && opts.title) || 'Partida casual';
-        var summary = '';
-        if (data.result && data.result.summary) summary = ' (' + data.result.summary + ')';
-        await window._sendUserNotification(friendUid, {
-          type: 'casual_link_request',
-          level: 'all',
-          message: cu.displayName + ' diz que você jogou uma partida casual de ' + sportLabel + summary + '. Confirma?',
-          casualMatchDocId: _casualDocId,
-          casualRoomCode: _casualRoomCode,
-          casualSlotIndex: slotIndex,
-          casualGuestName: guestName,
-          casualSport: sportLabel
-        });
+      if (result.outcome === 'already-linked') {
+        if (typeof showNotification === 'function') showNotification('Participação já vinculada', '', 'info');
+        return;
       }
-      if (typeof showNotification === 'function') showNotification('🤝 Sugestão enviada', 'Aguardando confirmação de ' + friend.displayName + '.', 'success');
-      // Re-render
-      try { window._hydrateCasualLinkSuggestions(); } catch(e) {}
-    } catch (e) {
-      window._warn('[casual link] suggest err:', e);
-      if (typeof showNotification === 'function') showNotification('Erro', 'Não foi possível enviar a sugestão. Tente novamente.', 'error');
+      if (result.outcome !== 'proposed' && result.outcome !== 'pending') return;
+      if (typeof showNotification === 'function') {
+        showNotification(result.outcome === 'proposed' ? 'Sugestão enviada' : 'Sugestão já enviada',
+          'Aguardando confirmação de ' + friend.displayName + '.', 'info');
+      }
+      if (matchId === casualLinkMatchId()) await window._hydrateCasualLinkSuggestions();
+    } catch (error) {
+      window._warn('[casual link] suggest:', error);
+      if (typeof showNotification === 'function') {
+        var known = error.code === 'functions/failed-precondition' || error.code === 'functions/permission-denied';
+        showNotification('Não foi possível enviar a sugestão', known ? error.message : 'Tente novamente.', 'warning');
+      }
     }
   };
 
-  // Tracking local de pending link requests do match (sincronizado via
-  // _applyRemoteState quando a snapshot recebe pendingLinkRequests).
-  var _casualPendingLinks = [];
   var _syncTimer = null;
   var _isRemoteUpdate = false; // true when receiving from Firestore
   var _unsubFirestore = null;
@@ -8728,6 +8859,14 @@ window._openLiveScoring = function(tId, matchId, opts) {
       courtLeft: _courtLeft,
       p1Players: p1Players.slice(),
       p2Players: p2Players.slice(),
+      ...(isCasual ? {
+        casualSeatOrder: _casualSeatOrder ? _casualSeatOrder.slice() : null,
+        ...(_rrAuthority ? { casualSeriesId: _rrAuthority.id, casualSeriesRound: _rrAuthority.round } : {}),
+        casualSeries: !_rrAuthority && _reiRainhaMode && _reiRainhaPlayers ? {
+          seats: _reiRainhaPlayers.slice(), wins: _reiRainhaWins.slice(), round: _reiRainhaRound,
+          pairings: _reiRainhaPairings.map(function(pair) { return { t1: pair.t1.slice(), t2: pair.t2.slice() }; })
+        } : null
+      } : {}),
       matchStartTime: _matchStartTime,
       matchEndTime: state.isFinished ? (_matchEndTime || Date.now()) : null,
       _ts: Date.now() // timestamp for conflict resolution
@@ -8763,12 +8902,10 @@ window._openLiveScoring = function(tId, matchId, opts) {
     if (remote.matchStartTime) _matchStartTime = remote.matchStartTime;
     if (remote.matchEndTime) _matchEndTime = remote.matchEndTime;
     // Update player names if changed remotely
-    if (Array.isArray(remote.p1Players)) {
-      for (var i = 0; i < remote.p1Players.length && i < p1Players.length; i++) p1Players[i] = remote.p1Players[i];
+    if (Array.isArray(remote.p1Players) || Array.isArray(remote.p2Players)) {
+      _setCasualSeatNames(remote.p1Players || p1Players.slice(), remote.p2Players || p2Players.slice(), remote.casualSeatOrder);
     }
-    if (Array.isArray(remote.p2Players)) {
-      for (var j = 0; j < remote.p2Players.length && j < p2Players.length; j++) p2Players[j] = remote.p2Players[j];
-    }
+    if (remote.casualSeries && !_rrAuthority) _applyReiRainhaSeries(remote.casualSeries, remote._ts);
     // Re-apply perspective-based role labels — the host's "Parceiro"/"Adversário N"
     // labels must be remapped locally for every viewer that isn't the host.
     _localizeRoleLabels();
@@ -8889,7 +9026,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
     // era exatamente por isso que nada de torneio aparecia ao vivo pra ninguém.
     try { _lnSync(); } catch (e) {}
     if (!_casualDocId || !window.FirestoreDB || !window.FirestoreDB.db) return;
-    if (_isRemoteUpdate) return; // Don't echo back remote updates
+    if (_isRemoteUpdate || (_rrProtected && (!_rrAuthority || _rrAuthority.finished || _spectate || _viewOnly))) return;
     clearTimeout(_syncTimer);
     _syncTimer = setTimeout(function() {
       // v2.2.13-beta: lastActivityAt atualizado em cada sync para que a Cloud
@@ -9109,6 +9246,10 @@ window._openLiveScoring = function(tId, matchId, opts) {
                 _goToSetupLocally();
               }
             }, 50);
+            return;
+          }
+          if (data && data.casualSeriesAuthority) {
+            _applyProtectedReiRainha(data.casualSeriesAuthority, data.liveState, true);
             return;
           }
           // Alguém clicou "Jogar Novamente" nas stats —
@@ -9381,7 +9522,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
     // Mapa de abreviação construído da UNIÃO de todos os nomes da partida
     // (inclui os 4 do Rei/Rainha, que rotacionam) pra a abreviação ser estável.
     var _allNames = p1Players.concat(p2Players);
-    if (_reiRainhaMode && _reiRainhaPlayers) _allNames = _allNames.concat(_reiRainhaPlayers);
+    if (_reiRainhaMode && _reiRainhaPlayers) _allNames = _allNames.concat(_reiRainhaPlayers.map(_casualSeatName));
     var _wnMap = _watchShortNames(_allNames);
     var _wn = function (n) { return _wnMap[n] !== undefined ? _wnMap[n] : (String(n || '').trim().split(/\s+/)[0] || n); };
     // Listas abreviadas (uma vez). Todo campo de nome do relógio passa por _wn —
@@ -9524,7 +9665,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // rotação, então antes disso montamos a partir dos times atuais.
   function _rrStandingsNow() {
     if (!_reiRainhaMode) return [];
-    var names = _reiRainhaPlayers || p1Players.slice().concat(p2Players.slice());
+    var names = _reiRainhaPlayers ? _reiRainhaPlayers.map(_casualSeatName) : p1Players.concat(p2Players);
     var out = [];
     for (var i = 0; i < 4 && i < names.length; i++) {
       if (names[i]) out.push({ name: names[i], wins: _reiRainhaWins[i] || 0 });
@@ -9541,20 +9682,13 @@ window._openLiveScoring = function(tId, matchId, opts) {
   function _rrSuggestNow() {
     if (_reiRainhaMode) return false;
     if (!isCasual || !isDoubles) return false;
-    var cur1 = p1Players.slice(), cur2 = p2Players.slice();
-    if (cur1.length + cur2.length !== 4) return false;
-    var playerSet = cur1.concat(cur2).slice().sort().join('\x00');
-    function _pk(t1, t2) {
-      var s1 = t1.slice().sort().join('|'), s2 = t2.slice().sort().join('|');
-      return [s1, s2].sort().join('::');
-    }
+    var teams = _currentCasualTeams();
+    if (!teams || teams.t1.length !== 2 || teams.t2.length !== 2) return false;
     var keys = {};
-    keys[_pk(cur1, cur2)] = true;
+    keys[_parKey(teams.t1, teams.t2)] = true;
     for (var i = 0; i < _sessionGameHistory.length; i++) {
-      var gh = _sessionGameHistory[i];
-      if (!gh || !gh.p1 || !gh.p2) continue;
-      if (gh.p1.concat(gh.p2).slice().sort().join('\x00') !== playerSet) continue; // outros jogadores
-      keys[_pk(gh.p1, gh.p2)] = true;
+      var gh = _historyCasualTeams(_sessionGameHistory[i]);
+      if (gh) keys[_parKey(gh.t1, gh.t2)] = true;
     }
     return Object.keys(keys).length === 2;
   }
@@ -9659,6 +9793,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // header da tela de placar e o estado volta exatamente pra antes do tap.
   window._liveScoreUndoLastPoint = function() {
     if (_spectate) return;   // assistindo: nada aqui muda a partida de ninguém
+    if (_rrProtected && (!_rrAuthority || _rrTransitionPending || _rrAuthority.finished)) return;
     if (state.tieRulePending) {
       showNotification('Aguarde', 'Termine a transição de set antes de desfazer.', 'warning');
       return;
@@ -9727,6 +9862,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // Reset handler: zero all points, restart from scratch — always available
   window._liveScoreReset = function() {
     if (_spectate) return;   // assistindo: nada aqui muda a partida de ninguém
+    if (_rrProtected && (!_rrAuthority || _rrTransitionPending || _rrAuthority.finished)) return;
     showConfirmDialog(
       'Reiniciar contagem?',
       'Deseja reiniciar a contagem? Todos os pontos marcados serão zerados.',
@@ -9765,11 +9901,13 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // v1.6.105-beta: salva snapshot de 1 round como doc separado em casualMatches.
   // Permite que as 3 rodadas apareçam individualmente no histórico "Últimas Partidas".
   // Chamado ANTES de resetar o state (para capturar placar/sets do round concluído).
-  var _saveReiRainhaRoundSnapshot = function(roundIndex, t1Names, t2Names, winnerSide) {
-    if (!window.FirestoreDB || !window.FirestoreDB.db) return;
+  var _saveReiRainhaRoundSnapshot = async function(roundIndex, winnerSide) {
+    // Uma partida local sem Firestore ou titular não tem arquivo remoto.
+    // Nesse caso, a rodada pode avançar sem aviso de falha de gravação.
+    if (!window.FirestoreDB || !window.FirestoreDB.db) return !_casualDocId;
     var cu = window.AppStore && window.AppStore.currentUser;
     var createdByUid = (opts && opts.createdBy) || (cu && cu.uid) || '';
-    if (!createdByUid) return;
+    if (!createdByUid) return !_casualDocId;
     // Build score summary
     var _rrSummary = '';
     if (useSets) {
@@ -9777,21 +9915,12 @@ window._openLiveScoring = function(tId, matchId, opts) {
     } else {
       _rrSummary = state.currentGameP1 + ' × ' + state.currentGameP2;
     }
-    // Build players array, matching UIDs from _casualPlayers
-    var _buildTeam = function(names, teamNum) {
-      return (names || []).map(function(nm) {
-        var found = null;
-        for (var ci = 0; ci < (_casualPlayers || []).length; ci++) {
-          var cp = _casualPlayers[ci];
-          if (cp.name === nm || cp.displayName === nm) { found = cp; break; }
-        }
-        return { name: nm, displayName: nm, uid: (found && found.uid) || '', team: teamNum };
-      });
-    };
-    var roundPlayers = _buildTeam(t1Names, 1).concat(_buildTeam(t2Names, 2));
+    var roundPlayers = _casualResultPlayers();
+    if (!roundPlayers || !_casualSeatOrder) return false;
+    roundPlayers.forEach(function(player) { player.displayName = player.name; });
     var roundUids = roundPlayers.filter(function(p) { return !!p.uid; }).map(function(p) { return p.uid; });
     var sessionCode = (opts && opts.roomCode) || '';
-    var roundRoomCode = sessionCode ? (sessionCode + '_rr' + roundIndex) : ('rr_' + Date.now() + '_' + roundIndex);
+    var roundRoomCode = sessionCode ? (sessionCode + '_rr' + roundIndex) : ('rr_' + _liveMatchEpoch + '_' + roundIndex);
     var setsData = null;
     if (useSets) {
       setsData = state.sets.map(function(ss) {
@@ -9822,17 +9951,106 @@ window._openLiveScoring = function(tId, matchId, opts) {
       reiRainhaRound: roundIndex,
       reiRainhaSessionId: _casualDocId || ''
     };
-    try {
-      window.FirestoreDB.db.collection('casualMatches').add(payload).catch(function(e) {
-        window._warn('[ReiRainha] round snapshot save err r' + roundIndex + ':', e);
-      });
-    } catch(e) {}
+    return !!(await window.FirestoreDB.saveCasualMatch(payload));
   };
 
-  // Credita a vitória de um jogo do Rei/Rainha POR NOME. O mérito é individual
-  // (a dupla muda a cada jogo), então quem ganha é quem estava em campo — nunca
-  // "o índice t1 do pairing". Ponto único: usado pelo avanço de rodada e pelo
-  // fecho da série, que antes tinham a MESMA conta escrita duas vezes.
+  var _rrTransitionPending = false;
+
+  function _notifyReiRainhaSaveFailure(key) {
+    if (typeof showNotification === 'function') showNotification(_t(key || 'casual.roomSaveFailed'), '', 'error');
+  }
+
+  function _reiRainhaScoreKey() {
+    return JSON.stringify([state.winner, state.currentGameP1, state.currentGameP2, state.sets]);
+  }
+
+  async function _confirmProtectedReiRainha(round) {
+    var stateToConfirm = _serializeState();
+    var reply = await window.FirestoreDB.confirmCasualSeriesRound(_casualDocId, {
+      seriesId: _rrAuthority.id,
+      round: round,
+      order: stateToConfirm.casualSeatOrder,
+      score: {
+        winner: stateToConfirm.winner,
+        currentGameP1: stateToConfirm.currentGameP1,
+        currentGameP2: stateToConfirm.currentGameP2,
+        sets: stateToConfirm.sets
+      }
+    });
+    if (reply && reply.outcome === 'score-changed') {
+      if (_applyProtectedReiRainha(reply.authority, reply.liveState, true, true)) {
+        if (typeof showNotification === 'function') {
+          showNotification('Placar atualizado pela sala', 'Confira o placar antes de confirmar novamente.', 'warning');
+        }
+      } else {
+        _notifyReiRainhaSaveFailure();
+      }
+      return false;
+    }
+    if (!reply || !reply.authority || reply.authority.round <= round ||
+        !_applyProtectedReiRainha(reply.authority, reply.liveState, true)) {
+      _notifyReiRainhaSaveFailure();
+      return false;
+    }
+    if (reply.outcome === 'conflict' && typeof showNotification === 'function') {
+      showNotification(_t('casual.seriesRoundAlreadyConfirmed'), '', 'info');
+    }
+    if (reply.authority.finished && !_viewOnly) _renderReiRainhaFinal();
+    return true;
+  }
+
+  async function _confirmReiRainhaRound(round, advance) {
+    if (_spectate || _viewOnly || _rrTransitionPending || !state.isFinished) return;
+    if (_rrProtected && !_rrAuthority) {
+      _notifyReiRainhaSaveFailure('casual.seriesStateUnavailable');
+      return false;
+    }
+    if (!_currentCasualTeams()) {
+      _notifyReiRainhaSaveFailure('casual.resultLineupInvalid');
+      return;
+    }
+    _rrTransitionPending = true;
+    if (_rrAuthority) {
+      try {
+        return await _confirmProtectedReiRainha(round);
+      } catch (error) {
+        window._warn('[ReiRainha] round confirmation:', error);
+        _notifyReiRainhaSaveFailure();
+        return false;
+      } finally {
+        _rrTransitionPending = false;
+      }
+    }
+    var epoch = _liveMatchEpoch;
+    var lineup = _casualSeatOrder.slice();
+    var score = _reiRainhaScoreKey();
+    try {
+      var saving = _saveReiRainhaRoundSnapshot(round, state.winner || 0).catch(function(error) {
+        window._warn('[ReiRainha] round snapshot save failed:', error);
+        return false;
+      });
+      if (_casualDocId) {
+        if (!await saving) {
+          _notifyReiRainhaSaveFailure();
+          return;
+        }
+      } else {
+        // O arquivo remoto é opcional para uma série jogada neste aparelho.
+        saving.then(function(saved) { if (!saved) _notifyReiRainhaSaveFailure(); });
+      }
+      if (epoch !== _liveMatchEpoch || !state.isFinished || round !== _reiRainhaRound) return;
+      if (score !== _reiRainhaScoreKey() || !_currentCasualTeams() ||
+          !lineup.every(function(key, index) { return _casualSeatOrder[index] === key; })) {
+        _notifyReiRainhaSaveFailure();
+        return;
+      }
+      advance();
+    } finally {
+      _rrTransitionPending = false;
+    }
+  }
+
+  // Créditos seguem as vagas que estavam no lado vencedor.
   function _rrCreditar(timeA, timeB, vencedor) {
     if (!_reiRainhaPlayers) return;
     var lado = vencedor === 1 ? timeA : (vencedor === 2 ? timeB : null);
@@ -9845,12 +10063,13 @@ window._openLiveScoring = function(tId, matchId, opts) {
 
   // Avança para o próximo jogo: salva resultado, rotaciona duplas e reinicia placar.
   window._reiRainhaNextRound = function() {
-    // 1. Captura jogadores fixos na transição round 0→1
-    if (!_reiRainhaPlayers) {
-      _reiRainhaPlayers = p1Players.slice().concat(p2Players.slice());
-      // garante exatamente 4 entradas
-      while (_reiRainhaPlayers.length < 4) _reiRainhaPlayers.push('Jogador ' + (_reiRainhaPlayers.length + 1));
-    }
+    if (_reiRainhaRound >= 2) return;
+    return _confirmReiRainhaRound(_reiRainhaRound, _advanceReiRainhaRound);
+  };
+
+  function _advanceReiRainhaRound() {
+    var teams = _currentCasualTeams();
+    if (!_reiRainhaPlayers) _reiRainhaPlayers = teams.t1.concat(teams.t2);
 
     // 2. Salva resultado do jogo atual (silencioso — não fecha overlay)
     if (state.isFinished && !_resultSaved) {
@@ -9860,15 +10079,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
     _liveRecId = null;   // próximo jogo da série = partida NOVA no histórico
     _newMatchEpoch();    // …e diário do relógio novo (Caminho B)
 
-    // 3. Registra vitórias do round atual e salva snapshot independente para histórico
-    //    ⚠️ Credita por NOME (quem estava em campo), NÃO pelos índices do
-    //    pairing: desde que a âncora do usuário pode trocar time1↔time2 no
-    //    passo 5, `state.winner === 1` deixou de significar "pairing.t1".
-    //    Por nome a contagem fica imune ao lado.
-    _rrCreditar(p1Players, p2Players, state.winner);
-    // empate: ninguém ganha
-    // v1.6.105-beta: salva doc separado para este round aparecer no histórico
-    _saveReiRainhaRoundSnapshot(_reiRainhaRound, p1Players.slice(), p2Players.slice(), state.winner || 0);
+    _rrCreditar(teams.t1, teams.t2, state.winner);
 
     // 4. Avança rodada
     _reiRainhaRound++;
@@ -9880,10 +10091,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
     var _nt1 = nextPairing.t1.map(function(i) { return _reiRainhaPlayers[i]; });
     var _nt2 = nextPairing.t2.map(function(i) { return _reiRainhaPlayers[i]; });
     var _anc = _ancorarUsuario(_nt1, _nt2);
-    p1Players.length = 0;
-    _anc.t1.forEach(function(n) { p1Players.push(n); });
-    p2Players.length = 0;
-    _anc.t2.forEach(function(n) { p2Players.push(n); });
+    _setCasualSeatNames(_anc.t1.map(_casualSeatName), _anc.t2.map(_casualSeatName), _anc.t1.concat(_anc.t2));
 
     // 6. Reinicia estado de placar
     state.sets = [{ gamesP1: 0, gamesP2: 0, tiebreak: null }];
@@ -9917,7 +10125,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
       window.showNotification('👑 Jogo ' + (_reiRainhaRound + 1) + ' de 3',
         p1Players.join(' & ') + ' vs ' + p2Players.join(' & '), 'info');
     }
-  };
+  }
 
   // ─── v2.2.1-beta: handlers dos toggles da página de estatísticas ─────────────
   // Atualizam variáveis do closure diretamente; chamados via onchange no DOM.
@@ -9951,7 +10159,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
     if (typeof cfg.mixedDoubles === 'boolean' && cfg.mixedDoubles !== _mixedDoublesEnabled) {
       _mixedDoublesEnabled = cfg.mixedDoubles; changed = true;
     }
-    if (typeof cfg.reiRainha === 'boolean' && cfg.reiRainha !== _reiRainhaMode) {
+    if (!_rrAuthority && typeof cfg.reiRainha === 'boolean' && cfg.reiRainha !== _reiRainhaMode) {
       if (cfg.reiRainha) {
         _reiRainhaMode = true;
         try { _activateReiRainhaRetroactive(); } catch (e) {}
@@ -9987,6 +10195,10 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // Ao ativar, chama _activateReiRainhaRetroactive() para retroativamente
   // reconhecer jogos anteriores da mesma sessão, desde que com pairings distintos.
   window._statsToggleReiRainha = function(chk) {
+    if (_rrAuthority) {
+      chk.checked = true;
+      return;
+    }
     if (_replay) return;   // reproduzindo: não existe próxima partida a configurar
     if (chk.checked) {
       _reiRainhaMode = true;
@@ -10035,31 +10247,21 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // daria a vitória à dupla errada. A âncora do usuário mora no ÚNICO ponto em
   // que os lados do PRÓXIMO jogo são definidos (_reiRainhaNextRound, passo 5).
   function _activateReiRainhaRetroactive() {
-    var curP1 = p1Players.slice();
-    var curP2 = p2Players.slice();
-    if (curP1.length + curP2.length !== 4) return;
+    var teams = _currentCasualTeams();
+    if (!teams || teams.t1.length !== 2 || teams.t2.length !== 2) return;
+    var curP1 = teams.t1, curP2 = teams.t2;
 
     var allFour = curP1.concat(curP2);
-    var playerSet = allFour.slice().sort().join('\x00');
-
-    // Chave canônica de partição: independe da ordem dos times ou jogadores.
-    function _pk(t1, t2) {
-      var s1 = t1.slice().sort().join('|');
-      var s2 = t2.slice().sort().join('|');
-      return [s1, s2].sort().join('::');
-    }
-
     // Constrói o conjunto de partições já vistas, começando pela partida atual.
     var seenKeys = {};
-    seenKeys[_pk(curP1, curP2)] = true;
+    seenKeys[_parKey(curP1, curP2)] = true;
 
     // Jogos históricos válidos: mesmos 4 jogadores, pairing distinto.
     var validHistory = [];
     for (var hi = 0; hi < _sessionGameHistory.length; hi++) {
-      var gh = _sessionGameHistory[hi];
-      var ghSet = gh.p1.concat(gh.p2).slice().sort().join('\x00');
-      if (ghSet !== playerSet) continue; // jogadores diferentes
-      var gk = _pk(gh.p1, gh.p2);
+      var gh = _historyCasualTeams(_sessionGameHistory[hi]);
+      if (!gh) continue;
+      var gk = _parKey(gh.t1, gh.t2);
       if (seenKeys[gk]) continue; // pairing repetido — invalida
       seenKeys[gk] = true;
       validHistory.push(gh);
@@ -10073,8 +10275,8 @@ window._openLiveScoring = function(tId, matchId, opts) {
     _reiRainhaWins = [0, 0, 0, 0];
     for (var hi2 = 0; hi2 < validHistory.length; hi2++) {
       var vg = validHistory[hi2];
-      var t1i = vg.p1.map(function(n) { return _reiRainhaPlayers.indexOf(n); });
-      var t2i = vg.p2.map(function(n) { return _reiRainhaPlayers.indexOf(n); });
+      var t1i = vg.t1.map(function(n) { return _reiRainhaPlayers.indexOf(n); });
+      var t2i = vg.t2.map(function(n) { return _reiRainhaPlayers.indexOf(n); });
       if (vg.winner === 1) { t1i.forEach(function(i) { if (i >= 0) _reiRainhaWins[i]++; }); }
       else if (vg.winner === 2) { t2i.forEach(function(i) { if (i >= 0) _reiRainhaWins[i]++; }); }
     }
@@ -10088,10 +10290,10 @@ window._openLiveScoring = function(tId, matchId, opts) {
     ];
 
     // Ordem dos pairings: histórico (mais antigo→recente) + atual + faltantes.
-    var playedPairings = validHistory.map(function(vg) { return { t1: vg.p1.slice(), t2: vg.p2.slice() }; });
+    var playedPairings = validHistory.map(function(vg) { return { t1: vg.t1.slice(), t2: vg.t2.slice() }; });
     playedPairings.push({ t1: curP1.slice(), t2: curP2.slice() });
     var missingPartitions = allThree.filter(function(part) {
-      return !seenKeys[_pk(part.t1, part.t2)];
+      return !seenKeys[_parKey(part.t1, part.t2)];
     });
     var orderedPairings = playedPairings.concat(missingPartitions).slice(0, 3);
 
@@ -10109,7 +10311,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
 
     if (numHistory >= 2) {
       // Todos os 3 jogos já foram disputados — conta o atual e vai direto ao
-      // final, pelo MESMO creditador por nome dos outros dois pontos.
+      // final, pelo MESMO creditador por vaga dos outros dois pontos.
       _rrCreditar(curP1, curP2, state.winner);
       _reiRainhaRound = 3; // sentinela: _reiRainhaShowFinal não re-conta
     } else {
@@ -10123,33 +10325,29 @@ window._openLiveScoring = function(tId, matchId, opts) {
 
   // Exibe o resultado final após os 3 jogos do Rei/Rainha.
   window._reiRainhaShowFinal = function() {
-    // Garante captura de jogadores
-    if (!_reiRainhaPlayers) {
-      _reiRainhaPlayers = p1Players.slice().concat(p2Players.slice());
-      while (_reiRainhaPlayers.length < 4) _reiRainhaPlayers.push('Jogador ' + (_reiRainhaPlayers.length + 1));
-    }
+    if (_reiRainhaRound === 2) return _confirmReiRainhaRound(2, _renderReiRainhaFinal);
+    if (_reiRainhaRound === 3) _renderReiRainhaFinal();
+  };
 
-    // Salva resultado do último jogo
-    if (state.isFinished && !_resultSaved) {
-      try { _saveResult({ keepOpen: true, silent: true }); } catch(e) {}
-    }
-    _resultSaved = false;
-    _liveRecId = null;   // fecho da série = próxima gravação é de partida nova
-    _newMatchEpoch();    // …e diário do relógio novo (Caminho B)
+  function _renderReiRainhaFinal() {
+    var teams = _currentCasualTeams();
+    if (!teams) return;
+    if (!_reiRainhaPlayers) _reiRainhaPlayers = teams.t1.concat(teams.t2);
 
-    // Registra vitórias do round 2 (se ainda não registrado) — pelo MESMO
-    // creditador por nome do avanço de rodada; duas contas do mesmo fato é o
-    // que faz uma delas divergir quando o lado é ancorado.
     if (_reiRainhaRound === 2) {
-      _rrCreditar(p1Players, p2Players, state.winner);
-      // v1.6.105-beta: snapshot do round 2 para histórico independente
-      _saveReiRainhaRoundSnapshot(2, p1Players.slice(), p2Players.slice(), state.winner || 0);
-      _reiRainhaRound = 3; // sentinela: bloqueia re-registro
+      _rrCreditar(teams.t1, teams.t2, state.winner);
+      _reiRainhaRound = 3;
+      if (state.isFinished && !_resultSaved) {
+        try { _saveResult({ keepOpen: true, silent: true }); } catch(e) {}
+      }
+      // O pódio ainda pertence ao último jogo. O recomeço troca o ID e a trava de gravação.
+      _newMatchEpoch();
     }
 
     // Classifica jogadores por vitórias
-    var playerResults = _reiRainhaPlayers.map(function(name, i) {
-      return { name: name, wins: _reiRainhaWins[i], losses: 3 - _reiRainhaWins[i] };
+    var playerResults = _reiRainhaPlayers.map(function(key, i) {
+      var seat = _casualSeatBook.get(key);
+      return { name: _casualSeatName(key), gender: seat && seat.gender, wins: _reiRainhaWins[i], losses: 3 - _reiRainhaWins[i] };
     });
     playerResults.sort(function(a, b) { return b.wins - a.wins || a.name.localeCompare(b.name); });
 
@@ -10160,8 +10358,6 @@ window._openLiveScoring = function(tId, matchId, opts) {
       return { title: 'Plebeu', icon: '🫠', color: '#6b7280', bg: 'rgba(107,114,128,0.07)', border: 'rgba(107,114,128,0.2)' };
     }
 
-    // v3.0.x: gênero por nome (vem do perfil em opts.players) p/ a coroa do invicto.
-    var _rrGmap = (typeof _genderByNameLS === 'function') ? _genderByNameLS() : {};
     var cardsHtml = playerResults.map(function(p, rank) {
       var cls = _rrClassify(p.wins);
       var rankEmoji = rank === 0 ? '🥇' : rank === 1 ? '🥈' : rank === 2 ? '🥉' : '4️⃣';
@@ -10169,7 +10365,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
       // (A=Rainha/fem, B=Rei/masc) — mesma honraria do torneio Rei/Rainha. Os demais
       // mantêm o ícone/título de colocação (Vice/Peão/Plebeu).
       var _isKing = p.wins === 3;
-      var _kGender = _rrGmap[p.name] || '';
+      var _kGender = p.gender || '';
       var _iconHtml = (_isKing && typeof window._reiRainhaCrownByGender === 'function')
         ? window._reiRainhaCrownByGender(_kGender, 28)
         : '<span style="font-size:1.3rem;">' + cls.icon + '</span>';
@@ -10239,13 +10435,21 @@ window._openLiveScoring = function(tId, matchId, opts) {
     // do "Jogo N de 3" e mostrar a classificação final. Sem isto ele ficava
     // oferecendo avançar uma rodada que não existe mais.
     _watchNotify();
-  };
+  }
 
   // ── fim Rei/Rainha ────────────────────────────────────────────────────────────
 
   // Restart handler: reset score and optionally re-shuffle teams
   window._liveScoreRestart = function(skipConfirm, shuffleOverride) {
     if (_spectate) return;   // assistindo: nada aqui muda a partida de ninguém
+    if (_rrProtected) {
+      if (!_rrAuthority) return _notifyReiRainhaSaveFailure('casual.seriesStateUnavailable');
+      if (!_rrAuthority.finished) {
+        if (state.isFinished) return _confirmReiRainhaRound(_rrAuthority.round);
+        return;
+      }
+      return _closeLiveScoringAndReopenSetup({ keepSession: true, isInitiator: true, protectedSeries: true });
+    }
     var shuffleChk = document.getElementById('chk-shuffle-teams');
     // Do relógio (skipConfirm) o "re-sortear" vem no override; senão lê o
     // checkbox do celular.
@@ -10266,13 +10470,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
         // travava em 1 par e a sugestão "👑 Rei/Rainha" jamais aparecia no
         // relógio (bug reportado: 3º jogo mostrava re-sortear normal). Usa os
         // times ATUAIS, antes do shuffle abaixo mutar p1Players/p2Players.
-        if (isCasual && isDoubles && state.isFinished && state.winner != null) {
-          _sessionGameHistory.push({
-            p1: p1Players.slice(),
-            p2: p2Players.slice(),
-            winner: state.winner || 0
-          });
-        }
+        _rememberCasualPairing();
         // v1.3.56-beta: se o overlay foi aberto sobre uma partida já finalizada
         // (viewOnly — histórico), desvincula o novo jogo do doc antigo ANTES de
         // resetar o estado. Sem isso, _closeLiveScoring chama cancelCasualMatch
@@ -10291,19 +10489,16 @@ window._openLiveScoring = function(tId, matchId, opts) {
         _newMatchEpoch();    // …e diário do relógio novo (Caminho B)
         // Shuffle teams if requested
         if (shouldShuffle && isDoubles) {
-          var allPlayers = p1Players.concat(p2Players);
-          // Fisher-Yates shuffle
-          for (var fi = allPlayers.length - 1; fi > 0; fi--) {
-            var fj = Math.floor(Math.random() * (fi + 1));
-            var tmp = allPlayers[fi]; allPlayers[fi] = allPlayers[fj]; allPlayers[fj] = tmp;
-          }
-          // Split into two teams
-          var half = Math.ceil(allPlayers.length / 2);
-          p1Players.length = 0; p2Players.length = 0;
-          for (var si = 0; si < allPlayers.length; si++) {
-            if (si < half) p1Players.push(allPlayers[si]);
-            else p2Players.push(allPlayers[si]);
-          }
+          var allPlayers = p1Players.concat(p2Players).map(function(name, index) {
+            return { name: name, seat: _casualSeatOrder ? _casualSeatOrder[index] : null };
+          });
+          var shuffled = _shuffleArrLS(allPlayers);
+          var half = Math.ceil(shuffled.length / 2);
+          _setCasualSeatNames(
+            shuffled.slice(0, half).map(function(player) { return player.name; }),
+            shuffled.slice(half).map(function(player) { return player.name; }),
+            shuffled.map(function(player) { return player.seat; })
+          );
         }
         // Reset state
         state.sets = [{ gamesP1: 0, gamesP2: 0, tiebreak: null }];
@@ -10357,6 +10552,14 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // re-equilíbrio de forças entre partidas.
   window._liveScoreUnpair = function() {
     if (_spectate) return;   // assistindo: nada aqui muda a partida de ninguém
+    if (_rrProtected) {
+      if (!_rrAuthority) return _notifyReiRainhaSaveFailure('casual.seriesStateUnavailable');
+      if (!_rrAuthority.finished) {
+        if (state.isFinished) return _confirmReiRainhaRound(_rrAuthority.round);
+        return;
+      }
+      return _closeLiveScoringAndReopenSetup({ keepSession: true, isInitiator: true, protectedSeries: true });
+    }
     showConfirmDialog(
       'Desparear jogadores?',
       'O resultado será salvo. As duplas serão desfeitas e você poderá montar novos times livremente.',
@@ -10459,6 +10662,14 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // Multi-device: outros clientes reagem a setupAt mudando (onSnapshot).
   window._liveScoreUnpairFromStats = function() {
     if (_spectate) return;   // assistindo: nada aqui muda a partida de ninguém
+    if (_rrProtected) {
+      if (!_rrAuthority) return _notifyReiRainhaSaveFailure('casual.seriesStateUnavailable');
+      if (!_rrAuthority.finished) {
+        if (state.isFinished) return _confirmReiRainhaRound(_rrAuthority.round);
+        return;
+      }
+      return _closeLiveScoringAndReopenSetup({ keepSession: true, isInitiator: true, protectedSeries: true });
+    }
     if (state.isFinished && !_resultSaved) {
       try { _saveResult({ keepOpen: true, silent: true }); } catch(e) {}
     }
@@ -10492,41 +10703,17 @@ window._openLiveScoring = function(tId, matchId, opts) {
     for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
     return a;
   }
-  function _genderByNameLS() {
-    var m = {}; var src = (opts && Array.isArray(opts.players)) ? opts.players : [];
-    for (var i = 0; i < src.length; i++) { if (src[i] && src[i].name) m[src[i].name] = src[i].gender || ''; }
-    return m;
-  }
-  // Times da próxima partida: embaralha se autoShuffle; respeita duplas mistas.
-  // Âncora do usuário no time AZUL, slot 1 (regra do dono — ver
-  // window._anchorUserFirst em store.js, que é a fonte única). Aqui só
-  // resolvemos o uid pelo nome usando o _playerMeta desta partida.
+  // A âncora lê o UID da vaga; rótulos homônimos não participam da decisão.
   function _ancorarUsuario(t1, t2) {
-    if (typeof window._anchorUserFirst !== 'function') return { t1: t1, t2: t2 };
-    if (_coachMode) return { t1: t1, t2: t2 }; // técnico não joga
+    if (_coachMode || typeof window._anchorUserFirst !== 'function') return { t1: t1, t2: t2 };
     var cu = window.AppStore && window.AppStore.currentUser;
-    // ⚠️ HOMÔNIMO: NÃO ANCORAR É MELHOR QUE ANCORAR A PESSOA ERRADA.
-    // Aqui os times são listas de NOMES (é o formato que o placar carrega), então o
-    // uid vem do `_playerMeta`, que é name→uid. Se duas pessoas da partida dividem o
-    // mesmo nome, esse mapa não sabe qual é qual — e a reserva por nome/primeiro nome
-    // do `_anchorUserFirst` casaria com a primeira que encontrasse. Trocar de lado
-    // por causa de um palpite é a falha silenciosa que este arquivo inteiro tenta
-    // evitar: melhor deixar como veio, que é a MESMA doutrina do "usuário não está em
-    // campo → não mexe". Só bloqueia quando o nome do próprio usuário é o ambíguo.
-    var _nmCu = ((cu && cu.displayName) || '').trim();
-    if (_nmCu) {
-      var _colide = _nomesAmbiguos[_nmCu] || _nomesAmbiguos[_nmCu.split(' ')[0]];
-      // O uid resolve a dúvida quando ele está gravado; sem isso, recuo.
-      var _temUidCerto = !!(cu && cu.uid) && Object.keys(_playerMeta).some(function (k) {
-        return _playerMeta[k] && _playerMeta[k].uid === cu.uid && !_nomesAmbiguos[k];
-      });
-      if (_colide && !_temUidCerto) return { t1: t1, t2: t2 };
-    }
-    return window._anchorUserFirst(t1, t2, function (n) {
-      if (_nomesAmbiguos[n]) return null;      // mapa não sabe qual dos dois é
-      var mm = _playerMeta[n];
-      return mm ? (mm.uid || null) : null;
-    }, cu && cu.uid, cu && cu.displayName);
+    var wrap = function(key) { return { key: key }; };
+    var result = window._anchorUserFirst(t1.map(wrap), t2.map(wrap), function(seat) {
+      var player = _casualSeatBook.get(seat.key);
+      return player && player.uid;
+    }, cu && cu.uid, '');
+    var unwrap = function(seat) { return seat.key; };
+    return { t1: result.t1.map(unwrap), t2: result.t2.map(unwrap) };
   }
 
   // Chave canônica de uma dupla-contra-dupla: independe do lado e da ordem.
@@ -10538,11 +10725,12 @@ window._openLiveScoring = function(tId, matchId, opts) {
   }
 
   function _computeRestartTeams() {
-    var t1 = p1Players.slice(), t2 = p2Players.slice();
+    var teams = _currentCasualTeams();
+    if (!teams) return null;
+    var t1 = teams.t1, t2 = teams.t2;
     if (!isDoubles || !autoShuffle) return _ancorarUsuario(t1, t2);
-    var all = p1Players.concat(p2Players);
+    var all = t1.concat(t2);
     if (all.length < 4) return _ancorarUsuario(t1, t2);
-    var gmap = _genderByNameLS();
 
     // As 3 (únicas) maneiras de dividir 4 pessoas em 2 duplas.
     var A = all[0], B = all[1], C = all[2], D = all[3];
@@ -10556,7 +10744,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
     if (_mixedDoublesEnabled) {
       var mistas = cand.filter(function (p) {
         function ok(t) {
-          var g = t.map(function (n) { return gmap[n]; }).sort().join(',');
+          var g = t.map(function(key) { return _casualSeatBook.get(key).gender; }).sort().join(',');
           return g === 'feminino,masculino';
         }
         return ok(p.t1) && ok(p.t2);
@@ -10576,10 +10764,8 @@ window._openLiveScoring = function(tId, matchId, opts) {
     var vistos = {};
     vistos[_parKey(t1, t2)] = true;
     for (var hi = 0; hi < _sessionGameHistory.length; hi++) {
-      var gh = _sessionGameHistory[hi];
-      if (!gh || !gh.p1 || !gh.p2) continue;
-      if (gh.p1.concat(gh.p2).slice().sort().join('\x00') !== all.slice().sort().join('\x00')) continue;
-      vistos[_parKey(gh.p1, gh.p2)] = true;
+      var gh = _historyCasualTeams(_sessionGameHistory[hi]);
+      if (gh) vistos[_parKey(gh.t1, gh.t2)] = true;
     }
     var novos = cand.filter(function (p) { return !vistos[_parKey(p.t1, p.t2)]; });
     // Esgotadas as 3 (ou mistas que não deixam alternativa), volta a sortear
@@ -10592,15 +10778,11 @@ window._openLiveScoring = function(tId, matchId, opts) {
     return _ancorarUsuario(e1, e2);
   }
   function _buildRestartPlayers(t1, t2) {
-    var gmap = _genderByNameLS();
-    var out = [];
-    function add(name, team, slot) {
-      var mm = _playerMeta[name] || {};
-      out.push({ slot: slot, name: name, team: team, uid: mm.uid || null, photoURL: mm.photoURL || null, gender: gmap[name] || null });
-    }
-    t1.forEach(function(n, i) { add(n, 1, i); });
-    t2.forEach(function(n, i) { add(n, 2, t1.length + i); });
-    return out;
+    var players = _casualResultPlayers();
+    var bySeat = new Map(players.map(function(player) { return [player.slot, player]; }));
+    return t1.concat(t2).map(function(key, index) {
+      return Object.assign({}, bySeat.get(key), { team: index < t1.length ? 1 : 2 });
+    });
   }
 
   function _doRestartNow() {
@@ -10608,13 +10790,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
       try { _saveResult({ keepOpen: true, silent: true }); } catch(e) {}
     }
     // v2.2.1-beta: salva no histórico de sessão para ativação retroativa do Rei/Rainha.
-    if (isCasual && isDoubles && state.isFinished && state.winner != null) {
-      _sessionGameHistory.push({
-        p1: p1Players.slice(),
-        p2: p2Players.slice(),
-        winner: state.winner || 0
-      });
-    }
+    _rememberCasualPairing();
     var _cuR = window.AppStore && window.AppStore.currentUser;
     // SOLO (ou sem Firestore) → caminho antigo: reabre setup + autoStart.
     if (!_casualDocId || !window.FirestoreDB || !window.FirestoreDB.db ||
@@ -10631,6 +10807,13 @@ window._openLiveScoring = function(tId, matchId, opts) {
     // simétrico e sem reabrir o lobby. Histórico preservado (doc antigo fica
     // finished). _restartInitiated já está true (não refaz).
     var teams = _computeRestartTeams();
+    if (!teams) {
+      _restartInitiated = false;
+      _myRestartClicked = false;
+      _updateRestartButtonUI([]);
+      if (typeof showNotification === 'function') showNotification(_t('casual.roomSaveFailed'), '', 'error');
+      return;
+    }
     var newPlayers = _buildRestartPlayers(teams.t1, teams.t2);
     var cfg = (opts && opts.scoring) ? opts.scoring : {};
     var newRoom = _genRoomCodeLS();
@@ -10694,16 +10877,22 @@ window._openLiveScoring = function(tId, matchId, opts) {
 
   window._liveScoreGoToSetup = function() {
     if (_spectate) return;   // assistindo: nada aqui muda a partida de ninguém
+    if (_rrProtected) {
+      if (!_rrAuthority) return _notifyReiRainhaSaveFailure('casual.seriesStateUnavailable');
+      if (!_rrAuthority.finished) {
+        if (state.isFinished) return _confirmReiRainhaRound(_rrAuthority.round);
+        return;
+      }
+      return _closeLiveScoringAndReopenSetup({ keepSession: true, isInitiator: true, protectedSeries: true });
+    }
     var cu = window.AppStore && window.AppStore.currentUser;
     var myUid = cu && cu.uid;
     // Conta UIDs reais na partida pra decidir solo vs multiplayer.
     var _uidSet = {};
     try {
-      var _allNm = (p1Players || []).concat(p2Players || []);
-      for (var _ui = 0; _ui < _allNm.length; _ui++) {
-        var _mt = _playerMeta[_allNm[_ui]];
-        if (_mt && _mt.uid) _uidSet[_mt.uid] = 1;
-      }
+      (_casualResultPlayers() || []).forEach(function(player) {
+        if (player.uid) _uidSet[player.uid] = 1;
+      });
       if (Array.isArray(_knownPlayerUids)) {
         for (var _ki = 0; _ki < _knownPlayerUids.length; _ki++) _uidSet[_knownPlayerUids[_ki]] = 1;
       }
@@ -10730,9 +10919,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
     }
     _myRestartClicked = true;
     if (state.isFinished && !_resultSaved) { try { _saveResult({ keepOpen: true, silent: true }); } catch(e) {} }
-    if (isCasual && isDoubles && state.isFinished && state.winner != null) {
-      _sessionGameHistory.push({ p1: p1Players.slice(), p2: p2Players.slice(), winner: state.winner || 0 });
-    }
+    _rememberCasualPairing();
     _updateRestartButtonUI([myUid]);
     window.FirestoreDB.db.collection('casualMatches').doc(_casualDocId).update({
       restartReady: firebase.firestore.FieldValue.arrayUnion(myUid)
@@ -11258,6 +11445,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
   };
 
   window._liveScoreCloseStats = function() {
+    if (_rrProtected) return window._closeLiveScoring({ semDialogo: true });
     if (!_resultSaved) {
       try { _saveResult({ keepOpen: true, silent: true }); } catch(_e) {}
     }
@@ -11356,6 +11544,26 @@ window._openLiveScoring = function(tId, matchId, opts) {
     // tempo) e não há nada a salvar (`_saveResult` sai na 1ª linha no replay).
     // Perguntar aqui ofereceria desfechos que não existem.
     if (_replay) { _cleanup(); return; }
+    if (_rrProtected) {
+      // Sair do placar é pessoal. A rodada confirmada continua disponível na sala.
+      if (_rrTransitionPending) return;
+      var closeProtected = async function() {
+        if (_rrAuthority && state.isFinished && !_rrAuthority.finished && !_viewOnly && !_spectate &&
+            !await _confirmReiRainhaRound(_rrAuthority.round)) return;
+        clearTimeout(_syncTimer);
+        window._suppressCasualResumeUntil = Date.now() + 6000;
+        if (_cuCL) _cuCL.activeCasualRoom = null;
+        if (_myUidCL && window.FirestoreDB && window.FirestoreDB.setActiveCasualRoom) {
+          window.FirestoreDB.setActiveCasualRoom(null).catch(function() {});
+        }
+        try { sessionStorage.removeItem('_activeCasualRoom'); } catch (error) {}
+        _cleanup();
+        window.location.hash = '#dashboard';
+      };
+      if (opts && opts.semDialogo) return closeProtected();
+      showConfirmDialog('Sair do placar?', 'A série continua disponível na sala.', closeProtected);
+      return;
+    }
     var cu = window.AppStore && window.AppStore.currentUser;
     var isOrganizer = isCasual && cu && cu.uid && _casualCreatedBy && cu.uid === _casualCreatedBy;
     var _title, _msg;
@@ -11784,6 +11992,10 @@ window._openLiveScoring = function(tId, matchId, opts) {
   }
 
   // Initial render
+  if (opts && opts.casualSeriesAuthority &&
+      !_applyProtectedReiRainha(opts.casualSeriesAuthority, opts.initialLiveState, false)) {
+    _notifyReiRainhaSaveFailure('casual.seriesStateUnavailable');
+  }
   _render();
 };
 
@@ -12573,6 +12785,7 @@ window._openCasualMatch = function(restoreOpts) {
     : (cu && cu.displayName ? cu.displayName : '');
   var _setupRefreshInterval = null;
   var _sessionReopened = false; // v1.6.62-beta: true quando voltamos ao setup com keepSession
+  var _sessionReopenedProtected = false;
 
   // Async-load gender for any lobby participant we haven't seen yet, then
   // re-render the setup view so the mixed-doubles toggle can appear when
@@ -13318,7 +13531,7 @@ window._openCasualMatch = function(restoreOpts) {
         }
       }
       var icon = window._sportIcon ? window._sportIcon(sport) : '🎾';
-      var safeRoomCode = (m.roomCode || '').replace(/'/g, "\\'");
+      var historyKey = window._safeHtml(_casualHistoryKey(m));
 
       var t1Players = [], t2Players = [];
       if (Array.isArray(m.players)) {
@@ -13373,7 +13586,7 @@ window._openCasualMatch = function(restoreOpts) {
       // lugares sem ninguém precisar lembrar do segundo — a regra mora no handler
       // (`_casualOpenPastMatch`), não na lista. [[feedback_unify_dual_entry_points]]
       cardsHtml +=
-        '<button onclick="window._casualOpenPastMatch(\'' + safeRoomCode + '\')" ' +
+        '<button type="button" data-casual-history-key="' + historyKey + '" onclick="window._casualOpenPastMatch(this.dataset.casualHistoryKey)" ' +
           'style="display:block;text-align:left;border-radius:12px;padding:9px 9px;background:var(--sp-g-255-255-255-004,rgba(255,255,255,0.04));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.10));color:var(--text-bright);cursor:pointer;transition:all 0.15s;font-family:inherit;min-width:0;width:100%;" ' +
           'onmouseover="this.style.background=\'rgba(251,191,36,0.07)\';this.style.borderColor=\'rgba(251,191,36,0.30)\'" ' +
           'onmouseout="this.style.background=\'rgba(255,255,255,0.04)\';this.style.borderColor=\'rgba(255,255,255,0.10)\'">' +
@@ -13407,21 +13620,10 @@ window._openCasualMatch = function(restoreOpts) {
       var allMatches = await window.FirestoreDB.loadRecentCasualMatchesForUser(cu.uid, 15);
       if (!allMatches || allMatches.length === 0) { slot.innerHTML = ''; return; }
 
-      // v1.3.63-beta: só partidas CONCLUÍDAS (vencedor definido) — partidas
-      // abandonadas (force-finish sem vencedor, winner===0, ou sem result)
-      // são excluídas do histórico e do cache.
-      allMatches = allMatches.filter(function(m) {
-        var w = m.result && m.result.winner;
-        return w === 1 || w === 2;
-      });
+      allMatches = allMatches.filter(_casualCanReplayFromHistory);
       if (allMatches.length === 0) { slot.innerHTML = ''; return; }
 
-      // v1.3.62-beta: cache concluded matches so _casualOpenPastMatch
-      // can look up any card by roomCode without a Firestore round-trip.
-      window._casualPastMatchesCache = {};
-      allMatches.forEach(function(m) {
-        if (m.roomCode) window._casualPastMatchesCache[m.roomCode] = m;
-      });
+      _cacheCasualPastMatches(allMatches);
 
       // v1.6.105-beta: mostra as 3 últimas partidas independente de modalidade.
       // Filtro por sport era muito restritivo (Rei/Rainha salva doc com sport do
@@ -13451,14 +13653,42 @@ window._openCasualMatch = function(restoreOpts) {
   // Clicar "Jogar" nas stats desvincula do doc antigo (_viewOnly flag) e
   // inicia novo jogo com os mesmos jogadores. Clicar ✕ fecha as stats
   // e retorna ao overlay de setup.
-  window._casualOpenPastMatch = function(roomCode) {
-    if (!roomCode) return;
-    var match = window._casualPastMatchesCache && window._casualPastMatchesCache[roomCode];
+  window._casualOpenPastMatch = function(historyKey) {
+    if (!historyKey) return;
+    var match = window._casualPastMatchesCache && window._casualPastMatchesCache[historyKey];
+    var isRoundKey = historyKey.indexOf('round:') === 0;
     if (!match || match.status !== 'finished') {
-      // Cache miss ou match não-finalizado — fallback via hash
-      try { window.location.hash = '#casual/' + roomCode; } catch(e) {}
+      if (isRoundKey) {
+        var id = historyKey.slice(6);
+        var warnUnavailable = function() {
+          if (typeof showNotification === 'function') {
+            var title = typeof _t === 'function' ? _t('casual.historyRoundUnavailable') : 'Rodada indisponível';
+            showNotification(title, '', 'warning');
+          }
+        };
+        if (/^[A-Za-z0-9_.-]+$/.test(id) && id !== '.' && id !== '..' &&
+            window.FirestoreDB && window.FirestoreDB.db) {
+          window.FirestoreDB.db.collection('casualMatches').doc(id).get().then(function(snap) {
+            var record = snap.exists && Object.assign({}, snap.data(), { _docId: id });
+            if (!record || record.status !== 'finished' || _casualHistoryKey(record) !== historyKey) {
+              warnUnavailable();
+              return;
+            }
+            _cacheCasualPastMatches([record]);
+            window._casualOpenPastMatch(historyKey);
+          }).catch(function(error) {
+            window._warn('[Casual] round history:', error);
+            warnUnavailable();
+          });
+        } else {
+          warnUnavailable();
+        }
+        return;
+      }
+      try { window.location.hash = '#casual/' + historyKey; } catch(e) {}
       return;
     }
+    var roomCode = match.roomCode || (isRoundKey ? null : historyKey);
     /* ⭐ ORDEM DO DONO (28/ago/2026): tocar o card REPRODUZ a partida. Antes ele abria
      * direto na tela de estatísticas do fim — o placar final sem o caminho até ele.
      * A reprodução termina exatamente NESSA MESMA tela de estatísticas (é o motor real
@@ -13493,7 +13723,7 @@ window._openCasualMatch = function(restoreOpts) {
       });
     } catch(e) {
       window._warn('[Casual] _casualOpenPastMatch err:', e);
-      try { window.location.hash = '#casual/' + roomCode; } catch(e2) {}
+      if (roomCode) { try { window.location.hash = '#casual/' + roomCode; } catch(e2) {} }
     }
   };
 
@@ -13753,6 +13983,7 @@ window._openCasualMatch = function(restoreOpts) {
   // closure — só foi desanexada do DOM.
   window._casualReopenSetup = function(opts) {
     var keepSession = !!(opts && opts.keepSession);
+    _sessionReopenedProtected = keepSession && !!(opts && opts.protectedSeries);
     // isInitiator=true: quem clicou Desparear/Jogar Novamente (host).
     // isInitiator=false: demais dispositivos detectaram status:'setup' via
     // Firestore listener e entraram aqui automaticamente.
@@ -13823,7 +14054,7 @@ window._openCasualMatch = function(restoreOpts) {
         // volta ao setup. Debounce 500ms. Polling começa com delay de 1500ms
         // para garantir que a escrita chegou ao Firestore antes da 1ª leitura
         // — evita que o poll leia dados stale e sobrescreva _slotGenders local.
-        _syncCasualSetupDebounced();
+        if (!(opts && opts.protectedSeries)) _syncCasualSetupDebounced();
         setTimeout(function() { _startSetupRefresh(); }, 1500);
       } else {
         // Não-iniciador: NÃO escreve no Firestore (evita sobrescrever gêneros
@@ -14252,6 +14483,16 @@ window._openCasualMatch = function(restoreOpts) {
     var players = [];
     var cu = window.AppStore && window.AppStore.currentUser;
     var inputIds = ['casual-p1a-name', 'casual-p1b-name', 'casual-p2a-name', 'casual-p2b-name'];
+
+    function _canFillEmptyOwnerSlot(slot, text, linkedUid) {
+      if (slot !== 0 || text || linkedUid || _coachMode || !cu || !cu.uid || !cu.displayName) return false;
+      var slotCount = isDoubles ? 4 : 2;
+      for (var i = 1; i < slotCount; i++) {
+        var participant = _lobbyParticipants[i];
+        if (_slotLinkedUid[i] === cu.uid || (participant && participant.uid === cu.uid)) return false;
+      }
+      return true;
+    }
     if (isDoubles) {
       var resolved = [null, null, null, null];
       for (var slotIdx = 0; slotIdx < 4; slotIdx++) {
@@ -14263,37 +14504,19 @@ window._openCasualMatch = function(restoreOpts) {
           resolved[slotIdx] = {
             name: lp.displayName,
             uid: lp.uid,
-            photoURL: lp.photoURL || null,
-            source: 'lobby'
+            photoURL: lp.photoURL || null
           };
         } else {
           // Slot vazio ou coach mode — lê o input (nome digitado pelo técnico/org)
           var inp = document.getElementById(inputIds[slotIdx]);
           var v = inp ? (inp.value || '').trim() : '';
-          // ⚠️ O SLOT 1 É O USUÁRIO (regra do dono). Em duplas ele nunca era
-          // semeado — só o modo simples fazia isso —, então o slot dele nascia
-          // SEM uid e com o rótulo "Jogador 1". Duas consequências medidas:
-          // (a) aparecia "Jogador 1" onde deveria estar o nome dele, e
-          // (b) sem uid, toda âncora de "usuário fica no azul" virava no-op,
-          //     porque nenhum slot casava com o uid do usuário logado.
-          // Só preenche quando o campo está VAZIO — nome digitado manda.
-          if (!v && slotIdx === 0 && !_coachMode) {
-            var _cuS = window.AppStore && window.AppStore.currentUser;
-            if (_cuS && _cuS.displayName) v = _cuS.displayName;
-          }
-          if (!v) v = 'Jogador ' + (slotIdx + 1);
-          // v1.6.51: uid de amigo vinculado via autocomplete
           var _lUid = _slotLinkedUid[slotIdx] || null;
-          if (!_lUid && slotIdx === 0 && !_coachMode) {
-            var _cuU = window.AppStore && window.AppStore.currentUser;
-            if (_cuU && _cuU.uid && _cuU.displayName && v === _cuU.displayName) _lUid = _cuU.uid;
-          }
+          var implicitOwner = _canFillEmptyOwnerSlot(slotIdx, v, _lUid);
           var _lProf = _lUid && window._friendProfilesCache ? window._friendProfilesCache[_lUid] : null;
           resolved[slotIdx] = {
-            name: v,
-            uid: _lUid,
-            photoURL: _lProf ? (_lProf.photoURL || null) : null,
-            source: _lUid ? 'linked' : 'input'
+            name: v || (implicitOwner ? cu.displayName : 'Jogador ' + (slotIdx + 1)),
+            uid: _lUid || (implicitOwner ? cu.uid : null),
+            photoURL: implicitOwner ? (cu.photoURL || null) : (_lProf && _lProf.photoURL) || null
           };
         }
       }
@@ -14334,12 +14557,13 @@ window._openCasualMatch = function(restoreOpts) {
         u1 = lp0.uid; ph1 = lp0.photoURL || null;
       } else {
         var inp1 = document.getElementById('casual-p1-name');
-        n1 = (inp1 && inp1.value ? inp1.value.trim() : '') || 'Jogador 1';
-        // v1.6.51: amigo vinculado tem prioridade sobre uid do técnico
+        var firstNameInput = inp1 ? (inp1.value || '').trim() : '';
         var _s0Uid = _slotLinkedUid[0] || null;
         var _s0Prof = _s0Uid && window._friendProfilesCache ? window._friendProfilesCache[_s0Uid] : null;
-        u1 = _s0Uid || ((!_coachMode && cu && cu.uid) || null);
-        ph1 = (_s0Prof ? (_s0Prof.photoURL || null) : null) || ((!_coachMode && cu && cu.photoURL) || null);
+        var firstIsOwner = _canFillEmptyOwnerSlot(0, firstNameInput, _s0Uid);
+        n1 = firstNameInput || (firstIsOwner ? cu.displayName : 'Jogador 1');
+        u1 = _s0Uid || (firstIsOwner ? cu.uid : null);
+        ph1 = firstIsOwner ? (cu.photoURL || null) : (_s0Prof && _s0Prof.photoURL) || null;
       }
       if (!_coachMode && lp1 && lp1.uid && lp1.displayName) {
         n2 = lp1.displayName;
@@ -14383,13 +14607,75 @@ window._openCasualMatch = function(restoreOpts) {
   // and docId so we don't create a duplicate Firestore doc.
   var _sessionRoomCode = (restoreOpts && restoreOpts.roomCode) || _generateRoomCode();
   var _sessionDocId = (restoreOpts && restoreOpts.docId) || null;
+  var _autoSaveCasualRoom = null;
+  var _casualRoomActionInFlight = false;
+
+  function _wrapCasualRoomAction(action) {
+    return async function() {
+      var setup = document.getElementById('casual-match-overlay');
+      if (!setup || _casualRoomActionInFlight) return;
+      _casualRoomActionInFlight = true;
+      try {
+        if (_autoSaveCasualRoom) await _autoSaveCasualRoom;
+        if (_casualSetupStillOpen(setup)) await action(setup);
+      } finally {
+        _casualRoomActionInFlight = false;
+        if (_casualSetupSyncDeferred) {
+          _casualSetupSyncDeferred = false;
+          if (_casualSetupStillOpen(setup)) _syncCasualSetupDebounced();
+        }
+      }
+    };
+  }
+
+  function _casualSetupStillOpen(setup) {
+    return document.getElementById('casual-match-overlay') === setup;
+  }
+
+  function _sameCasualLobbyMembers(a, b) {
+    function uidSet(list) {
+      return new Set(list.filter(function(p) { return p && p.uid; }).map(function(p) { return p.uid; }));
+    }
+    var previous = uidSet(a);
+    var current = uidSet(b);
+    return previous.size === current.size && Array.from(previous).every(function(uid) { return current.has(uid); });
+  }
+
+  function _reconcileCasualLobbySlots(current, fresh) {
+    var byUid = new Map();
+    for (var p of _dedupPorUid(fresh)) {
+      if (p && p.uid) byUid.set(p.uid, p);
+    }
+    var departed = [];
+    var players = _dedupPorUid(current).map(function(player, slot) {
+      if (!player || !player.uid) return null;
+      if (!byUid.has(player.uid)) {
+        departed.push(slot);
+        return null;
+      }
+      var updated = byUid.get(player.uid);
+      byUid.delete(player.uid);
+      return updated;
+    });
+    for (var next of byUid.values()) {
+      var freeSlot = players.indexOf(null);
+      if (freeSlot === -1) players.push(next);
+      else players[freeSlot] = next;
+    }
+    return { players: players, departed: departed };
+  }
+
+  function _notifyCasualRoomFailure(key) {
+    if (typeof showNotification === 'function') showNotification(_t(key || 'casual.roomSaveFailed'), '', 'error');
+  }
+
 
   // v2.2.10-beta: controle do fluxo "ready" — jogo só começa com ≥2 prontos
   var _myReadyClicked = false;   // este cliente já clicou em Iniciar
   var _startInitiated = false;   // _casualStart já foi disparado (evita duplo-trigger)
 
   function _checkAndStart() {
-    if (_startInitiated) return;
+    if (_startInitiated || _casualRoomActionInFlight) return;
     _startInitiated = true;
     window._casualStart();
   }
@@ -14439,15 +14725,18 @@ window._openCasualMatch = function(restoreOpts) {
     if (!btn) return;
     var cnt = Array.isArray(readyUids) ? readyUids.length : 0;
     if (_myReadyClicked) {
+      if (btn.dataset.casualStartStyle === undefined) btn.dataset.casualStartStyle = btn.style.cssText;
       var needed = Math.max(0, 2 - cnt);
       btn.disabled = true;
-      btn.onclick = null;
       btn.style.cssText = 'background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.45);color:var(--sp-c-fbbf24,#fbbf24);border-radius:10px;padding:7px 14px;font-size:0.82rem;font-weight:800;cursor:default;box-shadow:none;flex-shrink:0;white-space:nowrap;-webkit-tap-highlight-color:transparent;';
       btn.textContent = needed > 0 ? ('⏳ Aguardando +' + needed) : '⏳ Iniciando…';
-    } else if (cnt > 0) {
-      btn.textContent = _t('casual.start') + ' (' + cnt + ' pronto' + (cnt > 1 ? 's' : '') + ')';
     } else {
-      btn.textContent = _t('casual.start');
+      if (btn.dataset.casualStartStyle !== undefined) {
+        btn.disabled = false;
+        btn.style.cssText = btn.dataset.casualStartStyle;
+        delete btn.dataset.casualStartStyle;
+      }
+      btn.textContent = _t('casual.start') + (cnt > 0 ? ' (' + cnt + ' pronto' + (cnt > 1 ? 's' : '') + ')' : '');
     }
   }
 
@@ -14458,7 +14747,7 @@ window._openCasualMatch = function(restoreOpts) {
     var cu = window.AppStore && window.AppStore.currentUser;
     var cuUid = cu && cu.uid;
     // Sem UID (guest não logado) — cai na lógica original direta
-    if (!cuUid || !_sessionDocId) {
+    if (!cuUid || !_sessionDocId || _sessionReopenedProtected) {
       await window._casualStart();
       return;
     }
@@ -14492,10 +14781,18 @@ window._openCasualMatch = function(restoreOpts) {
   // users watching the lobby see team formations in real time. Debounced so
   // rapid edits (typing names, drag-and-drop) don't spam writes.
   var _syncCasualSetupT = null;
+  var _casualSetupSyncFailed = false;
+  var _casualSetupSyncDeferred = false;
   function _syncCasualSetupDebounced() {
+    if (_sessionReopenedProtected) return;
     if (!_sessionDocId || typeof window.FirestoreDB === 'undefined' || !window.FirestoreDB.updateCasualMatch) return;
     clearTimeout(_syncCasualSetupT);
-    _syncCasualSetupT = setTimeout(function() {
+    _syncCasualSetupT = setTimeout(async function() {
+      if (!document.getElementById('casual-match-overlay')) return;
+      if (_casualRoomActionInFlight) {
+        _casualSetupSyncDeferred = true;
+        return;
+      }
       try {
         // v1.6.34-beta: semeia _slotGenders com gêneros de perfil já conhecidos
         // (incluindo o criador, cujo gender é carregado de cu.gender no init mas
@@ -14509,7 +14806,7 @@ window._openCasualMatch = function(restoreOpts) {
         }
         // v1.6.26-beta: também sincroniza slotGenders pra que o toggle Misto
         // apareça/desapareça consistentemente entre todos os clientes da sala.
-        window.FirestoreDB.updateCasualMatch(_sessionDocId, {
+        var saved = await window.FirestoreDB.updateCasualMatch(_sessionDocId, {
           players: _buildPlayers(),
           scoring: _getConfig(),
           isDoubles: isDoubles,
@@ -14517,8 +14814,14 @@ window._openCasualMatch = function(restoreOpts) {
           slotGenders: _slotGenders,
           slotLinkedUid: _slotLinkedUid.slice()
         });
-        _publishMyGender();
-      } catch(e) {}
+        if (saved === true) {
+          _casualSetupSyncFailed = false;
+          _publishMyGender();
+          return;
+        }
+      } catch (e) { window._warn('Casual setup sync failed:', e); }
+      if (!_casualSetupSyncFailed && document.getElementById('casual-match-overlay')) _notifyCasualRoomFailure();
+      _casualSetupSyncFailed = true;
     }, 500);
   }
   // v2.2.27-beta: propaga o gênero por UID. Cada cliente publica o PRÓPRIO
@@ -14543,16 +14846,21 @@ window._openCasualMatch = function(restoreOpts) {
   window._syncCasualSetupFromInput = _syncCasualSetupDebounced;
 
   // Invite players via QR code (from setup screen, BEFORE starting)
-  window._casualInvite = async function() {
+  window._casualInvite = async function(setup) {
     var players = _buildPlayers();
     var cfg = _getConfig();
     var cu = window.AppStore && window.AppStore.currentUser;
     var sportLabel = selectedSport;
 
+    if (!window.FirestoreDB || !window.FirestoreDB.db || !cu || !cu.uid) {
+      _notifyCasualRoomFailure();
+      return;
+    }
     var roomCode = _sessionRoomCode;
+    var saved = false;
 
     // Save to Firestore if not saved yet
-    if (!_sessionDocId && typeof window.FirestoreDB !== 'undefined' && window.FirestoreDB.db && cu && cu.uid) {
+    if (!_sessionDocId) {
       try {
         _sessionDocId = await window.FirestoreDB.saveCasualMatch({
           createdBy: cu.uid,
@@ -14569,12 +14877,18 @@ window._openCasualMatch = function(restoreOpts) {
           status: 'waiting',
           result: null
         });
+        saved = !!_sessionDocId;
       } catch (e) { window._warn('Casual invite save failed:', e); }
-    } else if (_sessionDocId) {
+    } else {
       // Update existing with current players/config
       try {
-        window.FirestoreDB.updateCasualMatch(_sessionDocId, { players: players, scoring: cfg, isDoubles: isDoubles, teamsFormed: _isTeamsFormed() });
-      } catch(e) {}
+        saved = await window.FirestoreDB.updateCasualMatch(_sessionDocId, { players: players, scoring: cfg, isDoubles: isDoubles, teamsFormed: _isTeamsFormed() });
+      } catch (e) { window._warn('Casual invite update failed:', e); }
+    }
+    if (!_casualSetupStillOpen(setup)) return;
+    if (saved !== true) {
+      _notifyCasualRoomFailure();
+      return;
     }
 
     var casualUrl = (window.SCOREPLACE_URL || 'https://scoreplace.app') + '/#casual/' + roomCode;
@@ -14616,6 +14930,7 @@ window._openCasualMatch = function(restoreOpts) {
 
     document.body.appendChild(qrOv);
   };
+  window._casualInvite = _wrapCasualRoomAction(window._casualInvite);
 
   // Avisa todos os amigos da scoreplace sobre a partida casual criada.
   // Dispara notificação tipo 'casual_invite' pra cada amigo com roomCode +
@@ -14715,56 +15030,44 @@ window._openCasualMatch = function(restoreOpts) {
     }
   }
 
-  // Start the match (directly opens live scoring)
-  window._casualStart = async function() {
-    // Persiste a modalidade + dupla/individual escolhidos AO INICIAR — não só no
-    // clique do seletor. Assim, se o usuário aceitar o esporte que já veio
-    // pré-selecionado (sem tocar no botão), essa escolha também fica lembrada
-    // pra próxima partida. A config de placar (sets/games/contagem) já é salva
-    // por esporte em scoreplace_casual_prefs quando alterada. Espelha o comportamento
-    // da "ida planejada", que grava a config no confirmar.
-    _persistLastCasualChoice();
-    // Stop lobby refresh
-    if (_setupRefreshInterval) { clearInterval(_setupRefreshInterval); _setupRefreshInterval = null; }
-    var players = _buildPlayers();
+  function _abortCasualStart(setup, noticeKey) {
+    _startInitiated = false;
+    _myReadyClicked = false;
+    if (!_casualSetupStillOpen(setup)) return;
+    _updateReadyButtonUI([]);
+    if (_sessionDocId) _startSetupRefresh();
+    _notifyCasualRoomFailure(noticeKey);
+  }
 
-    // Enrich player names from lobby participants (people who joined via QR/code)
-    if (_sessionDocId && typeof window.FirestoreDB !== 'undefined') {
-      try {
-        var freshMatch = await window.FirestoreDB.loadCasualMatch(_sessionRoomCode);
-        if (freshMatch && Array.isArray(freshMatch.participants)) {
-          var lobbyNames = freshMatch.participants.map(function(p) { return p.displayName || ''; }).filter(function(n) { return !!n; });
-          // Coach mode: técnico não é jogador — não enriquecer slots com dados do lobby.
-          // Sem coach mode: preencher slots padrão e enriquecer foto/uid dos personalizados.
-          if (!_coachMode) {
-          var usedLobby = 0;
-          for (var pi = 0; pi < players.length; pi++) {
-            var defaultNames = ['Jogador 1', 'Jogador 2', 'Jogador 3', 'Jogador 4', 'Parceiro', 'Adversário 1', 'Adversário 2', 'Oponente 1', 'Oponente 2'];
-            var isDefault = !players[pi].name || defaultNames.indexOf(players[pi].name) !== -1;
-            if (isDefault && usedLobby < lobbyNames.length) {
-              players[pi].name = lobbyNames[usedLobby];
-              if (freshMatch.participants[usedLobby]) {
-                players[pi].uid = freshMatch.participants[usedLobby].uid || null;
-                players[pi].photoURL = freshMatch.participants[usedLobby].photoURL || null;
-              }
-              usedLobby++;
-            } else if (!isDefault) {
-              // Already has a custom name — try to match with a lobby participant
-              // Still enrich photoURL if available
-              if (freshMatch.participants[usedLobby]) {
-                if (!players[pi].photoURL) players[pi].photoURL = freshMatch.participants[usedLobby].photoURL || null;
-                if (!players[pi].uid) players[pi].uid = freshMatch.participants[usedLobby].uid || null;
-              }
-              usedLobby++;
-            }
-          }
-          }
-        }
-      } catch(e) {}
-    }
+  // Start the match (directly opens live scoring)
+  window._casualStart = async function(setup) {
+    // Persiste a modalidade e a formação escolhidas também no início direto.
+    _persistLastCasualChoice();
+    if (_setupRefreshInterval) { clearInterval(_setupRefreshInterval); _setupRefreshInterval = null; }
 
     var cu = window.AppStore && window.AppStore.currentUser;
     var cuUid = cu && cu.uid;
+    var canShareRoom = !!(cuUid && window.FirestoreDB && window.FirestoreDB.db);
+    var _isReopen = _sessionReopened;
+
+    if (canShareRoom && _sessionDocId && !_coachMode && !_isReopen) {
+      var freshMatch;
+      try {
+        freshMatch = await window.FirestoreDB.loadCasualMatch(_sessionRoomCode);
+      } catch (e) {
+        window._warn('Casual lobby refresh failed:', e);
+      }
+      if (!_casualSetupStillOpen(setup)) return;
+      if (!freshMatch) return _abortCasualStart(setup, 'casual.loadErrorMsg');
+      // Salas legadas podem não ter participantes de QR registrados.
+      if (Array.isArray(freshMatch.participants) && freshMatch.participants.length &&
+          !_sameCasualLobbyMembers(_lobbyParticipants, freshMatch.participants)) {
+        return _abortCasualStart(setup, 'casual.roomPlayersChanged');
+      }
+    }
+
+    // O lobby visível e os vínculos de cada slot são a fonte da escalação.
+    var players = _buildPlayers();
 
     // Is this player the current logged-in user?
     function _isCurrentUser(p) {
@@ -15005,95 +15308,75 @@ window._openCasualMatch = function(restoreOpts) {
     var cfg = _getConfig();
     var sportLabel = selectedSport;
 
-    // v1.7.3-beta: se voltamos ao setup via Desparear/Jogar Novamente
-    // (_sessionReopened=true), criar um NOVO documento Firestore para esta
-    // partida em vez de reutilizar/sobrescrever o doc anterior.
-    // Motivação: reutilizar o mesmo doc apagava result + resetava createdAt
-    // para a data da sessão original, quebrando o histórico de partidas
-    // (usuário via datas antigas de dia 10/15 mesmo jogando hoje).
-    // Novo roomCode gerado junto com o novo doc para que convites (QR code)
-    // apontem para a sala correta.
-    var _isReopen = _sessionReopened;
-    _sessionReopened = false;
-
-    // If not yet saved to Firestore, save now
-    if (!_sessionDocId && typeof window.FirestoreDB !== 'undefined' && window.FirestoreDB.db && cu && cu.uid) {
+    var confirmedRoomId = null;
+    var seriesOpening = null;
+    if (canShareRoom) {
+      var previousDocId = _sessionDocId;
+      var replacingRoom = !!(previousDocId && _isReopen);
+      var candidateRoomCode = replacingRoom ? _generateRoomCode() : _sessionRoomCode;
+      var roomSettings = {
+        status: _reiRainhaMode ? 'setup' : 'active', players: players, scoring: cfg,
+        isDoubles: isDoubles, teamsFormed: _isTeamsFormed()
+      };
       try {
-        _sessionDocId = await window.FirestoreDB.saveCasualMatch({
-          createdBy: cu.uid,
-          createdByName: cu.displayName || '',
-          createdAt: new Date().toISOString(),
-          sport: sportLabel,
-          scoring: cfg,
-          isDoubles: isDoubles,
-          teamsFormed: _isTeamsFormed(),
-          players: players,
-          playerUids: players.filter(function(p) { return !!p.uid; }).map(function(p) { return p.uid; }),
-          roomCode: _sessionRoomCode,
-          status: 'active',
-          result: null
-        });
-      } catch (e) { window._warn('Casual start save failed:', e); }
-    } else if (_sessionDocId && _isReopen) {
-      // v1.7.3-beta: voltou ao setup após partida concluída — criar NOVO doc.
-      // O doc anterior (status:'finished') fica intacto no Firestore e aparece
-      // no histórico com a data correta. Novo roomCode evita conflito de lookup.
-      //
-      // v1.7.4-beta: para o _setupRefreshInterval ANTES de trocar _sessionRoomCode.
-      // Sem isso, o intervalo usa o novo roomCode na próxima tick e, se o novo doc
-      // ainda não chegou ao Firestore, loadCasualMatch retorna null → branch "doc
-      // deletado" → remove overlay e redireciona para dashboard, destruindo a
-      // sessão e fazendo a primeira partida desaparecer do histórico.
-      if (_setupRefreshInterval) { clearInterval(_setupRefreshInterval); _setupRefreshInterval = null; }
-      // v2.1.93: preserva docId antigo para sinalizar guests via nextRoomCode.
-      var _prevDocIdReopen = _sessionDocId;
-      _sessionRoomCode = _generateRoomCode();
-      try {
-        _sessionDocId = await window.FirestoreDB.saveCasualMatch({
-          createdBy: cu.uid,
-          createdByName: cu.displayName || '',
-          createdAt: new Date().toISOString(),
-          sport: sportLabel,
-          scoring: cfg,
-          isDoubles: isDoubles,
-          teamsFormed: _isTeamsFormed(),
-          players: players,
-          playerUids: players.filter(function(p) { return !!p.uid; }).map(function(p) { return p.uid; }),
-          roomCode: _sessionRoomCode,
-          status: 'active',
-          result: null,
-          slotGenders: _slotGenders,
-          slotLinkedUid: _slotLinkedUid.slice()
-        });
-        // v2.1.93: sinaliza guests sobre o novo roomCode via doc antigo.
-        // Guests fazem polling do roomCode antigo e ao detectar nextRoomCode
-        // seguem para o novo doc (novo jogo) sem perder a sessão.
-        if (_prevDocIdReopen && window.FirestoreDB && window.FirestoreDB.db) {
-          window.FirestoreDB.db.collection('casualMatches').doc(_prevDocIdReopen)
-            .update({ nextRoomCode: _sessionRoomCode })
-            .catch(function(e) { window._warn('[Casual] nextRoomCode write failed:', e); });
+        if (freshMatch && freshMatch.casualSeriesAuthority && !replacingRoom) {
+          confirmedRoomId = previousDocId;
+          seriesOpening = { authority: freshMatch.casualSeriesAuthority, liveState: freshMatch.liveState };
+          players = freshMatch.players;
+        } else if (!previousDocId || replacingRoom) {
+          confirmedRoomId = await window.FirestoreDB.saveCasualMatch(Object.assign({}, roomSettings, {
+            createdBy: cuUid,
+            createdByName: cu.displayName || '',
+            createdAt: new Date().toISOString(),
+            sport: sportLabel,
+            playerUids: players.filter(function(p) { return !!p.uid; }).map(function(p) { return p.uid; }),
+            roomCode: candidateRoomCode,
+            result: null,
+            slotGenders: _slotGenders,
+            slotLinkedUid: _slotLinkedUid.slice()
+          }));
+        } else if (await window.FirestoreDB.updateCasualMatch(previousDocId, roomSettings) === true) {
+          confirmedRoomId = previousDocId;
         }
-      } catch (e) { window._warn('Casual reopen save failed:', e); }
-    } else if (_sessionDocId) {
-      // Update existing match to active with current players (sem reopen).
-      try {
-        window.FirestoreDB.updateCasualMatch(_sessionDocId, {
-          status: 'active', players: players, scoring: cfg,
-          isDoubles: isDoubles, teamsFormed: _isTeamsFormed()
-        });
-      } catch(e) {}
-    }
+      } catch (e) { window._warn('Casual start save failed:', e); }
 
-    // v2.1.77 ROOT FIX: ponteiro activeCasualRoom setado AQUI — a partida iniciou
-    // de verdade (status:active, com jogadores). É o caso real de "retomar em
-    // outro dispositivo" (o celular cai durante o placar ao vivo). Movido do
-    // abrir-setup pra cá pra não criar fantasmas em setups abandonados.
-    try {
-      if (cu && cu.uid && window.FirestoreDB && window.FirestoreDB.setActiveCasualRoom) {
-        window.FirestoreDB.setActiveCasualRoom(_sessionRoomCode).catch(function() {});
+      if (!_casualSetupStillOpen(setup)) return;
+      if (!confirmedRoomId) return _abortCasualStart(setup);
+      _sessionDocId = confirmedRoomId;
+      _sessionRoomCode = candidateRoomCode;
+      _sessionReopened = false;
+      _sessionReopenedProtected = false;
+      if (_reiRainhaMode && !seriesOpening) {
+        try {
+          seriesOpening = await window.FirestoreDB.openCasualSeries(confirmedRoomId);
+          if (!_casualSetupStillOpen(setup)) return;
+          if (seriesOpening && seriesOpening.available === false) {
+            seriesOpening = null;
+            if (await window.FirestoreDB.updateCasualMatch(confirmedRoomId, { status: 'active' }) !== true) {
+              return _abortCasualStart(setup);
+            }
+          } else if (!seriesOpening || !seriesOpening.authority || !seriesOpening.liveState) {
+            return _abortCasualStart(setup);
+          }
+        } catch (error) {
+          window._warn('[ReiRainha] series open:', error);
+          return _abortCasualStart(setup);
+        }
+        if (!_casualSetupStillOpen(setup)) return;
       }
-      sessionStorage.setItem('_activeCasualRoom', _sessionRoomCode);
-    } catch (e) {}
+      if (replacingRoom) {
+        window.FirestoreDB.db.collection('casualMatches').doc(previousDocId)
+          .update({ nextRoomCode: _sessionRoomCode })
+          .catch(function(e) { window._warn('[Casual] nextRoomCode write failed:', e); });
+      }
+
+      try {
+        if (window.FirestoreDB.setActiveCasualRoom) {
+          window.FirestoreDB.setActiveCasualRoom(_sessionRoomCode).catch(function() {});
+        }
+        sessionStorage.setItem('_activeCasualRoom', _sessionRoomCode);
+      } catch (e) {}
+    }
 
     // Save typed player names before destroying setup DOM so that if the user
     // unlinks/re-pairs after this match, _casualReopenSetup → _renderSetup can
@@ -15124,15 +15407,18 @@ window._openCasualMatch = function(restoreOpts) {
       title: _t('casual.title'),
       sportName: sportLabel,
       isDoubles: isDoubles,
-      casualDocId: _sessionDocId,
+      casualDocId: confirmedRoomId,
       createdBy: cu && cu.uid,
       roomCode: _sessionRoomCode,
       players: players,
       coachMode: !!_coachMode,
-      reiRainhaMode: _reiRainhaMode,  // v1.6.11-beta
+      reiRainhaMode: _reiRainhaMode,
+      casualSeriesAuthority: seriesOpening && seriesOpening.authority,
+      initialLiveState: seriesOpening && seriesOpening.liveState,
       slotLinkedUid: _slotLinkedUid.slice()  // v1.6.103-beta: fix SCOREPLACE-WEB-1B
     });
   };
+  window._casualStart = _wrapCasualRoomAction(window._casualStart);
 
   // Build overlay
   var overlay = document.createElement('div');
@@ -15214,7 +15500,7 @@ window._openCasualMatch = function(restoreOpts) {
   // Auto-save to Firestore immediately so QR code works before clicking anything
   if (!_sessionDocId && typeof window.FirestoreDB !== 'undefined' && window.FirestoreDB.db && cu && cu.uid) {
     var sportLabel = selectedSport;
-    window.FirestoreDB.saveCasualMatch({
+    _autoSaveCasualRoom = window.FirestoreDB.saveCasualMatch({
       createdBy: cu.uid,
       createdByName: cu.displayName || '',
       createdAt: new Date().toISOString(),
@@ -15236,7 +15522,7 @@ window._openCasualMatch = function(restoreOpts) {
       if (typeof window._captureException === 'function') {
         window._captureException(e, { area: 'casualMatchAutoSave', roomCode: _sessionRoomCode, code: e && e.code });
       }
-    });
+    }).finally(function() { _autoSaveCasualRoom = null; });
     // v2.1.77 ROOT FIX: NÃO seta mais o ponteiro activeCasualRoom aqui (ao ABRIR
     // o setup). Antes, abrir o setup e abandonar (fechar aba / navegar / reload /
     // app cair) deixava o ponteiro apontando pra uma sala AINDA VAZIA (players=[]),
@@ -15255,7 +15541,10 @@ window._openCasualMatch = function(restoreOpts) {
         // Overlay closed — stop polling
         clearInterval(_setupRefreshInterval); _setupRefreshInterval = null; return;
       }
-      window.FirestoreDB.loadCasualMatch(_sessionRoomCode).then(function(fresh) {
+      var requestedRoomCode = _sessionRoomCode;
+      window.FirestoreDB.loadCasualMatch(requestedRoomCode).then(function(fresh) {
+        if (_casualRoomActionInFlight || requestedRoomCode !== _sessionRoomCode ||
+            !document.getElementById('casual-match-overlay')) return;
         if (!fresh) {
           // Doc deleted externally (another device cancelled) — evacuate creator
           clearInterval(_setupRefreshInterval); _setupRefreshInterval = null;
@@ -15319,7 +15608,9 @@ window._openCasualMatch = function(restoreOpts) {
                   casualDocId: freshNew._docId || _sessionDocId,
                   createdBy: freshNew.createdBy || null,
                   roomCode: _sessionRoomCode,
-                  players: _newPlayers
+                  players: _newPlayers,
+                  casualSeriesAuthority: freshNew.casualSeriesAuthority,
+                  initialLiveState: freshNew.casualSeriesAuthority ? freshNew.liveState : null
                 });
               }
               if (typeof showNotification === 'function') showNotification(_t('casual.matchStarted'), '', 'success');
@@ -15362,7 +15653,9 @@ window._openCasualMatch = function(restoreOpts) {
               casualDocId: _liveDocId,
               createdBy: fresh.createdBy || null,
               roomCode: _sessionRoomCode,
-              players: _freshPlayers
+              players: _freshPlayers,
+              casualSeriesAuthority: fresh.casualSeriesAuthority,
+              initialLiveState: fresh.casualSeriesAuthority ? fresh.liveState : null
             });
           }
           if (typeof showNotification === 'function') showNotification(_t('casual.matchStarted'), '', 'success');
@@ -15374,69 +15667,39 @@ window._openCasualMatch = function(restoreOpts) {
         // "todos saíram" — sem esta guarda, o código resetava _slotGenders para
         // null em todos os slots e fazia re-render, fazendo gêneros virarem "?"
         // quando o usuário voltava ao setup após "Desparear" ou "Jogar Novamente".
-        if (newParts.length > 0 && newParts.length !== _lobbyParticipants.length) {
-          var countDecreased = newParts.length < _lobbyParticipants.length;
-          // Figure out who left so we can clear their typed-in name from
-          // the host's setup cards — freeing the slot for another joiner.
-          var _leftNames = [];
-          if (countDecreased) {
-            var _stillInUids = {};
-            for (var _si = 0; _si < newParts.length; _si++) {
-              if (newParts[_si] && newParts[_si].uid) _stillInUids[newParts[_si].uid] = true;
-            }
-            for (var _pi = 0; _pi < _lobbyParticipants.length; _pi++) {
-              var _gone = _lobbyParticipants[_pi];
-              if (_gone && _gone.uid && !_stillInUids[_gone.uid] && _gone.displayName) {
-                _leftNames.push(_gone.displayName);
-              }
-            }
-          }
-          if (countDecreased) {
-            // v1.6.32-beta: preserva posições de slot quando alguém sai.
-            // Antes: _lobbyParticipants = newParts re-indexava todos — Rodrigo
-            // (slot 1) virava slot 0. Resultado: inputValues[0] = p1Name stale
-            // (ex: "Nelson Barth") + _inputAvatar(0) = foto de Rodrigo (index 0).
-            // Agora: quem saiu vira null no seu slot original. Rodrigo fica em
-            // slot 1. Slot 0 vira vazio → editável → placeholder "Jogador 1".
-            var _newByUid = {};
-            for (var _nbi = 0; _nbi < newParts.length; _nbi++) {
-              if (newParts[_nbi] && newParts[_nbi].uid) _newByUid[newParts[_nbi].uid] = true;
-            }
-            var _preserved = [];
-            for (var _psi = 0; _psi < _lobbyParticipants.length; _psi++) {
-              var _op = _lobbyParticipants[_psi];
-              _preserved[_psi] = (_op && _op.uid && _newByUid[_op.uid]) ? _op : null;
-            }
-            _lobbyParticipants = _dedupPorUid(_preserved);
-          } else {
-            _lobbyParticipants = _dedupPorUid(newParts);
-          }
+        if (newParts.length > 0 && !_sameCasualLobbyMembers(_lobbyParticipants, newParts)) {
+          var reconciled = _reconcileCasualLobbySlots(_lobbyParticipants, newParts);
+          var leftNames = reconciled.departed.map(function(slot) {
+            return _lobbyParticipants[slot].displayName;
+          }).filter(Boolean);
+          _lobbyParticipants = reconciled.players;
           _loadMissingGenders();
-          if (countDecreased) {
+          if (reconciled.departed.length) {
             _teamAssignments = {};
             autoShuffle = true;
-            // v1.6.34-beta: limpa DOM inputs e _savedPlayerNames para slots
-            // recém-liberados ANTES de _renderSetup. Sem isso, o loop de
-            // preservação de valores editáveis lê o valor antigo do DOM
-            // (ex: "Nelson Barth" que estava readonly) e re-injeta o nome
-            // de quem saiu no campo agora editável — slot continua "ocupado".
-            var _vacatedIds = ['casual-p1a-name','casual-p1b-name','casual-p2a-name','casual-p2b-name'];
-            for (var _vsi = 0; _vsi < _preserved.length && _vsi < _vacatedIds.length; _vsi++) {
-              if (_preserved[_vsi] === null) {
-                var _vEl = document.getElementById(_vacatedIds[_vsi]);
-                if (_vEl) _vEl.value = '';
-                _savedPlayerNames[_vsi] = '';
-                _slotGenders[_vsi] = null; // reseta gênero do slot para ? (editável)
+            // Quem ficou mantém seu slot. Limpar só os campos de quem saiu
+            // para que o próximo render não restaure seu nome ou gênero.
+            var vacatedIds = isDoubles
+              ? ['casual-p1a-name', 'casual-p1b-name', 'casual-p2a-name', 'casual-p2b-name']
+              : ['casual-p1-name', 'casual-p2-name'];
+            reconciled.departed.forEach(function(slot) {
+              var input = slot < vacatedIds.length ? document.getElementById(vacatedIds[slot]) : null;
+              if (input) input.value = '';
+              if (slot < 4) {
+                _savedPlayerNames[slot] = '';
+                _slotGenders[slot] = null;
               }
+              // Os nomes da partida simples são guardados nas posições 4 e 5.
+              if (slot < 2) _savedPlayerNames[slot + 4] = '';
+            });
+            if (typeof showNotification === 'function' && leftNames.length) {
+              showNotification(_t('casual.playerLeft'), _t('casual.playerLeftRoom', {name: leftNames[0]}), 'info');
             }
-            if (typeof showNotification === 'function' && _leftNames.length > 0) {
-              showNotification(_t('casual.playerLeft'), _t('casual.playerLeftRoom', {name: _leftNames[0]}), 'info');
-            }
-            try { _renderSetup(); } catch(_e) {}
-            return; // re-render já cobre _updateLobbySection
+            try { _renderSetup(); } catch (_e) {}
+            return;
           }
           _updateLobbySection();
-          if (!countDecreased && newParts.length > 1) {
+          if (newParts.length > 1) {
             var latest = newParts[newParts.length - 1];
             if (latest && latest.uid !== (cu ? cu.uid : '')) {
               if (typeof showNotification === 'function') showNotification(_t('casual.newPlayer'), _t('casual.playerJoinedRoom', {name: latest.displayName || _t('casual.someone')}), 'success');
@@ -15935,6 +16198,8 @@ window._renderCasualJoin = function(container, roomCode) {
             createdBy: match.createdBy,
             roomCode: roomCode,
             players: players,
+            casualSeriesAuthority: match.casualSeriesAuthority,
+            initialLiveState: match.casualSeriesAuthority ? match.liveState : null,
             viewOnly: true
           });
           return;
@@ -16023,6 +16288,8 @@ window._renderCasualJoin = function(container, roomCode) {
         roomCode: roomCode,
         players: players
       };
+      _liveOpts.casualSeriesAuthority = match.casualSeriesAuthority;
+      if (match.casualSeriesAuthority) _liveOpts.initialLiveState = match.liveState;
       if (typeof _scfg.autoShuffle === 'boolean') _liveOpts.autoShuffle = _scfg.autoShuffle;
       if (typeof _scfg.mixedDoubles === 'boolean') _liveOpts.mixedDoubles = _scfg.mixedDoubles;
       if (typeof _scfg.reiRainha === 'boolean') _liveOpts.reiRainhaMode = _scfg.reiRainha;
@@ -16407,7 +16674,9 @@ window._renderCasualJoin = function(container, roomCode) {
               title: fresh.sport || _t('casual.title'), sportName: fresh.sport || '',
               isDoubles: fresh.isDoubles || false, casualDocId: fresh._docId,
               createdBy: fresh.createdBy,
-              roomCode: roomCode, players: pp
+              roomCode: roomCode, players: pp,
+              casualSeriesAuthority: fresh.casualSeriesAuthority,
+              initialLiveState: fresh.casualSeriesAuthority ? fresh.liveState : null
             });
             if (typeof showNotification === 'function') showNotification(_t('casual.matchStarted'), '', 'success');
             return;

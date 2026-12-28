@@ -119,6 +119,7 @@ function makeUndoScope(initial) {
     // o teste explode num ReferenceError que nada tem a ver com o que ele mede.
     // Falso = o caso deste teste: quem está com o placar na mão, jogando.
     'var _spectate = false;\n' +
+    'var _rrProtected = !!deps.authority, _rrAuthority = deps.authority, _rrTransitionPending = deps.pending;\n' +
     'var _resultSaved = deps.resultSaved;\n' +
     'var _liveRecId = deps.liveRecId;\n' +
     'var _matchStartTime = deps.mst, _matchEndTime = deps.met;\n' +
@@ -127,7 +128,8 @@ function makeUndoScope(initial) {
   const win = { _haptic: null, _error: () => {} };
   const api = factory(win, initial.state,
     (t, m) => toasts.push(t), () => {}, () => {},
-    { resultSaved: initial.resultSaved, liveRecId: initial.liveRecId || null, mst: 1, met: 2 });
+    { resultSaved: initial.resultSaved, liveRecId: initial.liveRecId || null,
+      authority: initial.authority || null, pending: !!initial.pending, mst: 1, met: 2 });
   return { api, toasts, state: initial.state };
 }
 
@@ -136,6 +138,14 @@ function makeUndoScope(initial) {
 const preFinish = { isFinished: false, winner: null, currentGameP1: 5, currentGameP2: 4, _undoSnapshots: undefined };
 const snapJson = JSON.stringify({ state: { isFinished: false, winner: null, currentGameP1: 5, currentGameP2: 4 }, matchStartTime: 1, matchEndTime: null });
 const finished = { isFinished: true, winner: 1, currentGameP1: 6, currentGameP2: 4, _undoSnapshots: [snapJson] };
+for (const [authority, pending] of [[{ finished: false }, true], [{ finished: true }, false]]) {
+  const protectedUndo = makeUndoScope({
+    state: { ...finished, _undoSnapshots: [snapJson] }, resultSaved: true, authority, pending
+  });
+  protectedUndo.api.undo();
+  ok(protectedUndo.state.isFinished && protectedUndo.state._undoSnapshots.length === 1,
+    'rodada em confirmação ou série encerrada não é desfeita pelo relógio');
+}
 const t1 = makeUndoScope({ state: finished, resultSaved: true });
 t1.api.undo();
 ok(t1.state.isFinished === false && t1.state.winner === null,

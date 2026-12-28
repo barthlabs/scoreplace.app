@@ -3276,6 +3276,18 @@ window.FirestoreDB = {
     return this._callFn('reconcileOwnTrophies', {});
   },
 
+  async openCasualSeries(roomId) {
+    return this._callFn('casualSeriesOperation', { action: 'open', roomId: roomId });
+  },
+
+  async confirmCasualSeriesRound(roomId, intent) {
+    return this._callFn('casualSeriesOperation', { action: 'confirm', roomId: roomId, intent: intent });
+  },
+
+  async casualLinkOperation(intent) {
+    return this._callFn('casualLinkOperation', intent);
+  },
+
   async materializeOwnCasualMatchHistory(casualMatchId) {
     return this._callFn('materializeOwnCasualMatchHistory', { casualMatchId: String(casualMatchId || '') });
   },
@@ -4049,10 +4061,25 @@ window.FirestoreDB = {
 
   // ---- Casual Matches ----
 
+  _canWriteCasualPlayers(players) {
+    if (!Array.isArray(players)) return true;
+    var core = window.CasualStatsCore;
+    if (!core || typeof core.hasRepeatedPlayerUid !== 'function') {
+      if (typeof window._warn === 'function') window._warn('Validação das vagas casuais indisponível.');
+      return false;
+    }
+    if (core.hasRepeatedPlayerUid(players)) {
+      if (typeof window._warn === 'function') window._warn('Escalação casual recusada: uma conta ocupa mais de uma vaga.');
+      return false;
+    }
+    return true;
+  },
+
   async saveCasualMatch(matchData) {
     if (!this.db) return null;
     try {
       var clean = this._cleanUndefined(matchData);
+      if (!this._canWriteCasualPlayers(clean && clean.players)) return null;
       var ref = await this.db.collection('casualMatches').add(clean);
       return ref.id;
     } catch (e) {
@@ -4102,6 +4129,7 @@ window.FirestoreDB = {
         var data = d.data();
         // v1.8.5-beta: também incluir docs com result.winner mesmo que
         // status não seja 'finished' (save pode ter falhado na transição).
+        if (data.casualSeriesAuthority) return;
         if (data.status !== 'finished' && !(data.result && data.result.winner)) return;
         data._docId = d.id;
         out[d.id] = data;
@@ -4121,6 +4149,7 @@ window.FirestoreDB = {
         if (out[d.id]) return; // dedup
         var data = d.data();
         // v1.8.5-beta: idem — incluir docs com result.winner mesmo sem status:'finished'
+        if (data.casualSeriesAuthority) return;
         if (data.status !== 'finished' && !(data.result && data.result.winner)) return;
         data._docId = d.id;
         out[d.id] = data;
@@ -4147,12 +4176,15 @@ window.FirestoreDB = {
   },
 
   async updateCasualMatch(docId, updates) {
-    if (!this.db || !docId) return;
+    if (!this.db || !docId) return false;
     try {
       var clean = this._cleanUndefined(updates);
+      if (!this._canWriteCasualPlayers(clean && clean.players)) return false;
       await this.db.collection('casualMatches').doc(docId).update(clean);
+      return true;
     } catch (e) {
       window._error('Erro ao atualizar partida casual:', e);
+      return false;
     }
   },
 
@@ -4172,6 +4204,7 @@ window.FirestoreDB = {
         var alreadyClaimed = players.some(function(p) { return p.uid === uid; });
         if (alreadyClaimed) return false;
         players[slotIndex] = Object.assign({}, players[slotIndex], { uid: uid, displayName: displayName });
+        if (!self._canWriteCasualPlayers(players)) return false;
         // v1.9.61: mantém playerUids em sincronia. Antes claimCasualSlot só
         // mexia em players → o uid não entrava em playerUids, quebrando o
         // auto-dissolve (sala morria com gente dentro) e o histórico durante a
@@ -4283,6 +4316,20 @@ window.FirestoreDB = {
         var players = Array.isArray(data.players) ? data.players.slice() : [];
         participants = participants.filter(function(p) { return p.uid !== uid; });
         playerUids = playerUids.filter(function(u) { return u !== uid; });
+        if (data.casualSeriesAuthority) {
+          // A saída muda a presença na sala. O elenco confirmado da série fica disponível na retomada e no histórico.
+          var presence = { participants: participants, playerUids: playerUids };
+          if (data.createdBy === uid) {
+            var eligible = data.casualSeriesAuthority.playerUids || [];
+            var nextOwner = playerUids.find(function(member) { return eligible.indexOf(member) !== -1; });
+            if (nextOwner) {
+              presence.createdBy = nextOwner;
+              presence.playerUids = [nextOwner].concat(playerUids.filter(function(member) { return member !== nextOwner; }));
+            }
+          }
+          transaction.update(docRef, presence);
+          return true;
+        }
         // Release any slot this user had claimed so another player can take it
         // v1.6.25-beta: também apaga `name` e `team` — antes só removia
         // uid/displayName/photoURL, então `name` ficava como "Rodrigo" no
@@ -4349,6 +4396,7 @@ window.FirestoreDB = {
       var matches = [];
       snap.forEach(function(doc) {
         var data = doc.data();
+        if (data.casualSeriesAuthority) return;
         data._docId = doc.id;
         matches.push(data);
       });
@@ -4381,10 +4429,17 @@ window.FirestoreDB = {
       // inflar aproveitamento ("assim evitamos manipulacoes nos dados").
       var _rajada = (typeof window !== 'undefined' && typeof window._isPartidaEmRajada === 'function')
         ? window._isPartidaEmRajada : null;
+      var core = typeof window !== 'undefined' && window.CasualStatsCore;
       snap.forEach(function(doc) {
         var d = doc.data();
         d._id = doc.id;
         if (_rajada && _rajada(d)) return;   // descartada: não é jogo disputado
+        if (Array.isArray(d.players)) {
+          if (!core || typeof core.hasRepeatedPlayerUid !== 'function') {
+            throw new Error('Histórico casual indisponível');
+          }
+          if (core.hasRepeatedPlayerUid(d.players)) return;
+        }
         out.push(d);
       });
       // A projeção nova armazena somente uid+time. Centralizar a hidratação aqui

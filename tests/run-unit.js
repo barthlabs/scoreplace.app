@@ -2494,6 +2494,8 @@ const SUITES = [
   // O dono apareceu nos DOIS times da mesma partida casual. A sala guarda quem está nela em
   // TRÊS listas que dessincronizam, e o guarda de "já entrei?" olhava só uma.
   'tests/casual-mesma-pessoa-um-slot-so.test.js',
+  'tests/casual-series-core.test.js',
+  'tests/casual-link-core.test.js',
   // 1.9.113 — o icone do jogador saia como circulo mudo e igual pra todos: ele
   // nasce do NOME, e quem tem uid com perfil nao resolvido nasce sem nome (1.7.79).
   // A hidratacao trocava o texto e deixava o icone pra tras.
