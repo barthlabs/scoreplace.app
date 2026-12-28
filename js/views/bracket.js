@@ -3977,11 +3977,12 @@ window._bracketOperationsRefresh = function (t, root) {
     Array.prototype.forEach.call(measuredCards, function (card) { card.style.height = 'max-content'; });
     var cardHeights = Array.prototype.map.call(measuredCards, function (card) {
       return Math.ceil(card.getBoundingClientRect().height);
-    });
+    }).filter(function (height) { return height > 0; });
     Array.prototype.forEach.call(measuredCards, function (card) { card.style.removeProperty('height'); });
     operationsTrack.style.removeProperty('align-items');
     // Na tela de classificação o jogo é substituído, mas a régua mantém a
-    // última altura medida dos jogos. A tabela rola dentro desse mesmo card.
+    // última altura medida dos jogos. Cartões ocultos também conservam essa
+    // medida até que a faixa possa medir os cartões visíveis novamente.
     if (cardHeights.length) root._bracketOperationsGameHeight = Math.max.apply(null, [210].concat(cardHeights));
     operationsTrack.style.setProperty('--sp-operations-card-height',
       (root._bracketOperationsGameHeight || 120) + 'px');

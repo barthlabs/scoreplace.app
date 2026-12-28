@@ -2043,6 +2043,10 @@ assert.match(confirmText,/Jogo previsto para amanhã.*amanhã.*Tem certeza que q
       const cardFits = [...afterRefresh.querySelectorAll(':scope > .sp-operations-replica .sp-match-card')]
         .map(card => ({ scrollHeight:card.scrollHeight, clientHeight:card.clientHeight }));
       const beforeHidden = afterRefresh.scrollTop;
+      const beforeHiddenHeight = afterRefresh.clientHeight;
+      const laterOffset = (scroller) => scroller.scrollTop -
+        scroller.querySelector('[data-operations-base-match="later"]').offsetTop;
+      const beforeHiddenOffset = laterOffset(afterRefresh);
       strip.style.display = 'none';
       window._bracketOperationsRefresh(t, root);
       strip.style.display = '';
@@ -2060,9 +2064,19 @@ assert.match(confirmText,/Jogo previsto para amanhã.*amanhã.*Tem certeza que q
       });
       const afterHidden = strip.querySelector('.sp-operations-next-scroll');
       const hiddenScroll = { before:beforeHidden, after:afterHidden.scrollTop,
-        height:afterHidden.clientHeight, connected:afterHidden.isConnected,
+        beforeHeight:beforeHiddenHeight, height:afterHidden.clientHeight,
+        beforeOffset:beforeHiddenOffset, offset:laterOffset(afterHidden), connected:afterHidden.isConnected,
         observer:!!strip._spNextScrollRestoreObserver };
-      const later = afterHidden.querySelector('[data-operations-base-match="later"]');
+      const track = strip.querySelector('.sp-operations-track');
+      const measuredHeight = track.style.getPropertyValue('--sp-operations-card-height');
+      const hideCards = document.createElement('style');
+      hideCards.textContent = '[data-bracket-operations-strip] .sp-operations-replica > .sp-match-card { display:none !important; }';
+      document.head.append(hideCards);
+      window._bracketOperationsRefresh(t, root);
+      const hiddenCardsHeight = strip.querySelector('.sp-operations-track').style.getPropertyValue('--sp-operations-card-height');
+      hideCards.remove();
+      window._bracketOperationsRefresh(t, root);
+      const later = strip.querySelector('.sp-operations-next-scroll [data-operations-base-match="later"]');
       const callButton = later.querySelector('.sp-match-confirm');
       const callDebug = { disabled:callButton.disabled, match:later.getAttribute('data-operations-match'), html:callButton.outerHTML };
       callButton.click();
@@ -2086,7 +2100,8 @@ assert.match(confirmText,/Jogo previsto para amanhã.*amanhã.*Tem certeza que q
       window.AppStore.currentUser = { uid:'org' };
       return { ids, cardPhases, stageLabels, scrollPreserved, hiddenScrollPreserved, hiddenScroll, cardFits, renders, called:window.called,
         callDebug, noCallable, phaseAdvance:advanceButton && advanceButton.textContent.trim(),
-        refereeAdvanceHidden, advancedPhase:window.advancedPhase, earlyUncalled:!t.matches[0].courtCalledAt, laterCalled };
+        measuredHeight, hiddenCardsHeight, refereeAdvanceHidden, advancedPhase:window.advancedPhase,
+        earlyUncalled:!t.matches[0].courtCalledAt, laterCalled };
     });
     assert.deepEqual(laterCall.ids, ['early', 'later', 'unknown']);
     assert(laterCall.cardPhases.every(card => card.phase),
@@ -2094,6 +2109,12 @@ assert.match(confirmText,/Jogo previsto para amanhã.*amanhã.*Tem certeza que q
     assert.deepEqual(laterCall.stageLabels, ['Eliminatória · Rodada 1', '16 avos de final',
       'Oitavas de final', 'Quartas de final', 'Semifinal', 'Final']);
     assert(laterCall.scrollPreserved, 'atualizar a faixa preserva a posição do jogo escolhido');
+    assert.equal(laterCall.hiddenScroll.height, laterCall.hiddenScroll.beforeHeight,
+      'refresh com ancestral oculto preserva a última altura medida da faixa');
+    assert.equal(laterCall.hiddenScroll.offset, laterCall.hiddenScroll.beforeOffset,
+      'o mesmo jogo conserva o deslocamento relativo após reexibir a faixa');
+    assert.equal(laterCall.hiddenCardsHeight, laterCall.measuredHeight,
+      'ocultar os próprios cartões também preserva a última altura válida');
     assert(laterCall.hiddenScrollPreserved, 'a rolagem permanece no jogo escolhido mesmo após atualização com a faixa oculta: ' +
       JSON.stringify(laterCall.hiddenScroll));
     assert(laterCall.cardFits.every(card => card.scrollHeight <= card.clientHeight + 2),
