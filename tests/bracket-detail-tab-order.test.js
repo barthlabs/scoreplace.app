@@ -1,5 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
 const { chromium } = require('@playwright/test');
 
 (async () => {
@@ -314,6 +315,65 @@ const { chromium } = require('@playwright/test');
       'sem agenda, a guarda defensiva escolhe uma categoria do dia solicitado');
     assert.equal(await page.locator('#card-day-one').isVisible(),false,
       'a guarda defensiva não revela o jogo de outra data');
+    await page.setViewportSize({ width:320, height:203 });
+    const shortPositions = await page.evaluate(() => ['#fbwrap-chaves','[data-bracket-tabs-root]']
+      .map(selector => {
+        const style = getComputedStyle(document.querySelector(selector));
+        return [style.position, style.top];
+      }));
+    assert.deepEqual(shortPositions, [['relative','0px'],['relative','0px']],
+      'barra e abas deixam espaço de rolagem numa janela estreita e muito baixa');
+    const narrow = await browser.newPage({ viewport:{ width:320, height:800 } });
+    await narrow.setContent('<!doctype html><style>body{margin:0}</style><main id="fixture-filter"></main>');
+    for (const path of ['css/style.css', 'css/components.css', 'css/bracket.css']) {
+      await narrow.addStyleTag({ path });
+    }
+    const store = readFileSync('js/store.js', 'utf8');
+    const start = store.indexOf('window._filterBarState = window._filterBarState || {};');
+    const render = store.indexOf('window._inscritosFilterBar = function', start);
+    const end = store.indexOf('\n};', render);
+    assert(start >= 0 && render > start && end > render, 'renderizador canônico do filtro');
+    await narrow.addScriptTag({content:store.slice(start, end + 4)});
+    for (const isOrganizer of [true, false]) {
+      await narrow.evaluate((organizer) => {
+        window._spCor = (color) => color;
+        window._bracketBarTournament = {id:'fixture-filter'};
+        window._souOrganizador = () => organizer;
+        document.querySelector('#fixture-filter').innerHTML = window._inscritosFilterBar({
+          stateKey:'chaves', sticky:true, fullBleed:true, tournamentId:'fixture-filter',
+          instanceId:'fixture', searchId:'bracket-search', sortId:'bracket-sort',
+          genderId:'bracket-gender', skillId:'bracket-skill'
+        });
+      }, isOrganizer);
+      const filter = narrow.locator('#fbwrap-chaves');
+      const search = filter.locator('#bracket-search');
+      const firstAction = filter.locator('div > button').first();
+      assert.equal(await filter.locator('[data-tv-live-button]').count(), Number(isOrganizer));
+      const layout = await filter.evaluate((bar) => {
+        const input = bar.querySelector('#bracket-search');
+        const bounds = input.getBoundingClientRect();
+        const right = bar.getBoundingClientRect().right;
+        const actions = [...bar.querySelectorAll('div > button')].map(b => b.getBoundingClientRect());
+        return { viewport:innerWidth, documentWidth:document.documentElement.scrollWidth,
+          fieldRight:bounds.right, right, fieldTop:bounds.top,
+          actionBottom:Math.max(...actions.map(b => b.bottom)) };
+      });
+      assert(layout.documentWidth <= layout.viewport && layout.fieldRight <= layout.right,
+        'o filtro completo e a busca cabem a 320 px: ' + JSON.stringify(layout));
+      assert(layout.fieldTop >= layout.actionBottom, 'a busca começa abaixo dos filtros');
+      await firstAction.focus();
+      let reachedSearch = false;
+      for (let index = 0; index < 8; index++) {
+        await narrow.keyboard.press('Tab');
+        reachedSearch = await search.evaluate((input) => document.activeElement === input);
+        if (reachedSearch) break;
+      }
+      assert(reachedSearch, 'Tab percorre pílulas até a busca');
+      await search.fill('Ana');
+      await filter.getByRole('button', {name:'Limpar busca',exact:true}).click();
+      assert.equal(await search.inputValue(), '');
+      assert(await search.evaluate((input) => document.activeElement === input), 'limpar devolve o foco à busca');
+    }
     console.log('✓ toolbar, operação e abas em ordem; clique limpa a busca, sticky e foco seguem corretos');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
