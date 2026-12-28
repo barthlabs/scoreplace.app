@@ -167,7 +167,10 @@ function _casualCanReplayFromHistory(match) {
 
 function _cacheCasualPastMatches(matches) {
   if (!window._casualPastMatchesCache) window._casualPastMatchesCache = Object.create(null);
-  matches.forEach(function(match) { window._casualPastMatchesCache[_casualHistoryKey(match)] = match; });
+  matches.forEach(function(match) {
+    var key = _casualHistoryKey(match);
+    if (key) window._casualPastMatchesCache[key] = match;
+  });
 }
 
 // Compartilhado pelo banner da dashboard e pela caixa de notificações.
@@ -8608,11 +8611,11 @@ window._openLiveScoring = function(tId, matchId, opts) {
 
     var advanced = !!_rrAuthority && authority.round > _rrAuthority.round;
     var completed = !!_rrAuthority && !_rrAuthority.finished && authority.finished;
-    if (!advanced && !completed && !refreshCurrent && _rrAuthority) {
+    if (!advanced && !completed && _rrAuthority) {
       var older = remote._ts < _lastSyncTs;
       var repeated = remote._ts === _lastSyncTs &&
         (remote === _lastProtectedLiveState || JSON.stringify(remote) === JSON.stringify(_lastProtectedLiveState));
-      if (older || repeated) {
+      if (older || (!refreshCurrent && repeated)) {
         _materializeProtectedRound(authority);
         return true;
       }
