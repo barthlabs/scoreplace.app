@@ -10885,42 +10885,74 @@ window._loadParticipantProfilesByName = function(list) {
       for (var k = 2; k < membersN.length; k++) pairs.push({ name: membersN[k], uid: '' });
     }
   });
+  /* O leitor devolve metadados de apresentação pelo espelho público. UIDs
+   * conhecidos seguem pela conta registrada, inclusive o redirecionamento de fusão. */
+  var profiles = db.collection(window._COLECAO_PERFIL_PUBLICO || 'usersPublic');
   var proms = [];
+  var namesToLoad = new Set();
+  function storeProfile(key, profile) {
+    if (profile?.data && currentSession()) window._partProfileByName[key] = profile.data;
+  }
+  function readExactName(name) {
+    return profiles.where('displayName', '==', name).limit(1).get().then(function(snap) {
+      return resolveName(name, snap, snap.empty, snap.metadata);
+    });
+  }
+  function resolveName(name, document, missing, metadata) {
+    if (!currentSession()) return;
+    if (missing && metadata?.fromCache === false) {
+      // Uma conta nova volta a aparecer após no máximo um minuto.
+      session.misses.set(name, Date.now() + 60000);
+    }
+    return window._userVivo(document, { publico:true });
+  }
   pairs.forEach(function(pr) {
     if (!pr.name) return;
-    var lc = pr.name.toLowerCase();
-    if (window._partProfileByName[lc]) return;
-    // uid guardado no torneio pode ser LÁPIDE, e o nome casa com a lápide também: as duas
-    // pontas passam pela porta única e devolvem o perfil da conta VIVA.
-    /* ⭐ ESPELHO PÚBLICO: quem consome este cache lê `gender`, `skillBySport` e `birthDate`
-     * — os badges de gênero/nível/idade e o sorteio por gênero —, e os três moram no
-     * espelho. A ficha completa nunca foi usada aqui. [[project_email_no_doc_publico]] */
-    var _col = window._COLECAO_PERFIL_PUBLICO || 'usersPublic';
-    function storeProfile(profile) {
-      if (profile?.data && currentSession()) window._partProfileByName[lc] = profile.data;
-    }
+    var cacheKey = pr.name.toLowerCase();
+    if (window._partProfileByName[cacheKey]) return;
     if (pr.uid) {
-      proms.push(db.collection(_col).doc(pr.uid).get()
+      proms.push(profiles.doc(pr.uid).get()
         .then(function(doc) { return window._userVivo(doc, { publico:true }); })
-        .then(storeProfile).catch(function() {}));
+        .then(function(profile) { storeProfile(cacheKey, profile); }).catch(function() {}));
       return;
     }
     var name = pr.name.trim();
     if (!name || session.misses.has(name)) return;
     var pending = session.pending.get(name);
-    if (!pending) {
-      pending = db.collection(_col).where('displayName', '==', name).limit(1).get().then(function(snap) {
-        // Uma conta nova volta a aparecer após no máximo um minuto. Cache local,
-        // falha e redirecionamento sem perfil ativo nunca confirmam ausência.
-        if (snap.empty && snap.metadata?.fromCache === false && currentSession()) {
-          session.misses.set(name, Date.now() + 60000);
-        }
-        return window._userVivo(snap, { publico:true });
-      }).then(storeProfile).catch(function() {}).finally(function() { session.pending.delete(name); });
-      session.pending.set(name, pending);
-    }
-    proms.push(pending);
+    if (pending) proms.push(pending);
+    else namesToLoad.add(name);
   });
+  function trackName(name, lookup) {
+    var pending = lookup.then(function(profile) { storeProfile(name.toLowerCase(), profile); })
+      .catch(function() {}).finally(function() { session.pending.delete(name); });
+    session.pending.set(name, pending);
+    proms.push(pending);
+  }
+  var names = Array.from(namesToLoad);
+  for (var i = 0; i < names.length; i += 10) {
+    var group = names.slice(i, i + 10);
+    if (group.length === 1) {
+      trackName(group[0], readExactName(group[0]));
+      continue;
+    }
+    var batch = profiles.where('displayName', 'in', group).get().then(function(snap) {
+      var documents = new Map();
+      snap.forEach(function(doc) {
+        var name = doc.data()?.displayName;
+        documents.set(name, documents.has(name) ? null : doc);
+      });
+      return { documents:documents, metadata:snap.metadata };
+    });
+    group.forEach(function(name) {
+      trackName(name, batch.then(function(result) {
+        if (!currentSession()) return;
+        var doc = result.documents.get(name);
+        // Homônimos mantêm a consulta individual com o limite anterior.
+        if (doc === null) return readExactName(name);
+        return resolveName(name, doc, !doc, result.metadata);
+      }));
+    });
+  }
   return Promise.all(proms);
 };
 
