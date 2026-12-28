@@ -1141,6 +1141,7 @@ const SUITES = [
   'tests/phase-controls-opt-in.test.js',
   'tests/round-bounds-domain-build.test.js',
   'tests/participant-identity-domain.test.js',
+  'tests/participant-name-lookup-cache.test.js',
   'tests/explore-participant-identity.test.js',
   'tests/account-merge-uid-identity.test.js',
   'tests/waitlist-domain.test.js',

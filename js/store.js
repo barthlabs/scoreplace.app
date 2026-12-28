@@ -10844,10 +10844,24 @@ window._profileMetaSlots = function(p, pName, isTeam, t, isOrg, opts) {
 };
 
 // Carrega perfis (por uid; fallback por displayName) e popula _partProfileByName por nome (lowercase).
+var _participantNameLookupSession = null;
 window._loadParticipantProfilesByName = function(list) {
   if (!window.FirestoreDB || !window.FirestoreDB.db) return Promise.resolve();
   window._partProfileByName = window._partProfileByName || {};
   var db = window.FirestoreDB.db;
+  var uid = window.AppStore?.currentUser?.uid || '';
+  var authUser = window.firebase?.apps?.length ? window.firebase.auth().currentUser : null;
+  var session = _participantNameLookupSession;
+  if (!session || session.db !== db || session.uid !== uid || session.authUser !== authUser) {
+    session = _participantNameLookupSession = { db:db, uid:uid, authUser:authUser, pending:new Map(), misses:new Map() };
+  }
+  function currentSession() {
+    return _participantNameLookupSession === session && window.FirestoreDB?.db === db &&
+      (window.AppStore?.currentUser?.uid || '') === uid &&
+      (!window.firebase?.apps?.length || window.firebase.auth().currentUser === authUser);
+  }
+  var now = Date.now();
+  session.misses.forEach(function (until, name) { if (until <= now) session.misses.delete(name); });
   var pairs = [];
   (list || []).forEach(function(p) {
     // Snapshot parcial pode conter slots nulos: ignora só o slot inválido.
@@ -10882,10 +10896,30 @@ window._loadParticipantProfilesByName = function(list) {
      * — os badges de gênero/nível/idade e o sorteio por gênero —, e os três moram no
      * espelho. A ficha completa nunca foi usada aqui. [[project_email_no_doc_publico]] */
     var _col = window._COLECAO_PERFIL_PUBLICO || 'usersPublic';
-    var q = pr.uid
-      ? db.collection(_col).doc(pr.uid).get().then(function(doc) { return window._userVivo(doc, { publico: true }); }).then(function(v) { return v ? v.data : null; })
-      : db.collection(_col).where('displayName', '==', pr.name).limit(1).get().then(function(snap) { return window._userVivo(snap, { publico: true }); }).then(function(v) { return v ? v.data : null; });
-    proms.push(q.then(function(d) { if (d) window._partProfileByName[lc] = d; }).catch(function() {}));
+    function storeProfile(profile) {
+      if (profile?.data && currentSession()) window._partProfileByName[lc] = profile.data;
+    }
+    if (pr.uid) {
+      proms.push(db.collection(_col).doc(pr.uid).get()
+        .then(function(doc) { return window._userVivo(doc, { publico:true }); })
+        .then(storeProfile).catch(function() {}));
+      return;
+    }
+    var name = pr.name.trim();
+    if (!name || session.misses.has(name)) return;
+    var pending = session.pending.get(name);
+    if (!pending) {
+      pending = db.collection(_col).where('displayName', '==', name).limit(1).get().then(function(snap) {
+        // Uma conta nova volta a aparecer após no máximo um minuto. Cache local,
+        // falha e redirecionamento sem perfil ativo nunca confirmam ausência.
+        if (snap.empty && snap.metadata?.fromCache === false && currentSession()) {
+          session.misses.set(name, Date.now() + 60000);
+        }
+        return window._userVivo(snap, { publico:true });
+      }).then(storeProfile).catch(function() {}).finally(function() { session.pending.delete(name); });
+      session.pending.set(name, pending);
+    }
+    proms.push(pending);
   });
   return Promise.all(proms);
 };
