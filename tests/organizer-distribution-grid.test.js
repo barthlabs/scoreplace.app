@@ -271,13 +271,23 @@ const fixture = {
     await restoreConfirm.click();
     await page.evaluate(async()=>{window.rejectDistribution(new Error('Falha de teste')); await Promise.resolve();});
     assert.equal(await restoreConfirm.isEnabled(),true,'o botão de confirmação mantém seu rótulo após uma falha');
+    const restoreFeedback = restoreDialog.getByRole('alert');
+    assert.equal(await restoreFeedback.textContent(),'Não foi possível salvar a distribuição. Tente novamente.');
+    assert.equal(await restoreConfirm.evaluate(el=>document.activeElement===el),true);
     assert.equal(await restore.textContent(),'Restaurar grade original do sorteio');
     await restoreDialog.getByRole('button',{name:'Cancelar sem mudança'}).click();
     await page.evaluate(()=>{window.distributionWrites.length=0;});
 
     await save.click();
+    await confirmation.locator('[data-confirm-yes]').evaluate(button=>{button.onclick();button.onclick();});
+    const sent = await page.evaluate(()=>window.distributionWrites);
+    assert.equal(sent.length,1,'duplo acionamento não envia uma segunda operação');
+    assert.equal(sent[0].name,'setOrganizerDistribution');
+    await page.keyboard.press('Escape');
+    await save.click();
+    await page.evaluate(async()=>{window.completeDistribution(); await Promise.resolve();});
+    assert.equal(await confirmation.isVisible(),true,'sucesso tardio não fecha outra confirmação');
     await confirmation.locator('[data-confirm-yes]').click();
-    assert.equal(await page.evaluate(()=>window.distributionWrites[0].name),'setOrganizerDistribution');
     await page.evaluate(()=>window._closeOrganizerDistribution());
     await trigger.press('Enter');
     await dialog.waitFor();

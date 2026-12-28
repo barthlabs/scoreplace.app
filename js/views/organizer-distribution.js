@@ -348,27 +348,52 @@
       focusTarget?.focus();
     };
     function getDraft() { return rows.map(function(row,index){return {key:row.key,order:Number(row.order==null?index:row.order),startAt:row.startAt?new Date(row.startAt).toISOString():null,baseStartAt:row.baseStartAt?new Date(row.baseStartAt).toISOString():null,court:row.court||'',matches:row.matches};}); }
-    function commit(restore,button){
+    function commit(restore,button,dialog) {
+      if (button.disabled || confirmation !== dialog) return;
+      var feedback = dialog.querySelector('[data-confirm-error]');
+      var originalLabel = button.textContent;
+      function isCurrent() { return confirmation === dialog && shell.isConnected && dialog.isConnected; }
+      function showFailure(message) {
+        if (!isCurrent()) return;
+        feedback.hidden = false;
+        feedback.textContent = message;
+        button.disabled = false;
+        button.textContent = originalLabel;
+        button.focus();
+      }
+
+      feedback.hidden = true;
+      feedback.textContent = '';
       var draft=restore?[]:getDraft();
-      if (!restore && draft.some(function(block){return !Number.isFinite(Date.parse(block.startAt || '')) || !Number.isFinite(Date.parse(block.baseStartAt || ''));})) {error('Informe horários válidos antes de salvar.');return;}
+      if (!restore && draft.some(function(block){return !Number.isFinite(Date.parse(block.startAt || '')) || !Number.isFinite(Date.parse(block.baseStartAt || ''));})) {
+        showFailure('Informe horários válidos antes de salvar.');
+        return;
+      }
       draft.forEach(function(block){delete block.matches;});
       var db=window.FirestoreDB;
-      if(!db||typeof db._callFn!=='function'){error('Conexão indisponível. A distribuição não foi salva.');return;}
-      button.disabled=true;button.textContent=restore?'Restaurando…':'Salvando…';
+      if (!db || typeof db._callFn !== 'function') {
+        showFailure('Conexão indisponível. A distribuição não foi salva.');
+        return;
+      }
+
+      button.disabled=true;
+      button.textContent=restore?'Restaurando…':'Salvando…';
       var operationId=(window.crypto&&typeof window.crypto.randomUUID==='function')?window.crypto.randomUUID():([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g,function(c){return(c^window.crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16);});
       db._callFn('setOrganizerDistribution',{tournamentId:String(t.id),sandbox:!!(db._ehSandbox&&db._ehSandbox(t.id)),operationId:operationId,expectedRevision:revision(t),restore:!!restore,blocks:draft})
         .then(function() {
-          if (!shell.isConnected) return;
+          if (!isCurrent()) return;
           success(restore?'Grade original do sorteio restaurada.':'Distribuição atualizada; a ordem sugerida de chamada foi ajustada.');
           window._closeOrganizerDistribution();
           if (window.renderBracket) window.renderBracket(t.id);
         })
         .catch(function(e) {
-          if (!shell.isConnected) return;
-          error(e&&e.message||'Não foi possível salvar a distribuição. Atualize o torneio e tente de novo.');
-          if (!button.isConnected) return;
-          button.disabled=false;
-          button.textContent=restore?'Restaurar grade original':'Salvar distribuição';
+          if (!isCurrent()) return;
+          var actionable = /^functions\/(failed-precondition|aborted|invalid-argument|permission-denied|unauthenticated|not-found)$/.test(e?.code || '');
+          var message = actionable && typeof e.message === 'string' ? e.message.trim() : '';
+          if (message && e.code === 'functions/failed-precondition' && /horários sobrepostos|mesmo horário/.test(message)) {
+            message += ' ' + (window._t?.('org.distributionResolveOverlap') || 'Cancele para voltar à grade e ajustar os horários.');
+          }
+          showFailure(message || 'Não foi possível salvar a distribuição. Tente novamente.');
         });
     }
     function askConfirmation(restore){
@@ -377,14 +402,14 @@
       dialog.id='sp-organizer-confirmation';
       dialog.setAttribute('role','alertdialog');
       dialog.setAttribute('aria-labelledby','sp-distribution-confirm-title');
-      dialog.innerHTML='<section style="max-width:580px;background:var(--bg-card,#172334);color:var(--text-main,#fff);border:1px solid #94a3b8;border-radius:14px;padding:22px;box-shadow:0 18px 60px #000a"><h3 id="sp-distribution-confirm-title">'+(restore?'Restaurar a grade original?':'Confirmar alteração da distribuição?')+'</h3><p>'+(restore?'A grade pós-sorteio será restaurada.':'Isso muda a ordem de chamada e os horários dos jogos que ainda não começaram. Os números oficiais sorteados permanecem iguais.')+' Jogos já iniciados ou com placar continuam intactos.</p><div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap"><button type="button" class="btn btn-outline" data-cancel autofocus>Cancelar sem mudança</button><button type="button" class="btn btn-primary" data-confirm-yes>'+(restore?'Restaurar grade original':'Confirmar nova ordem')+'</button></div></section>';
+      dialog.innerHTML='<section style="max-width:580px;background:var(--bg-card,#172334);color:var(--text-main,#fff);border:1px solid #94a3b8;border-radius:14px;padding:22px;box-shadow:0 18px 60px #000a"><h3 id="sp-distribution-confirm-title">'+(restore?'Restaurar a grade original?':'Confirmar alteração da distribuição?')+'</h3><p>'+(restore?'A grade pós-sorteio será restaurada.':'Isso muda a ordem de chamada e os horários dos jogos que ainda não começaram. Os números oficiais sorteados permanecem iguais.')+' Jogos já iniciados ou com placar continuam intactos.</p><p class="phase-grid-error" data-confirm-error role="alert" hidden></p><div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap"><button type="button" class="btn btn-outline" data-cancel autofocus>Cancelar sem mudança</button><button type="button" class="btn btn-primary" data-confirm-yes>'+(restore?'Restaurar grade original':'Confirmar nova ordem')+'</button></div></section>';
       dialog.addEventListener('cancel', function (event) {
         event.preventDefault();
         event.stopPropagation();
         closeConfirmation();
       });
       dialog.querySelector('[data-cancel]').onclick=closeConfirmation;
-      dialog.querySelector('[data-confirm-yes]').onclick=function(){commit(restore,this);};
+      dialog.querySelector('[data-confirm-yes]').onclick=function(){commit(restore,this,dialog);};
       confirmation=dialog;
       openDialog(dialog);
     }

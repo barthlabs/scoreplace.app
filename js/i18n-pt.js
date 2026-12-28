@@ -399,6 +399,7 @@ window._translations['pt'] = {
   'org.resumeTestReset': 'Retomar reset',
   'org.resumeTestResetConfirm': 'Retomar o reset interrompido?',
   'org.moreTools': 'Mais ferramentas',
+  'org.distributionResolveOverlap': 'Cancele para voltar à grade e ajustar os horários.',
   'org.tools': 'Ferramentas do Organizador',
   'org.closeRegistration': 'Encerrar Inscrições',
   'org.reopenRegistration': 'Reabrir Inscrições',

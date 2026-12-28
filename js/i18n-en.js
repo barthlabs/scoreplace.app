@@ -399,6 +399,7 @@ window._translations['en'] = {
   'org.resumeTestReset': 'Resume reset',
   'org.resumeTestResetConfirm': 'Resume the interrupted reset?',
   'org.moreTools': 'More tools',
+  'org.distributionResolveOverlap': 'Cancel to return to the schedule and adjust the times.',
   'org.tools': 'Organizer Tools',
   'org.closeRegistration': 'Close Registration',
   'org.reopenRegistration': 'Reopen Registration',

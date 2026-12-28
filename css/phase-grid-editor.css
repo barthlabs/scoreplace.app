@@ -28,7 +28,7 @@
 .phase-grid-day { min-height:44px; padding:7px 12px; border:1px solid var(--border-color); border-radius:7px; background:var(--bg-dark); color:var(--text-main); cursor:pointer; }
 .phase-grid-day.active { border:2px solid var(--primary-color); font-weight:700; }
 .phase-grid-editor .phase-grid-locked { color: var(--text-main); border: 1px solid var(--border-color); padding: 8px; border-radius: 8px; }
-.phase-grid-editor .phase-grid-error { color: var(--text-main); border: 1px solid var(--danger-color, #ef4444); padding: 8px; border-radius: 8px; }
+.phase-grid-editor .phase-grid-error, #sp-organizer-confirmation .phase-grid-error { color: var(--text-main); border: 1px solid var(--danger-color, #ef4444); padding: 8px; border-radius: 8px; }
 .phase-grid-viewport { max-height: 560px; overflow: auto; border: 1px solid var(--border-color); border-radius: 9px; }
 .phase-grid-fullscreen .phase-grid-viewport { flex:1; min-height:0; max-height:none; overscroll-behavior:contain; }
 .phase-grid-head, .phase-grid-body { display: grid; min-width: max-content; }
