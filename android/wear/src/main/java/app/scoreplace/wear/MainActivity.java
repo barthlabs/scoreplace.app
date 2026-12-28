@@ -23,6 +23,8 @@ import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import com.google.android.gms.wearable.CapabilityClient;
+import com.google.android.gms.wearable.CapabilityInfo;
 import com.google.android.gms.wearable.MessageClient;
 import com.google.android.gms.wearable.MessageEvent;
 import com.google.android.gms.wearable.Node;
@@ -51,8 +53,10 @@ import java.util.UUID;
  * teste vermelho, nunca dado errado. E sem os campos novos no snapshot (app do
  * celular antigo) nada disto arma — o caminho antigo segue intacto.
  */
-public class MainActivity extends Activity implements MessageClient.OnMessageReceivedListener {
+public class MainActivity extends Activity implements MessageClient.OnMessageReceivedListener,
+        CapabilityClient.OnCapabilityChangedListener {
 
+    private static final String PHONE_SCORE_CAPABILITY = "scoreplace_phone_score";
     private static final String PATH_STATE = "/scoreplace/state";
     private static final String PATH_INTENT = "/scoreplace/intent";
     /** Resumo do treino da partida → celular grava no Health Connect (ver WorkoutRecorder.kt). */
@@ -431,8 +435,9 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
         } catch (Exception e) { /* no-op */ }
     }
 
-    // Chegou algum estado do celular nesta sessão de tela? Usado pra parar o retry do hello.
-    private boolean gotStateSinceResume = false;
+    private boolean resumed;
+    private int helloAttempts;
+    private final Runnable helloRetry = this::sendHelloAndScheduleRetry;
 
     // ── ♥ BATIMENTO CARDÍACO + TREINO ────────────────────────────────────────
     // SensorManager TYPE_HEART_RATE enquanto a tela está viva e há partida AO VIVO.
@@ -618,42 +623,41 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         Wearable.getMessageClient(this).addListener(this);
-        gotStateSinceResume = false;
-        sendIntent("hello", 0); // pede o estado atual ao celular
-        // O `hello` era UM tiro: se o app do celular estava fechado/suspenso, ninguém
-        // respondia e o relógio ficava em "Aguardando…" pra sempre — a sensação de
-        // "o relógio nunca conversou com o celular". Insiste com espera crescente até
-        // chegar estado (ver retryHello). Espelha o WatchSession do lado Apple.
-        retryHello(0);
+        Wearable.getCapabilityClient(this).addListener(this, PHONE_SCORE_CAPABILITY);
+        requestPhoneState();
     }
 
-    /**
-     * ⚠️ v1.8.84 — antes eram 3 tentativas a cada 2s e depois DESISTIA pra sempre.
-     * Relato do dono (no relógio Apple, e o Wear tinha o MESMO defeito): "os nomes do
-     * celular só vêm quando toca na tela". É isto: com o celular bloqueado — o estado
-     * normal dele na beira da quadra — o app de lá não responde ao `hello`, os 6 segundos
-     * passam, e o relógio fica calado. Aí qualquer toque manda uma intenção, ACORDA o app
-     * do celular, e a resposta traz os nomes: parecia que só o toque buscava o estado,
-     * quando era o toque acordando quem devia ter respondido.
-     * Agora insiste ~2 min com espera CRESCENTE (2,3,4…15s) — pega o celular que acorda
-     * tarde sem martelar o rádio a cada 2s. Para sozinho no 1º estado que chega
-     * (`gotStateSinceResume`), e o `onResume` rearma a cada volta à tela.
-     * Espelha o WatchSession.retryHelloUntilAnswered do lado Apple.
-     */
-    private void retryHello(int attempt) {
-        if (attempt >= 20 || gotStateSinceResume) return;
-        long espera = Math.min(2000L + attempt * 1000L, 15000L);
-        ui.postDelayed(() -> {
-            if (gotStateSinceResume) return;
-            sendIntent("hello", 0);
-            retryHello(attempt + 1);
-        }, espera);
+    @Override
+    public void onCapabilityChanged(CapabilityInfo capability) {
+        if (resumed && PHONE_SCORE_CAPABILITY.equals(capability.getName()) && !capability.getNodes().isEmpty()) {
+            requestPhoneState();
+        }
+    }
+
+    private void requestPhoneState() {
+        ui.removeCallbacks(helloRetry);
+        helloAttempts = 0;
+        sendHelloAndScheduleRetry();
+    }
+
+    private void sendHelloAndScheduleRetry() {
+        if (!resumed) return;
+        sendIntent("hello", 0);
+        // A WebView do telefone pode demorar a responder após voltar à rede.
+        if (helloAttempts < 20) {
+            long delay = Math.min(2000L + helloAttempts++ * 1000L, 15000L);
+            ui.postDelayed(helloRetry, delay);
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        resumed = false;
+        ui.removeCallbacks(helloRetry);
+        Wearable.getCapabilityClient(this).removeListener(this, PHONE_SCORE_CAPABILITY);
         Wearable.getMessageClient(this).removeListener(this);
         stopHeartRate();   // sensor desligado fora da tela = bateria
         // NÃO fecha o treino aqui: apagar a tela no meio do jogo não é fim de partida.
@@ -730,14 +734,15 @@ public class MainActivity extends Activity implements MessageClient.OnMessageRec
     public void onMessageReceived(MessageEvent event) {
         if (!PATH_STATE.equals(event.getPath())) return;
         final String json = new String(event.getData(), StandardCharsets.UTF_8);
-        gotStateSinceResume = true; // chegou estado → para o retry do hello
         ui.post(() -> {
+            if (!resumed) return;
             try {
                 // Caminho B: a SESSAO decide o que a tela ve (motor local x
                 // espelho) e guarda este snapshot como espelho. Sem os campos
                 // novos ela nunca arma o motor e devolve o proprio espelho —
                 // exatamente o comportamento anterior.
                 match.ingest(new JSONObject(json));
+                ui.removeCallbacks(helloRetry);
                 render(match.displayState());
                 flushJournal();   // voltou a falar? reenvia o diario pendente
             } catch (Exception e) { /* ignore */ }
