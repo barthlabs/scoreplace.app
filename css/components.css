@@ -4463,6 +4463,7 @@ body.sp-ds-navigation .back-hdr-ham {
   overflow-wrap:anywhere;
 }
 .sp-home-casual {
+  --home-casual-interactive-ink:#07517a;
   --home-metal:var(--ds-silver);
   --home-metal-highlight:color-mix(in srgb,var(--ds-silver) 84%,var(--ds-blue-selected));
 }
@@ -4783,7 +4784,15 @@ body.sp-ds-navigation .back-hdr-ham {
   outline-offset:2px;
   box-shadow:inset 0 0 0 2px var(--home-ink),0 0 0 2px var(--home-ink);
 }
+.sp-home-casual .sp-home-card-action:focus-visible,
+.sp-home-casual .sp-home-card-action:focus-visible + svg {
+  color:var(--home-casual-interactive-ink);
+}
 @media (hover:hover) {
+  .sp-home-casual:hover .sp-home-card-action,
+  .sp-home-casual:hover h3 svg {
+    color:var(--home-casual-interactive-ink);
+  }
   .sp-home-section:hover { box-shadow:inset 0 0 0 1px var(--home-ink); }
   .sp-home-section:has(.sp-home-card-action:focus-visible):hover { box-shadow:inset 0 0 0 2px var(--home-ink),0 0 0 2px var(--home-ink); }
 }
