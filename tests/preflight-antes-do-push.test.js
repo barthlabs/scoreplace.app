@@ -57,6 +57,7 @@ console.log('\n▸ ① preflight e integridade vêm antes do Hosting; backup vem
     npmtest: sh.indexOf('&& npm test'),
     revisao: sh.indexOf('revisão cruzada sobre o corte remoto $BASE_REVISAO..HEAD'),
     // ⚠️ MARCO, não o texto do comando.
+    backend: sh.indexOf('# MARCO: backend-carimbado'),
     push: sh.indexOf('# MARCO: push-do-main'),
     deploy: sh.indexOf('firebase deploy --only hosting --project')
   };
@@ -73,6 +74,7 @@ console.log('\n▸ ① preflight e integridade vêm antes do Hosting; backup vem
    * nada de release entra no main sem gate (a invariante de 01/set, provada abaixo), E nada
    * é publicado antes de o main descrever aquilo (esta linha). */
   ok(pos.push < pos.deploy, '⭐ o main é empurrado ANTES do upload (o main descreve o ar)');
+  ok(pos.backend < pos.push, 'os recibos de backend são checados antes do push');
   ok(/SP_EXIGE_CORRIDA_REAL=1/.test(sh.slice(pos.preflight, pos.deploy)),
     '⛔ e o preflight proíbe "pulada" na corrida do sorteio');
   ok(/exit 1/.test(sh.slice(pos.preflight, pos.push)), 'e ele encerra em caso de falha');
@@ -163,6 +165,14 @@ function cenario(opcoes) {
   // O recibo das Functions é coberto pelo gate próprio; este laboratório usa
   // backend fictício para isolar a ordem preflight → push → upload.
   fs.writeFileSync(path.join(repo, 'scripts', 'check-invite-functions-published.js'), 'process.exit(0);\n');
+  if (o.backendSemTrava) {
+    fs.writeFileSync(path.join(repo, 'firestore.rules'), '// indica uma árvore com backend');
+  } else {
+    fs.writeFileSync(path.join(repo, 'scripts', 'check-backend-publicado.js'),
+      'const fs=require("fs");if(!fs.existsSync(".git"))process.exit(17);' +
+      'fs.appendFileSync(' + JSON.stringify(path.join(marcas,'ordem.txt')) + ',"backend\\n");' +
+      (o.backendSemRecibos ? 'console.error("fixture: recibos de backend ausentes");process.exit(23);' : ''));
+  }
   // A prontidão da nova capacidade é validada pelo gate próprio; o laboratório
   // de ordem usa serviço fictício e precisa manter essa validação externa neutra.
   fs.writeFileSync(path.join(repo, 'scripts', 'check-end-court-readiness.js'), 'process.exit(0);\n');
@@ -437,10 +447,33 @@ console.log('▸ ③ preflight VERDE: publica e então atualiza backup');
  * Tudo aqui nasceu do conserto de 22/set/2026, quando o push saiu de DEPOIS do upload para
  * ANTES dele. Cada cenário fecha uma janela concreta; nenhum depende de tempo. */
 
+console.log('▸ recibos de backend são verificados na fonte, antes do push');
+{
+  const c = cenario({ preflightPassa:true, backendSemRecibos:true });
+  try {
+    ok(c.status !== 0, 'recibos ausentes bloqueiam o corte');
+    ok(c.ordem.includes('backend\n'), 'a trava rodou no checkout com Git');
+    ok(c.saida.includes('recibos de backend ausentes'), 'o motivo vem da trava de backend');
+    eq(c.pushChamado, '', 'gate reprovado aborta antes do push');
+    ok(!/deploy --only hosting/.test(c.chamouFirebase), 'gate reprovado aborta antes do upload');
+    eq(c.remotoDepois, c.remotoAntes, 'o remoto ficou intacto');
+  } finally { c.limpar(); }
+}
+{
+  const c = cenario({ preflightPassa:true, backendSemTrava:true });
+  try {
+    ok(c.status !== 0, 'árvore com backend sem a trava é rejeitada');
+    ok(c.saida.includes('trava de backend AUSENTE'), 'diagnóstico identifica a guarda ausente');
+    eq(c.pushChamado, '', 'trava ausente impede o push');
+    ok(!/deploy --only hosting/.test(c.chamouFirebase), 'trava ausente impede o upload');
+  } finally { c.limpar(); }
+}
+
 console.log('\n▸ ⑤ o ensaio não encosta no remoto');
 {
-  const c = cenario({ preflightPassa: true, dryRun: true });
+  const c = cenario({ preflightPassa: true, dryRun: true, backendSemRecibos: true });
   try {
+    ok(!c.ordem.includes('backend\n'), 'o ensaio não exige os recibos do corte');
     eq(c.remotoDepois, c.remotoAntes, '⭐ `--dry-run` deixa o remoto INALTERADO');
     ok(!/deploy --only hosting/.test(c.chamouFirebase), 'e não chama o upload');
     ok(/nada foi empurrado e nada foi publicado/.test(c.saida), 'e diz que não empurrou nem publicou');

@@ -699,10 +699,37 @@ fi
 #
 # ⛔ `--force-with-lease` SOBRE A BASE CONGELADA é a GARANTIA, não as conferências acima.
 # Qualquer avanço do remoto depois da amostra faz o push RECUSAR — e sem push não há upload.
-# MARCO: push-do-main
 validar_configuracao_regional_local || exit 1
 REGIONAL_FINGERPRINT="$(fingerprint_regional)" || exit 1
 [[ -n "$REGIONAL_FINGERPRINT" ]] || { echo "✗ fingerprint regional vazio — abortando."; exit 1; }
+# Rules e Functions são publicadas em etapas próprias do corte.
+# Os recibos precisam ser lidos no checkout Git do SHA congelado.
+if [[ "$(git rev-parse HEAD)" != "$COMMIT" || -n "$(git status --porcelain)" ]]; then
+  echo "✗ o checkout mudou após o preflight — abortando antes de conferir os recibos."
+  exit 1
+fi
+# MARCO: backend-carimbado
+# Os convites desta versão dependem de três Functions específicas. O recibo é
+# escrito somente depois do deploy direcionado confirmado; sem ele, esta leva
+# para antes de publicar a web (mesmo que alguém execute Hosting isoladamente).
+node scripts/check-invite-functions-published.js || exit 1
+# ⛔ A web não sobe sem o backend dela. Ver o cabeçalho de `check-backend-publicado.js`: é carimbo,
+# não publicação — publicar daqui derrubaria o ensaio que garante push-antes-de-upload.
+# ⚠️ A trava mora em arquivo próprio, e o ENSAIO do preflight copia só parte de `scripts/` — sem
+# esta guarda ele morre por arquivo ausente, não por backend atrasado. Na árvore real o arquivo
+# existe, então ela morde.
+if [[ -f scripts/check-backend-publicado.js ]]; then
+  node scripts/check-backend-publicado.js || exit 1
+elif [[ -f firestore.rules ]]; then
+  # ⛔ ÁRVORE REAL SEM A TRAVA = FALHA ABERTA. Se o backend existe aqui, a trava tem de existir;
+  # avisar e publicar deixaria a web subir contra Rules e sorteio de idade desconhecida.
+  echo "✗ trava de backend AUSENTE numa árvore que tem backend — abortando."
+  exit 1
+else
+  echo "⚠️ árvore sem backend: trava de publicação não se aplica."
+fi
+
+# MARCO: push-do-main
 echo "▸ empurrando o main ANTES do upload (falhar aqui é barato)…"
 if ! git push --force-with-lease="refs/heads/main:$BASE" origin "$COMMIT:refs/heads/main"; then
   echo
@@ -739,37 +766,6 @@ cd "$DEST"
 # `set -e` o script morreu ALI, depois de publicar e antes de empurrar o main e o backup. Ficou o
 # pior dos mundos: o ar novo e o repositório atrás (exatamente o que a trava de alinhamento existe
 # para impedir). Quem julga se publicou é O AR, conferido logo abaixo — não o código de saída.
-# ⛔ RULES E FUNCTIONS NÃO SÃO PUBLICADAS AQUI — e isso é decisão, não esquecimento.
-# Publicar o backend daqui de dentro quebra o ENSAIO do preflight (`tests/preflight-antes-do-push`),
-# que roda este script com `firebase` falso para provar que o push vem ANTES do upload. Essa
-# garantia — não publicar o que não está no remoto — vale mais que automatizar dois comandos.
-# ⛔ A ORDEM DA LEVA, quando há backend novo, é:
-#     scripts/deploy-rules.sh
-#     scripts/deploy-functions.sh autodraw
-#     scripts/deploy-hosting.sh        ⟵ por último: a tela nova tem de encontrar regra e servidor
-# ⚠️ O que ESTE script garante sozinho é a trava abaixo: nenhuma porta aposentada fica no ar.
-
-# MARCO: backend-carimbado
-# Os convites desta versão dependem de três Functions específicas. O recibo é
-# escrito somente depois do deploy direcionado confirmado; sem ele, esta leva
-# para antes de publicar a web (mesmo que alguém execute Hosting isoladamente).
-node scripts/check-invite-functions-published.js || exit 1
-# ⛔ A web não sobe sem o backend dela. Ver o cabeçalho de `check-backend-publicado.js`: é carimbo,
-# não publicação — publicar daqui derrubaria o ensaio que garante push-antes-de-upload.
-# ⚠️ A trava mora em arquivo próprio, e o ENSAIO do preflight copia só parte de `scripts/` — sem
-# esta guarda ele morre por arquivo ausente, não por backend atrasado. Na árvore real o arquivo
-# existe, então ela morde.
-if [[ -f scripts/check-backend-publicado.js ]]; then
-  node scripts/check-backend-publicado.js || exit 1
-elif [[ -f firestore.rules ]]; then
-  # ⛔ ÁRVORE REAL SEM A TRAVA = FALHA ABERTA. Se o backend existe aqui, a trava tem de existir;
-  # avisar e publicar deixaria a web subir contra Rules e sorteio de idade desconhecida.
-  echo "✗ trava de backend AUSENTE numa árvore que tem backend — abortando."
-  exit 1
-else
-  echo "⚠️ árvore sem backend: trava de publicação não se aplica."
-fi
-
 # MARCO: portas-aposentadas-fora-do-ar
 # ⛔ APAGAR O EXPORT NÃO APAGA A FUNÇÃO PUBLICADA. O deploy de Functions deriva os alvos dos
 # exports que EXISTEM — um export removido simplesmente não entra na lista, e a função continua no
