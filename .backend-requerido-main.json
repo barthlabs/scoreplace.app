@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "backendTree": "30e6801f217744b45dfc18e3627e7d0c1ab21793",
+  "functions": [
+    "casualLinkOperation",
+    "casualSeriesOperation",
+    "reconcileOwnTrophies",
+    "backfillAllUserTrophies",
+    "scheduledTrophyCheck",
+    "confirmEmailMerge",
+    "mergePhoneAccount",
+    "desfazerFusao"
+  ]
+}

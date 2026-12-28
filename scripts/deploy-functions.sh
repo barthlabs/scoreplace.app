@@ -148,8 +148,8 @@ selected_targets() { # $1=todos os alvos, $2=prefixo do codebase
   printf '%s' "$out"
 }
 
-deploy_dir() { # $1=dir(de onde rodar o firebase) $2=targets $3=descrição $4=pkgdir(deps; default=$1)
-  local dir="$1" targets="$2" desc="$3" pkgdir="${4:-$1}"
+deploy_dir() { # $1=dir $2=targets $3=descrição $4=pkgdir $5=confirmação estrita
+  local dir="$1" targets="$2" desc="$3" pkgdir="${4:-$1}" strict_completion="${5:-}"
   [ -n "$targets" ] || die "$desc: nenhum export encontrado — lista de alvos vazia (abortando por segurança)"
   local n; n=$(echo "$targets" | tr ',' '\n' | wc -l | tr -d ' ')
   echo "── $desc: $n função(ões) alvejada(s)"
@@ -184,15 +184,15 @@ deploy_dir() { # $1=dir(de onde rodar o firebase) $2=targets $3=descrição $4=p
     _batch="${_batch:+$_batch,}$_target"
     _count=$((_count + 1))
     if [ "$_count" -eq "$_batch_size" ]; then
-      _deploy_batch "$dir" "$_batch" "$desc"
+      _deploy_batch "$dir" "$_batch" "$desc" "$strict_completion"
       _batch=""; _count=0
     fi
   done
-  [ -z "$_batch" ] || _deploy_batch "$dir" "$_batch" "$desc"
+  [ -z "$_batch" ] || _deploy_batch "$dir" "$_batch" "$desc" "$strict_completion"
 }
 
-_deploy_batch() { # $1=dir $2=targets (máx. 10) $3=descrição
-  local dir="$1" targets="$2" desc="$3" _rc=0 _log
+_deploy_batch() { # $1=dir $2=targets (máx. 10) $3=descrição $4=confirmação estrita
+  local dir="$1" targets="$2" desc="$3" strict_completion="${4:-}" _rc=0 _log
   local -a firebase_args=(deploy --project "$PROJECT" --non-interactive --only "$targets")
   _log="$(mktemp)"
   echo "   · publicando lote: $(echo "$targets" | tr ',' '\n' | wc -l | tr -d ' ') função(ões)"
@@ -212,6 +212,12 @@ _deploy_batch() { # $1=dir $2=targets (máx. 10) $3=descrição
       _rc=$?
     fi
     cat "$_log"
+  fi
+  if [ -n "$strict_completion" ] && { [ "$_rc" != 0 ] ||
+      ! grep -q 'Deploy complete!' "$_log" ||
+      grep -Eqi 'failed to (create|update|deploy)( (the|a))? function|functions deploy had errors' "$_log"; }; then
+    rm -f "$_log"
+    die "$desc: lote principal não confirmado — não emitir recibo"
   fi
   if grep -Eqi 'Could not create or update Cloud Run service|Container Healthcheck failed|failed to update function|Quota exceeded' "$_log"; then
     rm -f "$_log"
@@ -239,7 +245,7 @@ _deploy_batch() { # $1=dir $2=targets (máx. 10) $3=descrição
 }
 
 do_main() {
-  local all targets
+  local all targets main_tree=""
   all="$(targets_cjs "$ROOT/functions/index.js" 'functions:')"
   targets="$(selected_targets "$all" 'functions:')" || return $?
   # E05 aposentou a projeção de results. A flag do reconciliador antigo fica
@@ -249,8 +255,15 @@ do_main() {
     node "$ROOT/tests/espelho-results-segue-jogo-dividido.test.js" >/dev/null ||
       die "E05: gatilho de roster não passou na guarda de fonte física única"
   fi
+  # O recibo principal exige um lote nominal com --only.
+  if [ "$DRY" != 1 ] && [ -n "$ONLY" ] && [ -f "$ROOT/scripts/check-backend-publicado.js" ]; then
+    main_tree="$(node "$ROOT/scripts/check-backend-publicado.js" --preparar-main "$targets")"
+  fi
   deploy_dir "$ROOT" "$targets" \
-    "principal (functions/)" "$ROOT/functions"
+    "principal (functions/)" "$ROOT/functions" "$main_tree"
+  if [ -n "$main_tree" ]; then
+    SP_DEPLOY_CONFIRMED=1 node "$ROOT/scripts/check-backend-publicado.js" --registrar-main "$targets" "$main_tree"
+  fi
   # O Hosting novo delega o aviso e o aceite ao servidor. Só carimbe após
   # confirmar as três callables nesta execução; --dry-run nunca cria recibo.
   if [ "$DRY" != 1 ] &&

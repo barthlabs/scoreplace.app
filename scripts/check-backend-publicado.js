@@ -41,6 +41,108 @@ const deltaManifestPath = path.join(RAIZ, '.backend-requerido-autodraw-delta.jso
 const exportsAutodraw = () => autodrawExports(fs.readFileSync(path.join(RAIZ, 'functions-autodraw/index.js'), 'utf8'));
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
 
+const mainManifestPath = path.join(RAIZ, '.backend-requerido-main.json');
+const mainReceiptPath = path.join(RAIZ, '.backend-publicado-main-funcoes.json');
+
+function mainManifest() {
+  if (!fs.existsSync(mainManifestPath)) {
+    const versionFile = path.join(RAIZ, 'version.txt');
+    const version = fs.existsSync(versionFile) ? fs.readFileSync(versionFile, 'utf8').trim() : '';
+    const major = /^(\d+)\.\d+\.\d+$/.exec(version)?.[1] || 0;
+    if (Number(major) >= 3) throw new Error('manifesto principal obrigatório a partir de 3.0.0');
+    return null;
+  }
+  const manifest = readJson(mainManifestPath);
+  const exported = autodrawExports(fs.readFileSync(path.join(RAIZ, 'functions/index.js'), 'utf8'));
+  const delta = { schema:manifest?.schema, backendCommit:manifest?.backendTree, functions:manifest?.functions };
+  if (!validDeltaManifest(delta, exported)) throw new Error('manifesto principal inválido');
+  return { delta, exported };
+}
+
+function mainSource(delta) {
+  const tree = git(['rev-parse', 'HEAD:functions']);
+  if (tree !== delta.backendCommit) throw new Error('árvore functions/ difere da declarada no manifesto');
+  if (git(['status', '--porcelain', '--untracked-files=all', '--', 'functions'])) {
+    throw new Error('functions/ contém alterações locais; a fonte do lote precisa coincidir com Git');
+  }
+  return tree;
+}
+
+function checkMainPublication() {
+  const manifest = mainManifest();
+  if (!manifest) return;
+  const { delta, exported } = manifest;
+  const tree = mainSource(delta);
+  const receipt = readJson(mainReceiptPath);
+  const entries = receipt?.schema === 1 && receipt.entries && typeof receipt.entries === 'object'
+    ? Object.fromEntries(Object.entries(receipt.entries).map(([name, entry]) => [
+      name, { ...entry, backendCommit:entry?.backendTree },
+    ])) : {};
+  const verified = checkTargetedPublication(delta, { schema:1, entries }, tree, exported);
+  if (!verified.ok) throw new Error(verified.reason);
+  console.log('✓ principal direcionado — VERIFICADAS: ' + verified.verified.join(', '));
+}
+
+function selectedMainTargets(delta, exported, raw) {
+  const names = raw.split(',').map(target => target.replace(/^functions:/, ''));
+  if (new Set(names).size !== names.length || names.some(name => !exported.has(name))) {
+    throw new Error('lote principal contém função inexistente ou repetida');
+  }
+  return names.filter(name => delta.functions.includes(name));
+}
+
+function writeMainReceipt(names, tree) {
+  const lock = mainReceiptPath + '.lock';
+  let fd;
+  try {
+    fd = fs.openSync(lock, 'wx', 0o600);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error('recibo em uso: ' + lock + '. Se o processo terminou, confira o lote antes de remover o lock.');
+  }
+  try {
+    const old = readJson(mainReceiptPath);
+    if (fs.existsSync(mainReceiptPath) &&
+        (old?.schema !== 1 || !old.entries || typeof old.entries !== 'object' || Array.isArray(old.entries))) {
+      throw new Error('recibo principal existente inválido; preserve-o para conferência');
+    }
+    const entries = old?.entries || {};
+    const deployedAt = new Date().toISOString();
+    names.forEach(name => { entries[name] = { backendTree:tree, deployedAt, result:'success', mode:'only' }; });
+    const directory = fs.mkdtempSync(mainReceiptPath + '.tmp-');
+    const temporary = path.join(directory, 'receipt.json');
+    try {
+      fs.writeFileSync(temporary, JSON.stringify({ schema:1, entries }, null, 2) + '\n');
+      fs.renameSync(temporary, mainReceiptPath);
+    } finally {
+      fs.rmSync(temporary, { force:true });
+      fs.rmdirSync(directory);
+    }
+  } finally {
+    fs.closeSync(fd);
+    fs.unlinkSync(lock);
+  }
+}
+
+function runMainReceiptCommand(command, raw, capturedTree) {
+  if (command === '--registrar-main' && process.env.SP_DEPLOY_CONFIRMED !== '1') {
+    throw new Error('recibo principal exige lote confirmado pelo publicador');
+  }
+  const manifest = mainManifest();
+  if (!manifest) return;
+  const { delta, exported } = manifest;
+  const names = selectedMainTargets(delta, exported, raw);
+  if (!names.length) return;
+  const tree = mainSource(delta);
+  if (command === '--preparar-main') {
+    console.log(tree);
+    return;
+  }
+  if (tree !== capturedTree) throw new Error('árvore principal mudou durante o lote');
+  writeMainReceipt(names, tree);
+  console.log('✓ recibo principal de código: ' + names.join(', ') + ' (' + tree.slice(0, 8) + ')');
+}
+
 function checkAutodrawDelta() {
   if (!fs.existsSync(deltaManifestPath)) return { ok:false, reason:'manifesto delta ausente' };
   let delta;
@@ -56,6 +158,17 @@ function checkAutodrawDelta() {
 }
 
 function main() {
+const command = process.argv[2];
+if (command === '--preparar-main' || command === '--registrar-main') {
+  try {
+    runMainReceiptCommand(command, process.argv[3] || '', process.argv[4]);
+  } catch (error) {
+    console.error('✗ PRINCIPAL: ' + error.message);
+    process.exitCode = 1;
+  }
+  return;
+}
+
 const iCarimbar = process.argv.indexOf('--carimbar');
 const escopoPedido = iCarimbar !== -1 ? String(process.argv[iCarimbar + 1] || '') : '';
 if (iCarimbar !== -1 && !ESCOPOS[escopoPedido]) {
@@ -107,6 +220,12 @@ if (process.argv[2] === '--registrar-funcoes') {
 }
 
 let falhou = false;
+try {
+  checkMainPublication();
+} catch (error) {
+  console.error('✗ PRINCIPAL: ' + error.message);
+  falhou = true;
+}
 Object.keys(ESCOPOS).forEach((nome) => {
   const e = ESCOPOS[nome];
   const ultimo = ultimoDoEscopo(nome, e.caminhos);

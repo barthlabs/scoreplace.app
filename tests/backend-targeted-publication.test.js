@@ -50,6 +50,12 @@ function runGate(options = {}) {
     ['.backend-publicado-autodraw-funcoes.json', JSON.stringify(options.receipt || receiptFixture)],
     ['index.js', codeFixture],
   ]);
+  if (options.version) files.set('version.txt', options.version);
+  if (options.main) {
+    files.set('.backend-requerido-main.json', JSON.stringify(options.main));
+    files.set('functions/index.js', options.main.functions.map(name => 'exports.' + name + ' = 1;').join('\n'));
+  }
+  if (options.mainReceipt) files.set('.backend-publicado-main-funcoes.json', JSON.stringify(options.mainReceipt));
   if (!options.noDelta) {
     files.set('.backend-requerido-autodraw-delta.json',
       options.rawDelta ?? JSON.stringify(options.delta || deltaFixture));
@@ -62,7 +68,7 @@ function runGate(options = {}) {
     fs: {
       existsSync: file => files.has(path.basename(file)),
       readFileSync(file) {
-        const name = path.basename(file);
+        const name = file.endsWith(path.join('functions', 'index.js')) ? 'functions/index.js' : path.basename(file);
         if (options.readError && name === '.backend-requerido-autodraw-delta.json') throw Error('EACCES');
         assert(files.has(name), 'arquivo inesperado: ' + name);
         return files.get(name);
@@ -70,6 +76,8 @@ function runGate(options = {}) {
     },
     path,
     child_process: { execFileSync(_command, args) {
+      if (args[0] === 'rev-parse') return options.mainTree || backendCommit;
+      if (args[0] === 'status') return options.mainDirty ? '?? functions/untracked.js' : '';
       if (args[0] === 'log') return sha;
       assert.equal(args[0], 'merge-base');
       if (!options.descendant) throw Error('não é ancestral');
@@ -215,3 +223,32 @@ const allDry = spawnSync('bash', ['scripts/deploy-functions.sh', 'all', '--all',
 assert.strictEqual(allDry.status, 0, allDry.stderr);
 assert(!allDry.stdout.includes('--force'), 'caminho all nunca deve receber --force');
 console.log('✓ Carimbo integral, recibos direcionados cumulativos e dry-run do publicador');
+
+// O recibo principal confirma a árvore implantada por nome e não usa o carimbo autodraw.
+const mainRequired = JSON.parse(fs.readFileSync(path.join(root, '.backend-requerido-main.json'), 'utf8'));
+assert.deepStrictEqual(mainRequired.functions, [
+  'casualLinkOperation', 'casualSeriesOperation',
+  'reconcileOwnTrophies', 'backfillAllUserTrophies', 'scheduledTrophyCheck',
+  'confirmEmailMerge', 'mergePhoneAccount', 'desfazerFusao',
+]);
+
+const mainManifest = { ...mainRequired, backendTree:backendCommit };
+const mainReceipt = { schema:1, entries:Object.fromEntries(mainManifest.functions.map(name =>
+  [name, { backendTree:backendCommit, result:'success', mode:'only', deployedAt:'2026-12-28T00:00:00Z' }]
+)) };
+const mainOptions = { version:'3.0.0', main:mainManifest, mainReceipt };
+rejects({ ...mainOptions, mainReceipt:null }, /PRINCIPAL: funções sem recibo confirmado/);
+rejects({ ...mainOptions, mainTree:historical }, /PRINCIPAL: árvore functions/);
+rejects({ ...mainOptions, mainDirty:true }, /PRINCIPAL: functions\/ contém alterações locais/);
+const readerEntries = { ...mainReceipt.entries };
+for (const name of ['confirmEmailMerge', 'mergePhoneAccount', 'desfazerFusao']) {
+  readerEntries[name] = { ...readerEntries[name], backendTree:historical };
+}
+rejects({ ...mainOptions, mainReceipt:{ ...mainReceipt, entries:readerEntries } },
+  /PRINCIPAL: funções sem recibo confirmado: confirmEmailMerge, mergePhoneAccount, desfazerFusao/);
+assert.equal(runGate(mainOptions).status, 0);
+for (const version of ['3.0.0', '3.0.1', '10.0.0']) {
+  rejects({ version }, /PRINCIPAL: manifesto principal obrigatório/);
+}
+assert.equal(runGate({ version:'2.9.99' }).status, 0);
+console.log('✓ publicação principal exige recibos da árvore final sem alterar o contrato legado');
