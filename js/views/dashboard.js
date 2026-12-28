@@ -2222,6 +2222,9 @@ function renderDashboard(container) {
 
   function _buildMyResultsHtml() {
     var parts = arguments[0];
+    function emptyResults(html = '') {
+      return parts ? { next: '', rest: html } : html;
+    }
     function _isDashboardConcentratedSchedule(t) {
       if (!t) return false;
       if (window._isConcentratedTournament && window._isConcentratedTournament(t)) return true;
@@ -2229,7 +2232,7 @@ function renderDashboard(container) {
       return !!(cfg.enabled && cfg.schedule && cfg.schedule.enabled);
     }
     var cu = window.AppStore.currentUser;
-    if (!cu) return parts ? { next: '', rest: '' } : '';
+    if (!cu) return emptyResults();
 
     var uid = cu.uid || '';
     var myFullName = cu.displayName || '';
@@ -2770,20 +2773,20 @@ function renderDashboard(container) {
         });
         if (_emErro.length && _emErro.length === _incertos.length) {
           var _tid = String(_emErro[0].id);
-          return '<div style="background:rgba(248,113,113,0.07);border:1px solid rgba(248,113,113,0.28);border-radius:14px;padding:16px;margin-bottom:1rem;text-align:center;">' +
+          return emptyResults('<div style="background:rgba(248,113,113,0.07);border:1px solid rgba(248,113,113,0.28);border-radius:14px;padding:16px;margin-bottom:1rem;text-align:center;">' +
             '<div style="font-size:0.9rem;font-weight:700;color:var(--text-bright);">🏅 Seus jogos e novidades</div>' +
             '<div style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;line-height:1.5;">Não consegui carregar os dados ' +
               (_emErro.length > 1 ? 'dos seus torneios' : 'do torneio <b>' + (window._safeHtml ? window._safeHtml(_emErro[0].name || '') : '') + '</b>') +
               '.<br>Seus jogos e inscrições continuam salvos — foi a leitura que falhou.</div>' +
             '<div style="margin-top:12px;">' + window._botaoTentarPartes(_tid) + '</div>' +
-            '</div>';
+            '</div>');
         }
-        return '<div style="background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.22);border-radius:14px;padding:16px;margin-bottom:1rem;text-align:center;">' +
+        return emptyResults('<div style="background:rgba(99,102,241,0.06);border:1px solid rgba(99,102,241,0.22);border-radius:14px;padding:16px;margin-bottom:1rem;text-align:center;">' +
           '<div style="font-size:0.9rem;font-weight:700;color:var(--text-bright);">🏅 Seus jogos e novidades</div>' +
           '<div style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;">Carregando os dados dos seus torneios…</div>' +
-          '</div>';
+          '</div>');
       }
-      return '';
+      return emptyResults();
     }
 
     var _sf = window._safeHtml || function(s) { return String(s || ''); };

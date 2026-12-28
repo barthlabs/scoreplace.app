@@ -158,14 +158,18 @@ W.localStorage = W.localStorage || {
 /* ⚠️ `noStore` existe porque o caso do ORGANIZADOR é exatamente a divergência entre os
  * dois: o store TEM o torneio, e `participacoes` volta VAZIA. Igualar os dois aqui
  * apagaria justamente o cenário que se quer provar. */
-function secao(tours, noStore) {
+function renderizadorDaSecao(tours, noStore) {
   W.AppStore.tournaments = noStore || tours;
   W.AppStore.currentUser = { uid: 'u-rb', displayName: 'Rodrigo Barth', email: 'rb@x.com' };
   W.AppStore.isOrganizer = function (t) { return !!(t && t.creatorUid === 'u-rb'); };
   const fn = new Function('window', 'document', 'localStorage', 'participacoes',
     'with (window) { ' + extraiBuildMyResults(SRC) + ' return _buildMyResultsHtml; }'
   )(W, W.document, W.localStorage, tours);
-  return fn();
+  return fn;
+}
+
+function secao(tours, noStore) {
+  return renderizadorDaSecao(tours, noStore)();
 }
 
 console.log('\n§2 SEÇÃO NÃO SOME ENQUANTO O DADO NÃO ASSENTOU');
@@ -185,6 +189,44 @@ console.log('\n§3 VAZIO VERDADEIRO CONTINUA SUMINDO');
   ok(html === '',
     'torneio hidratado e sem jogo meu: a seção some, como sempre somou (senão vira aviso permanente)');
   ok(secao([]) === '', 'sem torneio nenhum: some também');
+}
+
+console.log('\n§3b SAÍDAS DA SEÇÃO COM E SEM DIVISÃO POR PARTES');
+{
+  const participacoesIndefinidas = W.AppStore.participacoesIndefinidas;
+  const partesFalharam = W._partesFalharam;
+  const botaoTentarPartes = W._botaoTentarPartes;
+  const currentUser = W.AppStore.currentUser;
+  const tournaments = W.AppStore.tournaments;
+  try {
+    W._botaoTentarPartes = () => '<button data-retry>Tentar novamente</button>';
+    const incerto = confraPelaMetade();
+    const cases = [
+      { label: 'conta ausente', noUser: true },
+      { label: 'vazio confirmado' },
+      { label: 'carregamento', tournament: incerto, expected: 'Carregando' },
+      { label: 'erro de leitura', tournament: incerto, failed: true, expected: 'data-retry' },
+    ];
+    for (const { label, noUser, tournament, failed, expected } of cases) {
+      W.AppStore.participacoesIndefinidas = () => tournament ? [tournament] : [];
+      W._partesFalharam = () => Boolean(failed);
+      const render = renderizadorDaSecao([], []);
+      if (noUser) W.AppStore.currentUser = null;
+      const html = render();
+      const parts = render(true);
+      ok(typeof html === 'string', label + ' devolve HTML na chamada sem partes');
+      ok(parts.next === '' && typeof parts.rest === 'string' &&
+        parts.rest === html && !parts.rest.includes('undefined'),
+        label + ' fornece next vazio e o mesmo HTML em rest');
+      ok(expected ? html.includes(expected) : html === '', label + ' rende o conteúdo esperado');
+    }
+  } finally {
+    W.AppStore.participacoesIndefinidas = participacoesIndefinidas;
+    W._partesFalharam = partesFalharam;
+    W._botaoTentarPartes = botaoTentarPartes;
+    W.AppStore.currentUser = currentUser;
+    W.AppStore.tournaments = tournaments;
+  }
 }
 
 /* ══ §4 · R1.1 — O CASO QUE A REDE DA 2.1.70 NÃO PEGAVA ══════════════════════
