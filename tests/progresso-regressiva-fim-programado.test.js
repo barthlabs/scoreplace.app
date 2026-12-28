@@ -196,6 +196,63 @@ ok(typeof W._tProgClock2L === 'function', '_tProgClock2L existe (FONTE ÚNICA do
   ok(html.indexOf('data-sp-el2l="' + (now - 2 * D - 3 * HOUR) + '"') > -1, '[reaberto] usa âncora original da chamada');
 })();
 
+// Chave oficial completa que ainda aguarda a confirmação administrativa.
+(function () {
+  const t = confra(now, fimFase0, fimTorneio);
+  const firstCall = now - 3 * D;
+  const lastResult = firstCall + 3 * HOUR;
+  t.scheduleWindow = {interleavedPlan:{schema:2,blocks:[]}};
+  t.phaseBracketPlanVersion = 1;
+  t.phaseBracketPlanV1 = {phaseIndex:1};
+  t.phases[0].kind = 'classification';
+  t.phases[1].kind = 'elimination';
+  t.rounds = [];
+  t.matches = [
+    {id:'classification',phaseIndex:0,p1:'A',p2:'B',winner:'A',courtCalledAt:firstCall,resultAt:firstCall+HOUR},
+    {id:'final',phaseIndex:1,p1:'C',p2:'D',winner:'C',resultAt:lastResult},
+  ];
+
+  ok(W._tournamentGamesPlan(t).complete, '[chave oficial] a fixture tem todos os jogos concluídos');
+  function operationClock(at) {
+    const original = W._tProgClock2L;
+    let recorded;
+    W._tProgClock2L = options => {
+      if (options.anchorMs === firstCall) recorded = options;
+      return original(options);
+    };
+    try { W._buildProgressInner(t,false,at); }
+    finally { W._tProgClock2L = original; }
+    return recorded;
+  }
+  for (const time of [now,now+HOUR]) {
+    const operation = operationClock(time);
+    ok(operation?.frozen && operation.elapsedMs === 3 * HOUR && operation.elapsedLabel === 'durou',
+      '[chave oficial] congela três horas entre a primeira chamada e o último placar');
+  }
+  ok(!/data-sp-el2l=/.test(W._buildProgressInner(t,false,now)),
+    '[chave oficial] nenhum cronômetro continua contando após a última partida');
+
+  for (const active of [{...t,status:'in_progress'},{...t,currentPhaseIndex:1}]) {
+    ok(!W._completedOfficialBracketAwaitingClose(active),
+      '[chave oficial] torneio reaberto ou já na próxima fase fica fora da exceção');
+    ok(W._buildProgressInner(active,false,now).includes('data-sp-el2l="' + firstCall + '"'),
+      '[chave oficial] torneio reaberto ou já na próxima fase mantém o relógio operacional');
+  }
+
+  const pending = {...t,matches:[t.matches[0],{...t.matches[1],winner:null,resultAt:null}]};
+  ok(!W._tournamentGamesPlan(pending).complete, '[chave oficial] partida final pendente mantém a operação em andamento');
+  ok(W._buildProgressInner(pending,false,now).includes('data-sp-el2l="' + firstCall + '"'),
+    '[chave oficial] o relógio ainda anda enquanto falta a final');
+
+  const noCall = {...t,matches:t.matches.map(match=>({...match,courtCalledAt:null}))};
+  const noResultTime = {...t,matches:t.matches.map(match=>({...match,resultAt:null}))};
+  const inverted = {...t,matches:t.matches.map(match=>({...match,resultAt:firstCall-MIN}))};
+  for (const withoutTimestamp of [noCall,noResultTime,inverted]) {
+    const html = W._buildProgressInner(withoutTimestamp,false,now);
+    ok(!/data-sp-el2l=/.test(html), '[chave oficial] não inventa duração ou retomada sem os horários necessários');
+  }
+})();
+
 // ─── 3) Prazo da RODADA vencido → volta pro decorrido (não trava em "0s restante") ─────
 (function () {
   const t = confra(now, now - 1 * HOUR, now - 1 * HOUR);

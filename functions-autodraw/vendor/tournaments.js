@@ -3576,13 +3576,8 @@ function renderTournaments(container, tournamentId = null) {
 
         // Inscrições fecham após sorteio (status 'active'), exceto Liga/Ranking com inscrições abertas na temporada
         const isClosed = t.status === 'finished' || t._finished === true;
-        const hasOfficialFinalPhase = t.status === 'active' && Number(t.currentPhaseIndex || 0) === 0 &&
-            t.scheduleWindow?.interleavedPlan?.schema === 2 &&
-            t.phaseBracketPlanVersion === 1 && t.phaseBracketPlanV1?.phaseIndex === 1 &&
-            t.phases?.[0]?.kind === 'classification' && t.phases?.[1]?.kind === 'elimination';
         const allScheduledResultsComplete = !isClosed &&
-            !!(window._tournamentResultsComplete?.(t) ||
-               (hasOfficialFinalPhase && window._tournamentGamesPlan?.(t)?.complete));
+            !!(window._tournamentResultsComplete?.(t) || window._completedOfficialBracketAwaitingClose?.(t));
         const isFinished = isClosed || allScheduledResultsComplete;
         const calendarDateHtml = (content) => {
             if (!content || !tournamentId || isFinished || !t.startDate) return content;

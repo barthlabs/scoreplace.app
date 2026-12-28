@@ -1590,6 +1590,15 @@ window._tournamentResultsComplete = function (t) {
   return !!(plan && plan.complete);
 };
 
+// Chave oficial instalada e jogada antes da confirmação de encerramento.
+window._completedOfficialBracketAwaitingClose = function (t, plan) {
+  if (t?.status !== 'active' || Number(t.currentPhaseIndex || 0) !== 0 ||
+      t.scheduleWindow?.interleavedPlan?.schema !== 2 ||
+      t.phaseBracketPlanVersion !== 1 || t.phaseBracketPlanV1?.phaseIndex !== 1 ||
+      t.phases?.[0]?.kind !== 'classification' || t.phases?.[1]?.kind !== 'elimination') return false;
+  return (plan ?? window._tournamentGamesPlan(t))?.complete === true;
+};
+
 // v4.4.48: progresso da FASE ATUAL (só o estágio corrente) — total = jogos planejados
 // da fase, done = jogos já concluídos dela. Escopa a barra VERDE do topo na fase (não no
 // torneio inteiro): numa Fase de Grupos com 72 jogos, quando os 72 saem → 100% (e o botão
@@ -1989,9 +1998,8 @@ window._buildProgressInner = function(t, barsOnly, nowMs) {
   }
   if (!prog.total) return '';
   var isFinished = t.status === 'finished' || !!t.finishedAt || !!(_continuousPlan && _continuousPlan.complete);
-  // O cronômetro global da operação só para quando o torneio foi encerrado de
-  // fato. Fechar um dia/etapa ou completar provisoriamente todos os placares não
-  // encerra essa corrida; uma reabertura administrativa deve voltar a contá-la.
+  // O encerramento gravado preserva a âncora histórica quando não houve chamada.
+  // A chave oficial já jogada pode parar o relógio sem encerrar o torneio.
   var _opDone = t.status === 'finished' || !!t.finishedAt;
   var now = Number.isFinite(nowMs) ? nowMs : Date.now();
   // INÍCIO EFETIVO = tournamentStarted OU, na falta dele, o PRIMEIRO jogo jogado (menor
@@ -2616,18 +2624,23 @@ window._buildProgressInner = function(t, barsOnly, nowMs) {
   var _elapsedLabel = (_roundEndReal || isFinished) ? 'durou' : 'decorrido';
   // O cronômetro central da operação mede a corrida desde a primeira chamada à quadra.
   // As métricas de prazo/rodada continuam nas colunas e no card separado do torneio completo.
-  var _callEndMs = _opDone
-    ? (_latestGameMs != null ? _latestGameMs : (finishedMs != null ? finishedMs : now))
-    : now;
+  var _officialBracketComplete = !_opDone && window._completedOfficialBracketAwaitingClose(t, _gp);
+  var _clockFrozen = _opDone || _officialBracketComplete;
+  var _callEndMs = _clockFrozen ? (_latestGameMs ?? finishedMs ?? now) : now;
   var callElapsedMs = callAnchorMs != null ? Math.max(0, _callEndMs - callAnchorMs) : 0;
-  var _clk = (!_opDone && callAnchorMs == null)
-    ? { attr: '', html: '—', label: _t('progress.awaitingCourtCall') }
-    : window._tProgClock2L({
-      frozen: _opDone,
+  var _clk;
+  if (_officialBracketComplete && (callAnchorMs == null || _latestGameMs == null || _latestGameMs < callAnchorMs)) {
+    _clk = { attr: '', html: '—', label: '' };
+  } else if (!_clockFrozen && callAnchorMs == null) {
+    _clk = { attr: '', html: '—', label: _t('progress.awaitingCourtCall') };
+  } else {
+    _clk = window._tProgClock2L({
+      frozen: _clockFrozen,
       elapsedMs: callElapsedMs,
-      elapsedLabel: _opDone ? 'durou' : 'decorrido',
+      elapsedLabel: _clockFrozen ? 'durou' : 'decorrido',
       anchorMs: callAnchorMs
     });
+  }
   // mostra DATA (dia) na linha REAL quando: (a) início e fim reais caem em dias diferentes, OU
   // (b) o dia REAL dos jogos difere do dia PROGRAMADO (ex.: jogado hoje, programado p/ 25/07) —
   // aí o horário sozinho engana. Pedido do dono.
