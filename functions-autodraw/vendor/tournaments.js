@@ -4938,7 +4938,7 @@ function renderTournaments(container, tournamentId = null) {
             // pra todas as co-organizadoras, e nada curava depois. Agora o uid viaja no
             // <img> e `_hydrateUidNames` preenche foto e nome quando o perfil chega.
             window._personAvatarHtml(roleUid, name,
-              'width:2rem;height:2rem;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid rgba(99,102,241,0.3);') +
+              'width:2rem;height:2rem;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid rgba(99,102,241,0.3);', ' alt=""') +
             '<div style="flex:1;min-width:0;">' +
               // A caixa que o `.sp-name-fit` mede PRECISA TER LARGURA ESTÁVEL. Ela já
               // era `flex:0 1 auto`: ao diminuir a fonte, a caixa diminuía junto; o
@@ -4979,7 +4979,7 @@ function renderTournaments(container, tournamentId = null) {
           return '<div class="sp-org-card sp-org-pending"' + _pendFiltro + ' style="box-sizing:border-box;position:relative;display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(251,191,36,0.08);border:2px dashed rgba(251,191,36,0.6);border-radius:10px;flex:1 1 13.5rem;max-width:100%;height:58px;overflow:hidden;">' +
             // mesmo ponto único do card ativo — o convidado pendente também é uid+perfil
             window._personAvatarHtml(uid, name,
-              'width:2rem;height:2rem;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid rgba(251,191,36,0.5);opacity:0.85;') +
+              'width:2rem;height:2rem;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid rgba(251,191,36,0.5);opacity:0.85;', ' alt=""') +
             '<div style="flex:1;min-width:0;">' +
               '<div style="height:1.15rem;overflow:hidden;display:flex;align-items:center;">' +
                 window._personNameHtml(uid, name,

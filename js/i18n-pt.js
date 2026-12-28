@@ -543,6 +543,8 @@ window._translations['pt'] = {
   'participants.declareAbsence': 'Declarar Ausência',
   'participants.participant': 'Participante {n}',
   'participants.vip': 'Cabeca de Chave',
+  'participants.attendance': 'Presença',
+  'participants.attendanceFor': 'Presença de {player}',
   'participants.present': 'Presente',
   'participants.absent': 'Ausente',
   'participants.declareAbsenceWO': 'Declarar Ausência — W.O.',

@@ -1264,6 +1264,13 @@ window._setParticipantsCategoryTab = function (tId, category) {
 function _presenceHtmlArgs(values) {
   return values.map(function(value) { return window._safeHtml(JSON.stringify(String(value || ''))); }).join(',');
 }
+window._participantAttendanceName = function (name) {
+  const player = String(name || '').trim();
+  const key = player ? 'participants.attendanceFor' : 'participants.attendance';
+  const localized = window._t?.(key);
+  const label = localized && localized !== key ? localized : player ? 'Presença de {player}' : 'Presença';
+  return window._safeHtml(label.replace('{player}', () => player));
+};
 window._rollCallPresenceCtx = function (t, opts) {
   opts = opts || {};
   // v1.3.47: guarda os OPTS do último ctx de chamada → o update in-place (após o snapshot
@@ -1357,7 +1364,7 @@ window._rollCallPresenceCtx = function (t, opts) {
           ? window._woBtnHtml("event.stopPropagation(); window._markAbsent(" + _presenceHtmlArgs([t.id, entry, p && p.uid ? 'u:' + p.uid : p && p.manualParticipantId ? 'm:' + p.manualParticipantId : '']) + ");", !abs, { label: abs ? 'Reverter' : '', size: 'btn-micro', fontSize: '0.68rem', extraStyle: 'min-height:0;height:24px;line-height:1;' })
           : '';
         rowHtml = '<span style="font-size:0.74rem;font-weight:800;color:' + window._spCor(color, 'color') + ';white-space:nowrap;">' + label + '</span>' +
-          `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:${_onc};--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:${_onc};flex-shrink:0;" onclick="event.stopPropagation();"><input type="checkbox" ${(mc || blu) ? 'checked' : ''} onclick="event.stopPropagation(); window._toggleCheckIn(${_presenceHtmlArgs([t.id, entry, p && p.uid, p && p.manualParticipantId])});"><span class="toggle-slider"></span></label>` + wo;
+          `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:${_onc};--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:${_onc};flex-shrink:0;" onclick="event.stopPropagation();"><input type="checkbox" aria-label="${window._participantAttendanceName(entry)}" ${(mc || blu) ? 'checked' : ''} onclick="event.stopPropagation(); window._toggleCheckIn(${_presenceHtmlArgs([t.id, entry, p && p.uid, p && p.manualParticipantId])});"><span class="toggle-slider"></span></label>` + wo;
       } else {
         var l2 = mc ? 'Presente' : (blu ? 'Confirmado' : 'Ausente');
         var c2 = mc ? _txt('present', 'solo') : (blu ? _txt('confirmed', 'solo') : _txt('absent', 'solo'));
@@ -1391,7 +1398,7 @@ window._rollCallPresenceCtx = function (t, opts) {
         ? window._woBtnHtml("event.stopPropagation(); window._markAbsent(" + _presenceHtmlArgs([t.id, keyName, member && member.uid ? 'u:' + member.uid : member && member.manualParticipantId ? 'm:' + member.manualParticipantId : '']) + ");", !abs, { label: abs ? 'Reverter' : '', size: 'btn-micro', fontSize: '0.66rem', extraStyle: 'min-height:0;height:22px;line-height:1;' })
         : '';
       var word = '<span style="font-size:0.7rem;font-weight:800;color:' + window._spCor(color, 'color') + ';white-space:nowrap;">' + label + '</span>';
-      var toggle = `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:${_oncM};--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:${_oncM};flex-shrink:0;" onclick="event.stopPropagation();"><input type="checkbox" ${(mc || blu) ? 'checked' : ''} onclick="event.stopPropagation(); window._toggleCheckIn(${_presenceHtmlArgs([t.id, keyName, member && member.uid, member && member.manualParticipantId])});"><span class="toggle-slider"></span></label>`;
+      var toggle = `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:${_oncM};--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:${_oncM};flex-shrink:0;" onclick="event.stopPropagation();"><input type="checkbox" aria-label="${window._participantAttendanceName(keyName)}" ${(mc || blu) ? 'checked' : ''} onclick="event.stopPropagation(); window._toggleCheckIn(${_presenceHtmlArgs([t.id, keyName, member && member.uid, member && member.manualParticipantId])});"><span class="toggle-slider"></span></label>`;
       // Estado/toggle ficam sempre na primeira linha, W.O. na segunda. A
       // inversão antiga no lado direito (W.O. antes do toggle) quebrava a linha
       // em cards estreitos e deixava os dois membros desalinhados.
@@ -1899,7 +1906,7 @@ window._inscritoIndividualCard = function (t, p, idx, ctx) {
        * atributos extras ao span externo, e o alvo editável é o marcador INTERNO. A chave
        * casa por igualdade de string — jamais entra dentro de um seletor CSS. */
       return '<div data-edit-name-scope data-edit-key="' + window._safeHtml(String(t.id) + '|' + String(_mUid || _mManualId || _nm)) + '" style="display:flex;align-items:center;gap:6px;margin-bottom:2px;overflow:hidden;">' +
-        window._personAvatarHtml(_mUid, _nm, 'width:24px;height:24px;border-radius:50%;object-fit:cover;flex-shrink:0;') + _mNameAction + _mContact + _mEditBtn + '</div>';
+        window._personAvatarHtml(_mUid, _nm, 'width:24px;height:24px;border-radius:50%;object-fit:cover;flex-shrink:0;', ' alt=""') + _mNameAction + _mContact + _mEditBtn + '</div>';
     }).join('') + (_orgStar ? '<div style="margin-top:2px;">' + _orgStar + '</div>' : '');
   } else {
     var _pSafe = pName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -1945,7 +1952,7 @@ window._inscritoIndividualCard = function (t, p, idx, ctx) {
     var _pCamisAction = isOrg && String(t.id) === 'tour_1793804848447_94bfe2282535789667cb35f1080024ee' && !_pUid && _pManualId;
     var _pEditBtn = window._athleteEditButtonHtml?.(t,_pUid,_pManualId,pName,p.categoryId || '',isOrg) || '';
     pNameHtml = '<div data-edit-name-scope data-edit-key="' + window._safeHtml(String(t.id) + '|' + String(_pUid || _pManualId || pName)) + '" style="display:flex;align-items:center;gap:8px;overflow:hidden;">' +
-      window._personAvatarHtml(_pUid, pName, 'width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0;') + _pNameLinkHtml + _pContact + _pEditBtn + _orgStar + '</div>';
+      window._personAvatarHtml(_pUid, pName, 'width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0;', ' alt=""') + _pNameLinkHtml + _pContact + _pEditBtn + _orgStar + '</div>';
   }
 
   var safeP = pName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -2824,7 +2831,7 @@ function renderParticipants(container, tournamentId) {
       const isAbsentStandby = isStandby && isAbsent;
       const _woToken = ind.uid ? ('u:' + String(ind.uid)) : (ind.manualParticipantId ? ('m:' + String(ind.manualParticipantId)) : '');
       // v2.7.42: switch e palavra SEPARADOS (pra montar "Ausente [toggle] W.O." numa linha).
-      const _toggleSwitch = `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:#10b981;--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:#10b981;flex-shrink:0;${isAbsentStandby ? 'opacity:0.35;cursor:not-allowed;pointer-events:none;' : ''}" onclick="event.stopPropagation();"><input type="checkbox" ${mc ? 'checked' : ''} ${isAbsentStandby ? 'disabled' : `onclick="event.stopPropagation(); window._toggleCheckIn(${_presenceHtmlArgs([tId, ind.name, ind.uid, ind.manualParticipantId])});"`}><span class="toggle-slider"></span></label>`;
+      const _toggleSwitch = `<label class="toggle-switch toggle-sm" style="--toggle-on-bg:#10b981;--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:#10b981;flex-shrink:0;${isAbsentStandby ? 'opacity:0.35;cursor:not-allowed;pointer-events:none;' : ''}" onclick="event.stopPropagation();"><input type="checkbox" aria-label="${window._participantAttendanceName(ind.name)}" ${mc ? 'checked' : ''} ${isAbsentStandby ? 'disabled' : `onclick="event.stopPropagation(); window._toggleCheckIn(${_presenceHtmlArgs([tId, ind.name, ind.uid, ind.manualParticipantId])});"`}><span class="toggle-slider"></span></label>`;
       const _presenceWord = `<span style="font-size:0.68rem;font-weight:700;color:${window._spCor(mc ? '#4ade80' : '#94a3b8', 'color')};white-space:nowrap;">${mc ? 'Presente' : 'Ausente'}</span>`;
 
       // W.O. button — marca W.O. / reverte W.O.
@@ -3101,7 +3108,7 @@ function renderParticipants(container, tournamentId) {
             <div style="position:relative;z-index:1;">
                 <!-- HEADER: avatar + nome + estrela (Jogo N foi pro match strip, na linha do 2º time) -->
                 <div style="display:flex;align-items:center;gap:8px;">
-                    ${window._personAvatarHtml(ind.uid || '', ind.name || '', `width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid ${mc ? 'rgba(16,185,129,0.5)' : isAbsent ? 'rgba(59,130,246,0.45)' : 'rgba(255,255,255,0.18)'};${isWOOrphan ? 'filter:grayscale(0.5);' : ''}`)}
+                    ${window._personAvatarHtml(ind.uid || '', ind.name || '', `width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid ${mc ? 'rgba(16,185,129,0.5)' : isAbsent ? 'rgba(59,130,246,0.45)' : 'rgba(255,255,255,0.18)'};${isWOOrphan ? 'filter:grayscale(0.5);' : ''}`, ' alt=""')}
                     <div style="flex:1;min-width:0;">${standbyHeader}${_nameRow}</div>
                 </div>
                 <!-- Meta: VIP + categorias + nível (à esquerda). O 🗑️ saiu daqui — -->

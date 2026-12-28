@@ -8509,7 +8509,7 @@ window._renderLateJoinPairing = function _renderLateJoinPairing(t, isOrg) {
     var _txtC = window._presenceTextColor ? window._presenceTextColor(_st, 'solo') : (mc ? '#4ade80' : '#bfdbfe');
     var _tglC = window._presenceToggleColor ? window._presenceToggleColor(_st, 'solo') : '#10b981';
     var row = '<span style="font-size:0.74rem;font-weight:800;color:' + window._spCor(_txtC, 'color') + ';white-space:nowrap;">' + (mc ? 'Presente' : 'Ausente') + '</span>'
-      + '<label class="toggle-switch toggle-sm" style="--toggle-on-bg:' + _tglC + ';--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:' + _tglC + ';flex-shrink:0;"><input type="checkbox" ' + (mc ? 'checked' : '') + ' onclick="event.stopPropagation();window._toggleCheckIn(\'' + tIdSafe + '\',\'' + _sa(nmp) + '\',\'' + uidp + '\');"><span class="toggle-slider"></span></label>'
+      + '<label class="toggle-switch toggle-sm" style="--toggle-on-bg:' + _tglC + ';--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:' + _tglC + ';flex-shrink:0;"><input type="checkbox" aria-label="' + (window._participantAttendanceName?.(nmp) || _safeHtml(nmp)) + '" ' + (mc ? 'checked' : '') + ' onclick="event.stopPropagation();window._toggleCheckIn(\'' + tIdSafe + '\',\'' + _sa(nmp) + '\',\'' + uidp + '\');"><span class="toggle-slider"></span></label>'
       + wo;
     return { skip: false, styleExtra: (window._presenceCardStyle ? window._presenceCardStyle(_st, 'solo') : ''), rowHtml: row };
   };
@@ -8546,7 +8546,7 @@ window._renderLateJoinPairing = function _renderLateJoinPairing(t, isOrg) {
     var uidp = String(mm.uid || '').replace(/'/g, "\\'");
     // v1.3.76: toggle À DIREITA da palavra Presente/Ausente (pedido do dono) — span antes, label depois.
     var _mTxt = window._presenceTextColor ? window._presenceTextColor(mc ? 'present' : 'absent', 'pair') : (mc ? '#4ade80' : '#93c5fd');
-    var html = '<div style="display:flex;align-items:center;gap:6px;' + (right ? 'justify-content:flex-end;' : '') + '"><span style="font-size:0.62rem;font-weight:700;color:' + window._spCor(_mTxt, 'color') + ';">' + (mc ? 'Presente' : 'Ausente') + '</span><label class="toggle-switch toggle-sm" style="--toggle-on-bg:#10b981;--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:#10b981;flex-shrink:0;"><input type="checkbox" ' + (mc ? 'checked' : '') + ' onclick="event.stopPropagation();window._toggleCheckIn(\'' + tIdSafe + '\',\'' + _sa(nmm) + '\',\'' + uidp + '\');"><span class="toggle-slider"></span></label></div>';
+    var html = '<div style="display:flex;align-items:center;gap:6px;' + (right ? 'justify-content:flex-end;' : '') + '"><span style="font-size:0.62rem;font-weight:700;color:' + window._spCor(_mTxt, 'color') + ';">' + (mc ? 'Presente' : 'Ausente') + '</span><label class="toggle-switch toggle-sm" style="--toggle-on-bg:#10b981;--toggle-on-glow:rgba(16,185,129,0.3);--toggle-on-border:#10b981;flex-shrink:0;"><input type="checkbox" aria-label="' + (window._participantAttendanceName?.(nmm) || _safeHtml(nmm)) + '" ' + (mc ? 'checked' : '') + ' onclick="event.stopPropagation();window._toggleCheckIn(\'' + tIdSafe + '\',\'' + _sa(nmm) + '\',\'' + uidp + '\');"><span class="toggle-slider"></span></label></div>';
     return { html: html };
   };
   // Desfazer: passa as 2 IDENTIDADES de membro (uid||nome-guest), NUNCA a string "A / B" — o cânone

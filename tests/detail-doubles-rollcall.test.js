@@ -55,6 +55,13 @@ var ctx = W._rollCallPresenceCtx(t, { isOrg: true, active: true, woScope: 'indiv
 var dYes = W._buildDoublesInscritosSection(t, { isOrg: true, drawDone: false, chrome: true, cardPresence: ctx.cardPresence, memberPresence: ctx.memberPresence });
 ok(dYes.html.indexOf('_toggleCheckIn') !== -1, 'COM factory: toggle de presença aparece');
 ok(dYes.html.indexOf('_markAbsent') !== -1, 'COM factory: botão W.O. aparece');
+for (const player of ['Ana', 'Bia', 'Carla', 'Duda']) {
+  ok(dYes.html.includes('aria-label="Presença de ' + player + '"'), 'nome acessível para marcar presença de ' + player);
+}
+const escapedLabel = W._participantAttendanceName('A & B "C" $&');
+ok(escapedLabel === 'Presença de A &amp; B &quot;C&quot; $&amp;', 'o rótulo escapa o nome uma vez e preserva o texto');
+ok(W._participantAttendanceName('') === 'Presença', 'rótulo genérico enquanto o nome não está disponível');
+
 ok(dYes.html.indexOf("_toggleCheckIn(&quot;DUP&quot;,&quot;Carla&quot;,&quot;uC&quot;,&quot;&quot;)") !== -1, 'toggle do solo Carla leva o uid (uC)');
 
 // (3) filtro 'present' com ninguém presente → esconde os solos não-presentes.
