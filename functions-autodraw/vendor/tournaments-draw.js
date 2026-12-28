@@ -3771,6 +3771,7 @@ window.generateDrawFunction = function (tId) {
     }
 
     // Protege também atalhos que chegam diretamente aqui, sem showFinalReviewPanel.
+    var _preDrawReview;
     if (window._requiresMonarchPreDrawReview(t)) {
         window._monarchDrawReviewApproved = window._monarchDrawReviewApproved || {};
         if (!window._monarchDrawReviewApproved[String(tId)]) {
@@ -3781,6 +3782,8 @@ window.generateDrawFunction = function (tId) {
                 'Recarregue a página antes de sortear. É necessário conferir quadras e horários.', null, { type:'warning' });
             return;
         }
+        var review = window._monarchDrawReviewApproved[String(tId)];
+        _preDrawReview = typeof review === 'string' ? review : undefined;
         delete window._monarchDrawReviewApproved[String(tId)];
     }
 
@@ -3918,7 +3921,9 @@ window.generateDrawFunction = function (tId) {
           return;
         }
         var _doDrawDispatch = function () {
-        window._callDrawRound({ tournamentId: String(tId), sandbox:!!(window.FirestoreDB && typeof window.FirestoreDB._ehSandbox === 'function' && window.FirestoreDB._ehSandbox(tId)), allowRedraw: _redraw, decisions: _decisions, operationId: _drawOperationId }).then(function (_res) {
+        var drawRoute = window.location?.hash;
+        window._callDrawRound({ tournamentId: String(tId), sandbox:!!(window.FirestoreDB && typeof window.FirestoreDB._ehSandbox === 'function' && window.FirestoreDB._ehSandbox(tId)), allowRedraw: _redraw, decisions: _decisions, operationId: _drawOperationId,
+            ...(_preDrawReview ? {preDrawReview:_preDrawReview} : {}) }).then(function (_res) {
             if (window._dtrace) window._dtrace('cf:ok', { matchCount: (_res && _res.data && _res.data.matchCount) });
             var d = (_res && _res.data) || {};
             if (!d.ok || !d.tournament) throw new Error('resposta inválida do servidor');
@@ -4001,12 +4006,24 @@ window.generateDrawFunction = function (tId) {
             // motivo — foi exatamente o que aconteceu no 1º teste real na staging.
             if (typeof window._hideLoading === 'function') window._hideLoading();
             if (typeof window._drawBtnDone === 'function') window._drawBtnDone();
-            var gridMessage=err?.details?.i18nKey==='phaseGrid.groupAssignmentStale' && window._t ? window._t('phaseGrid.groupAssignmentStale') : '';
+            var gridKey=err?.details?.i18nKey;
+            var cutReviewRequired=gridKey==='phaseGrid.categoryCutReviewRequired';
+            var gridMessage=(cutReviewRequired || gridKey==='phaseGrid.groupAssignmentStale') && window._t
+                ? window._t(gridKey) : '';
             if (typeof window._phaseGridDrawFinished === 'function')
                 window._phaseGridDrawFinished(tId, gridMessage || (err && err.message) || 'O servidor não confirmou o sorteio.');
             var _code = (err && err.code) || '';
             var _msg = gridMessage || (err && err.message) || String(err);
             window._lastSaveError = { tournamentId: tId, code: _code, message: _msg, at: new Date().toISOString() };
+            if (cutReviewRequired && window.location?.hash===drawRoute &&
+                typeof window._ensureTournamentLoaded==='function' && typeof window._openMonarchPreDrawReview==='function') {
+                window._ensureTournamentLoaded(tId, function (fresh) {
+                    if (window.location?.hash!==drawRoute) return;
+                    if (fresh && window._openMonarchPreDrawReview(tId)) return;
+                    showNotification('⚠️ Sorteio não realizado', _msg.substring(0, 200), 'error');
+                }, true);
+                return;
+            }
             if (/already-drawn/.test(_msg)) {
                 showNotification('⚠️ Já sorteado', 'Outro organizador sorteou este torneio agora há pouco. Atualize a tela pra ver a chave.', 'warning');
             } else if (_code === 'functions/permission-denied') {

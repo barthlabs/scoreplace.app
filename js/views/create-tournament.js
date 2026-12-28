@@ -1647,6 +1647,7 @@ function setupCreateTournamentModal() {
                   <div id="category-capacity-grid" style="display:none;grid-template-columns:repeat(auto-fill,minmax(150px,190px));gap:8px;margin-top:10px;"></div>
                   <div id="category-capacity-summary" style="margin-top:7px; font-size:0.78rem; color:var(--sp-c-6ee7b7,#6ee7b7); line-height:1.4;"></div>
                 </div>
+                <div id="category-cut-review-mount"></div>
                 </details>
               </div>
 
@@ -5514,6 +5515,8 @@ function setupCreateTournamentModal() {
     var read = function(id) { return typeof window._createTournamentEditorField === 'function' ? window._createTournamentEditorField(editorRoot,id) : document.getElementById(id); };
     var ladder = read('phase-estimate-ladder');
     if (!ladder) return;
+    var cutMount = read('category-cut-review-mount');
+    if (cutMount) cutMount.replaceChildren();
     var gv = function (id) { var e = read(id); return e ? e.value : ''; };
     var iv = function (id, d) { var v = parseInt(gv(id), 10); return isNaN(v) ? d : v; };
     var K = 1;
@@ -5606,6 +5609,8 @@ function setupCreateTournamentModal() {
           }
         }
         var duration=document.createElement('div');duration.style.fontSize='.8rem';duration.textContent=timeLabel;box.appendChild(duration);
+        var cutReview=window._f2CategoryCutReview?.(estimateTournament,projection);
+        if (cutReview && cutMount) cutMount.replaceChildren(cutReview);
         ladder.replaceChildren(box);
       }catch(error){ladder.textContent=error.message || 'Confira a configuração dos grupos e classificados.';}
       return;
@@ -7135,6 +7140,7 @@ function setupCreateTournamentModal() {
         if (options.container && options.container.isConnected) {
           options.container.innerHTML = '<div style="padding:3rem;text-align:center;color:var(--sp-c-f87171,#f87171);">Não foi possível carregar a configuração do torneio.</div>';
         }
+        if (window._phaseGridCutEdit?.id===id) delete window._phaseGridCutEdit;
         if (typeof window.showNotification === 'function') window.showNotification('Não consegui abrir a edição', 'Atualize a página e tente de novo.', 'warning');
         return;
       }
@@ -7152,6 +7158,8 @@ function setupCreateTournamentModal() {
   if (!window._editRouteHashCleanupInstalled) {
     window._editRouteHashCleanupInstalled = true;
     window.addEventListener('hashchange', function () {
+      var cutEdit=window._phaseGridCutEdit;
+      if (cutEdit && window.location.hash!=='#novo-torneio/'+cutEdit.id) delete window._phaseGridCutEdit;
       var pending = window._editRouteLoadedTournament;
       var id = pending && pending.id || String(window._editRouteFreshId || '').replace(/^__loading__:/, '');
       if (!id || window.location.hash === '#novo-torneio/' + id) return;
@@ -8605,7 +8613,12 @@ window._saveTournamentClickHandler = async function(event) {
           window.location.hash = `#tournaments/${newId}`;
         } else {
           // v1.6.5-beta: navega de volta ao card do torneio após edição
+          const cutReview=window._phaseGridCutEdit?.id===String(editId);
+          if (cutReview) delete window._phaseGridCutEdit;
           window.location.hash = '#tournaments/' + editId;
+          if (cutReview) window.requestAnimationFrame(function () {
+            if (window.location.hash==='#tournaments/'+editId) window._openMonarchPreDrawReview?.(editId);
+          });
         }
       } catch (err) {
         if (err && Array.isArray(err.receipt)) {

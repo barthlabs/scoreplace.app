@@ -409,6 +409,18 @@
       }).join('') + '</div></div></section>';
     renderGroupPanels(root,state,visible,start,columns,numbers,examples);
     var viewport = root.querySelector('.phase-grid-viewport');
+    if (state.preDrawId && viewport && typeof window._f2CategoryCutReview==='function') {
+      var cutReview=window._f2CategoryCutReview(state.tournament,{jobs:state.tiles},function (category) {
+        if (state.saving || state.preflightBusy || typeof window._openEditTournamentFresh!=='function') return;
+        window._phaseGridCutEdit={id:state.preDrawId,category:category,focused:false};
+        window._closePhaseGridEditor();
+        if (!window._openEditTournamentFresh(state.preDrawId)) delete window._phaseGridCutEdit;
+      });
+      if (cutReview) {
+        cutReview.classList.add('phase-grid-cut-review');
+        viewport.before(cutReview);
+      }
+    }
     if (viewport) { viewport.scrollTop = scrollTop; viewport.scrollLeft = scrollLeft; }
     var capacity=state.plan.schedulePolicyVersion===1 ? model.assessCapacity(state.tiles,state.plan,daysOf(state),state.tournament) : null;
     if (capacity && !capacity.feasible) {
@@ -1447,6 +1459,17 @@
       return;
     }
     if (state.assignmentDraft) {showError(tr('pending','Aplique ou cancele a distribuição antes de sortear.'));return;}
+    var reviews=model.categoryCutReview?.(state.tournament,{jobs:state.tiles}) || [];
+    var reviewedPlan=state.touched ? model.toPlan(state.plan,state.tiles) : state.plan;
+    var ambiguousIdentity=false;
+    var reviewStamp=reviews.length ? model.categoryCutReviewStamp(state.tournament,reviewedPlan,window,
+      function () { ambiguousIdentity=true; }) : null;
+    if (reviews.length && !reviewStamp) {
+      showError(ambiguousIdentity
+        ? tr('cutDuplicateName','Há nomes repetidos no elenco. Identifique cada inscrição na mesma categoria antes de sortear.')
+        : tr('cutRefresh','Recarregue o elenco e confira os classificados por categoria.'));
+      return;
+    }
     if (state.plan.schedulePolicyVersion===1) {
       var capacity=model.assessCapacity(state.tiles,state.plan,daysOf(state),state.tournament);
       if(!capacity.feasible) {showError('A agenda não cumpre as faixas ou o alinhamento escolhidos. Revise a proposta antes de sortear.');return;}
@@ -1522,7 +1545,7 @@
       var error = model.validate(state.tiles, state.plan, daysOf(state));
       if (error) throw new Error(error);
       if (state.touched) {
-        var plan = model.toPlan(state.plan, state.tiles);
+        var plan = reviewedPlan;
         plan.editorVersion = state.plan.editorVersion || 2;
         var db = window.FirestoreDB;
         if (!db || typeof db._callFn !== 'function') throw new Error('Serviço de gravação indisponível.');
@@ -1535,7 +1558,7 @@
       }
       var id = state.preDrawId;
       window._monarchDrawReviewApproved = window._monarchDrawReviewApproved || {};
-      window._monarchDrawReviewApproved[id] = true;
+      window._monarchDrawReviewApproved[id] = reviewStamp || true;
       window.generateDrawFunction(id);
       // A função de sorteio cria o indicador global após as guardas. Preserve o
       // indicador da grade até a substituição para não deixar um intervalo vazio.

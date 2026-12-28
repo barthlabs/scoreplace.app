@@ -1245,6 +1245,8 @@
     var matchOrderIssue = openingMatchOrderError(opening.openingMatchOrder);
     if (matchOrderIssue) throw new Error(matchOrderIssue);
     var rules = opening.formationQualificationCategoryRules;
+    var mixedCuts = Array.isArray(rules) && rules.some(rule=>Number(rule.perGroup)===2) &&
+      rules.some(rule=>Number(rule.perGroup)===4);
     var eligible = result.cfg.classifAtiva === false && opening.openReiRainha === true &&
       opening.openingGroupSource === 'formed' && phase && phase.kind === 'elimination' &&
       phase.elimination && phase.elimination.bracketType === 'single' &&
@@ -1252,14 +1254,22 @@
       !result.cfg.teamCompetition?.enabled && !result.cfg.teamCompetition?.schedule?.enabled &&
       categories.length > 0 && Array.isArray(rules) && rules.length === categories.length &&
       categories.every(function (category) {
-        if (!rules.some(function (rule) { return rule.category === category && Number(rule.perGroup) === 2; })) return false;
+        var rule = rules.find(function (row) { return row.category === category; });
+        var quota = Number(rule && rule.perGroup);
+        if (quota !== 2 && !(mixedCuts && quota === 4)) return false;
         var local = qualificationForCategory(phase, category);
         var mapping = local && local.source && local.source.mapping || [];
         return local.source.scope === 'per_group' && mapping.length === 1 &&
           mapping[0].dest === 'main' && Number(mapping[0].rankFrom) === 1 &&
-          Number(mapping[0].rankTo) === 2;
+          Number(mapping[0].rankTo) === quota;
       });
+    if (mixedCuts && eligible && (new Set(categories).size !== categories.length ||
+        new Set(rules.map(rule=>rule.category)).size !== categories.length))
+      throw new Error('Confira um corte por grupo para cada categoria.');
     if (eligible) {
+      if (mixedCuts && groupOrder && rules.some(rule=>Number(rule.perGroup)===4 &&
+          Object.hasOwn(groupOrder,rule.category)))
+        throw new Error('Cruzamentos incompatíveis: retire a ordem oficial da categoria com quatro classificados por grupo.');
       phase.officialGroupBracketOrder = categories.slice();
       if (groupOrder != null) phase.officialGroupBracketGroupOrder = JSON.parse(JSON.stringify(groupOrder));
     } else if (phase) {

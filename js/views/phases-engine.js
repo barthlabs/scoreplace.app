@@ -1293,14 +1293,25 @@
     });
   }
 
+  function officialBracketForCategory(phase, category) {
+    var order = phase && phase.officialGroupBracketOrder;
+    if (!Array.isArray(order) || !order.includes(category)) return false;
+    var rules = phase.source && phase.source.qualificationCategoryRules;
+    if (!Array.isArray(rules) || !rules.some(rule=>Number(rule.perGroup)===4)) return true;
+    // A edição valida toda a lista. A leitura de um documento já instalado
+    // só usa vagas cuja categoria ainda tem um corte inequívoco.
+    if (rules.filter(rule=>rule.category===category).length!==1) return false;
+    var resolved = categoryQualification(phase,category);
+    return Number(resolved.source?.perGroupQuota) === 2;
+  }
+
   // O avanço real, o contador e a súmula usam este mesmo particionamento.
-  function buildCategorizedPhaseBrackets(t, groups, phaseCfg, computeStandings, idPrefix, det) {
+  function buildCategorizedPhaseBrackets(t, groups, phaseCfg, computeStandings, idPrefix, det, originalCategoryOrder) {
     groups = groups.filter(function (group) { return !categoryEndsInRanking(t, _groupCategory(group)); });
     if (!groups.length) return { matches:[], waitlist:[], categoryBuilds:[] };
     var loneCategory = t && Array.isArray(t.combinedCategories) && t.combinedCategories.length === 1
       ? String(t.combinedCategories[0]) : _groupCategory(groups[0]);
-    var officialSingle = !!(phaseCfg && Array.isArray(phaseCfg.officialGroupBracketOrder) &&
-      phaseCfg.officialGroupBracketOrder.indexOf(loneCategory) >= 0);
+    var officialSingle = officialBracketForCategory(phaseCfg,loneCategory);
     var multi = !!(t && Array.isArray(t.combinedCategories) && t.combinedCategories.length > 1) || officialSingle || phaseCfg?.groupCrossSeeding===true;
     if (!multi) {
       var one = buildPhaseBrackets(groups, categoryQualification(phaseCfg,loneCategory), computeStandings, idPrefix, det);
@@ -1318,7 +1329,7 @@
       if (!seenCats[cat]) { seenCats[cat] = true; order.push(cat); }
     }
     var combined = { matches: [], waitlist: [], categoryBuilds: [], repMetaByCat: [] };
-    _splitCategoryItems(groups, order, _groupCategory).forEach(function (bucket) {
+    _splitCategoryItems(groups, originalCategoryOrder || order, _groupCategory).forEach(function (bucket) {
       var cat = bucket.category, ci = bucket.index;
       var cfg = Object.assign({}, categoryQualification(phaseCfg,cat), { _surplusCategory: cat });
       if (phaseCfg.groupCrossSeeding===true) {
@@ -1337,8 +1348,7 @@
         });
         cfg._entrantsByDest={main:crossEntrants};cfg.bracketSeeding='seed';
       }
-      if (Array.isArray(phaseCfg.officialGroupBracketOrder) &&
-          phaseCfg.officialGroupBracketOrder.indexOf(cat) >= 0) {
+      if (officialBracketForCategory(phaseCfg,cat)) {
         // Planilha oficial: cada posição da chave corresponde ao vencedor do
         // grupo nessa ordem. O mérito decide a dupla dentro do grupo, não a
         // posição do grupo na árvore de eliminatórias.
@@ -1425,7 +1435,17 @@
     // Overrides de atletas são aplicados quando o grupo se resolve; ainda não
     // podem decidir a vaga em uma chave desenhada antes da primeira partida.
     cfg = Object.assign({}, cfg, { officialGroupBracketOverrides:null });
-    var built = buildCategorizedPhaseBrackets(t, groups, cfg, placeholder, idPrefix);
+    var originalCategoryOrder;
+    var isMixed = cfg.source?.qualificationCategoryRules?.some(rule=>Number(rule.perGroup)===4);
+    if (isMixed) {
+      // O avanço ordinário calcula e agenda a parte de cota quatro após os resultados.
+      if (t.scheduleWindow?.interleavedPlan?.schema !== 2) return null;
+      originalCategoryOrder = Array.from(new Set(groups.map(_groupCategory)));
+      groups = groups.filter(group=>officialBracketForCategory(cfg,_groupCategory(group)));
+      if (!groups.length) return null;
+    }
+    var built = buildCategorizedPhaseBrackets(t, groups, cfg, placeholder, idPrefix,
+      undefined, originalCategoryOrder);
     if (!built || built.error) throw new Error(built && built.error || 'Chave oficial indisponível.');
     var matches = (built.matches || []).map(function (original) {
       var m = Object.assign({}, original, { phaseIndex:phaseIndex });
@@ -3532,6 +3552,24 @@
    * (sha256(operationId|tournamentId|toPhaseIndex), em advance-core.js).
    * ⛔ TODO parâmetro é OPCIONAL: sem `det`, o comportamento é EXATAMENTE o de antes —
    * o cliente e os fluxos antigos não mudam. */
+  function interleavedEliminationCategories(t) {
+    return (t.combinedCategories || []).map(String).filter(function (category) {
+      return !categoryEndsInRanking(t, category);
+    });
+  }
+
+  function promoteInterleavedElimination(t, nextIdx, agoraIso, ready) {
+    if (Number(t.currentPhaseIndex || 0) !== nextIdx - 1) return false;
+    var categories = interleavedEliminationCategories(t);
+    if (!categories.length || !categories.every(function (category) {
+      return !!t.phaseCategoryMaterialized?.[category] && (!ready || ready(category));
+    })) return false;
+    t.currentPhaseIndex = nextIdx;
+    t._phaseMaterialized = nextIdx;
+    _carimbaInicioDaFase(t, nextIdx, agoraIso);
+    return true;
+  }
+
   function materializeNextPhase(t, computeStandings, idPrefix, det, opts) {
     det = det || {};
     opts = opts || {};
@@ -3646,12 +3684,7 @@
       t.phaseCategoryMaterialized = t.phaseCategoryMaterialized || {};
       t.phaseCategoryMaterialized[interleavedCategory] = { at:det.agoraIso || new Date().toISOString(),
         count:built.matches.filter(function (m) { return !m.isBye; }).length };
-      var categories = (t.combinedCategories || []).map(String).filter(function (category) { return !categoryEndsInRanking(t, category); });
-      if (categories.length && categories.every(function (c) { return !!t.phaseCategoryMaterialized[c]; })) {
-        t.currentPhaseIndex = nextIdx;
-        t._phaseMaterialized = nextIdx;
-        _carimbaInicioDaFase(t, nextIdx, det.agoraIso);
-      }
+      promoteInterleavedElimination(t, nextIdx, det.agoraIso);
       return { ok:true, matches:built.matches, built:built, phaseIndex:nextIdx,
         category:interleavedCategory };
     }
@@ -4584,8 +4617,10 @@
     roundRobinSchedule: roundRobinSchedule,
     buildPhaseBrackets: buildPhaseBrackets,
     prepareOfficialGroupBracket: prepareOfficialGroupBracket,
+    officialBracketForCategory: officialBracketForCategory,
     resolveOfficialGroupSlot: resolveOfficialGroupSlot,
     categoryEndsInRanking: categoryEndsInRanking,
+    promoteInterleavedElimination: promoteInterleavedElimination,
     rotationRankingPools: rotationRankingPools,
     buildCategorizedPhaseBrackets: buildCategorizedPhaseBrackets,
     buildPhaseGroupStage: buildPhaseGroupStage,

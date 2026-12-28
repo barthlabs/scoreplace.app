@@ -1432,6 +1432,10 @@ function _phaseBracketSignature(t, phaseIndex) {
     politicaDaChave:cfg && cfg.politicaDaChave, bracketType:cfg && cfg.bracketType,
     surplusResolution:cfg && cfg.surplusResolution
   };
+  const categoryCuts = cfg?.source?.qualificationCategoryRules;
+  if (cfg?.officialGroupBracketOrder?.length && categoryCuts?.some(rule=>Number(rule.perGroup)===4)) {
+    phaseGeometry.qualificationCategoryRules = categoryCuts;
+  }
   const groups = phaseIndex === 1 ? eng.prevPhaseGroups(t) : eng.bracketPhaseGroups(t, phaseIndex - 1);
   return createHash('sha256').update(JSON.stringify({ phase:phaseGeometry,
     groups:(groups || []).map(g => [String(g && (g.category || g.categoryName) || ''), String(g && (g.name || g.label) || '')])
@@ -1458,8 +1462,14 @@ function _installFormedOpeningEliminationAtDraw(t) {
   const opening = t && t.fmt2 && t.fmt2.eliminatoria;
   if (!opening || opening.openingGroupSource !== 'formed' || opening.openReiRainha !== true ||
       t.teamCompetition?.enabled || t.teamCompetition?.schedule?.enabled) return false;
-  // Uma combinação válida com outro corte continua usando a transição normal.
-  // A ausência da ordem oficial significa que não há geometria antecipável.
+  const phase = t.phases?.[1];
+  const rules = phase?.source?.qualificationCategoryRules;
+  const mixed = phase?.officialGroupBracketOrder?.length && rules?.some(rule=>Number(rule.perGroup)===4);
+  if (mixed && t.externalOfficialDraw?.finalReservations?.some(reservation=>
+    rules.some(rule=>rule.category===reservation.category && Number(rule.perGroup)===4))) {
+    throw new HttpsError('failed-precondition',
+      'Revise a reserva de final oficial da categoria com quatro classificados por grupo antes do sorteio.');
+  }
   if (!_prepareOfficialPhasePlan(t, 1)) return false;
   t.matches = Array.isArray(t.matches) ? t.matches : [];
   const ids = new Set(t.matches.filter(Boolean).map(m => String(m.id)));
@@ -2169,6 +2179,10 @@ exports.drawRound = onCall(async (request) => {
   if (sandbox !== tId.startsWith('sb_')) throw new HttpsError('not-found', 'Torneio não encontrado.');
   const allowRedraw = !!(request.data && request.data.allowRedraw);
   const autoStructured = request.data && request.data.autoStructured === true;
+  const preDrawReview = request.data?.preDrawReview;
+  if (preDrawReview != null && (typeof preDrawReview !== 'string' || preDrawReview.length > 256 * 1024)) {
+    throw new HttpsError('invalid-argument', 'Revisão de classificados inválida.');
+  }
   // Pacote de decisões do pré-sorteio (o organizador ESCOLHEU nos painéis; aqui a gente
   // APLICA, com as mesmas funções do cliente, sobre o doc fresco). Ver
   // docs/sorteio-ciclo-decisoes.md §5. Sem pacote = nada a aplicar (torneio sem pendência).
@@ -2289,6 +2303,24 @@ exports.drawRound = onCall(async (request) => {
       throw _drawFail('permission-denied', 'Só o organizador ou um co-organizador pode sortear (doc fresco).', { tId, uid });
     }
 
+    const reviewPlan=t.scheduleWindow?.interleavedPlan;
+    if (preDrawReview != null) {
+      const savedReview = _phaseGridPlan.categoryCutReviewStamp(t,reviewPlan,drawWindow);
+      if (!savedReview || savedReview!==preDrawReview) {
+        throw new HttpsError('failed-precondition', 'O elenco ou a grade mudou. Revise o corte antes de sortear.',
+          { i18nKey:'phaseGrid.categoryCutReviewRequired' });
+      }
+    } else if (process.env.SP_REQUIRE_CATEGORY_CUT_REVIEW === '1' && !hasDrawnBracket(t) &&
+        reviewPlan?.schema===2 && t.fmt2?.classifAtiva===false && t.fmt2?.eliminatoria?.openReiRainha &&
+        t.fmt2?.eliminatoria?.ativa && !t.fmt2?.teamCompetition?.enabled) {
+      let projectedReview;
+      try { projectedReview=_phaseGridPlan.project(t,drawWindow); }
+      catch (error) { throw new HttpsError('failed-precondition',error.message); }
+      if (_phaseGridPlan.categoryCutReview(t,projectedReview).length) {
+        throw new HttpsError('failed-precondition', 'Confira os classificados por categoria antes de sortear.',
+          { i18nKey:'phaseGrid.categoryCutReviewRequired' });
+      }
+    }
     if (!hasDrawnBracket(t)) _requireExplicitTeamDrawPlan(t, tId);
     try { require('./category-window-core').validate(t, HttpsError); }
     catch (error) { throw _drawFail('failed-precondition', error.message, { tId }); }
@@ -8251,13 +8283,18 @@ function _applyProjectedSchedule(t) {
   drawWindow._schAplicarGrade(t);
 }
 
-function _materializeInterleavedReadyCategories(t, tId, nowIso) {
+function _canPromoteInstalledInterleavedPhase(t) {
+  return Number(t.currentPhaseIndex || 0) === 0 && t.scheduleWindow?.interleavedPlan?.schema === 2 &&
+    t.phaseBracketPlanVersion === 1 && t.phaseBracketPlanV1?.phaseIndex === 1 && !!t.phases?.[1];
+}
+
+function _interleavedPhaseContext(t) {
   const plan = t && t.scheduleWindow && t.scheduleWindow.interleavedPlan;
   // Na grade v2, a chave oficial foi planejada no sorteio, mas sua ativação
   // por chamada é desabilitada. Os resultados precisam instalar os jogos.
-  if (t && t.phaseBracketPlanVersion === 1 && plan?.schema !== 2) return [];
-  if (plan?.schema===2 && !drawWindow.ScoreplacePhaseGridPlan.canInterleave(t)) return [];
-  if (!plan || Number(t.currentPhaseIndex || 0) !== 0 || (t.phases?.[0]?.classification?.rotationCategoryRules && !t.phases[1])) return [];
+  if (t && t.phaseBracketPlanVersion === 1 && plan?.schema !== 2) return null;
+  if (plan?.schema===2 && !drawWindow.ScoreplacePhaseGridPlan.canInterleave(t)) return null;
+  if (!plan || Number(t.currentPhaseIndex || 0) !== 0 || (t.phases?.[0]?.classification?.rotationCategoryRules && !t.phases[1])) return null;
   const phaseEngine = drawWindow && drawWindow._phasesEngine;
   if (!phaseEngine || typeof phaseEngine.prevPhaseGroups !== 'function' ||
       typeof phaseEngine.materializeNextPhase !== 'function' ||
@@ -8284,6 +8321,96 @@ function _materializeInterleavedReadyCategories(t, tId, nowIso) {
       expectedGames.set(key,(expectedGames.get(key) || 0)+block.games);
     } else expectedGroups[category]=(expectedGroups[category] || 0)+(block.courts || []).length;
   });
+  const poolsForCategory = category => tieRuntime.pools.filter(pool => categoryOf(pool.group) === category);
+  const rotation = currentCfg.classification && ['groups','unique_8'].includes(currentCfg.classification.partnerRotation) &&
+    currentCfg.classification.rotationCategoryRules;
+  const groupsMatchSchedule = (pools, category) => {
+    const rule = rotation && drawWindow.FORMAT2.rotationRuleForCategory(currentCfg.classification, category);
+    if (!pools.length || (!rotation && (!expectedGroups[category] || pools.length !== expectedGroups[category]))) return false;
+    return pools.every((pool,index) => {
+      const matches = (pool.group && pool.group.matches) || [];
+      const expected = plan.schema === 2 ? expectedGames.get(JSON.stringify([category, Number(matches[0]?.groupIdx ?? matches[0]?.monarchGroup ?? index)+1])) :
+        currentCfg.classification?.partnerRotation === 'groups' && rule
+        ? (pool.group?.players || []).length * rule.rounds / 4
+        : rotation ? 2 * (rule ? rule.rounds : currentCfg.classification.rotationRounds) : 3;
+      return matches.length === expected && matches.every(m => m && (m.winner || m.isBye));
+    });
+  };
+  const nextPhaseMatches = (games, category) => (games || []).filter(m => m &&
+    String(m.category) === category && Number(m.phaseIndex) === 1 && !m.isBye && !m.isSitOut && !m.isTieBreak);
+  const scheduledGame = match => {
+    const number = Number(match._gameNum || match.scheduledGameNumber);
+    return !!match.id && Number.isFinite(Date.parse(match.scheduledAt)) && Number.isInteger(number) && number > 0;
+  };
+  const exactScheduledBracket = (planned, existing) => {
+    const ids = new Set(planned.map(m => String(m.id)));
+    const actual = new Set(existing.map(m => String(m.id)));
+    return planned.length > 0 && ids.size === planned.length && actual.size === existing.length &&
+      actual.size === ids.size && [...ids].every(id => actual.has(id)) && existing.every(scheduledGame);
+  };
+  const coversSchedule = (category, existing) => {
+    if (!existing.length || new Set(existing.map(m => String(m.id))).size !== existing.length ||
+        !existing.every(scheduledGame)) return false;
+    const planned = (plan.blocks || []).filter(block => block.phaseIndex === 1 &&
+      block.category === category && block.kind === 'elimination');
+    const expected = new Map(planned.map(block => [_phaseGridPlan.positionKey(block), block]));
+    if (expected.size !== planned.length || !planned.some(block => block.optional !== true)) return false;
+    const positions = _phaseGridPlan.technicalPositions(t, existing, drawWindow);
+    const actual = new Map(positions.map(position => [_phaseGridPlan.positionKey(position), position.games]));
+    return actual.size === positions.length &&
+      planned.every(block => {
+        const count = actual.get(_phaseGridPlan.positionKey(block));
+        return (block.optional === true && count === undefined) || count === block.games;
+      }) &&
+      [...actual.keys()].every(key => expected.has(key));
+  };
+  return { plan, phaseEngine, currentCfg, standings, tieRuntime, rotation, poolsForCategory, groupsMatchSchedule,
+    categoryOf, nextPhaseMatches, exactScheduledBracket, coversSchedule };
+}
+
+function _promoteInstalledInterleavedPhase(t, nowIso, context) {
+  if (!context || !_canPromoteInstalledInterleavedPhase(t)) return false;
+  const { phaseEngine, groupsMatchSchedule, poolsForCategory, nextPhaseMatches,
+    exactScheduledBracket, coversSchedule } = context;
+  if (!phaseEngine.phaseComplete(t) ||
+      phaseEngine.phaseGames(t, 0).some(entry => entry.match?.pendingResult) ||
+      Object.values(t.phaseTieDecisions?.['0'] || {}).some(decision => decision && decision.status !== 'complete')) return false;
+  return phaseEngine.promoteInterleavedElimination(t, 1, nowIso, category => {
+    if (!groupsMatchSchedule(poolsForCategory(category), category)) return false;
+    const planned = nextPhaseMatches(t.phaseBracketPlanV1.matches, category);
+    const existing = nextPhaseMatches(t.matches, category);
+    try {
+      const valid = planned.length ? exactScheduledBracket(planned, existing) :
+        !phaseEngine.officialBracketForCategory(t.phases[1], category) && coversSchedule(category, existing);
+      if (valid) return true;
+    } catch (_) {
+      // O resultado continua válido se o leitor técnico não conseguir provar a cobertura da fase seguinte.
+    }
+    console.warn('interleaved-phase-schedule-unverified');
+    return false;
+  });
+}
+
+function _reconcileInstalledPhaseForFinish(t, nowIso) {
+  if (!_canPromoteInstalledInterleavedPhase(t)) return;
+  // A prova não pode alterar a chave ou interferir no encerramento legado.
+  try {
+    const candidate = structuredClone(t);
+    if (!_promoteInstalledInterleavedPhase(candidate, nowIso, _interleavedPhaseContext(candidate))) return;
+    t.currentPhaseIndex = candidate.currentPhaseIndex;
+    t._phaseMaterialized = candidate._phaseMaterialized;
+    if (!t.phaseStartedAt?.['1']) t.phaseStartedAt = { ...t.phaseStartedAt, '1':candidate.phaseStartedAt['1'] };
+  } catch (_) {
+    console.warn('installed-phase-reconciliation-failed');
+    // Sem prova de avanço, a validação canônica de encerramento permanece responsável pela recusa.
+  }
+}
+
+function _materializeInterleavedReadyCategories(t, tId, nowIso) {
+  const context = _interleavedPhaseContext(t);
+  if (!context) return [];
+  const { plan, phaseEngine, currentCfg, standings, tieRuntime, rotation, poolsForCategory, groupsMatchSchedule,
+    categoryOf, nextPhaseMatches, exactScheduledBracket } = context;
   const materialized = [];
   for (const category of (t.combinedCategories || []).map(String)) {
     if ((currentCfg.classification && currentCfg.classification.rotationCategoryRules && phaseEngine.categoryEndsInRanking(t, category)) || (t.phaseCategoryMaterialized && t.phaseCategoryMaterialized[category])) continue;
@@ -8292,15 +8419,14 @@ function _materializeInterleavedReadyCategories(t, tId, nowIso) {
       t.fmt2?.eliminatoria?.openReiRainha === true &&
       !t.teamCompetition?.enabled && !t.teamCompetition?.schedule?.enabled;
     const plannedCategoryMatches = formedOpening && Array.isArray(t.phaseBracketPlanV1?.matches)
-      ? t.phaseBracketPlanV1.matches.filter(m => m && String(m.category) === category && Number(m.phaseIndex) === 1 && !m.isBye)
+      ? nextPhaseMatches(t.phaseBracketPlanV1.matches, category)
       : [];
     const preinstalledPlan = plannedCategoryMatches.length > 0;
     // Uma chave oficial pode ter sido instalada pela operação antes do último
     // placar classificatório. Se seus jogos já ocupam todos os slots publicados,
     // reparar o marcador em vez de tentar gerar a chave outra vez: a segunda
     // geração falha no cálculo da agenda e aborta até placares da semifinal.
-    const officialBracket = Array.isArray(t.phases && t.phases[1] && t.phases[1].officialGroupBracketOrder) &&
-      t.phases[1].officialGroupBracketOrder.includes(category);
+    const officialBracket = phaseEngine.officialBracketForCategory(t.phases?.[1], category);
     const expectedOfficial = (plan.blocks || []).filter(block => block.kind === 'elimination' &&
       String(block.category) === category).reduce((count, block) =>
       count + (Array.isArray(block.courts) ? block.courts.length : 0), 0);
@@ -8314,24 +8440,11 @@ function _materializeInterleavedReadyCategories(t, tId, nowIso) {
       materialized.push(category);
       continue;
     }
-    const pools = tieRuntime.pools.filter(pool => categoryOf(pool.group) === category);
-    const rotation = currentCfg.classification && ['groups','unique_8'].includes(currentCfg.classification.partnerRotation) &&
-      currentCfg.classification.rotationCategoryRules;
-    const rule = rotation && drawWindow.FORMAT2.rotationRuleForCategory(currentCfg.classification, category);
-    if (!pools.length || (!rotation && (!expectedGroups[category] || pools.length !== expectedGroups[category]))) continue;
-    const done = pools.every((pool,index) => {
-      const matches = (pool.group && pool.group.matches) || [];
-      const expected = plan.schema === 2 ? expectedGames.get(JSON.stringify([category, Number(matches[0]?.groupIdx ?? matches[0]?.monarchGroup ?? index)+1])) :
-        currentCfg.classification?.partnerRotation === 'groups' && rule
-        ? (pool.group?.players || []).length * rule.rounds / 4
-        : rotation ? 2 * (rule ? rule.rounds : currentCfg.classification.rotationRounds) : 3;
-      return matches.length === expected && matches.every(m => m && (m.winner || m.isBye));
-    });
-    if (!done) continue;
+    const pools = poolsForCategory(category);
+    if (!groupsMatchSchedule(pools, category)) continue;
     if (preinstalledPlan) {
       const plannedIds = new Set(plannedCategoryMatches.map(m => String(m.id)));
-      const existing = (t.matches || []).filter(m => m && String(m.category) === category &&
-        Number(m.phaseIndex) === 1 && !m.isBye);
+      const existing = nextPhaseMatches(t.matches, category);
       const existingIds = new Set(existing.map(m => String(m.id)));
       const installed = [...plannedIds].filter(id => existingIds.has(id)).length;
       if (installed === 0 && existing.length) {
@@ -8342,11 +8455,7 @@ function _materializeInterleavedReadyCategories(t, tId, nowIso) {
         continue;
       }
       if (installed > 0) {
-        const complete = plannedIds.size === plannedCategoryMatches.length &&
-          existingIds.size === existing.length && existingIds.size === plannedIds.size &&
-          [...plannedIds].every(id => existingIds.has(id)) &&
-          existing.every(m => m.id && m.scheduledAt &&
-            Number.isInteger(Number(m._gameNum || m.scheduledGameNumber)));
+        const complete = exactScheduledBracket(plannedCategoryMatches, existing);
         if (!complete) {
           console.warn('[interleavedOfficialBracket] chave parcial', {
             tournamentId:tId, category, phaseIndex:1, planned:plannedIds.size,
@@ -8431,6 +8540,8 @@ function _materializeInterleavedReadyCategories(t, tId, nowIso) {
     if (typeof drawWindow._assignGlobalGameNumbers === 'function') drawWindow._assignGlobalGameNumbers(t);
     materialized.push(category);
   }
+  // Uma chave pré-instalada pode ter todos os marcadores sem passar por materializeNextPhase.
+  _promoteInstalledInterleavedPhase(t, nowIso, context);
   return materialized;
 }
 
@@ -8675,7 +8786,9 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
       if (requestedTieAction && !String(requestedTieAction.decisionId || '').startsWith('wildcards:')) {
         const newCategories = t.scheduleWindow && t.scheduleWindow.interleavedPlan
           ? _materializeInterleavedReadyCategories(t, tId, agoraIso) : [];
-        const saved = tieFlow.changed || newCategories.length ? _gravaTorneio(tx, ref, t, antes, { agoraIso }) : null;
+        const advanced = Number(t.currentPhaseIndex || 0) !== current;
+        const saved = tieFlow.changed || newCategories.length || advanced
+          ? _gravaTorneio(tx, ref, t, antes, { agoraIso }) : null;
         const reply = { ok: true, reason: 'tie-updated', tournament: saved && saved.clean };
         if (choiceReceipt && tieFlow.changed) tx.create(choiceReceiptRef,
           _operationReceipt.document(choiceReceipt, { ok:true, reason:'tie-updated' }, Date.parse(agoraIso)));
@@ -9745,6 +9858,7 @@ exports.finishTournament = onCall(async request => {
     const before = _antesDoMotor(t);
     if (t.rulesContractVersion >= 2) {
       _hidrataGrupos(t, 'finishTournament', tId);
+      _reconcileInstalledPhaseForFinish(t, nowIso);
       const courtStateSnap = await tx.get(ref.collection('courtState').doc('main'));
       const courtState = courtStateSnap.exists ? courtStateSnap.data() || {} : {};
       const tieFlow = _resolveFinalClassificationTie(t, request.data && request.data.tieAction, nowIso, courtState.released);

@@ -2,9 +2,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const {officialBracketForCategory} = require('./headless').E;
 
 const source = fs.readFileSync('functions-autodraw/index.js', 'utf8');
-const start = source.indexOf('function _materializeInterleavedReadyCategories(');
+const start = source.indexOf('function _canPromoteInstalledInterleavedPhase(');
 const end = source.indexOf('\n// A chamada de fase é usada pelo navegador.', start);
 assert(start > 0 && end > start);
 
@@ -23,6 +24,7 @@ for (const fits of [false, true]) {
   };
   const drawWindow = {
     _phasesEngine:{
+      officialBracketForCategory,
       prevPhaseGroups:() => [group], projectPhaseCfg:() => ({}),
       materializeNextPhase:(t) => {
         t.matches.push({ id:'elim-1', category:'Fem Prata', phaseIndex:1,
