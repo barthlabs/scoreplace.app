@@ -2,6 +2,15 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const core=require('../functions/field-vitals-core');
 const root=path.resolve(__dirname,'..'),source=fs.readFileSync(path.join(root,'js/field-vitals.js'),'utf8');
+const shell=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const storeScript=shell.indexOf('src="js/store.js?');
+assert.ok(storeScript>=0 && shell.indexOf('src="js/field-vitals.js?')>storeScript);
+const store=fs.readFileSync(path.join(root,'js/store.js'),'utf8');
+const declaration=store.match(/^window\.SP_FLAGS = \{[\s\S]*?^\};/m);
+assert.ok(declaration,'o shell tem configuração versionada');
+const configContext={window:{}};
+vm.runInNewContext(declaration[0],configContext);
+assert.equal(configContext.window.SP_FLAGS['field-vitals']?.on,false);
 const good={route:'dashboard',width:'small',metrics:[{name:'LCP',value:2500},{name:'CLS',value:.1}]};
 assert.deepEqual(core.validate(good).metrics,[{name:'LCP',bucket:'1'},{name:'CLS',bucket:'1'}]);
 for(const bad of [
@@ -14,7 +23,7 @@ for(const bad of [
 assert.notEqual(core.rateKey('secret','u','2026-01-01'),core.rateKey('secret','u','2026-01-02'));
 assert.equal(core.estimateP75('LCP',{'1':19}).interval,null);
 assert.deepEqual(core.estimateP75('LCP',{'1':20}).interval,[1000,2500]);
-function fixture({available = true, hash = '#meus-torneios/private-id?x=9', stored = new Map(), submit} = {}) {
+function fixture({flags = {'field-vitals':{on:true}}, hash = '#meus-torneios/private-id?x=9', stored = new Map(), submit} = {}) {
   const events = {};
   const observers = [];
   const calls = [];
@@ -22,7 +31,8 @@ function fixture({available = true, hash = '#meus-torneios/private-id?x=9', stor
   const checkbox = {checked:false};
   const auth = {currentUser:null, onAuthStateChanged(handler) { this.changed = handler; }};
   const window = {
-    _FIELD_VITALS_AVAILABLE:available,
+    SP_FLAGS:flags,
+    _flag:()=>stored.get('spflag_field-vitals')==='1',
     console:{warn:(...args) => warnings.push(args)},
     document:{visibilityState:'visible',getElementById:id => id === 'profile-field-vitals' ? checkbox : null,addEventListener:(name, fn) => events[name] = fn},
     location:{hash},innerWidth:390,
@@ -44,12 +54,15 @@ function fixture({available = true, hash = '#meus-torneios/private-id?x=9', stor
 }
 
 const key = 'sp_field_vitals_consent_v1:a';
-const disabled = fixture({available:false, stored:new Map([[key,'yes']])});
-disabled.signIn('a');
-assert.equal(disabled.window.FieldVitals.isAvailable(),false);
-assert.equal(disabled.auth.changed,undefined);
-assert.equal(disabled.observers.length,0);
-assert.equal(disabled.window.FieldVitals.setConsent(true),false);
+for (const flags of [configContext.window.SP_FLAGS,null,{},'field-vitals',{'field-vitals':{on:'true',test:true}}]) {
+  const disabled = fixture({flags, stored:new Map([[key,'yes'],['spflag_field-vitals','1']])});
+  disabled.signIn('a');
+  assert.equal(disabled.window._flag(),true,'o override local usado por outras flags está presente');
+  assert.equal(disabled.window.FieldVitals.isAvailable(),false);
+  assert.equal(disabled.auth.changed,undefined);
+  assert.equal(disabled.observers.length,0);
+  assert.equal(disabled.window.FieldVitals.setConsent(true),false);
+}
 
 const newConsent = fixture();
 newConsent.signIn('a');

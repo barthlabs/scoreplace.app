@@ -3358,6 +3358,8 @@ window.SP_FLAGS = {
   'playoff-double-elim': { test: true },  // Dupla Eliminatória na fase final de Liga (em construção)
   'playoff-divisions': { test: true },    // Divisões Ouro/Prata na fase final de Liga (em construção)
   'playoff-time-estimate': { test: true },// Estimativa de tempo na config do playoff (verificar e liberar p/ todos)
+  // Padrão desligado. Só a configuração versionada libera a opção de consentimento.
+  'field-vitals': { on: false },
 };
 
 // Usuário atual é uma identidade de teste/dev?

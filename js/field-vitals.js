@@ -2,9 +2,10 @@
 (function (root) {
   'use strict';
 
-  // O corte de ativação define esta opção na inicialização do app, antes deste script,
-  // depois de confirmar a disponibilidade da callable no backend.
-  const available = root._FIELD_VITALS_AVAILABLE === true;
+  // A disponibilidade depende da configuração versionada, sem overrides locais.
+  const flags = root.SP_FLAGS;
+  const available = flags !== null && typeof flags === 'object' &&
+    flags['field-vitals']?.on === true;
   const routes = ['dashboard', 'tournaments', 'notifications', 'profile', 'explore', 'presence', 'casual'];
   const supportedMetrics = ['LCP', 'INP', 'CLS'];
   const auth = root.firebase?.apps?.length ? root.firebase.auth() : null;
