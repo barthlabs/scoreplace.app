@@ -2187,6 +2187,7 @@ window.FirestoreDB = {
         if (_tk && _tk.token) cab['X-Firebase-AppCheck'] = _tk.token;
       }
     } catch (_eAC) { /* sem token: a porta pública decide, as outras não exigem */ }
+    if (typeof msgs.canSend === 'function' && !msgs.canSend()) return null;
     if (pid === 'scoreplace-app' && window.ScoreplaceOperationRouter &&
         window.ScoreplaceOperationRouter.names.indexOf(name) !== -1) {
       return window.ScoreplaceOperationRouter.call(name, payload, cab);

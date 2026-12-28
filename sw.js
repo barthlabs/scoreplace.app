@@ -177,6 +177,8 @@ var STATIC_ASSETS = [
   '/js/domain/notification-score.js',
   '/js/views/notifications-view.js',
   '/js/views/auth.js',
+  '/js/vendor/web-vitals-4.2.4.iife.js',
+  '/js/field-vitals.js',
   '/js/views/host-transfer.js',
   '/js/views/tournaments-categories.js',
   '/js/views/tournaments-enrollment.js',

@@ -1,6 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    match /fieldVitalsLimits/{id} { allow read, write: if false; }
+    match /fieldVitalsHistograms/{id} { allow read, write: if false; }
+
 
     // Recibos de importação assistida: apenas Cloud Functions com Admin SDK.
     // Nem o organizador lê/escreve diretamente; a callable valida o vínculo.

@@ -1230,6 +1230,7 @@ const SUITES = [
   'tests/org-gender-label.test.js',
   'tests/letzplay-game-cards.test.js',
   'tests/match-history-uid-reader.test.js',
+  'tests/field-vitals.test.js',
   'tests/scoreplace-2027-compressao.test.js',
   'tests/ajuda-teclado.test.js',
   'tests/presence-chart-disclosure.test.js',

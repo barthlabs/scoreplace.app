@@ -638,6 +638,7 @@ window._translations['en'] = {
 
   // Privacy + Terms (v0.17.71 — scaffolding for beta-readiness)
   'privacy.title': 'Privacy Policy',
+  'privacy.fieldVitals': "With your permission in Profile, we collect LCP, INP and CLS performance metrics, a width range and the initial route without parameters. The receiving infrastructure processes your UID and IP for authentication and abuse prevention. A daily pseudonymous identifier limits submissions. Aggregate histograms are kept for up to 90 days and rate counters for up to 2 days, subject to scheduled deletion. You can disable collection on this device at any time in Profile.",
   'privacy.lastUpdated': 'Last updated: {date}',
   'privacy.intro': 'scoreplace.app is a platform for managing amateur sports tournaments and casual matches. This Privacy Policy explains how we collect, use, and protect your data. For questions, write to {email}.',
   'privacy.section1Title': 'Data we collect',
@@ -853,6 +854,8 @@ window._translations['en'] = {
   'profile.blockAccess': 'Account access',
   'profile.blockAccessTag': 'how you sign in',
   'profile.blockNotif': 'Notifications',
+  'profile.fieldVitals': "Optional performance metrics",
+  'profile.fieldVitalsDesc': "If enabled, the next opening may send LCP, INP, CLS, width range and entry route. Uncheck to stop on this device.",
   'profile.blockPrivacy': 'Privacy & social',
   'profile.blockGame': 'My game',
   'profile.blockGameTag': 'optional',

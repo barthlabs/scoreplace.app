@@ -16264,3 +16264,35 @@ exports.deliverTournamentFinalReport = onDocumentWritten(
       render:_reportPdf.renderReport,serverTimestamp:()=>_FV.serverTimestamp()});
   }
 );
+// Core Web Vitals opcionais. O servidor valida identidade e App Check, não o
+// consentimento local. Nenhum valor bruto ou UID é gravado nos histogramas.
+const _fieldVitals=require('./field-vitals-core');
+const FIELD_VITALS_KEY=defineSecret('FIELD_VITALS_HMAC_KEY');
+exports.recordFieldVitals=onCall({
+  region:'us-central1', enforceAppCheck:true, secrets:[FIELD_VITALS_KEY],
+  memory:'256MiB', timeoutSeconds:30, maxInstances:10
+},async request=>{
+  if(process.env.SP_FIELD_VITALS_ENABLED!=='true') throw new HttpsError('failed-precondition','Coleta desativada');
+  const uid=request.auth && request.auth.uid;
+  if(!uid)throw new HttpsError('unauthenticated','Login obrigatório');
+  let batch;
+  try{batch=_fieldVitals.validate(request.data)}catch(e){throw new HttpsError('invalid-argument','Lote inválido')}
+  try{
+    await _fieldVitals.recordBatch(admin.firestore(),admin.firestore.FieldValue,
+      admin.firestore.Timestamp,FIELD_VITALS_KEY.value(),uid,batch,Date.now());
+  }catch(error){
+    if(error instanceof _fieldVitals.RateLimitError)throw new HttpsError('resource-exhausted','Limite diário atingido');
+    throw error;
+  }
+  return {ok:true};
+});
+exports.cleanupFieldVitals=onSchedule({schedule:'every 60 minutes',region:'us-central1',memory:'256MiB',timeoutSeconds:120},async()=>{
+  const db=admin.firestore(), now=admin.firestore.Timestamp.now();
+  for(const collection of ['fieldVitalsLimits','fieldVitalsHistograms']){
+    for(let i=0;i<10;i++){
+      const snapshot=await db.collection(collection).where('expiresAt','<=',now).limit(300).get();
+      if(snapshot.empty)break;
+      const batch=db.batch();snapshot.docs.forEach(doc=>batch.delete(doc.ref));await batch.commit();
+    }
+  }
+});

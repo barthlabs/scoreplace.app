@@ -38,6 +38,9 @@
             '1. ' + _t('privacy.section1Title') + '</h2>' +
           '<p style="font-size:0.88rem;color:var(--text-main);line-height:1.7;margin:0 0 0.75rem;">' +
             _t('privacy.section1Body') + '</p>' +
+          (window.FieldVitals?.isAvailable() ?
+            '<p style="font-size:0.88rem;color:var(--text-main);line-height:1.7;margin:0 0 0.75rem;">' +
+              _t('privacy.fieldVitals') + '</p>' : '') +
 
           '<h2 style="font-size:1.05rem;font-weight:700;color:var(--text-bright);margin:1.5rem 0 0.6rem;">' +
             '2. ' + _t('privacy.section2Title') + '</h2>' +

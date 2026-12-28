@@ -30,6 +30,8 @@ const ler = (p) => fs.readFileSync(path.join(RAIZ, p), 'utf8');
  * as `rules-*` disputam as portas 8098/8099 e TODAS usam o projeto `demo-scoreplace`, ou
  * seja, os dados se misturariam. Rodadas em série, como aqui, não colidem. */
 const EMULADOR_MANUAL = {
+  'tests/field-vitals-emulator.cjs':
+    'firebase emulators:exec --only firestore --config firebase.field-vitals-emulator.json --project demo-scoreplace-field "node tests/field-vitals-emulator.cjs"',
   'tests/casual-link-firestore-emulator.test.js':
     'node scripts/rodar-emulador.js --only firestore --config firebase.emulator.json --project demo-scoreplace "node tests/casual-link-firestore-emulator.test.js"',
   'tests/casual-series-firestore-emulator.test.js':

@@ -640,6 +640,7 @@ window._translations['pt'] = {
 
   // Privacy + Terms (v1.6.4-beta — revisão jurídica completa)
   'privacy.title': 'Política de Privacidade',
+  'privacy.fieldVitals': "Com sua autorização no Perfil, coletamos métricas de desempenho LCP, INP e CLS, faixa de largura e rota inicial sem parâmetros. A infraestrutura de recebimento processa seu UID e IP para autenticação e prevenção de abuso. Um identificador pseudonimizado diário limita envios. Os histogramas agregados são mantidos por até 90 dias e os contadores de limite por até 2 dias, sujeitos ao prazo da rotina de exclusão. Você pode desativar a coleta neste dispositivo a qualquer momento no Perfil.",
   'privacy.lastUpdated': 'Última atualização: {date}',
   'privacy.intro': 'O scoreplace.app é uma plataforma para gestão de torneios esportivos amadores e partidas casuais, operada pela Terra Barth Serviços Administrativos Ltda, CNPJ 51.590.996/0001-73, Rua Min. Alfredo Nasser, 68, Caxingui, São Paulo – SP, CEP 05.516-090 ("nós" ou "controladora"). Esta Política de Privacidade explica como coletamos, usamos e protegemos seus dados pessoais. Em caso de dúvidas, escreva para {email}.',
   'privacy.section1Title': 'Dados que coletamos',
@@ -867,6 +868,8 @@ window._translations['pt'] = {
   'profile.blockAccess': 'Acesso à conta',
   'profile.blockAccessTag': 'como você entra',
   'profile.blockNotif': 'Notificações',
+  'profile.fieldVitals': "Métricas de desempenho opcionais",
+  'profile.fieldVitalsDesc': "Se autorizar, a próxima abertura poderá enviar LCP, INP, CLS, faixa de largura e rota inicial. Desmarque para interromper neste dispositivo.",
   'profile.blockPrivacy': 'Privacidade & social',
   'profile.blockGame': 'Meu jogo',
   'profile.blockGameTag': 'opcional',

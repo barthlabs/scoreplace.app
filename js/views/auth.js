@@ -6918,6 +6918,12 @@ function setupProfileModal() {
             '<div class="pf-card" data-profile-disclosure style="--pf-accent:#bf5af2;">' +
               '<div class="pf-card-h" style="background:rgba(191,90,242,0.08);">' + '🛡️ ' + _t('profile.blockPrivacy') + '</div>' +
               '<div class="pf-card-bd">' +
+              (window.FieldVitals?.isAvailable() ?
+                '<label style="display:flex;align-items:center;gap:8px;min-height:44px;color:var(--text-main);">' +
+                '<input type="checkbox" id="profile-field-vitals" ' + (window.FieldVitals.hasConsent() ? 'checked' : '') +
+                ' onchange="if(!window.FieldVitals.setConsent(this.checked))this.checked=false">' + _t('profile.fieldVitals') + '</label>' +
+                '<p style="font-size:0.8rem;color:var(--text-muted);">' + _t('profile.fieldVitalsDesc') +
+                ' <a href="#privacy">' + _t('privacy.title') + '</a></p>' : '') +
               (window._toggleSwitch ? window._toggleSwitch({ id: 'profile-accept-friends', label: _t('profile.acceptFriends'), icon: '🤝', checked: true, color: '#3b82f6' }) : '') +
                 (window._toggleSwitch ? window._toggleSwitch({ id: 'profile-presence-auto-checkin', label: 'Auto check-in ao chegar no local (usa GPS)', icon: '📡', checked: false, color: '#10b981', desc: 'Se você estiver em um local preferido, registra presença automaticamente. Senão, o app sugere.' }) : '') +
             // ─── v1.7.51: quem vê MINHAS estatísticas ─────────────────────────────

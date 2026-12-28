@@ -1,0 +1,114 @@
+/* Medição opcional, consentida por conta e dispositivo. */
+(function (root) {
+  'use strict';
+
+  // O corte de ativação define esta opção na inicialização do app, antes deste script,
+  // depois de confirmar a disponibilidade da callable no backend.
+  const available = root._FIELD_VITALS_AVAILABLE === true;
+  const routes = ['dashboard', 'tournaments', 'notifications', 'profile', 'explore', 'presence', 'casual'];
+  const supportedMetrics = ['LCP', 'INP', 'CLS'];
+  const auth = root.firebase?.apps?.length ? root.firebase.auth() : null;
+  const storageKey = id => 'sp_field_vitals_consent_v1:' + id;
+  const entryRoute = route(root.location.hash);
+  const entryWidth = width(root.innerWidth);
+  const sent = new Set();
+  let uid = null;
+  let documentUid = null;
+  let stopped = false;
+  let queue = {};
+
+  function route(hash) {
+    const first = String(hash || '').replace(/^#/, '').split(/[/?]/)[0];
+    if (!first) return 'dashboard';
+    if (first === 'meus-torneios' || first === 'tournament') return 'tournaments';
+    return routes.includes(first) ? first : null;
+  }
+
+  function width(size) {
+    return size < 600 ? 'small' : size < 1024 ? 'medium' : 'large';
+  }
+
+  function hasConsent(id = uid) {
+    if (!available || !id) return false;
+    try {
+      return root.localStorage.getItem(storageKey(id)) === 'yes';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function stop() {
+    queue = {};
+    stopped = true;
+  }
+
+  function canSend(id) {
+    return !stopped && Boolean(id) && uid === id && documentUid === id &&
+      auth?.currentUser?.uid === id && hasConsent(id);
+  }
+
+  function flush() {
+    const owner = documentUid;
+    if (!canSend(owner)) {
+      queue = {};
+      return;
+    }
+    const metrics = Object.values(queue).filter(metric => !sent.has(metric.name));
+    queue = {};
+    if (!metrics.length) return;
+    metrics.forEach(metric => sent.add(metric.name));
+    // Entrega de melhor esforço. A resposta nunca altera o estado da fila.
+    try {
+      const submission = root.FirestoreDB?._callFn('recordFieldVitals',
+        { route: entryRoute, width: entryWidth, metrics },
+        { canSend: () => canSend(owner) });
+      submission?.catch(() => {});
+    } catch (_) {}
+  }
+
+  function receive(metric) {
+    if (!canSend(documentUid) || !supportedMetrics.includes(metric.name) ||
+        sent.has(metric.name) || !Number.isFinite(metric.value)) return;
+    queue[metric.name] = { name: metric.name, value: metric.value };
+    if (root.document.visibilityState === 'hidden') root.setTimeout(flush, 0);
+  }
+
+  function authChanged(user) {
+    uid = user?.uid || null;
+    if (documentUid && uid !== documentUid) stop();
+    const checkbox = root.document.getElementById('profile-field-vitals');
+    if (checkbox) checkbox.checked = hasConsent();
+    if (!entryRoute || documentUid || stopped || !hasConsent()) return;
+
+    const vitals = root.webVitals;
+    if (!vitals?.onLCP || !vitals.onINP || !vitals.onCLS) return;
+    documentUid = uid;
+    vitals.onLCP(receive);
+    vitals.onINP(receive);
+    vitals.onCLS(receive);
+  }
+
+  function setConsent(enabled) {
+    if (!available || !uid || auth?.currentUser?.uid !== uid) return false;
+    if (!enabled) stop();
+    try {
+      if (enabled) root.localStorage.setItem(storageKey(uid), 'yes');
+      else root.localStorage.removeItem(storageKey(uid));
+      return true;
+    } catch (_) {
+      stop();
+      return false;
+    }
+  }
+
+  root.FieldVitals = { isAvailable: () => available, hasConsent, setConsent, route, width };
+  if (!available || !auth) return;
+  root.document.addEventListener('visibilitychange', () => {
+    if (root.document.visibilityState === 'hidden') root.setTimeout(flush, 0);
+  });
+  root.addEventListener('pagehide', flush);
+  root.addEventListener('storage', event => {
+    if (uid && event.key === storageKey(uid) && event.newValue !== 'yes') stop();
+  });
+  auth.onAuthStateChanged(authChanged);
+})(window);
