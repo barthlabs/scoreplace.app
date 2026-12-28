@@ -3575,8 +3575,10 @@ function renderTournaments(container, tournamentId = null) {
         if (typeof window._requestExpiredLeagueSeasonClose === 'function') window._requestExpiredLeagueSeasonClose(t);
 
         // Inscrições fecham após sorteio (status 'active'), exceto Liga/Ranking com inscrições abertas na temporada
-        const isFinished = t.status === 'finished' || t._finished === true ||
+        const isClosed = t.status === 'finished' || t._finished === true;
+        const allScheduledResultsComplete = !isClosed &&
             !!(window._tournamentResultsComplete && window._tournamentResultsComplete(t));
+        const isFinished = isClosed || allScheduledResultsComplete;
         const calendarDateHtml = (content) => {
             if (!content || !tournamentId || isFinished || !t.startDate) return content;
             return `<div class="sp-date-card-trigger" role="button" tabindex="0" data-tournament-id="${window._safeHtml(t.id)}"
@@ -4008,9 +4010,8 @@ function renderTournaments(container, tournamentId = null) {
         const isCurrentLeaguePhase = Array.isArray(t.phases)
           ? !!(window._faseCorrenteEhLiga && window._faseCorrenteEhLiga(t))
           : isLigaFormat;
-        // Encerrar manualmente é uma ação da chave eliminatória atual. O
-        // formato histórico pode continuar dizendo "Liga" depois da transição,
-        // mas não pode esconder o único botão de encerramento da fase final.
+        // A fase atual governa as ferramentas. Em um evento concentrado
+        // completo, o servidor pode reconciliar a chave já jogada ao encerrar.
         const _currentPhaseForTools = typeof window._faseDoTorneio === 'function'
           ? window._faseDoTorneio(t, t.currentPhaseIndex || 0) : null;
         const isCurrentClassificationPhase = _currentPhaseForTools && _currentPhaseForTools.kind
@@ -4726,7 +4727,7 @@ function renderTournaments(container, tournamentId = null) {
                 ${sortearBtn}
                 ${sortearAberto}
                 ${window._teamTieDrawVisible(t) ? `<button class="btn btn-tool-amber hover-lift" onclick="event.stopPropagation();window._openTeamTieDrawOrder('${_escAttr(t.id)}')">🎲 Registrar sorteio de desempate</button>` : ''}
-                ${(!isFinished && hasDraw && !isCurrentClassificationPhase) ? `<button class="btn btn-tool-amber hover-lift" onclick="event.stopPropagation(); window.finishTournament('${t.id}')">🏁 ${_t('org.finishTournament')}</button>` : ''}
+                ${(!isClosed && hasDraw && (allScheduledResultsComplete || !isCurrentClassificationPhase)) ? `<button class="btn btn-tool-amber hover-lift" onclick="event.stopPropagation(); window.finishTournament('${t.id}')">🏁 ${_t('org.finishTournament')}</button>` : ''}
               </div>
               <details class="sp-disclosure" data-organizer-more style="margin-top:8px;padding:0 10px;border-radius:10px;background:var(--bg-card);color:var(--text-bright);" data-tournament-id="${_escAttr(t.id)}"${_moreToolsOpen ? ' open' : ''}>
                 <summary>${_t('org.moreTools')}</summary>

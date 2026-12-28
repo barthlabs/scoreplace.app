@@ -98,6 +98,31 @@ for (const markup of [
   render({...finished,isSandbox:true},org),
   render({...finished,testModeEnabled:true},org)
 ]) assert.doesNotMatch(markup,/data-final-report-tool/);
+const played = torneio({id:'concentrado'});
+played.status = 'active';
+played.scheduleWindow = {interleavedPlan:{schema:1,blocks:[]}};
+played.phases[0].kind = 'classification';
+played.phases[1].kind = 'elimination';
+played.rounds = [];
+played.matches = [
+  {id:'class',phaseIndex:0,p1:'G0A',p2:'G0B',winner:'G0A'},
+  {id:'final',phaseIndex:1,p1:'G0C',p2:'G0D',winner:'G0C'}
+];
+assert.equal(W._tournamentResultsComplete(played),true);
+const playedHtml = render(played,org);
+assert.doesNotMatch(playedHtml,/_navigateToCreateTournament|_advanceMultiPhase|_openParticipantTools|data-final-report-tool/);
+assert.match(playedHtml,/window\.finishTournament\(/,'organizador pode encerrar o evento ativo com todos os jogos disputados');
+assert.doesNotMatch(render(played,{uid:'visitor',email:'v@example.test'}),/window\.finishTournament\(/);
+assert.doesNotMatch(render({...played,_finished:true},org),/window\.finishTournament\(/);
+const closedPlayedHtml = render({...played,status:'finished'},org);
+assert.doesNotMatch(closedPlayedHtml,/window\.finishTournament\(/);
+assert.match(closedPlayedHtml,/data-final-report-tool/);
+const pending = {...played,matches:[played.matches[0],{...played.matches[1],winner:null}]};
+assert.equal(W._tournamentResultsComplete(pending),false);
+assert.doesNotMatch(render(pending,org),/window\.finishTournament\(/);
+assert.match(render({...pending,currentPhaseIndex:1},org),/window\.finishTournament\(/,
+  'encerramento segue disponível na chave híbrida quando a eliminatória é a fase atual');
+
 if (process.env.SP_ORGANIZER_BROWSER === '1') {
   (async () => {
     const { chromium } = require('playwright');
@@ -117,6 +142,15 @@ if (process.env.SP_ORGANIZER_BROWSER === '1') {
       assert.equal(await details.locator('button[onclick*="_advanceMultiPhase"]').count(),0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       console.log('✓ navegador: expansão do organizador acessível em largura estreita');
+      await page.setContent('<style>'+css+'</style>'+playedHtml);
+      await page.evaluate(() => {
+        window.finishClicks = [];
+        window.finishTournament = id => window.finishClicks.push(id);
+      });
+      const finish = page.locator('button[onclick*="window.finishTournament("]');
+      await finish.click();
+      assert.deepEqual(await page.evaluate(() => window.finishClicks),[played.id]);
+      assert.equal(await page.locator('[data-final-report-tool]').count(),0);
       await page.setContent('<style>'+css+'</style>'+finishedTools);
       const report = page.locator('[data-final-report-tool]');
       assert.equal(await report.count(),1);

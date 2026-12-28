@@ -60,9 +60,8 @@ ok(/\$\{isCurrentLeaguePhase \? '' : startTournamentBanner\}/.test(source),
   'a eliminatória posterior volta a exibir seu indicador de início');
 ok(!/const isSuicoFormat = t\.format === 'Suíço Clássico'/.test(source),
   'não restou detecção local por rótulo suíço na ferramenta');
-ok(/const isCurrentClassificationPhase = _currentPhaseForTools && _currentPhaseForTools\.kind/.test(source) &&
-   /!isCurrentClassificationPhase\) \? `<button class="btn btn-tool-amber/.test(source),
-  'encerrar torneio segue a fase atual e continua disponível na eliminatória de torneio híbrido');
+ok(/const isCurrentClassificationPhase = _currentPhaseForTools && _currentPhaseForTools\.kind/.test(source),
+  'a ficha consulta a classificação pela fase atual');
 
 console.log((fail ? '❌' : '✅') + ' organizer-tools-current-phase: ' + pass + ' ok, ' + fail + ' falharam');
 process.exit(fail ? 1 : 0);
