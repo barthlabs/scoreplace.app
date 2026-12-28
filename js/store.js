@@ -3939,14 +3939,14 @@ window._openDevWhatsApp = function () {
 window._devWhatsAppBtnHtml = function (opts) {
   opts = opts || {};
   var tip = (window._devWhatsAppTip || 'Fale com o desenvolvedor').replace(/"/g, '&quot;');
-  var wa = '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true" style="flex-shrink:0;"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm0 1.67c2.2 0 4.27.86 5.82 2.42a8.18 8.18 0 0 1 2.42 5.82c0 4.54-3.7 8.24-8.25 8.24a8.2 8.2 0 0 1-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24zm4.52 10.37c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.16.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.5.11-.11.25-.29.37-.43.13-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.28z"/></svg>';
+  var wa = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm0 1.67c2.2 0 4.27.86 5.82 2.42a8.18 8.18 0 0 1 2.42 5.82c0 4.54-3.7 8.24-8.25 8.24a8.2 8.2 0 0 1-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24zm4.52 10.37c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.16.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.5.11-.11.25-.29.37-.43.13-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.28z"/></svg>';
   // opts.twoLine = rótulo em 2 linhas ("Fale com o" / "Desenvolvedor") pra um
   // botão mais estreito.
   var label = opts.twoLine
-    ? '<span style="display:flex;flex-direction:column;line-height:1.08;text-align:left;white-space:nowrap;"><span>Fale com o</span><span>Desenvolvedor</span></span>'
+    ? '<span style="display:flex;flex-direction:column;line-height:1.08;text-align:left;white-space:nowrap;"><span>Fale com o</span> <span>Desenvolvedor</span></span>'
     : '<span>Fale com o Desenvolvedor</span>';
-  return '<button onclick="event.stopPropagation();window._openDevWhatsApp()" title="' + tip + '" aria-label="Fale com o Desenvolvedor" ' +
-    'style="background:#25d366;color:#fff;border:none;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:' + (opts.radius || '12px') + ';' + (opts.extra || '') + '">' +
+  return '<button class="sp-tournament-contact" onclick="event.stopPropagation();window._openDevWhatsApp()" title="' + tip + '" aria-label="Fale com o Desenvolvedor" ' +
+    'style="background:#25d366;color:#10251a;border:none;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:' + (opts.radius || '12px') + ';' + (opts.extra || '') + '">' +
     wa + label + '</button>';
 };
 
@@ -16530,7 +16530,7 @@ window._renderClassifBlock = function (t, clMap, opts) {
     });
     inner = groups.map(function (g) {
       var rng = (g.lo === g.hi) ? (g.lo + 'º') : (g.lo + 'º–' + g.hi + 'º');
-      var bc = g.k === 1 ? '#fbbf24' : g.k === 2 ? '#cd7f32' : 'var(--text-muted)';
+      var bc = g.k === 1 ? 'var(--sp-classif-gold-ink)' : g.k === 2 ? 'var(--sp-classif-bronze-ink)' : 'var(--text-muted)';
       return '<div style="padding:6px 12px;">' +
         '<div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.5px;font-weight:800;color:' + window._spCor(bc, 'color') + ';margin-bottom:3px;">' + rng + (g.entries.length > 1 ? ' · ' + g.entries.length + ' times' : '') + '</div>' +
         g.entries.map(function (entry) {
@@ -16548,7 +16548,7 @@ window._renderClassifBlock = function (t, clMap, opts) {
     inner = entries.map(function (e) {
       var pos = e.pos;
       var shown = displayName(e);
-      var c = pos === 1 ? '#fbbf24' : pos === 2 ? '#94a3b8' : pos === 3 ? '#cd7f32' : 'var(--text-muted)';
+      var c = pos === 1 ? 'var(--sp-classif-gold-ink)' : pos === 2 ? 'var(--sp-classif-silver-ink)' : pos === 3 ? 'var(--sp-classif-bronze-ink)' : 'var(--text-muted)';
       // v1.4.19: VERDE pra linha do próprio usuário (nome + posição) — achar-se na lista é
       // mais útil que a cor de pódio, que o emoji da medalha continua comunicando. Fundo
       // sutil + borda à esquerda pra localizar no meio de dezenas de linhas.
@@ -16576,7 +16576,7 @@ window._renderClassifBlock = function (t, clMap, opts) {
    * naquele instante — o olho lê "duplicada", e o olho está certo.
    * Agora ela mora DENTRO do bloco (some quando ele está fechado) e DIZ o que filtra. */
   var _searchBar = (typeof window._classifSearchBar === 'function') ? window._classifSearchBar() : '';
-  return '<details' + (open ? ' open' : '') + ' style="margin:6px 0 1rem;"><summary style="cursor:pointer;font-weight:700;font-size:0.78rem;color:' + window._spCor(color, 'color') + ';padding:7px 12px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;user-select:none;">' + label + ' — ' + countLabel + '</summary>' + _searchBar + '<div style="margin-top:6px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;padding:8px 0;">' + inner + '</div></details>';
+  return '<details' + (open ? ' open' : '') + ' style="margin:6px 0 1rem;"><summary style="cursor:pointer;font-weight:700;font-size:0.78rem;color:var(--text-bright);padding:7px 12px;background:var(--bg-card);border:1px solid var(--border-color);border-inline-start:3px solid ' + window._spCor(color, 'borda') + ';border-radius:10px;user-select:none;">' + label + ' — ' + countLabel + '</summary>' + _searchBar + '<div style="margin-top:6px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;padding:8px 0;">' + inner + '</div></details>';
 };
 
 // pódio de UMA linha (winner/loser da final da linha + 3º da linha). '' se não há final.

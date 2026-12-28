@@ -9711,7 +9711,7 @@ function renderSingleElimBracket(t, canEnterResult, standbyHtml) {
       // da posição e quebrava a leitura quando havia 4º/5º/6º.
       var posLabel = pos + 'º';
       var medalEmoji = pos <= 3 ? medals[pos] : '';
-      var color = pos === 1 ? '#fbbf24' : pos === 2 ? '#94a3b8' : pos === 3 ? '#cd7f32' : 'var(--text-muted)';
+      var color = pos === 1 ? 'var(--sp-classif-gold-ink)' : pos === 2 ? 'var(--sp-classif-silver-ink)' : pos === 3 ? 'var(--sp-classif-bronze-ink)' : 'var(--text-muted)';
       var nameHtml = (typeof window._nameWithCrown === 'function' ? window._nameWithCrown(window._resolveClassifName(t, name), t) : window._safeHtml(window._resolveClassifName(t, name)));
       return '<div style="display:flex;align-items:center;gap:8px;padding:4px 12px;">' +
         '<span style="min-width:30px;text-align:center;font-size:0.85rem;font-weight:800;color:' + window._spCor(color, 'color') + ';">' + posLabel + '</span>' +
@@ -9948,7 +9948,7 @@ function renderDoubleElimBracket(t, canEnterResult, standbyHtml) {
       // v1.9.99: posição numérica à esquerda; medalha à direita do nome (top 3).
       var posLabel = pos + 'º';
       var medalEmoji = pos <= 3 ? _medals[pos] : '';
-      var color = pos === 1 ? '#fbbf24' : pos === 2 ? '#94a3b8' : pos === 3 ? '#cd7f32' : 'var(--text-muted)';
+      var color = pos === 1 ? 'var(--sp-classif-gold-ink)' : pos === 2 ? 'var(--sp-classif-silver-ink)' : pos === 3 ? 'var(--sp-classif-bronze-ink)' : 'var(--text-muted)';
       var nameHtml = (typeof window._nameWithCrown === 'function' ? window._nameWithCrown(window._resolveClassifName(t, name), t) : window._safeHtml(window._resolveClassifName(t, name)));
       return '<div style="display:flex;align-items:center;gap:8px;padding:4px 12px;">' +
         '<span style="min-width:30px;text-align:center;font-size:0.85rem;font-weight:800;color:' + window._spCor(color, 'color') + ';">' + posLabel + '</span>' +
@@ -13223,7 +13223,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
     _headerHtml = `
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;border-bottom:1px solid var(--sp-b-255-255-255-008,rgba(255,255,255,0.08));padding-bottom:6px;">
         <div style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;">
-          <span style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;"><span style="font-size:0.7rem;font-weight:700;color:var(--sp-c-38bdf8,#38bdf8);text-transform:uppercase;">${window._safeHtml(matchLabel)}</span>${_timelineSlot}</span>
+          <span style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;"><span class="sp-bracket-match-number" style="font-size:0.7rem;font-weight:700;text-transform:uppercase;">${window._safeHtml(matchLabel)}</span>${_timelineSlot}</span>
           ${_mostraCabecaSet ? _headlineSlot : ''}
           <span title="proposto por ${window._safeHtml(_proposerName)} · ${_agoLabel}" style="font-size:0.6rem;color:var(--text-muted);line-height:1.3;white-space:normal;overflow-wrap:anywhere;">proposto por <b style="color:var(--sp-c-fbbf24,#fbbf24);">${_proposerName}</b> · ${_agoLabel}</span>
         </div>
@@ -13237,7 +13237,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
       <div class="sp-mc-head">
         <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;min-width:0;">
           <div style="display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap;">
-            <span style="font-size:0.7rem;font-weight:700;color:var(--sp-c-38bdf8,#38bdf8);text-transform:uppercase;white-space:nowrap;">${window._safeHtml(matchLabel)}</span>
+            <span class="sp-bracket-match-number" style="font-size:0.7rem;font-weight:700;text-transform:uppercase;white-space:nowrap;">${window._safeHtml(matchLabel)}</span>
             ${_resultSummary ? _resultPhase : (_isConcentratedEvent ? '' : _timelineSlot)}
             ${readyBadge}
           </div>

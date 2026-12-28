@@ -4375,7 +4375,7 @@ function renderTournaments(container, tournamentId = null) {
                ${teamEnrollModalHtml}
                ${hasDraw ? `
                <div style="margin-top:1rem;">
-                 <button class="btn btn-primary hover-lift" style="width:100%;font-size:0.95rem;padding:12px;margin-bottom:10px;" onclick="window._scrollToBracketSection('${t.id}')">🏆 Ver Chaves</button>
+                 <button class="btn btn-primary hover-lift sp-view-bracket" style="width:100%;font-size:0.95rem;padding:12px;margin-bottom:10px;" onclick="window._scrollToBracketSection('${t.id}')">🏆 Ver Chaves</button>
                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
                    <button class="btn btn-outline btn-sm hover-lift" onclick="window.location.hash='#rules/${t.id}'">📋 ${rulesActionLabel}</button>
                    <button class="btn btn-outline btn-sm hover-lift" onclick="window.location.hash='#participants/${t.id}'">👥 Inscritos</button>
@@ -4719,7 +4719,7 @@ function renderTournaments(container, tournamentId = null) {
               <div class="org-tools-label" style="${_TOOLS_LABEL_CSS} ${_toolsCss} margin-bottom: 10px;">${_t('org.tools')}</div>
               <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 ${/* create-tournament.js is deferred after this view; the hash fallback is intentional so a direct detail render never loses Editar during that load window. */ !isFinished ? `<button class="btn btn-indigo hover-lift btn-shine" onclick="event.stopPropagation(); if (typeof window._navigateToCreateTournament === 'function') { window._navigateToCreateTournament('${_escAttr(t.id)}'); } else { window.location.hash = '#novo-torneio/${_escAttr(t.id)}'; }">${_t('btn.edit')} ${window._editPencilHtml?.() || '<span class="sp-edit-pencil-fallback" aria-hidden="true">✏️</span>'}</button>` : ''}
-                ${hasDraw ? `<button class="btn btn-primary hover-lift" onclick="window._scrollToBracketSection('${t.id}')">🏆 ${_t('btn.viewBracket')}</button>` : ''}
+                ${hasDraw ? `<button class="btn btn-primary hover-lift sp-view-bracket" onclick="window._scrollToBracketSection('${t.id}')">🏆 ${_t('btn.viewBracket')}</button>` : ''}
                 ${isOrg && t.status === 'finished' && !t.isSandbox && t.testModeEnabled !== true ? `<button type="button" class="btn btn-outline hover-lift" data-final-report-tool="${window._safeHtml(t.id)}" onclick="event.stopPropagation(); if (typeof window._openFinalTournamentReport === 'function') window._openFinalTournamentReport(this.dataset.finalReportTool)">${_t('report.final')}</button>` : ''}
                 ${addParticipantBtns}
                 ${toggleRegBtn}

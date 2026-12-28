@@ -396,6 +396,32 @@ details[open] > summary .standings-toggle-show { display: none; }
 details[open] > summary .standings-toggle-hide { display: inline !important; }
 summary::-webkit-details-marker { display: none; }
 
+:root {
+  --sp-classif-gold-ink: #fde68a;
+  --sp-classif-silver-ink: #e2e8f0;
+  --sp-classif-bronze-ink: #fed7aa;
+}
+
+.btn.btn-primary.sp-view-bracket { background: #1d4ed8; }
+.btn.btn-primary.sp-view-bracket:hover { background: #1e40af; }
+
+.sp-bracket-match-number { color: var(--sp-c-38bdf8, #38bdf8); }
+#inline-bracket-container .sp-bracket-match-number { color: #bae6fd; }
+
+#inline-bracket-container .sp-match-card .btn-danger { background: #b91c1c; }
+#inline-bracket-container .sp-match-card .btn-danger:hover { background: #991b1b; }
+#inline-bracket-container .sp-match-card .btn-live { color: #431407; }
+#inline-bracket-container .sp-match-card .btn-live:hover { background: #fb923c; }
+#inline-bracket-container .sp-match-card .btn-warning { color: #321706; }
+
+.sp-tournament-contact:focus-visible,
+.sp-edit-tournament-rules:focus-visible,
+.btn.sp-view-bracket:focus-visible,
+#inline-bracket-container .sp-match-card :is(.btn-danger, .btn-live, .btn-warning):focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
 .bracket-presentation-switch {
   display: inline-flex;
   gap: 3px;
@@ -418,8 +444,8 @@ summary::-webkit-details-marker { display: none; }
   cursor: pointer;
 }
 .bracket-presentation-switch button.active {
-  border-color: var(--primary-color);
-  background: color-mix(in srgb, var(--primary-color) 20%, var(--bg-card));
+  border-color: var(--text-bright);
+  background: color-mix(in srgb, var(--primary-color) 12%, var(--bg-card));
 }
 .bracket-presentation-switch button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 @media (max-width: 550px) {
