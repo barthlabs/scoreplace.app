@@ -63,7 +63,8 @@ ok(iT > 0 && iT < iFora,
 /* ── ④ A CHAVE NÃO PERDE O OUVINTE ────────────────────────────────────────── */
 const rt = fs.readFileSync(path.join(ROOT, 'js/router.js'), 'utf8');
 const routeStart = rt.indexOf('window._openTournamentRouteId =');
-const routeEnd = rt.indexOf('function initRouter()', routeStart);
+const routeEnd = rt.indexOf('function initRouter(', routeStart);
+ok(routeStart >= 0 && routeEnd > routeStart, 'delimita o resolvedor da rota aberta');
 const routes = {};
 new Function('window', rt.slice(routeStart, routeEnd))(routes);
 ok(routes._openTournamentRouteId('#tournaments/aberto') === 'aberto' &&

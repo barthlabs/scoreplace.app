@@ -14,7 +14,7 @@ function between(text, first, last) {
 
 const code = between(source, '  ouvirTorneioAberto(tournamentId) {', '  // v1.9.92: listener leve');
 const cache = between(source, '  _saveToCache() {', '  // 1.9.79: agenda a gravação');
-const routes = between(router, 'window._openTournamentRouteId =', 'function initRouter()');
+const routes = between(router, 'window._openTournamentRouteId =', 'function initRouter(');
 const server = (data, fromCache = false) => ({ exists: Boolean(data), metadata: { fromCache }, data: () => data });
 
 function fixture({ uid = 'a', hash = '#tournaments/A' } = {}) {

@@ -11,7 +11,9 @@ assert.ok(dashboard.includes("!venuePhotoBg && !_isMoveerFinalsCard ? ' sp-ds-to
 const responsive = fs.readFileSync(require.resolve('../css/responsive.css'), 'utf8');
 const router = fs.readFileSync(require.resolve('../js/router.js'), 'utf8');
 const nav = html.match(/<nav id="sp-design-nav"[\s\S]*?<\/nav>/)[0];
-const sync = router.slice(0, router.indexOf('function initRouter()'));
+const syncEnd = router.indexOf('function initRouter(');
+assert.ok(syncEnd > 0);
+const sync = router.slice(0, syncEnd);
 const main = fs.readFileSync(require.resolve('../js/main.js'), 'utf8');
 const indicatorStart = main.indexOf('// === Offline/Online indicator ===');
 const indicatorEnd = main.indexOf('// === Liga auto-draw poller ===', indicatorStart);

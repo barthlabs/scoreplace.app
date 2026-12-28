@@ -128,7 +128,8 @@ ok(iS > 0 && iS < router.indexOf("case 'tournaments':"),
  * das telas de torneio, nada de assinatura. Mudou o que conta como tela de torneio.
  * [[feedback_enumerar_todos_os_caminhos_antes_de_dar_por_pronto]] */
 const routeStart = router.indexOf('window._openTournamentRouteId =');
-const routeEnd = router.indexOf('function initRouter()', routeStart);
+const routeEnd = router.indexOf('function initRouter(', routeStart);
+ok(routeStart >= 0 && routeEnd > routeStart, 'delimita o resolvedor da rota aberta');
 const routes = {};
 new Function('window', router.slice(routeStart, routeEnd))(routes);
 ok(routes._openTournamentRouteId('#tournaments/aberto') === 'aberto' &&
