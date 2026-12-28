@@ -123,6 +123,24 @@ assert.doesNotMatch(render(pending,org),/window\.finishTournament\(/);
 assert.match(render({...pending,currentPhaseIndex:1},org),/window\.finishTournament\(/,
   'encerramento segue disponível na chave híbrida quando a eliminatória é a fase atual');
 
+const official = {...played,scheduleWindow:{interleavedPlan:{schema:2,blocks:[]}},
+  phaseBracketPlanVersion:1,phaseBracketPlanV1:{phaseIndex:1}};
+assert.equal(W._tournamentResultsComplete(official),false);
+assert.equal(W._tournamentGamesPlan(official).complete,true);
+const officialHtml = render(official,org);
+assert.match(officialHtml,/window\.finishTournament\(/);
+assert.doesNotMatch(officialHtml,/_navigateToCreateTournament|_advanceMultiPhase|_openParticipantTools|data-final-report-tool/);
+for (const active of [
+  {...official,matches:pending.matches},
+  {...official,phaseBracketPlanV1:null},
+  {...official,phaseBracketPlanV1:{phaseIndex:0}},
+]) {
+  const activeHtml = render(active,org);
+  assert.match(activeHtml,/_navigateToCreateTournament/);
+  assert.doesNotMatch(activeHtml,/window\.finishTournament\(/);
+}
+assert.doesNotMatch(render({...official,status:'finished'},org),/window\.finishTournament\(/);
+
 if (process.env.SP_ORGANIZER_BROWSER === '1') {
   (async () => {
     const { chromium } = require('playwright');
