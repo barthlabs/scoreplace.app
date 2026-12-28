@@ -16,6 +16,19 @@
   function uid(value) { return String(value || '').trim(); }
   function isBot(value) { return /^bot[_\-]|^bot$/i.test(value); }
 
+  function hasRepeatedPlayerUid(players) {
+    if (!Array.isArray(players)) return false;
+    var seen = new Set();
+    return players.some(function(player) {
+      if (!player || !player.uid) return false;
+      // Match history uses the stored UID exactly, including for legacy records.
+      var key = String(player.uid);
+      if (seen.has(key)) return true;
+      seen.add(key);
+      return false;
+    });
+  }
+
   function participantUids(match) {
     var seen = {};
     function add(value) {
@@ -79,6 +92,7 @@
   }
 
   return {
+    hasRepeatedPlayerUid: hasRepeatedPlayerUid,
     participantUids: participantUids,
     isQualified: isQualified,
     applyDailyLimit: applyDailyLimit,

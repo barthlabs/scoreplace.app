@@ -1,3 +1,5 @@
+const { hasRepeatedPlayerUid } = require('./casual-stats-core.js');
+
 // Projeção pura do histórico de uma partida casual já encerrada.
 //
 // Este módulo aceita o DOCUMENTO canônico relido pela Function, nunca um payload
@@ -32,19 +34,9 @@ function cleanSets(result) {
 }
 
 function playersFromMatch(match) {
-  const byUid = new Map();
-  (Array.isArray(match && match.players) ? match.players : []).forEach((player) => {
-    if (!player || !player.uid || (player.team !== 1 && player.team !== 2)) return;
-    const uid = String(player.uid);
-    // Um UID em dois lados é um documento corrompido, não uma estatística para
-    // "consertar" por inferência.
-    if (byUid.has(uid) && byUid.get(uid).team !== player.team) {
-      byUid.set(uid, null);
-      return;
-    }
-    if (!byUid.has(uid)) byUid.set(uid, { uid, team: player.team });
-  });
-  return Array.from(byUid.values()).filter(Boolean);
+  const players = Array.isArray(match && match.players) ? match.players : [];
+  return players.filter((player) => player && player.uid && (player.team === 1 || player.team === 2))
+    .map((player) => ({ uid: String(player.uid), team: player.team }));
 }
 
 function teamStats(sets, result, side) {
@@ -67,8 +59,9 @@ function buildCasualRecord(matchId, match) {
   if (!id || !match || match.status !== 'finished' || !match.result) return null;
   const winner = match.result.winner;
   if (winner !== 0 && winner !== 1 && winner !== 2) return null;
+  if (hasRepeatedPlayerUid(match.players)) return null;
   const players = playersFromMatch(match);
-  const recipients = uniqueUids(players.map((player) => player.uid));
+  const recipients = players.map((player) => player.uid);
   if (!players.length || !recipients.length) return null;
   const team1 = players.filter((player) => player.team === 1);
   const team2 = players.filter((player) => player.team === 2);
