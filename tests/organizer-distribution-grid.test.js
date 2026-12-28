@@ -194,6 +194,112 @@ const fixture = {
     }
     console.log('✓ Prévia oficial: faixas proporcionais, quadras, rodadas, eliminatórias, continuação e dois esquemas');
 
+    await page.setViewportSize({width:390,height:852});
+    await page.evaluate(tournament => {
+      window._closeOrganizerDistribution();
+      window._findTournamentById = () => tournament;
+      window._ensureTournamentLoaded = (id, done) => setTimeout(() => done(tournament), 0);
+      const trigger = document.createElement('button');
+      trigger.textContent = 'Distribuição de jogos';
+      trigger.onclick = () => window._openOrganizerDistribution(tournament.id);
+      document.body.appendChild(trigger);
+      window.distributionWrites = [];
+      window._showToast = () => {};
+      window.FirestoreDB = {_callFn(name, input) {
+        window.distributionWrites.push({name,input});
+        return new Promise((resolve, reject) => {
+          window.completeDistribution = resolve;
+          window.rejectDistribution = reject;
+        });
+      }};
+    }, {...fixture,matches:[...matches,nextDay],organizerDistributionOverride:{blocks:[
+      {key:JSON.stringify([0,'groups','Feminino',1]),court:'Quadra 4'}
+    ]}});
+    const trigger = page.getByRole('button',{name:'Distribuição de jogos'});
+    await trigger.focus();
+    await trigger.press('Enter');
+    const dialog = page.getByRole('dialog',{name:'Distribuição de grupos e jogos'});
+    await dialog.waitFor();
+    assert.equal(await dialog.locator('[data-close]').evaluate(el=>document.activeElement===el),true);
+    const panel = await dialog.boundingBox();
+    assert.deepEqual(panel,{x:0,y:0,width:390,height:852});
+    await dialog.locator('[data-restore]').focus();
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await page.evaluate(()=>document.activeElement?.matches('.phase-grid-tile')),true);
+    await page.keyboard.press('Tab');
+    assert.equal(await dialog.locator('[data-restore]').evaluate(el=>document.activeElement===el),true);
+    const tomorrow = dialog.getByRole('button',{name:'20/12/2026'});
+    await tomorrow.focus();
+    await tomorrow.press('Enter');
+    assert.equal(await tomorrow.evaluate(el=>document.activeElement===el),true);
+    const tomorrowGame = dialog.locator('.phase-grid-tile').filter({hasText:'JOGO 16'});
+    await tomorrowGame.focus();
+    await tomorrowGame.press('ArrowRight');
+    assert.match(await tomorrowGame.getAttribute('aria-label'),/Quadra 5/);
+    await tomorrowGame.press('ArrowRight');
+    assert.match(await tomorrowGame.getAttribute('aria-label'),/Quadra 6/);
+    assert.equal(await tomorrowGame.evaluate(el=>{
+      const viewport=el.closest('.phase-grid-viewport').getBoundingClientRect();
+      const tile=el.getBoundingClientRect();
+      return document.activeElement===el && tile.right<=viewport.right && tile.left>=viewport.left;
+    }),true);
+    const save = dialog.locator('[data-save]');
+    const confirmation = page.getByRole('alertdialog',{name:'Confirmar alteração da distribuição?'});
+    for (const dismissal of ['Escape','click']) {
+      await save.focus();
+      await save.press('Enter');
+      await confirmation.waitFor();
+      const cancel = confirmation.getByRole('button',{name:'Cancelar sem mudança'});
+      assert.equal(await cancel.evaluate(el=>document.activeElement===el),true);
+      await page.keyboard.press('Shift+Tab');
+      assert.equal(await confirmation.locator('[data-confirm-yes]').evaluate(el=>document.activeElement===el),true);
+      if (dismissal==='Escape') await page.keyboard.press('Escape');
+      else await cancel.click();
+      await confirmation.waitFor({state:'hidden'});
+      assert.equal(await save.evaluate(el=>document.activeElement===el),true);
+      assert.deepEqual(await page.evaluate(()=>window.distributionWrites),[]);
+    }
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'hidden'});
+    assert.equal(await trigger.evaluate(el=>document.activeElement===el),true);
+
+    await trigger.press('Enter');
+    const restore = dialog.locator('[data-restore]');
+    await restore.click();
+    const restoreDialog = page.getByRole('alertdialog',{name:'Restaurar a grade original?'});
+    const restoreConfirm = restoreDialog.getByRole('button',{name:'Restaurar grade original',exact:true});
+    await restoreConfirm.click();
+    await page.evaluate(async()=>{window.rejectDistribution(new Error('Falha de teste')); await Promise.resolve();});
+    assert.equal(await restoreConfirm.isEnabled(),true,'o botão de confirmação mantém seu rótulo após uma falha');
+    assert.equal(await restore.textContent(),'Restaurar grade original do sorteio');
+    await restoreDialog.getByRole('button',{name:'Cancelar sem mudança'}).click();
+    await page.evaluate(()=>{window.distributionWrites.length=0;});
+
+    await save.click();
+    await confirmation.locator('[data-confirm-yes]').click();
+    assert.equal(await page.evaluate(()=>window.distributionWrites[0].name),'setOrganizerDistribution');
+    await page.evaluate(()=>window._closeOrganizerDistribution());
+    await trigger.press('Enter');
+    await dialog.waitFor();
+    await page.evaluate(async()=>{window.completeDistribution(); await Promise.resolve();});
+    assert.equal(await dialog.isVisible(),true);
+    await dialog.locator('[data-close]').click();
+
+    await page.evaluate(tournament => {
+      const responses = {};
+      window._findTournamentById = id => ({...tournament,id});
+      window._ensureTournamentLoaded = (id, done) => { responses[id] = done; };
+      window._openOrganizerDistribution('primeiro');
+      window._openOrganizerDistribution('segundo');
+      responses.segundo({...tournament,id:'segundo',name:'Segunda grade'});
+      responses.primeiro({...tournament,id:'primeiro',name:'Primeira grade'});
+    }, preview);
+    assert.equal(await dialog.getByText(/Segunda grade/).count(),1);
+    assert.equal(await dialog.getByText(/Primeira grade/).count(),0);
+    await dialog.locator('[data-close]').click();
+    console.log('✓ Teclado da grade: foco separado, Escape, datas, movimento, cancelamento e respostas tardias');
+
+
   } finally {
     await browser.close();
   }

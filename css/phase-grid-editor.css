@@ -43,6 +43,16 @@
 .phase-grid-fullscreen .phase-grid-tile { touch-action:pan-x pan-y; }
 .phase-grid-tile-heading { display:flex; justify-content:space-between; align-items:baseline; gap:6px; }
 .phase-grid-tile-heading time { flex-shrink:0; font-size:.72rem; font-variant-numeric:tabular-nums; }
+#sp-organizer-distribution, #sp-organizer-confirmation {
+  position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+  margin:0; border:0; box-sizing:border-box; padding:20px;
+}
+#sp-organizer-distribution[open], #sp-organizer-confirmation[open] {
+  display:flex; align-items:center; justify-content:center;
+}
+#sp-organizer-distribution { background:rgba(2,6,23,.86); }
+#sp-organizer-confirmation { background:#0009; }
+#sp-organizer-distribution::backdrop, #sp-organizer-confirmation::backdrop { background:transparent; }
 #sp-organizer-distribution .phase-grid-tile { gap:2px; padding:3px 6px; }
 #sp-organizer-distribution .phase-grid-tile-heading,
 #sp-organizer-distribution .phase-grid-tile-progress { flex-shrink:0; }
