@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { chromium } = require('playwright');
+const { chromium, webkit } = require('playwright');
 
 const at = time => '2026-12-19T' + time + ':00-03:00';
 function game(number, time, overrides = {}) {
@@ -19,13 +19,15 @@ const fixture = {
 };
 
 (async () => {
-  const browser = await chromium.launch({headless:true});
+  const engine = process.env.SP_ORGANIZER_GRID_BROWSER === 'webkit' ? webkit : chromium;
+  const browser = await engine.launch({headless:true});
   try {
     const page = await browser.newPage({timezoneId:'America/Sao_Paulo'});
     await page.setContent('<html lang="pt-BR"><body></body></html>');
     for (const file of ['../css/paleta.css','../css/style.css','../css/components.css','../css/phase-grid-editor.css']) {
       await page.addStyleTag({content:fs.readFileSync(require.resolve(file), 'utf8')});
     }
+    await page.addScriptTag({path:require.resolve('../js/domain/phase-grid-plan.js')});
     await page.addScriptTag({path:require.resolve('../js/domain/effective-schedule-slot.js')});
     await page.addScriptTag({path:require.resolve('../js/views/organizer-distribution.js')});
     const render = async tournament => {
@@ -123,6 +125,75 @@ const fixture = {
       assert.equal(await page.evaluate(()=>typeof window._organizerDistributionKey),'undefined');
     }
     console.log('✓ Grade histórica: 09:00 até 10:25, vizinho às 10:25 e jogos travados');
+
+    const day = '2026-12-19';
+    const block = (startTime, overrides = {}) => ({
+      day, startTime, kind:'groups', category:'Feminino', courts:[1], groupNumber:1, games:1, round:1, ...overrides
+    });
+    const preview = {
+      id:'grid-preview', courtCount:2, courtNames:['Quadra 4'], gameDuration:20,
+      organizerDistributionOverride:{blocks:[{key:JSON.stringify([0,'groups','Feminino',1]), court:'Outra quadra', startAt:at('05:00')}]},
+      scheduleWindow:{interleavedPlan:{schema:2, day, courts:2, blocks:[
+        block('09:00'), block('09:20', {round:2}),
+        block('09:00', {category:'Masculino', courts:[2], games:2}),
+        block('09:40', {kind:'elimination', phaseIndex:1}),
+        block('23:50', {round:3}),
+        block('09:20', {day:'2026-12-20', category:'Masculino'}),
+        block('09:00', {day:'2026-02-31'}),
+        block('25:00')
+      ]}}
+    };
+    for (const width of [390,1280]) {
+      await page.setViewportSize({width,height:852});
+      const slots = await render(preview);
+      assert.equal(slots.length,5);
+      assert.equal(await page.getByText('Algumas reservas não puderam ser exibidas.', {exact:false}).count(),1);
+      const laneOne = slots.filter(tile => tile.court === 'Quadra 4');
+      const laneTwo = slots.filter(tile => tile.court === 'Quadra 2');
+      assert.deepEqual(laneOne.map(tile => [tile.top,tile.height]),[[0,37],[40,37],[80,37],[1780,17]]);
+      assert.deepEqual(laneTwo.map(tile => [tile.top,tile.height]),[[0,77]]);
+      assert.match(laneOne[0].label,/Feminino.*Rodada 1.*09:00–09:20/);
+      assert.match(laneOne[1].label,/Rodada 2.*09:20–09:40/);
+      assert.match(laneOne[2].label,/Final.*09:40–10:00/);
+      assert.match(laneTwo[0].label,/Masculino.*09:00–09:40/);
+      const first = page.getByRole('group',{name:/Rodada 1.*Quadra 4/});
+      assert.equal(await first.evaluate(el=>el.getBoundingClientRect().height),37);
+      assert.equal(await first.getAttribute('tabindex'),null);
+      assert.equal(await first.getAttribute('draggable'),null);
+      assert.equal(await page.locator('[data-save], [data-restore]').count(),0);
+      const last = page.getByRole('group',{name:/23:50–24:00/});
+      const lastNumber = await last.locator('.phase-grid-game-number').textContent();
+      const beforeMidnight = await last.evaluate(el=>parseFloat(el.style.height));
+      await page.getByRole('button',{name:'20/12/2026'}).click();
+      const continuation = page.getByRole('group',{name:/Continuação.*00:00–00:10/});
+      assert.equal(await continuation.locator('.phase-grid-game-number').textContent(),lastNumber);
+      const afterMidnight = await continuation.evaluate(el=>parseFloat(el.style.height));
+      assert.equal((beforeMidnight+3+afterMidnight+3)/2,20);
+    }
+
+    const legacy = {
+      ...preview,callTime:5,warmupTime:5,
+      scheduleWindow:{interleavedPlan:{schema:1,day,courts:2,eliminationMinutes:30,blocks:[
+        {kind:'groups',category:'Feminino',day,startTime:'09:00',courts:[1,2,3],groupStart:1},
+        {kind:'elimination',category:'Feminino',day,startTime:'10:10',courts:[1]}
+      ]}}
+    };
+    const legacyTiles = await render(legacy);
+    assert.equal(legacyTiles.length,3);
+    assert.deepEqual(legacyTiles.map(tile=>[tile.court,tile.top,tile.height]),
+      [['Quadra 4',0,137],['Quadra 4',140,57],['Quadra 2',0,137]]);
+    const legacyWithoutEliminationDuration = {...legacy.scheduleWindow.interleavedPlan,eliminationMinutes:undefined};
+    assert.equal((await render({...legacy,scheduleWindow:{interleavedPlan:legacyWithoutEliminationDuration}})).length,2);
+    assert.equal(await page.getByText('Algumas reservas não puderam ser exibidas.', {exact:false}).count(),1);
+    for (const plan of [
+      {schema:2,day,blocks:[block('09:00',{courts:[3]})]},
+      {schema:99,day,blocks:[block('09:00')]}
+    ]) {
+      assert.deepEqual(await render({...preview,scheduleWindow:{interleavedPlan:plan}}),[]);
+      assert.equal(await page.getByText('Nenhuma reserva da programação pôde ser exibida.').count(),1);
+    }
+    console.log('✓ Prévia oficial: faixas proporcionais, quadras, rodadas, eliminatórias, continuação e dois esquemas');
+
   } finally {
     await browser.close();
   }

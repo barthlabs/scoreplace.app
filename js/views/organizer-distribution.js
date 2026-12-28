@@ -52,38 +52,55 @@
       return b;
     });
   }
-  function blocksBeforeDraw(t) {
-    var rows = [], plan = t.scheduleWindow && t.scheduleWindow.interleavedPlan;
-    if (!plan) return rows;
+  function blocksBeforeDraw(t, courts) {
+    var model = window.ScoreplacePhaseGridPlan;
+    var plan = t.scheduleWindow && t.scheduleWindow.interleavedPlan;
+    if (!model || !plan || (plan.schema !== 1 && plan.schema !== 2)) return {rows:[], omitted:0};
     try {
-      if (plan.schema === 2 && window.ScoreplacePhaseGridPlan) {
-        window.ScoreplacePhaseGridPlan.expand(plan, t).forEach(function (tile) {
-          if (tile.kind !== 'groups') return;
-          var assignment = tile.assignment || {};
-          var category = String(tile.category || assignment.category || '');
-          var group = Number(assignment.groupNumber || tile.groupNumber || 0);
-          var phase = Number(assignment.phaseIndex == null ? tile.phaseIndex || 0 : assignment.phaseIndex);
-          var key = JSON.stringify([phase, 'groups', category, group]);
-          rows.push({ key:key, phaseIndex:phase, category:category, groupNumber:group, kind:'groups', matches:[],
-            baseStartAt:(tile.day || plan.day || '') + 'T' + String(tile.startTime || '00:00') + ':00', court:String(tile.court || '') ,
-            label:category + ' · Grupo ' + group + (phase ? ' · Fase ' + (phase + 1) : '') });
-        });
-      } else if (plan.schema === 1) {
-        (plan.blocks || []).forEach(function (tile, index) {
-          if (tile.kind !== 'groups') return;
-          var count = Math.max(1, Number(tile.courts && tile.courts.length) || 1);
-          for (var i=0;i<count;i++) {
-            var group=Number(tile.groupStart || 1)+i, category=String(tile.category || ''), phase=Number(tile.phaseIndex || 0);
-            var key=JSON.stringify([phase,'groups',category,group]);
-            rows.push({key:key,phaseIndex:phase,category:category,groupNumber:group,kind:'groups',matches:[],
-              baseStartAt:(tile.day || plan.day || '')+'T'+String(tile.startTime || '00:00')+':00',court:String(tile.courts[i] || tile.courts[0] || ''),
-              label:category+' · Grupo '+group+(phase?' · Fase '+(phase+1):'')});
-          }
-        });
-      }
-    } catch (e) { return []; }
-    var seen=new Set();
-    return rows.filter(function (r) { if (!r.key || seen.has(r.key)) return false; seen.add(r.key); return true; });
+      var expanded = model.expand(plan, t);
+      var reservations = expanded.filter(function (tile) {
+        var day = new Date(tile.day + 'T00:00:00Z');
+        return Number.isFinite(day.getTime()) && day.toISOString().slice(0,10) === tile.day &&
+          Number.isFinite(model.minutes(tile.startTime)) && Number.isFinite(tile.duration) && tile.duration > 0 &&
+          (plan.schema === 1 || (Number.isSafeInteger(tile.games) && tile.games > 0));
+      });
+      var numbers = model.numbered(reservations, plan);
+      var eliminationLabels = model.eliminationLabels(reservations.map(function (tile) {
+        return Object.assign({}, tile, {category:JSON.stringify([tile.phaseIndex, tile.category]), round:Number(tile.round) || 0});
+      }));
+      var omitted = expanded.length - reservations.length;
+      var rows = reservations.flatMap(function (tile) {
+        var lane = Number.isInteger(tile.court) ? tile.court - 1 : courts.indexOf(tile.court);
+        if (lane < 0 || lane >= courts.length) { omitted++; return []; }
+        var category = String(tile.category || tile.assignment?.category || '');
+        var phaseIndex = Number(tile.phaseIndex ?? (tile.kind === 'groups' ? 0 : 1));
+        var group = tile.assignment?.label || model.groupLabel(tile);
+        var stage = tile.kind === 'groups' ? (/^Grupo /.test(group) ? group : 'Grupo ' + group) :
+          (plan.schema === 2 ? eliminationLabels[tile.id] : 'Eliminatória');
+        var label = [category, stage, phaseIndex ? 'Fase ' + (phaseIndex + 1) : '',
+          tile.kind === 'groups' && tile.round > 0 ? 'Rodada ' + tile.round : ''].filter(Boolean).join(' · ');
+        var day = new Date(tile.day + 'T00:00:00Z');
+        var start = model.minutes(tile.startTime);
+        var remaining = tile.duration;
+        var segments = [];
+        while (remaining > 0) {
+          var date = day.toISOString().slice(0,10);
+          var duration = Math.min(remaining, 1440 - start);
+          if (duration <= 0 || remaining - duration === remaining) { omitted++; return []; }
+          segments.push({
+            key:tile.id + ':' + date, phaseIndex:phaseIndex, category:category, kind:tile.kind,
+            matches:[], baseGameNumber:numbers[tile.id], durationMinutes:duration, endTime:model.clock(start + duration),
+            baseStartAt:date + 'T' + model.clock(start) + ':00', court:courts[lane], lane:lane,
+            label:label + (segments.length ? ' · Continuação' : '')
+          });
+          remaining -= duration;
+          start = 0;
+          day.setUTCDate(day.getUTCDate() + 1);
+        }
+        return segments;
+      });
+      return {rows:rows, omitted:omitted};
+    } catch (e) { return {rows:[], omitted:0}; }
   }
   function revision(t) { return Number(t.organizerDistributionRevision || 0); }
   function error(message) { if (window._showToast) window._showToast(message, 'error'); else window.alert(message); }
@@ -105,16 +122,24 @@
   };
   function render(t, draftSeed) {
     window._closeOrganizerDistribution();
-    var hasDraw = drawn(t), rows = hasDraw ? blocksFromMatches(t) : blocksBeforeDraw(t);
+    var hasDraw = drawn(t);
+    var names = Array.isArray(t.courtNames) ? t.courtNames : [];
+    var courtCount = hasDraw && names.length ? names.length : Math.max(1, names.length, Number(t.courtCount) ||
+      (!hasDraw && Number(t.scheduleWindow?.interleavedPlan?.courts)) || 1);
+    var courts = hasDraw && names.length ? names.map(String) : Array.from({length:courtCount}, function (_, index) {
+      return String(names[index] || 'Quadra ' + (index + 1));
+    });
+    var preview = hasDraw ? null : blocksBeforeDraw(t, courts);
+    var rows = hasDraw ? blocksFromMatches(t) : preview.rows;
     var finished = t.status === 'finished' || t._finished === true ||
       (typeof window._tournamentResultsComplete === 'function' && window._tournamentResultsComplete(t));
     var editable = hasDraw && rows.length > 0 && !finished;
     var dropHandlers = editable ? ' ondragover="event.preventDefault()"' : '';
-    var override = t.organizerDistributionOverride || {}, overrides = new Map((override.blocks || []).map(function (b) { return [String(b.key),b]; }));
+    var override = (hasDraw && t.organizerDistributionOverride) || {}, overrides = new Map((override.blocks || []).map(function (b) { return [String(b.key),b]; }));
     rows.sort(function(a,b){var ta=Date.parse(a.baseStartAt||''),tb=Date.parse(b.baseStartAt||'');return Number(a.baseGameNumber||Infinity)-Number(b.baseGameNumber||Infinity)||(Number.isFinite(ta)?ta:Infinity)-(Number.isFinite(tb)?tb:Infinity)||a.label.localeCompare(b.label);});
     rows.forEach(function (row, index) {
       var saved=overrides.get(row.key) || {};
-      var draft=draftSeed && draftSeed.get(row.key) || {};
+      var draft=hasDraw && draftSeed && draftSeed.get(row.key) || {};
       row.order=Number(saved.order == null ? index : saved.order);
       row.startAt=saved.startAt || row.baseStartAt;
       row.court=saved.court || row.court;
@@ -126,7 +151,6 @@
     rows.forEach(function (row,index) { row.order=index; });
     var shell=document.createElement('div'); shell.id='sp-organizer-distribution';
     shell.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(2,6,23,.86);display:flex;align-items:center;justify-content:center;padding:20px;';
-    var courts=Array.isArray(t.courtNames)&&t.courtNames.length?t.courtNames.map(String):Array.from({length:Math.max(1,Number(t.courtCount)||1)},function(_,i){return 'Quadra '+(i+1);});
     function currentStart(row) {
       var original=Date.parse(row.baseStartAt||''), selected=Date.parse(row.startAt||'');
       return Number.isFinite(original)&&Number.isFinite(selected)?selected:Date.parse(row.firstMutableAt||'');
@@ -139,7 +163,7 @@
     // A grade histórica inclui os jogos já travados. A duração usada para
     // movimentar reservas futuras continua sendo calculada separadamente.
     function displayDuration(row) {
-      if (!row.mutableMatches || row.mutableMatches.length || row.matches.length < 2 ||
+      if (!hasDraw || !row.mutableMatches || row.mutableMatches.length || row.matches.length < 2 ||
           row.courts.length !== 1 || row.court !== row.courts[0]) return row.durationMinutes;
       var gameMinutes = Number(t.gameDuration) || 30;
       var maxInterval = (gameMinutes + (Number(t.callTime) || 0) + (Number(t.warmupTime) || 0)) * 60000;
@@ -160,7 +184,7 @@
       return Number.isFinite(d.getTime())?d.toISOString():'';
     }
     var days=Array.from(new Set(rows.map(function(row){return localDay(row.firstMutableAt||row.startAt||row.baseStartAt);}).filter(Boolean))).sort();
-    var activeDay=draftSeed&&draftSeed.activeDay&&days.includes(draftSeed.activeDay)?draftSeed.activeDay:days[0]||'';
+    var activeDay=hasDraw&&draftSeed&&draftSeed.activeDay&&days.includes(draftSeed.activeDay)?draftSeed.activeDay:days[0]||'';
     rows.forEach(function(row,index){row.order=Number.isFinite(Number(row.order))?Number(row.order):index;});
     function boardHtml() {
       var placed=rows.map(function(row,index){
@@ -177,25 +201,35 @@
       var timeLabels=marks.map(function(minute){return '<span class="phase-grid-hour" style="top:'+Math.min(height-2,(minute-min)*pxPerMinute)+'px;transform:none">'+String(Math.floor(minute/60)).padStart(2,'0')+':00</span>';}).join('');
       var lines=marks.map(function(minute){return '<span class="phase-grid-time-line" style="top:'+((minute-min)*pxPerMinute)+'px"></span>';}).join('');
       var lanes=courts.map(function(court,lane){
-        var tiles=selected.filter(function(item){var assigned=item.row.courts&&item.row.courts.length>1?item.row.courts[0]:item.row.court;return (assigned||courts[0])===court;}).map(function(item){
+        var tiles=selected.filter(function(item) {
+          if (!hasDraw) return item.row.lane === lane;
+          var assigned=item.row.courts&&item.row.courts.length>1?item.row.courts[0]:item.row.court;
+          return (assigned||courts[0])===court;
+        }).map(function(item){
           var row=item.row,remaining=(row.mutableMatches||[]).length,played=row.matches.length-remaining;
-          var duration=Math.max(35,Number(item.duration)||60),top=(timeOf(item.at)-min)*pxPerMinute;
+          var duration=hasDraw ? Math.max(35,Number(item.duration)||60) : item.duration;
+          var top=(timeOf(item.at)-min)*pxPerMinute;
+          var tileHeight=Math.min(height-top,duration*pxPerMinute)-3;
+          var renderedHeight=hasDraw ? Math.max(58,tileHeight) : Math.max(1,tileHeight);
           if(top<0||top>height) return '';
-          var tileClass='phase-grid-tile '+(row.phaseIndex?'phase-grid-elim':'phase-grid-group')+' phase-grid-cat-'+(rows.findIndex(function(r){return r.category===row.category;})%6);
+          var isElimination = hasDraw ? !!row.phaseIndex : row.kind === 'elimination';
+          var tileClass='phase-grid-tile '+(!hasDraw?'phase-grid-planned-tile ':'')+(isElimination?'phase-grid-elim':'phase-grid-group')+' phase-grid-cat-'+(rows.findIndex(function(r){return r.category===row.category;})%6);
           var start=new Date(item.at);
           var timeLabel=start.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
           var locked=!remaining;
           var progress=row.matches.length ? remaining+' de '+row.matches.length+' jogos por jogar' : '';
           if (locked && played) progress=played===1 ? '1 jogo realizado' : played+' jogos realizados';
-          var tileRole = finished ? ' role="group"' : ' tabindex="0" role="button"';
-          var tileInteraction = finished ? '' : (locked
+          var tileRole = editable ? ' tabindex="0" role="button"' : ' role="group"';
+          var displayTime = row.endTime ? timeLabel + '–' + row.endTime : timeLabel;
+          var tileInteraction = !editable ? '' : (locked
             ? ' aria-disabled="true" title="Jogos desse bloco já realizados"'
             : ' draggable="true" ondragstart="window._organizerDistributionDragStart(event)" ondragend="window._organizerDistributionDragEnd()" onkeydown="window._organizerDistributionKey(event)"');
-          return '<div class="'+tileClass+'" data-row="'+item.index+'"'+tileRole+' aria-label="'+esc([row.label,progress,timeLabel,'quadra '+court].filter(Boolean).join(', '))+'"'+
+          return '<div class="'+tileClass+'" data-row="'+item.index+'"'+tileRole+' aria-label="'+esc([row.label,progress,displayTime,'quadra '+court].filter(Boolean).join(', '))+'"'+
+            (!hasDraw?' title="'+esc(row.label + ' · ' + displayTime)+'"':'')+
             tileInteraction+
-            ' style="top:'+top+'px;height:'+Math.max(58,Math.min(height-top,duration*pxPerMinute)-3)+'px;'+(locked&&!finished?'opacity:.48;cursor:not-allowed;':'')+'">'+
+            ' style="top:'+top+'px;height:'+renderedHeight+'px;'+(locked&&editable?'opacity:.48;cursor:not-allowed;':'')+'">'+
             '<div class="phase-grid-tile-heading"><b class="phase-grid-game-number">'+(Number.isFinite(Number(row.baseGameNumber))?'JOGO '+row.baseGameNumber:'')+'</b>'+
-            '<time datetime="'+start.toISOString()+'">'+esc(timeLabel)+'</time></div>'+
+            '<time datetime="'+start.toISOString()+'">'+esc(displayTime)+'</time></div>'+
             '<strong>'+esc(row.label)+'</strong>'+
             (progress?'<small class="phase-grid-tile-progress">'+esc(progress)+'</small>':'')+
             (row.courts&&row.courts.length>1?'<small>Quadras originais: '+esc(row.courts.join(', '))+'</small>':'')+
@@ -210,7 +244,8 @@
       '<div class="phase-grid-toolbar"><div class="phase-grid-toolbar-main"><h2>Distribuição de grupos e jogos</h2><p>'+esc(t.name||t.title||'Torneio')+' · '+(finished?'Torneio encerrado':(hasDraw?'Após o sorteio':'Prévia antes do sorteio'))+'</p></div><div class="phase-grid-toolbar-actions">'+
       (editable?'<button type="button" class="btn btn-outline" data-restore '+(!override.blocks||!override.blocks.length?'disabled':'')+'>Restaurar grade original do sorteio</button><button type="button" class="btn btn-primary" data-save>Salvar distribuição</button>':'')+
       '<button type="button" class="btn btn-outline" data-close>Fechar</button></div></div>'+
-      (rows.length?(editable?'<div class="phase-grid-controls"><p class="phase-grid-drag-help">Arraste um bloco para outra quadra ou horário. Jogos já iniciados ou com resultado ficam fixos; só jogos futuros mudam.</p></div>':'')+'<div data-board style="display:flex;flex:1;min-height:0;flex-direction:column;gap:8px"></div>':'<div style="padding:24px;text-align:center">A distribuição de datas e quadras ainda não foi configurada.</div>')+
+      (rows.length && preview?.omitted ? '<p class="phase-grid-error">Algumas reservas não puderam ser exibidas. Confira a programação em Editar torneio.</p>' : '')+
+      (rows.length?(editable?'<div class="phase-grid-controls"><p class="phase-grid-drag-help">Arraste um bloco para outra quadra ou horário. Jogos já iniciados ou com resultado ficam fixos; só jogos futuros mudam.</p></div>':'')+'<div data-board style="display:flex;flex:1;min-height:0;flex-direction:column;gap:8px"></div>':'<div style="padding:24px;text-align:center">'+(hasDraw?'A distribuição de datas e quadras ainda não foi configurada.':'Nenhuma reserva da programação pôde ser exibida.')+'</div>')+
       (finished?'':(hasDraw?'<p style="font-size:.9rem;background:rgba(251,191,36,.12);padding:10px;border-radius:8px;margin:0">A ordem de chamada e os horários podem mudar. Os números oficiais dos jogos sorteados permanecem iguais. Restaurar a grade volta à distribuição original do pós-sorteio; jogos já realizados não são alterados.</p>':'<p style="opacity:.8">Para ajustar a grade antes do sorteio, use Editar torneio. Esta prévia mostra a programação que será usada para gerar os jogos.</p>'))+
       '</section>';
     document.body.appendChild(shell);

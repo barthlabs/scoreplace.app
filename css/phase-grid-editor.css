@@ -47,6 +47,9 @@
 #sp-organizer-distribution .phase-grid-tile-heading,
 #sp-organizer-distribution .phase-grid-tile-progress { flex-shrink:0; }
 #sp-organizer-distribution .phase-grid-tile strong { min-height:0; overflow:hidden; }
+#sp-organizer-distribution .phase-grid-planned-tile { gap:1px; padding:2px 5px; cursor:default; }
+#sp-organizer-distribution .phase-grid-planned-tile strong { white-space:nowrap; text-overflow:ellipsis; }
+#sp-organizer-distribution .phase-grid-planned-tile .phase-grid-game-number { font-size:.72rem; }
 .phase-grid-tile strong { font-size: .75rem; overflow-wrap: anywhere; }
 .phase-grid-tile small { font-size: .69rem; }
 .phase-grid-tile.phase-grid-group { border: 2px solid var(--primary-color); background: var(--bg-card); }
