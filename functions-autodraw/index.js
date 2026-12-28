@@ -1432,23 +1432,35 @@ function _phaseBracketSignature(t, phaseIndex) {
     politicaDaChave:cfg && cfg.politicaDaChave, bracketType:cfg && cfg.bracketType,
     surplusResolution:cfg && cfg.surplusResolution
   };
-  const categoryCuts = cfg?.source?.qualificationCategoryRules;
-  if (cfg?.officialGroupBracketOrder?.length && categoryCuts?.some(rule=>Number(rule.perGroup)===4)) {
-    phaseGeometry.qualificationCategoryRules = categoryCuts;
-  }
+  const categoryCuts = _mixedOfficialPhaseCuts(cfg);
+  if (categoryCuts) phaseGeometry.qualificationCategoryRules = categoryCuts;
   const groups = phaseIndex === 1 ? eng.prevPhaseGroups(t) : eng.bracketPhaseGroups(t, phaseIndex - 1);
   return createHash('sha256').update(JSON.stringify({ phase:phaseGeometry,
     groups:(groups || []).map(g => [String(g && (g.category || g.categoryName) || ''), String(g && (g.name || g.label) || '')])
   })).digest('hex');
 }
 
-function _prepareOfficialPhasePlan(t, phaseIndex) {
+function _mixedOfficialPhaseCuts(cfg) {
+  const cuts = cfg?.source?.qualificationCategoryRules;
+  return cfg?.officialGroupBracketOrder?.length && Array.isArray(cuts) &&
+    cuts.some(rule => Number(rule.perGroup) === 4) ? cuts : null;
+}
+
+function _prepareOfficialPhasePlan(t, phaseIndex, { rejectWhenDisabled = false } = {}) {
   const eng = drawWindow && drawWindow._phasesEngine;
   if (!eng || typeof eng.prepareOfficialGroupBracket !== 'function') return false;
   const prefix = 'ph-' + String(t.id) + '-' + phaseIndex +
     ((t.combinedCategories || []).length === 1 ? '-c0' : '');
   const plan = eng.prepareOfficialGroupBracket(t, phaseIndex, prefix);
   if (!plan) return false;
+  const cfg = eng.projectPhaseCfg(t.phases?.[phaseIndex], t, phaseIndex);
+  if (_mixedOfficialPhaseCuts(cfg) && process.env.SP_ENABLE_MIXED_PHASE_BRACKET !== '1') {
+    if (rejectWhenDisabled) {
+      throw new HttpsError('failed-precondition', 'O sorteio com corte misto está temporariamente indisponível.');
+    }
+    // A reconciliação de um torneio em andamento pode seguir sem instalar um novo plano.
+    return false;
+  }
   plan.signature = _phaseBracketSignature(t, phaseIndex);
   if (Buffer.byteLength(JSON.stringify(plan), 'utf8') > 128 * 1024) {
     throw new HttpsError('resource-exhausted', 'A chave planejada excede a capacidade do torneio.');
@@ -1462,15 +1474,13 @@ function _installFormedOpeningEliminationAtDraw(t) {
   const opening = t && t.fmt2 && t.fmt2.eliminatoria;
   if (!opening || opening.openingGroupSource !== 'formed' || opening.openReiRainha !== true ||
       t.teamCompetition?.enabled || t.teamCompetition?.schedule?.enabled) return false;
-  const phase = t.phases?.[1];
-  const rules = phase?.source?.qualificationCategoryRules;
-  const mixed = phase?.officialGroupBracketOrder?.length && rules?.some(rule=>Number(rule.perGroup)===4);
-  if (mixed && t.externalOfficialDraw?.finalReservations?.some(reservation=>
+  const rules = _mixedOfficialPhaseCuts(t.phases?.[1]);
+  if (rules && t.externalOfficialDraw?.finalReservations?.some(reservation=>
     rules.some(rule=>rule.category===reservation.category && Number(rule.perGroup)===4))) {
     throw new HttpsError('failed-precondition',
       'Revise a reserva de final oficial da categoria com quatro classificados por grupo antes do sorteio.');
   }
-  if (!_prepareOfficialPhasePlan(t, 1)) return false;
+  if (!_prepareOfficialPhasePlan(t, 1, { rejectWhenDisabled:true })) return false;
   t.matches = Array.isArray(t.matches) ? t.matches : [];
   const ids = new Set(t.matches.filter(Boolean).map(m => String(m.id)));
   t.phaseBracketPlanV1.matches.forEach(m => {

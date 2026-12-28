@@ -39,14 +39,16 @@ const start = source.indexOf('function _phaseBracketSignature(');
 const end = source.indexOf('/* Grava o torneio respeitando', start);
 assert(start >= 0 && end > start);
 const HttpsError = class extends Error { constructor(code, message) { super(message); this.code = code; } };
+const mixedBracketEnv = {};
 const op = vm.runInNewContext(source.slice(start, end) +
-  '\n({install:_installFormedOpeningEliminationAtDraw,reconcile:_reconcileOfficialPhasePlan,activate:_activateOfficialPhasePlanOnCall,signature:_phaseBracketSignature})', {
+  '\n({prepare:_prepareOfficialPhasePlan,install:_installFormedOpeningEliminationAtDraw,reconcile:_reconcileOfficialPhasePlan,activate:_activateOfficialPhasePlanOnCall,signature:_phaseBracketSignature})', {
   drawWindow:{_phasesEngine:W._phasesEngine,_collectAllMatches:W._collectAllMatches,
     _assignGlobalGameNumbers:W._assignGlobalGameNumbers,_schAplicarGrade:()=>0},
-  createHash, Buffer, _phaseTieCore:tieCore, HttpsError,
+  createHash, Buffer, _phaseTieCore:tieCore, HttpsError, process:{env:mixedBracketEnv},
   hasDrawnBracket:tour => !!(tour && tour.matches && tour.matches.length),
   phaseStandingsFn:(group, tour, opts) => W._phasesEngine.standingsDaFaseAnterior(group, tour, opts, true, 0)
 });
+assert.equal(op.prepare({id:'synthetic-no-phase'}, 1), false);
 assert.equal(op.install(t), true);
 const elimination = t.matches.filter(m => m.phaseIndex === 1);
 assert.equal(elimination.length, 1, 'eliminação é uma partida real, não apenas uma prévia');
@@ -266,7 +268,30 @@ assert.equal(prior.matches.filter(m => m.phaseIndex > 0).length, 0);
   incompleteRoster.participants.pop();
   assert.equal(G.categoryCutReviewStamp(incompleteRoster,projected.plan,W),null);
   assert.equal(draw.drawInitial(t,{idStamp:1}).ok,true);
-  assert.equal(op.install(t),true);
+  const beforeMixedPlan = structuredClone(t);
+  assert.throws(() => op.install(t), {
+    code:'failed-precondition',
+    message:'O sorteio com corte misto está temporariamente indisponível.'
+  });
+  assert.deepEqual(t, beforeMixedPlan);
+
+  const inProgressWithoutPlan = structuredClone(t);
+  op.reconcile(inProgressWithoutPlan, beforeMixedPlan, {phasePlanResume:true});
+  assert.deepEqual(inProgressWithoutPlan, beforeMixedPlan);
+
+  mixedBracketEnv.SP_ENABLE_MIXED_PHASE_BRACKET = '1';
+  try {
+    assert.equal(op.install(t),true);
+  } finally {
+    delete mixedBracketEnv.SP_ENABLE_MIXED_PHASE_BRACKET;
+  }
+  const afterActivation = structuredClone(t);
+  assert.equal(op.signature(t,1), t.phaseBracketPlanV1.signature);
+  const afterRollback = structuredClone(t);
+  op.reconcile(afterRollback, afterActivation, {});
+  assert.equal(afterRollback.phaseBracketPlanV1.signature, afterActivation.phaseBracketPlanV1.signature);
+  assert.deepEqual(afterRollback.matches, afterActivation.matches);
+
   const unaffected=m=>m.category!=='E';
   const officialGames=t.phaseBracketPlanV1.matches;
   assert.deepEqual(JSON.parse(JSON.stringify(officialGames)),

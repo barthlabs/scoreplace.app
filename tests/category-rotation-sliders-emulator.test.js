@@ -283,9 +283,27 @@ async function run() {
     if (previousReviewFlag===undefined) delete process.env.SP_REQUIRE_CATEGORY_CUT_REVIEW;
     else process.env.SP_REQUIRE_CATEGORY_CUT_REVIEW=previousReviewFlag;
   }
-  const reviewedAttempts=await Promise.allSettled(Array.from({length:2},()=>invoke('drawRound',{
+  const previousMixedFlag = process.env.SP_ENABLE_MIXED_PHASE_BRACKET;
+  async function withMixedBracketFlag(value, call) {
+    if (value === undefined) delete process.env.SP_ENABLE_MIXED_PHASE_BRACKET;
+    else process.env.SP_ENABLE_MIXED_PHASE_BRACKET = value;
+    try {
+      return await call();
+    } finally {
+      if (previousMixedFlag === undefined) delete process.env.SP_ENABLE_MIXED_PHASE_BRACKET;
+      else process.env.SP_ENABLE_MIXED_PHASE_BRACKET = previousMixedFlag;
+    }
+  }
+  const queueBeforeMixedDraw = (await reviewRef.collection('notificationOutbox').get()).size;
+  await withMixedBracketFlag(undefined, () => assert.rejects(invoke('drawRound', {
     tournamentId:reviewId,operationId:randomUUID(),preDrawReview:reviewStamp
-  })));
+  }), {code:'failed-precondition',message:'O sorteio com corte misto está temporariamente indisponível.'}));
+  assert.deepEqual((await reviewRef.get()).data(),savedBeforeInvalidReview);
+  assert.equal((await reviewRef.collection('matches').get()).size,0);
+  assert.equal((await reviewRef.collection('notificationOutbox').get()).size,queueBeforeMixedDraw);
+  const reviewedAttempts = await withMixedBracketFlag('1', () => Promise.allSettled(Array.from({length:2},()=>invoke('drawRound',{
+    tournamentId:reviewId,operationId:randomUUID(),preDrawReview:reviewStamp
+  }))));
   assert.equal(reviewedAttempts.filter(result=>result.status==='fulfilled' && result.value.ok).length,1,
     reviewedAttempts.map(result=>result.status==='rejected'?result.reason.message:JSON.stringify(result.value)).join(' · ').slice(0,350));
   const reviewedGames=(await reviewRef.collection('matches').get()).docs.map(doc=>doc.data().jogo);
@@ -316,7 +334,9 @@ async function run() {
   const concurrentId='tour_'+Date.now()+'_'+randomBytes(16).toString('hex');
   const concurrentRef=db.collection('tournaments').doc(concurrentId);
   await concurrentRef.set({...structuredClone(reviewTournament),id:concurrentId});
-  assert((await invoke('drawRound',{tournamentId:concurrentId,operationId:randomUUID()})).ok);
+  assert((await withMixedBracketFlag('1', () => invoke('drawRound',{
+    tournamentId:concurrentId,operationId:randomUUID()
+  }))).ok);
   const concurrentRead=async()=>(await concurrentRef.collection('matches').get()).docs.map(doc=>doc.data().jogo);
   const concurrentOpening=(await concurrentRead()).filter(game=>Number(game.phaseIndex || 0)===0);
   const concurrentLast=reviewCategories.map(category=>concurrentOpening.filter(game=>game.category===category).at(-1));
