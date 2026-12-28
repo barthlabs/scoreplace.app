@@ -164,7 +164,7 @@
         var futureAt=Number.isFinite(at)&&Number.isFinite(base)&&Number.isFinite(first)?at+(first-base):first;
         return {row:row,index:index,at:futureAt,day:localDay(futureAt),duration:displayDuration(row)};
       });
-      var selected=placed.filter(function(item){return item.day===activeDay;});
+      var selected=placed.filter(function(item){return item.day&&item.day===activeDay;});
       var min=selected.length?Math.min.apply(null,selected.map(function(item){return timeOf(item.at);})):8*60;
       var max=selected.length?Math.max.apply(null,selected.map(function(item){return timeOf(item.at)+(Number(item.duration)||60);})):18*60;
       min=Math.max(0,Math.floor(min/60)*60);max=Math.min(1440,Math.ceil(max/60)*60);if(max-min<120)max=Math.min(1440,min+120);
@@ -178,13 +178,17 @@
           var duration=Math.max(35,Number(item.duration)||60),top=(timeOf(item.at)-min)*pxPerMinute;
           if(top<0||top>height) return '';
           var tileClass='phase-grid-tile '+(row.phaseIndex?'phase-grid-elim':'phase-grid-group')+' phase-grid-cat-'+(rows.findIndex(function(r){return r.category===row.category;})%6);
+          var start=new Date(item.at);
+          var timeLabel=start.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
           var locked=!remaining;
-          return '<div class="'+tileClass+'" data-row="'+item.index+'" tabindex="0" role="button" aria-label="'+esc(row.label+', '+remaining+' jogos restantes, quadra '+court)+'"'+
+          return '<div class="'+tileClass+'" data-row="'+item.index+'" tabindex="0" role="button" aria-label="'+esc(row.label+', '+remaining+' jogos restantes, '+timeLabel+', quadra '+court)+'"'+
             (locked?' aria-disabled="true" title="Jogos desse bloco já realizados"':' draggable="true" ondragstart="window._organizerDistributionDragStart(event)" ondragend="window._organizerDistributionDragEnd()" onkeydown="window._organizerDistributionKey(event)"')+
             ' style="top:'+top+'px;height:'+Math.max(58,Math.min(height-top,duration*pxPerMinute)-3)+'px;'+(locked?'opacity:.48;cursor:not-allowed;':'')+'">'+
-            '<b class="phase-grid-game-number">'+(Number.isFinite(Number(row.baseGameNumber))?'JOGO '+row.baseGameNumber:'')+'</b><strong>'+esc(row.label)+'</strong><small>'+esc(String(remaining)+' de '+row.matches.length+' jogos por jogar'+(played?' · '+played+' já realizados':''))+'</small>'+
+            '<div class="phase-grid-tile-heading"><b class="phase-grid-game-number">'+(Number.isFinite(Number(row.baseGameNumber))?'JOGO '+row.baseGameNumber:'')+'</b>'+
+            '<time datetime="'+start.toISOString()+'">'+esc(timeLabel)+'</time></div>'+
+            '<strong>'+esc(row.label)+'</strong><small>'+esc(String(remaining)+' de '+row.matches.length+' jogos por jogar'+(played?' · '+played+' já realizados':''))+'</small>'+
             (row.courts&&row.courts.length>1?'<small>Quadras originais: '+esc(row.courts.join(', '))+'</small>':'')+
-            '<small>'+new Date(item.at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · '+esc(court)+'</small></div>';
+            '</div>';
         }).join('');
         return '<div class="phase-grid-lane" data-court="'+esc(court)+'" data-lane="'+lane+'" style="height:'+height+'px" ondragover="event.preventDefault()" ondrop="window._organizerDistributionDrop(event)">'+lines+tiles+'</div>';
       }).join('');

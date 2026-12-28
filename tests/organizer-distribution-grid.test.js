@@ -1,5 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { chromium } = require('playwright');
 
 const at = time => '2026-12-19T' + time + ':00-03:00';
@@ -21,6 +22,10 @@ const fixture = {
   const browser = await chromium.launch({headless:true});
   try {
     const page = await browser.newPage({timezoneId:'America/Sao_Paulo'});
+    await page.setContent('<html lang="pt-BR"><body></body></html>');
+    for (const file of ['../css/paleta.css','../css/style.css','../css/components.css','../css/phase-grid-editor.css']) {
+      await page.addStyleTag({content:fs.readFileSync(require.resolve(file), 'utf8')});
+    }
     await page.addScriptTag({path:require.resolve('../js/domain/effective-schedule-slot.js')});
     await page.addScriptTag({path:require.resolve('../js/views/organizer-distribution.js')});
     const render = async tournament => {
@@ -63,6 +68,25 @@ const fixture = {
     const moved = movedTiles.find(tile => tile.label.includes('Grupo 1'));
     assert.equal(moved.height, 35 * 2 - 3);
     assert.equal(moved.court, 'Quadra 5');
+    const short = game(13, '10:25', {phaseIndex:1, groupNumber:null, category:'Feminino'});
+    for (const width of [393,1280]) {
+      await page.setViewportSize({width,height:852});
+      await render({...fixture,courtNames:['Quadra 4','Quadra 5','Quadra 6','Quadra 7'],matches:[...matches,short]});
+      const tile = page.locator('.phase-grid-tile').filter({hasText:'JOGO 13'});
+      const time = tile.getByText(/^10:25(?: · Quadra 4)?$/);
+      const bounds = await time.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const card = el.closest('.phase-grid-tile').getBoundingClientRect();
+        return {bottom:rect.bottom-card.bottom,right:rect.right-card.right};
+      });
+      assert.ok(bounds.bottom <= 0 && bounds.right <= 0,
+        'horário do bloco curto precisa caber a ' + width + ' px: ' + JSON.stringify(bounds));
+      assert.match(await tile.getAttribute('aria-label'), /10:25.*Quadra 4/);
+      assert.equal(await tile.getAttribute('aria-disabled'), 'true');
+      assert.equal(await tile.locator('time').getAttribute('datetime'),'2026-12-19T13:25:00.000Z');
+      assert.equal(await page.locator('.phase-grid-head').getByText('Quadra 4',{exact:true}).isVisible(),true);
+    }
+    assert.deepEqual(await render({...fixture,matches:[game(14,'')]}),[]);
     console.log('✓ Grade histórica: 09:00 até 10:25, vizinho às 10:25 e jogos travados');
   } finally {
     await browser.close();
