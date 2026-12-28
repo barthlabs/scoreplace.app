@@ -5259,6 +5259,93 @@ exports.closeRound = onCall(async (request) => {
 // essa entrada para que a callable valide login e papel de organizador abaixo.
 // O organizador pode reorganizar a chamada por bloco após o sorteio. Os números
 // e documentos de jogo continuam oficiais: só este metadado do torneio muda.
+function _distributionPlayerIdentities(match) {
+  const ids = new Set(), labels = new Set();
+  let incomplete = false;
+  for (const side of ['p1', 'p2']) {
+    const teamField = side === 'p1' ? 'team1' : 'team2';
+    const team = match[teamField + 'Obj'];
+    const teamNames = Array.isArray(match[teamField]) ? match[teamField] : [];
+    const teamUids = Array.isArray(match[teamField + 'Uids']) ? match[teamField + 'Uids'] : [];
+    const uids = drawWindow._slotUids ? drawWindow._slotUids(match, side) : _slotUidsOf(match, side);
+    const manualIds = [!match[side + 'Uid'] && match[side + 'ManualId'],
+      team && (team.manualParticipantId || team.manualId),
+      team && !team.p1Uid && team.p1ManualId, team && !team.p2Uid && team.p2ManualId].filter(Boolean);
+    const sideIds = new Set([...uids.filter(Boolean).map(uid => 'uid:' + uid), ...manualIds.map(id => 'manual:' + id)]);
+    const expected = Math.max(match.isMonarch ? 2 : 1, teamNames.length, teamUids.length,
+      team && (team.p2Uid || team.p2ManualId || team.p2Name) ? 2 : 0);
+    if (sideIds.size < expected) incomplete = true;
+    for (const id of sideIds) ids.add(id);
+    for (const name of [match[side], ...teamNames].filter(Boolean)) {
+      const label = String(name).trim().toLocaleLowerCase();
+      if (label && label !== 'bye' && label !== 'tbd') labels.add(label);
+    }
+  }
+  return {ids, labels, incomplete};
+}
+
+function _distributionDurations(t, matches) {
+  const proposal = drawWindow._schGradeEstimada(t);
+  const usable = proposal && (proposal.cabe || (proposal.interleaved && proposal.complete && proposal.allowOverflow));
+  const planned = new Map((usable ? proposal.slots || [] : []).filter(slot => Number.isFinite(slot.durationMs) && slot.durationMs > 0)
+    .map(slot => [String(slot.matchId), slot.durationMs]));
+  const fallbackByPhase = new Map();
+  return new Map(matches.map(match => {
+    const id = String(match.id);
+    if (planned.has(id)) return [id, planned.get(id)];
+    const phaseIndex = Number(match.phaseIndex || 0);
+    if (!fallbackByPhase.has(phaseIndex)) {
+      const phase = drawWindow._faseDoTorneio(t, phaseIndex);
+      const gameDuration = Number(phase?.gameDuration || t.gameDuration);
+      const minutes = gameDuration > 0 && Number.isFinite(gameDuration)
+        ? gameDuration * drawWindow._setsEsperadosDaFase(t, phase)
+        : 0;
+      fallbackByPhase.set(phaseIndex, minutes * 60000);
+    }
+    return [id, fallbackByPhase.get(phaseIndex)];
+  }));
+}
+
+function _assertOrganizerScheduleHasNoNewConflicts(t, proposed, all, effective) {
+  // Uma partida fixada no calendário ainda reserva a quadra. O histórico e as
+  // partidas já chamadas têm relógio próprio e não entram na projeção futura.
+  const reservations = all.filter(m => m && m.id != null && !m.isBye && !m.isSitOut &&
+    !m.courtCalledAt && !m.startedAt && !m.completedAt && !m.resultAt && m.winner == null && m.wo !== true);
+  if (reservations.length < 2) return;
+  const durations = _distributionDurations(t, reservations);
+  const identities = new Map(reservations.map(m => [String(m.id), _distributionPlayerIdentities(m)]));
+  const shares = (left, right) => Array.from(left).some(value => right.has(value));
+  const conflictKeys = schedule => {
+    const entries = reservations.map(match => {
+      const slot = effective.resolveOperationalSlot(schedule, match);
+      const at = Date.parse(String(slot.scheduledAt || ''));
+      const id = String(match.id);
+      return {id, at, end:at + durations.get(id), court:String(slot.court || ''), ...identities.get(id)};
+    }).filter(item => Number.isFinite(item.at)).sort((a,b) => a.at - b.at);
+    const conflicts = new Map();
+    for (let i = 0; i < entries.length; i++) for (let j = i + 1; j < entries.length; j++) {
+      const a = entries[i], b = entries[j];
+      const sameStart = a.at === b.at;
+      if (!sameStart && b.at >= a.end) break;
+      // Sem duração comprovada, proteger só o início idêntico.
+      if (!sameStart && b.end === b.at) continue;
+      const pair = [a.id, b.id].sort();
+      if (a.court && a.court === b.court) conflicts.set(JSON.stringify(['court', ...pair]), 'court');
+      if (shares(a.ids, b.ids) || (sameStart && (a.incomplete || b.incomplete) && shares(a.labels, b.labels))) {
+        conflicts.set(JSON.stringify(['athlete', ...pair]), 'athlete');
+      }
+    }
+    return conflicts;
+  };
+  const before = conflictKeys(t);
+  for (const [key, resource] of conflictKeys(proposed)) {
+    if (before.has(key)) continue;
+    throw new HttpsError('failed-precondition', resource === 'court'
+      ? 'Dois jogos ficariam com horários sobrepostos na mesma quadra.'
+      : 'Um atleta ficaria com dois jogos em horários sobrepostos.');
+  }
+}
+
 exports.setOrganizerDistribution = onCall({ invoker: 'public' }, async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
@@ -5356,8 +5443,10 @@ exports.setOrganizerDistribution = onCall({ invoker: 'public' }, async (request)
           };
         });
       });
-      const distribution = { schema:1, blocks, matches:perMatchOverrides };
-      const proposed = Object.assign({}, t, { organizerDistributionOverride:distribution });
+    }
+    const distribution = restore ? null : {schema:1, blocks, matches:perMatchOverrides};
+    const proposed = Object.assign({}, t, {organizerDistributionOverride:distribution});
+    if (distribution) {
       // Regra de integridade no servidor: mesmo que o cliente envie um bloco com
       // horário/quadra diferentes, cada jogo immutable deve resolver exatamente para
       // o slot gravado originalmente. Só entradas mutáveis podem ter override por ID.
@@ -5370,27 +5459,8 @@ exports.setOrganizerDistribution = onCall({ invoker: 'public' }, async (request)
           throw new HttpsError('failed-precondition', 'Jogos já chamados ou com resultado não podem mudar de horário ou quadra.');
         }
       }
-      const conflictKeys = schedule => {
-        const entries=all.filter(m=>m && !m.isBye && !m.isSitOut && !effective.immutable(m)).map(m=>{
-          const slot=effective.resolveOperationalSlot(schedule,m),at=Date.parse(String(slot.scheduledAt||''));
-          const people=[m.p1,m.p2].concat(Array.isArray(m.team1)?m.team1:[],Array.isArray(m.team2)?m.team2:[]).filter(Boolean).map(v=>String(v).trim().toLocaleLowerCase());
-          return {id:String(m.id),at,court:String(slot.court||''),people};
-        }).filter(item=>Number.isFinite(item.at));
-        const result=new Set();
-        for(let i=0;i<entries.length;i++) for(let j=i+1;j<entries.length;j++) {
-          const a=entries[i],b=entries[j];
-          if(a.at!==b.at) continue;
-          const ids=[a.id,b.id].sort().join('|');
-          if(a.court && a.court===b.court) result.add('court|'+ids);
-          if(a.people.some(person=>b.people.includes(person))) result.add('athlete|'+ids);
-        }
-        return result;
-      };
-      const oldConflicts=conflictKeys(t), nextConflicts=conflictKeys(proposed);
-      for(const conflict of nextConflicts) if(!oldConflicts.has(conflict)) {
-        throw new HttpsError('failed-precondition', conflict.startsWith('court|') ? 'Dois jogos ficariam no mesmo horário e quadra.' : 'Um atleta ficaria escalado em duas quadras no mesmo horário.');
-      }
     }
+    _assertOrganizerScheduleHasNoNewConflicts(t, proposed, all, effective);
     const nextRevision = currentRevision + 1;
     const patch = { organizerDistributionRevision:nextRevision, organizerDistributionGeneration:Number(t.organizerDistributionGeneration || 0)+1,
       organizerDistributionOverride:restore ? FieldValue.delete() : Object.assign({ schema:1, blocks, updatedAt:new Date().toISOString(), updatedBy:uid },
