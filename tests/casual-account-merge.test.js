@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { migrateCasualMatches } = require('../functions/casual-account-merge');
+const { migrateCasualMatches, undoCasualHistories } = require('../functions/casual-account-merge');
 const { decideConfirmation } = require('../functions/casual-series-core');
 
 const from = 'conta-antiga', to = 'conta-atual';
@@ -114,6 +114,47 @@ function fixture(entries, opts = {}) {
 }
 
 async function run() {
+  const historyId = 'casual_colisao';
+  const written = { matchType: 'casual', matchId: historyId, scoreSummary: '7 × 5' };
+  const historyEntry = { kind: 'casualHistoryCreated', col: 'users/' + to + '/matchHistory', id: historyId, written };
+  const mixed = fixture([[historyId, valid]]);
+  mixed.journal.set(from, { casualPending: { from, to, count: 1 } });
+  mixed.journal.set(from + '/casualPendingSteps/p0', { itens: [historyEntry] });
+  const mixedRecords = await migrateCasualMatches(mixed.db, from, to, { reversible: true });
+  assert.equal(mixedRecords.length, 2);
+  assert.deepEqual(mixedRecords[0], historyEntry);
+  assert.equal(mixedRecords[1].col, 'casualMatches');
+  assert.equal(mixedRecords[1].id, historyId);
+  const changedId = 'casual_editado';
+  const changed = { ...historyEntry, id: changedId, written: { ...written, matchId: changedId } };
+  const history = new Map([[historyId, written], [changedId, { ...changed.written, scoreSummary: '6 × 4' }]]);
+  const historyDb = {
+    collection(name) {
+      assert.equal(name, historyEntry.col);
+      return { doc: id => id };
+    },
+    runTransaction(run) {
+      return run({
+        getAll: async (...refs) => refs.map(ref => ({
+          ref, exists: history.has(ref), data: () => history.get(ref)
+        })),
+        delete: ref => history.delete(ref)
+      });
+    }
+  };
+  assert.equal(await undoCasualHistories(historyDb, [mixedRecords[1], historyEntry, changed], to), 1);
+  assert.equal(history.has(historyId), false);
+  assert.equal(history.get(changedId).scoreSummary, '6 × 4');
+  assert.equal(await undoCasualHistories(historyDb, [historyEntry, changed], to), 0);
+  const large = Array.from({ length: 401 }, (_, index) => {
+    const id = 'casual_lote_' + index;
+    const entry = { ...historyEntry, id, written: { ...written, matchId: id } };
+    history.set(id, entry.written);
+    return entry;
+  });
+  assert.equal(await undoCasualHistories(historyDb, large, to), 401);
+  assert.deepEqual([...history.keys()], [changedId]);
+
   const legacy = { players: [{ uid: from, team: 1 }, { uid: 'terceira', team: 2 }], createdBy: 'terceira' };
   const unrelated = { players: [player('alheio', 0, 1), player('alheio', 1, 2)] };
   const safe = fixture([['jogo', valid], ['legado', legacy], ['alheio', unrelated]]);

@@ -46,7 +46,7 @@ const _mergeSweep = require("./merge-sweep-core");
 const _profileMerge = require("./profile-merge-core");
 const _uidSweep = require("./uid-sweep");
 const _mergeCols = require("./merge-collections-core");
-const { isSocialProjectionOnly, migrateCasualMatches } = require("./casual-account-merge");
+const { isSocialProjectionOnly, migrateCasualMatches, undoCasualHistories } = require("./casual-account-merge");
 const _dupPerson = require("./duplicate-person-core");
 const _casualStats = require("./casual-stats-core");
 const _pendingMail = require("./pending-mail-core");
@@ -12581,6 +12581,7 @@ exports.desfazerFusao = onCall(
       const renomear = [];
       const vaoSumir = {};
       const porPasso = passos.docs.map((p) => ((p.data() || {}).itens || []));
+      const historicosCasuais = porPasso.flat().filter(it => it?.kind === 'casualHistoryCreated');
       porPasso.forEach((itens) => itens.forEach((it) => {
         if (it && it.mudouDeNome) {
           renomear.push(it);
@@ -12592,7 +12593,7 @@ exports.desfazerFusao = onCall(
       for (const itens of porPasso) {
         let b = db.batch(); let n = 0;
         for (const it of itens) {
-          if (!it || !it.col || !it.id || it.mudouDeNome) continue;
+          if (!it || !it.col || !it.id || it.mudouDeNome || it.kind === 'casualHistoryCreated') continue;
           if (vaoSumir[String(it.col) + "/" + String(it.id)]) continue;
           b.update(db.collection(it.col).doc(it.id), _desfazer.reverterCampos(it.antes, DEL));
           n++; voltaram++;
@@ -12613,6 +12614,8 @@ exports.desfazerFusao = onCall(
         }
         if (n) await b.commit();
       }
+
+      voltaram += await undoCasualHistories(db, historicosCasuais, u.sobreviveu);
 
       /* ② O perfil do sobrevivente volta ao retrato de antes da união, e o da conta
        * absorvida deixa de ser lápide. */

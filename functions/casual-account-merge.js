@@ -1,5 +1,6 @@
 'use strict';
 
+const { isDeepStrictEqual } = require('node:util');
 const { hasRepeatedPlayerUid } = require('./casual-stats-core');
 const { remapExactUid } = require('./uid-sweep');
 const { fatiar } = require('./desfazer-fusao-core');
@@ -142,6 +143,33 @@ function planMatch(match, from, to, roomsById) {
   return Object.keys(patch).length ? patch : null;
 }
 
+function isHistoryUndo(entry, survivor) {
+  return entry?.kind === 'casualHistoryCreated' &&
+    entry.col === 'users/' + survivor + '/matchHistory' &&
+    typeof entry.id === 'string' && entry.id.startsWith('casual_') && !entry.id.includes('/') &&
+    entry.written?.matchType === 'casual' && entry.written.matchId === entry.id;
+}
+
+async function undoCasualHistories(db, entries, survivor) {
+  const created = entries.filter(entry => isHistoryUndo(entry, survivor));
+  let removed = 0;
+  for (let offset = 0; offset < created.length; offset += 200) {
+    const chunk = created.slice(offset, offset + 200);
+    const refs = chunk.map(entry => db.collection(entry.col).doc(entry.id));
+    removed += await db.runTransaction(async tx => {
+      const snapshots = await tx.getAll(...refs);
+      let count = 0;
+      snapshots.forEach((snapshot, index) => {
+        if (!snapshot.exists || !isDeepStrictEqual(snapshot.data(), chunk[index].written)) return;
+        tx.delete(snapshot.ref);
+        count++;
+      });
+      return count;
+    });
+  }
+  return removed;
+}
+
 async function readPendingUndo(tx, journal, from, to, reversible) {
   const ref = journal.doc(from);
   const [source, target, survivorMatches] = await Promise.all([
@@ -170,7 +198,8 @@ async function readPendingUndo(tx, journal, from, to, reversible) {
     entries: snapshots.flatMap(snapshot => {
       const rows = snapshot.get('itens');
       if (!Array.isArray(rows) || !rows.length || rows.some(row =>
-        row?.col !== 'casualMatches' || typeof row.id !== 'string' || !row.antes || typeof row.antes !== 'object')) {
+        !isHistoryUndo(row, to) && (row?.col !== 'casualMatches' || typeof row.id !== 'string' ||
+          !row.antes || typeof row.antes !== 'object'))) {
         throw conflict('O caderno das partidas casuais está incompleto. Confira a fusão.');
       }
       return rows;
@@ -179,10 +208,11 @@ async function readPendingUndo(tx, journal, from, to, reversible) {
 }
 
 function combineUndo(previous, changes) {
-  const records = new Map(previous.map(undo => [undo.id, undo]));
+  const records = new Map(previous.map(undo => [undo.col + '/' + undo.id, undo]));
   for (const { undo } of changes) {
-    const earlier = records.get(undo.id);
-    records.set(undo.id, earlier ? { ...undo, antes: { ...undo.antes, ...earlier.antes } } : undo);
+    const path = undo.col + '/' + undo.id;
+    const earlier = records.get(path);
+    records.set(path, earlier ? { ...undo, antes: { ...undo.antes, ...earlier.antes } } : undo);
   }
   return [...records.values()];
 }
@@ -239,4 +269,4 @@ async function migrateCasualMatches(db, from, to, {
   }, dryRun ? { readOnly: true } : undefined);
 }
 
-module.exports = { isSocialProjectionOnly, migrateCasualMatches };
+module.exports = { isSocialProjectionOnly, migrateCasualMatches, undoCasualHistories };
