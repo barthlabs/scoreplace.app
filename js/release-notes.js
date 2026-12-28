@@ -1,3 +1,4 @@
+// 3.0.0 — Início, partidas casuais, torneios, presença e notificações do ScorePlace 2027.
 // Próximo corte — Prévia com reservas, navegação por teclado e aviso na confirmação de horários. Encerramento após a chave oficial e relógio no fim real. Configuração versionada das métricas opcionais e sincronização da revogação entre abas.
 // 2.8.69 — Novo beta das partidas casuais com proteção da escalação, vínculo por consentimento e avanço confirmado das rodadas do Rei/Rainha. Início mais compacto e avisos de carregamento e falha nos resultados dos torneios. Respostas atrasadas de confirmação preservam o placar mais recente da rodada. A ficha e a chave usam o documento confirmado do torneio quando o resumo está atrasado. Se o acesso cair, a tela informa que o torneio está indisponível. O leitor de tela identifica de quem é cada controle de presença. A ficha do torneio melhora a leitura da chave, da classificação e do regulamento. A busca e os controles da chave se adaptam ao zoom. Recolher a barra do organizador preserva a posição da página. A chave agrupa as buscas por nome e evita repetir consultas sem resultado durante a navegação. A grade de torneios encerrados permanece disponível para consulta. Meus Torneios carrega os nomes ao exibir jogos anteriores. Se o serviço de login falhar ao carregar, o site libera mais cedo a tela pública.
 // 2.8.68 — Alinha o código do histórico casual à proteção contra jogador repetido já ativa no servidor.
@@ -2208,6 +2209,12 @@ window._RELEASE_NOTES_HTML = (function () {
     // quem está com a 2.0.4 no iPhone lê um torneio que o banco não guarda mais desse jeito.
     // Mesma lição da 1.7.35: quando o formato do dado muda, a ida à loja É o conserto.
     // Os itens abaixo são consolidados por tema, como manda a convenção do arquivo.
+    '<div style="margin-bottom:1rem;padding:14px 16px;">' +
+      '<div style="font-weight:800;margin-bottom:8px;">v3.0 — ScorePlace 2027</div>' +
+      '<p>O Início reúne Partida casual, Torneios e Presença nas cores do pódio. A última partida válida mostra nomes, placar e horário quando disponível. Presença pode mostrar o local preferido e seu logo.</p>' +
+      '<p>A distribuição de jogos mostra as reservas do plano, aceita navegação por teclado e explica conflitos de horário antes de salvar. Ao concluir a chave, a organização pode encerrar o torneio e consultar o Relatório final quando estiver disponível.</p>' +
+      '<p>Os avisos de placar mostram cada atleta e os pontos por set. A escalação de uma partida casual recusa a repetição de um atleta. Quando a coleta de desempenho estiver disponível, a autorização é opcional e pode ser revogada nas preferências.</p>' +
+    '</div>' +
     // Próximo corte web — capacidades configuráveis consolidadas desde a última nota.
     '<div style="margin-bottom:1rem;padding:14px 16px;">' +
       '<div style="font-weight:800;margin-bottom:8px;">v2.8 — Operação do torneio</div>' +
