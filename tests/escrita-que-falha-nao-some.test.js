@@ -55,13 +55,29 @@ const arqs = [];
     else if (e.name.endsWith('.js')) arqs.push(f);
   }
 })(path.join(raiz, 'js'));
+const storePath = path.join(raiz, 'js', 'store.js');
+must(arqs.includes(storePath), '② inclui store.js na varredura de escritas');
 const RE_MUDO = /\.catch\(\s*(?:function\s*\([^)]*\)\s*\{\s*\}|\([^)]*\)\s*=>\s*\{\s*\})\s*\)/;
 const mudos = [];
 for (const f of arqs) {
-  const L = fs.readFileSync(f, 'utf8').split('\n');
+  const source = fs.readFileSync(f, 'utf8');
+  const L = source.split('\n');
+  const isStore = f === storePath;
+  const start = isStore ? L.findIndex(line => line.includes('window._loadParticipantProfilesByName = function')) : -1;
+  const end = start >= 0 ? L.findIndex((line, i) => i > start && /^};\s*$/.test(line)) : -1;
+  if (isStore) must(start >= 0 && end > start, '② localiza o escopo do cache de perfis');
+  const profileLoader = start >= 0 && end > start ? L.slice(start, end).join('\n') : '';
+  const hasLocalCache = /pending\s*:\s*new\s+Map\(\s*\)\s*,\s*misses\s*:\s*new\s+Map\(\s*\)/.test(profileLoader);
+  const hasLocalNames = /\bvar\s+namesToLoad\s*=\s*new\s+Set\(\s*\)/.test(profileLoader);
   L.forEach((l, i) => {
     if (/^\s*(\*|\/\/|\/\*)/.test(l) || !RE_MUDO.test(l)) return;
-    const janela = L.slice(Math.max(0, i - 4), i + 1).join(' ');
+    const janela = L.slice(Math.max(0, i - 4), i + 1).map((line, offset) => {
+      const lineIndex = Math.max(0, i - 4) + offset;
+      if (lineIndex < start || lineIndex > end) return line;
+      if (hasLocalCache) line = line.replace(/\bsession\.(pending|misses)\.(set|delete)\(/g, 'cacheLocal(');
+      if (hasLocalNames) line = line.replace(/\bnamesToLoad\.add\(/g, 'cacheLocal(');
+      return line;
+    }).join(' ');
     if (!/\.set\(|\.update\(|\.add\(|\.delete\(|_callFn\(|httpsCallable/.test(janela)) return;
     mudos.push(path.relative(raiz, f) + ':' + (i + 1));
   });

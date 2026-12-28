@@ -33,19 +33,20 @@ const DB = ler('js/firebase-db.js');
 console.log('\n──── saber quem é não abre a ficha ────\n');
 
 // ── ① perfis por NOME (badges de gênero/nível/idade e o sorteio) ───────────
-const i = STORE.indexOf('var _col = window._COLECAO_PERFIL_PUBLICO');
-must(i > 0, '① o carregador de perfis por nome resolve pelo espelho');
-/* ⚠️ ANCORADO NO FIM DO CONSTRUTO, não numa janela de N caracteres. Escrevi
- * `slice(i, i + 700)` e o portão-meta `teste-nao-recorta-por-tamanho-fixo` me reprovou com
- * a razão certa: janela fixa quebra sozinha assim que um comentário empurra a linha para
- * fora, e teste que falha sem defeito ensina a ignorar teste. */
-const bloco = STORE.slice(i, STORE.indexOf('proms.push(', i));
-must(/collection\(_col\)\.doc\(pr\.uid\)/.test(bloco), '① ⭐ o caminho por uid lê o espelho');
-must(/collection\(_col\)\.where\('displayName', '==', pr\.name\)/.test(bloco),
-  '① ⭐ e o caminho por nome também');
-must((bloco.match(/\{ publico: true \}/g) || []).length === 2,
-  '① ⭐ os dois atravessam a lápide sem baixar ficha');
-must(!/collection\('users'\)/.test(bloco), '① ⛔ nenhum dos dois toca `users`');
+const start = STORE.indexOf('window._loadParticipantProfilesByName = function');
+const end = STORE.indexOf('\n};', start);
+must(start >= 0 && end > start, '① o carregador de perfis por nome existe');
+const bloco = STORE.slice(start, end);
+must(/profiles\s*=\s*db\.collection\(window\._COLECAO_PERFIL_PUBLICO\s*\|\|\s*'usersPublic'\)/.test(bloco),
+  '① o carregador de perfis por nome resolve pelo espelho');
+must(/profiles\.doc\(pr\.uid\)\.get\(\)/.test(bloco), '① ⭐ o caminho por uid lê o espelho');
+must(/profiles\.where\('displayName',\s*'==',\s*name\)/.test(bloco) &&
+  /profiles\.where\('displayName',\s*'in',\s*group\)/.test(bloco),
+  '① ⭐ e a busca por nome usa o espelho, individual e em lote');
+must(/_userVivo\(doc,\s*\{\s*publico:\s*true\s*\}\)/.test(bloco) &&
+  /_userVivo\(document,\s*\{\s*publico:\s*true\s*\}\)/.test(bloco),
+  '① ⭐ os dois caminhos atravessam a lápide sem baixar ficha');
+must(!/collection\(\s*['"]users['"]\s*\)/.test(bloco), '① ⛔ nenhum dos caminhos toca users');
 
 // ── ② o portão de nome não pode reaparecer no navegador ────────────────────
 must(!/isDisplayNameTaken\s*\(/.test(DB),

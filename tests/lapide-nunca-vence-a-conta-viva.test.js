@@ -180,11 +180,28 @@ function querySnap(base, uids) {
   }
 
   const RAIZ = path.join(__dirname, '..', 'js');
+  const storePath = path.join(RAIZ, 'store.js');
+  const storeSrc = fs.readFileSync(storePath, 'utf8');
+  const loaderStart = storeSrc.indexOf('window._loadParticipantProfilesByName = function');
+  const loaderEnd = storeSrc.indexOf('\n};', loaderStart);
+  ok(loaderStart >= 0 && loaderEnd > loaderStart, 'encontrou o leitor de perfis por nome');
+  const loader = storeSrc.slice(loaderStart, loaderEnd);
+  const nameReads = loader.match(/profiles\.where\('displayName'/g) || [];
+  ok(nameReads.length === 2, 'leitor de perfis inventaria a igualdade exata e o lote');
+  ok(/profiles\.where\('displayName', '==', name\)\.limit\(1\)\.get\(\)\.then\(function\(snap\)\s*\{\s*return resolveName\(name, snap, snap\.empty, snap\.metadata\)/.test(loader) &&
+    /profiles\.where\('displayName', 'in', group\)/.test(loader) &&
+    /trackName\(name, batch\.then\(function\(result\)\s*\{[\s\S]*?return resolveName\(name, doc, !doc, result\.metadata\)/.test(loader) &&
+    /function resolveName\([^)]*\)\s*\{[\s\S]*?return window\._userVivo\(document,\s*\{ publico:\s*true \}\)/.test(loader),
+  'buscas por nome usam a resolução de conta viva inclusive em lote');
   const escapou = [];
   let vistos = 0;
   for (const f of jsDe(RAIZ)) {
     const L = fs.readFileSync(f, 'utf8').split('\n');
+    const loaderFirstLine = f === storePath ? storeSrc.slice(0, loaderStart).split('\n').length - 1 : -1;
+    const loaderLastLine = loaderFirstLine + loader.split('\n').length - 1;
     for (let i = 0; i < L.length; i++) {
+      // As consultas pelo alias profiles já estão inventariadas acima.
+      if (f === storePath && i >= loaderFirstLine && i <= loaderLastLine && /\bprofiles\s*=\s*db\.collection\(/.test(L[i])) continue;
       if (!RE_USERS.test(L[i])) continue;
       // a query pode quebrar em várias linhas (.where encadeado embaixo)
       if (!RE_CAMPO.test(L.slice(i, i + 5).join('\n'))) continue;
@@ -196,9 +213,10 @@ function querySnap(base, uids) {
     }
   }
   /* ⛔ Piso de sanidade: E17 retirou as consultas por displayName na chave e na ficha
-   * pública para não associar homônimos. Restam quatro buscas amplas de identidade em js/;
-   * a asserção seguinte continua exigindo que nenhuma escape da porta _userVivo. */
-  ok(vistos >= 4, 'a varredura achou as buscas por identidade remanescentes (got ' + vistos + ')');
+   * pública para não associar homônimos. O leitor explícito acima cobre a coleção
+   * compartilhada, e o piso mantém a cobertura das demais buscas por identidade. */
+  ok(vistos + nameReads.length >= 4,
+    'a varredura e o leitor explícito cobrem as buscas por identidade remanescentes (got ' + (vistos + nameReads.length) + ')');
   if (escapou.length) {
     console.error('  ↓ buscas amplas em users/ que NÃO passam por _userVivo:');
     escapou.forEach((e) => console.error('     ' + e));

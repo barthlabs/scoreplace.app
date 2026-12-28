@@ -63,7 +63,10 @@ const window = {
   AppStore:{currentUser:{uid:'primeira'}},
   firebase:{apps:[true], auth:() => auth},
   FirestoreDB:{db},
-  _userVivo:async snap => snap?.profile ? {data:snap.profile} : null
+  _userVivo:async (snap, options) => {
+    assert.equal(options?.publico, true, 'documento e redirecionamento usam exclusivamente o espelho público');
+    return snap?.profile ? {data:snap.profile} : null;
+  }
 };
 let clock = 1000;
 runInNewContext(store.slice(start, end + 4), {window, Date:{now:() => clock}});
