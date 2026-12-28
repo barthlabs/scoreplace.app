@@ -36,15 +36,9 @@ async function checkPodium(page) {
   await page.setContent('<!doctype html><html data-theme="dark"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' +
     baseCss + css + palette + '</style><main id="view-container">' + renderHome('Ana', match) + '</main></html>');
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
-  const greeting = await page.locator('.sp-home-greeting').evaluate(el => ({
-    foreground: [...el.querySelectorAll('h2, p')].map(text => getComputedStyle(text).color),
-    background: getComputedStyle(el, '::before').backgroundColor
-  }));
-  assert.match(greeting.background, /^rgb\(/, 'a saudação precisa de um fundo opaco');
-  const rgb = color => color.match(/\d+/g).map(Number);
-  const greetingRatio = Math.min(...greeting.foreground
-    .map(color => contrast(rgb(color), rgb(greeting.background))));
-  assert.ok(greetingRatio >= 4.5, `contraste da saudação azul: ${greetingRatio.toFixed(2)}:1`);
+  const home = page.getByRole('region', { name:'Início', exact:true });
+  assert.equal(await home.locator('.sp-home-greeting').count(), 0);
+  assert.equal(await home.locator(':scope > :first-child').getAttribute('class'), 'sp-home-sections');
   const sections = page.locator('.sp-home-section');
   assert.equal(await sections.nth(0).getByRole('button').getAttribute('aria-describedby'),'home-casual-result home-casual-date');
   assert.equal(await page.locator('#home-casual-result').textContent(), winner + ' venceu! 101 × 99');
@@ -152,7 +146,7 @@ async function checkPodium(page) {
     await page.locator('main').evaluate((el, markup) => { el.innerHTML = markup; }, renderHome('Ana', casualMatch));
     assert.equal(await page.locator('#home-casual-result, .sp-home-winner').count(), 0);
   }
-  console.log(`✓ pódio azul a ${page.viewportSize().width}px: saudação ${greetingRatio.toFixed(2)}:1, seções ${worst.toFixed(2)}:1, placar ${Math.min(...scoreContrast.text.map(color=>contrast(color,scoreContrast.background))).toFixed(2)}:1, verde/vermelho das chaves`);
+  console.log(`✓ pódio azul a ${page.viewportSize().width}px: seções ${worst.toFixed(2)}:1, placar ${Math.min(...scoreContrast.text.map(color=>contrast(color,scoreContrast.background))).toFixed(2)}:1, verde/vermelho das chaves`);
 }
 
 (async () => {
@@ -236,11 +230,14 @@ async function checkPodium(page) {
       await page.evaluate(() => { window.AppStore.currentUser = null; window._syncDesignNavigation(); });
       assert.equal(await page.locator('#sp-design-nav').isVisible(), false);
       const entryHtml = require('./helpers-dashboard-home-render').renderHome('Ana');
-      await page.setContent(entryHtml);
+      await page.setContent('<div class="view-container">' + entryHtml + '</div>');
       await page.addStyleTag({content:css});
       await page.addStyleTag({content:responsiveCss});
-      const greetingPadding = await page.locator('.sp-home-hero').evaluate(el => parseFloat(getComputedStyle(el).paddingTop));
-      assert.equal(greetingPadding, width <= 767 ? 10 : Math.min(12, Math.max(8, width * .01)));
+      const entryPadding = await page.locator('.sp-home-hero').evaluate(el => ({
+        hero: getComputedStyle(el).paddingTop,
+        container: getComputedStyle(el.parentElement).paddingTop,
+      }));
+      assert.deepEqual(entryPadding, { hero:'4px', container:'0px' });
       assert.equal(await page.locator('.sp-home-hero').count(), 1);
       const sections = page.locator('.sp-home-section');
       assert.equal(await sections.count(), 3);

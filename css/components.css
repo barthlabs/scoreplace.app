@@ -4390,30 +4390,13 @@ body.sp-ds-navigation .back-hdr-ham {
 }
 
 /* Hero da entrada autenticada. A navegação global permanece no rodapé. */
+.view-container:has(> .sp-home-hero) { padding-top:0; }
 .sp-home-hero {
   padding:clamp(12px,2vw,24px);
-  padding-top:clamp(8px,1vw,12px);
+  padding-top:4px;
   background:transparent !important;
   box-shadow:none;
   border:0;
-}
-.sp-home-greeting {
-  position:relative;
-  isolation:isolate;
-  width:fit-content;
-  max-width:100%;
-  color:var(--ds-text-on-blue);
-  margin-bottom:16px;
-  overflow-wrap:anywhere;
-}
-.sp-home-greeting::before {
-  content:"";
-  position:absolute;
-  z-index:-1;
-  inset:-4px -6px;
-  background:var(--ds-blue-deep);
-  border-radius:8px;
-  pointer-events:none;
 }
 .sp-home-shortcuts { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:12px; }
 .sp-home-shortcuts .sp-ds-text-action {
@@ -4433,7 +4416,7 @@ body.sp-ds-navigation .back-hdr-ham {
 .sp-home-shortcuts svg { width:20px; height:20px; flex:none; }
 .sp-home-support svg { color:#73e6a0; }
 @media (max-width:767px) {
-  .hero-box.sp-home-hero { padding-top:10px !important; }
+  .hero-box.sp-home-hero { padding-top:4px !important; }
 }
 @media (max-width:660px) {
   .sp-home-shortcuts {
@@ -4455,8 +4438,6 @@ body.sp-ds-navigation .back-hdr-ham {
 @media (max-width:280px) {
   .sp-home-shortcuts { grid-template-columns:repeat(2,minmax(44px,1fr)); }
 }
-.sp-home-greeting h2 { margin:0; font-size:clamp(1.8rem,6vw,2.8rem); line-height:1.12; color:inherit; font-weight:800; }
-.sp-home-greeting p { margin:5px 0 0; font-size:1rem; color:inherit; }
 .sp-home-sections {
   --home-blue-end:#194f77;
   --home-ink:#172638;

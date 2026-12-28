@@ -855,11 +855,7 @@ function _spHomeRender(container) {
     var count = tour && typeof window._cardCompetidores === 'function' ? window._cardCompetidores(tour) : null;
     var people = count && typeof window._dashNum === 'function' ? window._dashNum(count.people, tour, count.confiavel) : null;
     container.innerHTML = `
-      <section class="hero-box sp-home-hero mb-4" aria-label="${tr('subtitle')}">
-        <div class="sp-home-greeting">
-          <h2>${tr('greeting')}${user.displayName ? ', ' + esc(window._firstNameOnly ? window._firstNameOnly(user.displayName) : user.displayName) : ''}</h2>
-          <p>${tr('subtitle')}</p>
-        </div>
+      <section class="hero-box sp-home-hero mb-4" aria-label="${esc(_t('nav.home'))}">
         <div class="sp-home-sections">
           <section class="sp-home-section sp-home-casual" aria-labelledby="home-casual-title">
             <h3 id="home-casual-title"><button type="button" class="sp-home-card-action"${casual.description ? ' aria-describedby="' + casual.description + '"' : ''} onclick="if(typeof window._openCasualMatch==='function')window._openCasualMatch()">${tr('casual')}</button><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 5v14M16 5v14M2 12h20"/></svg></h3>

@@ -20,7 +20,7 @@ assert.ok(!entry.includes('sp-home-actions') && entry.includes('href="#presence"
 assert.equal((cards.match(/<button type="button" class="sp-home-card-action"/g) || []).length, 1);
 assert.ok(!entry.includes('sp-home-actions') && !cards.includes('onkeydown'));
 assert.ok(dashboard.includes('home-casual-result'));
-assert.match(read('js/i18n-pt.js'), /"home2027.subtitle": "Jogue em outro nível"/);
+assert.doesNotMatch(entry, /sp-home-greeting|tr\('(?:greeting|subtitle)'\)/);
 const explore = read('js/views/explore.js');
 assert.ok(explore.includes("stateKey: 'explorePeople', fullBleed: true") && explore.includes('sticky: true'));
 assert.ok(!explore.includes('_btnExplorar +') && explore.includes("resultsDiv.style.display = ''"));
