@@ -2251,20 +2251,26 @@ window._log("scoreplace.app v" + (window.SCOREPLACE_VERSION || '?') + " Iniciali
   banner.id = 'offline-banner';
   banner.innerHTML = '<span id="offline-banner-text"></span>';
   document.body.appendChild(banner);
+  var hideTimer = null;
 
   function showBanner(text, bg, color, autoHide) {
     var b = document.getElementById('offline-banner');
     var t = document.getElementById('offline-banner-text');
     if (!b || !t) return;
+    clearTimeout(hideTimer);
+    hideTimer = null;
     t.textContent = text;
     b.style.background = bg;
     b.style.color = color;
     b.style.display = 'block';
     b.style.opacity = '1';
     if (autoHide) {
-      setTimeout(function() {
+      hideTimer = setTimeout(function() {
         b.style.opacity = '0';
-        setTimeout(function() { b.style.display = 'none'; }, 350);
+        hideTimer = setTimeout(function() {
+          b.style.display = 'none';
+          hideTimer = null;
+        }, 350);
       }, 3000);
     }
   }

@@ -212,6 +212,7 @@ async function checkPodium(page) {
       assert.equal(navFit.length, 5);
       assert.ok(navFit.every(item => item.width >= 44 && item.height >= 44 && item.labelWidth <= item.width));
 
+      if (width === 390) await page.clock.install();
       await page.addScriptTag({content:connectivityIndicator});
       await page.evaluate(() => window._setServerFreshness('unavailable'));
       const banner = page.locator('#offline-banner');
@@ -222,6 +223,29 @@ async function checkPodium(page) {
       await page.getByRole('link',{name:'Perfil',exact:true}).click();
       await page.evaluate(() => window._syncDesignNavigation());
       assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'),'#profile');
+
+      if (width === 390) {
+        const persistentStates = [];
+        for (const elapsed of [2900,3100]) {
+          await page.evaluate(() => window.dispatchEvent(new Event('online')));
+          await page.clock.runFor(elapsed);
+          await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+          await page.clock.runFor(3400 - elapsed);
+          persistentStates.push(await banner.evaluate(el => ({
+            text:el.textContent, display:el.style.display, opacity:el.style.opacity
+          })));
+        }
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+        await page.clock.runFor(3100);
+        assert.equal(await banner.evaluate(el => el.style.opacity),'0');
+        await page.clock.runFor(300);
+        assert.equal(await banner.evaluate(el => el.style.display),'none');
+        assert.deepEqual(persistentStates,[
+          {text:'Sem conexão — modo offline',display:'block',opacity:'1'},
+          {text:'Sem conexão — modo offline',display:'block',opacity:'1'}
+        ]);
+        await page.evaluate(() => window._setServerFreshness('unavailable'));
+      }
 
 
       assert.equal(await page.locator('[data-ds-action]').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(231, 241, 244)');
