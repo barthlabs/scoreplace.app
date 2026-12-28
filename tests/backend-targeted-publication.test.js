@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('node:vm');
 const { spawnSync } = require('child_process');
-const { autodrawExports, checkTargetedPublication, checkRequiredReceipts } = require('../scripts/backend-publication-core');
+const { autodrawExports, checkTargetedPublication, checkRequiredReceipts, validDeltaManifest } = require('../scripts/backend-publication-core');
 
 const root = path.join(__dirname, '..');
 const exported = autodrawExports('exports.drawRound = onCall(() => {});\nexports.review = onCall(() => {});\n');
@@ -40,7 +40,7 @@ const receiptFixture = { schema:1, entries:Object.fromEntries(
 ) };
 const legacyFixture = { schema:1, backendCommit:historical, functions:['createTournament'] };
 const codeFixture = [...Object.keys(receiptFixture.entries), 'unrelatedFunction'].map(name => 'exports.' + name + ' = 1;').join('\n');
-const actualLegacy = JSON.parse(fs.readFileSync(path.join(root, '.backend-requerido-autodraw-delta.json'), 'utf8'));
+const actualManifest = JSON.parse(fs.readFileSync(path.join(root, '.backend-requerido-autodraw-delta.json'), 'utf8'));
 
 function runGate(options = {}) {
   const files = new Map([
@@ -113,7 +113,7 @@ rejects({ sameTree:true, legacy:mismatchedLegacy }, /sem recibo confirmado: crea
 
 // O carimbo integral continua provando o codebase legado mesmo com recibo
 // individual posterior ao SHA do delta e sem uma lista de exigências adicionais.
-const priorManifest = { ...actualLegacy, requiredReceipts:undefined };
+const priorManifest = { ...deltaFixture, requiredReceipts:undefined };
 assert.equal(runGate({ delta:priorManifest, stamp:backendCommit }).status, 0);
 assert.equal(runGate({ delta:priorManifest, descendant:true }).status, 0);
 rejects({ noDelta:true, stamp:backendCommit }, /manifesto delta ausente/);
@@ -144,27 +144,48 @@ rejects({ delta:{ ...deltaFixture, requiredReceipts:[copiedBlock, copiedBlock] }
 rejects({ delta:{ ...deltaFixture, requiredReceipts:[copiedBlock, { ...copiedBlock, backendCommit:later }] } },
   /requiredReceipts\[1\] @dddddddd: função repetida: createTournament/);
 
-// Garante que atualizar o alvo nominal mantenha os três recibos do Super 8.
+// A convergência renova dois recibos do Super 8 e mantém só o de createTournament.
 const super8 = {
   createTournament:'1f5a9817dcf4e8c05173a00fb1b5318af8b8a773',
   updateTournamentConfiguration:'1f5a9817dcf4e8c05173a00fb1b5318af8b8a773',
   addTournamentPlaceholders:'37d9f6d4bb814804c1d220e9a96c3022f2027657',
 };
-const maintained = new Map(actualLegacy.requiredReceipts.flatMap(block =>
-  block.functions.map(name => [name, block.backendCommit])));
-for (const [name, expected] of Object.entries(super8)) {
-  assert.equal(maintained.get(name), expected, 'SHA do recibo preservado: ' + name);
-}
 const actualTargets = autodrawExports(fs.readFileSync(path.join(root, 'functions-autodraw/index.js'), 'utf8'));
 const actualReceipt = JSON.parse(fs.readFileSync(path.join(root, '.backend-publicado-autodraw-funcoes.json'), 'utf8'));
-assert(checkRequiredReceipts(actualLegacy, actualReceipt, actualTargets).ok);
-assert(checkTargetedPublication(actualLegacy, actualReceipt, actualLegacy.backendCommit, actualTargets).ok);
-for (const name of Object.keys(super8)) {
-  const entries = { ...actualReceipt.entries };
-  delete entries[name];
-  const outcome = checkRequiredReceipts(actualLegacy, { ...actualReceipt, entries }, actualTargets);
-  assert.equal(outcome.ok, false);
-  assert(outcome.reason.includes(name));
+assert(validDeltaManifest(actualManifest, actualTargets));
+assert(checkRequiredReceipts(actualManifest, actualReceipt, actualTargets).ok);
+
+const renewalEntry = { backendCommit:actualManifest.backendCommit, deployedAt:'2026-12-28T00:00:00Z', result:'success', mode:'only' };
+const simulated = {
+  schema:1,
+  entries:{
+    ...actualReceipt.entries,
+    ...Object.fromEntries(actualManifest.functions.map(name => [name, renewalEntry])),
+  },
+};
+const checkRenewal = receipts => checkTargetedPublication(actualManifest, receipts, actualManifest.backendCommit, actualTargets);
+assert(checkRenewal(simulated).ok);
+
+for (const [name, historicalCommit] of Object.entries(super8)) {
+  const missing = { schema:1, entries:{ ...simulated.entries } };
+  delete missing.entries[name];
+  if (name === 'createTournament') {
+    assert(!actualManifest.functions.includes(name));
+    assert(actualManifest.requiredReceipts.some(block => block.backendCommit === historicalCommit && block.functions.includes(name)));
+    assert.match(checkRequiredReceipts(actualManifest, missing, actualTargets).reason, /createTournament/);
+    const wrong = { ...missing, entries:{ ...missing.entries, [name]:renewalEntry } };
+    assert.match(checkRequiredReceipts(actualManifest, wrong, actualTargets).reason, /createTournament/);
+  } else {
+    assert(actualManifest.functions.includes(name));
+    assert(checkRenewal(missing).reason.includes(name));
+    const stale = { ...missing, entries:{ ...missing.entries, [name]:{ ...renewalEntry, backendCommit:historicalCommit } } };
+    const oldResult = checkRenewal(stale);
+    assert.equal(oldResult.ok, false);
+    assert(oldResult.reason.includes(name));
+    const duplicate = { ...actualManifest, requiredReceipts:[...actualManifest.requiredReceipts,
+      { backendCommit:historicalCommit, functions:[name] }] };
+    assert(checkRequiredReceipts(duplicate, simulated, actualTargets).reason.includes('função repetida: ' + name));
+  }
 }
 
 // O ensaio não pode produzir recibo, mesmo com alvos válidos.
