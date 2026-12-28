@@ -4409,7 +4409,8 @@ body.sp-ds-navigation .back-hdr-ham {
   text-align:center;
 }
 .sp-home-action-line { display:block; }
-.sp-home-shortcuts .sp-home-invite { background:#1956b3; color:#fff; }
+.sp-home-shortcuts .sp-home-invite { background:#8cc8ff; color:#102a43; }
+.sp-home-shortcuts .sp-home-invite:focus-visible { outline-color: var(--ds-text-on-blue); }
 .sp-home-shortcuts .sp-home-contact { background:#25d366; color:#10251a; }
 .sp-home-shortcuts .sp-home-qr { background:#5b3ebf; color:#fff; }
 .sp-home-shortcuts .sp-home-support { background:#164f37; color:#fff; }

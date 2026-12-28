@@ -2210,7 +2210,7 @@ window._RELEASE_NOTES_HTML = (function () {
     // Próximo corte web — capacidades configuráveis consolidadas desde a última nota.
     '<div style="margin-bottom:1rem;padding:14px 16px;">' +
       '<div style="font-weight:800;margin-bottom:8px;">v2.8 — Operação do torneio</div>' +
-      '<p>O Início abre direto nos cartões, com um pequeno espaço abaixo do cabeçalho. Nos resultados dos torneios, um aviso indica quando os dados estão carregando. Se a leitura falhar, você pode tentar novamente.</p>' +
+      '<p>O Início abre direto nos cartões, com um pequeno espaço abaixo do cabeçalho. O atalho Convidar ganhou um fundo azul-claro para se destacar na tela inicial. Nos resultados dos torneios, um aviso indica quando os dados estão carregando. Se a leitura falhar, você pode tentar novamente.</p>' +
       '<p>No Rei/Rainha casual, uma resposta de confirmação atrasada preserva o placar mais recente da rodada.</p>' +
       '<p>Em torneios de vários dias, o progresso acompanha o dia atual desde a virada do dia, antes mesmo da primeira partida. A tela No ar mostra somente os resultados do dia atual. A organização pode aplicar W.O. diretamente no card de qualquer inscrito.</p>' +
       '<p>Em Explorar, a busca fica junto dos controles de ordenação, gênero e habilidade. Nas notificações de resultado de partida, o torneio e a rodada aparecem quando disponíveis. Para resultados que precisam de revisão, o menu Ações reúne as opções de edição e confirmação.</p>' +
