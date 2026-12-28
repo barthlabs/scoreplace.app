@@ -1205,6 +1205,7 @@ const SUITES = [
   /* L1.1 — convite de dupla e de co-organização saem do cliente; /mail segue aberto. */
   'tests/convites-dupla-e-coorg-server-only.test.js',
   'tests/convites-links-retomada.test.js',
+  'tests/convite-equipe-resultado-browser.test.js',
   /* L1.1.1 — o convite só é anunciado depois de estar GRAVADO. */
   'tests/convite-so-anuncia-depois-de-gravar.test.js',
   'tests/convites-amigos-ficha.test.js',
