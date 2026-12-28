@@ -47,6 +47,9 @@ function archiveRound(room, receipt, roomId, now) {
   const playersBySlot = new Map(room.players.map(player => [player.slot, player]));
   const players = intent.order.map((slot, index) => {
     const player = playersBySlot.get(slot);
+    if (!player) {
+      throw Object.assign(new Error('Vaga da série ausente na sala.'), { code: 'failed-precondition' });
+    }
     const liveName = index < 2 ? room.liveState.p1Players?.[index] : room.liveState.p2Players?.[index - 2];
     const name = (typeof liveName === 'string' && liveName.trim() ? liveName : player.name || player.displayName) || '';
     return {

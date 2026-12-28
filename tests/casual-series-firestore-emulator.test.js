@@ -69,4 +69,26 @@ const players = [
   assert.equal(reopened.authority.round, 0);
   assert.equal((await room.parent.where('reiRainhaSessionId', '==', room.id).get()).size, 3);
   console.log('Sala encerrada na terceira rodada; nova série abre com chave diferente e preserva os três históricos.');
+
+  const inconsistent = room.parent.doc('series-vaga-ausente');
+  await inconsistent.create({ status: 'active', createdBy: 'uno', players, playerUids: ['uno', 'dois'] });
+  const opened = await start(db, inconsistent.id, 'uno');
+  const missingSlot = 99;
+  const inconsistentOrder = [...opened.authority.order.slice(0, -1), missingSlot];
+  const score = { winner: 1, currentGameP1: 11, currentGameP2: 8, sets: [] };
+  await inconsistent.update({
+    'casualSeriesAuthority.order': inconsistentOrder,
+    liveState: {
+      ...opened.liveState, ...score, isFinished: true, casualSeatOrder: inconsistentOrder
+    }
+  });
+  const before = (await inconsistent.get()).data();
+  const intent = { seriesId: opened.authority.id, round: 0, order: inconsistentOrder, score };
+  await assert.rejects(confirm(db, inconsistent.id, 'uno', intent), {
+    code: 'failed-precondition',
+    message: 'Vaga da série ausente na sala.'
+  });
+  assert.deepEqual((await inconsistent.get()).data(), before);
+  assert.ok(!(await room.parent.doc('rr_' + inconsistent.id + '.' + opened.authority.id + '.0').get()).exists);
+  console.log('Vaga ausente: rejeição de domínio sem alteração da sala ou criação de histórico.');
 })().finally(() => app.delete()).catch(error => { console.error(error); process.exitCode = 1; });
