@@ -1031,7 +1031,13 @@ async function _mergeAccountsKeepOlder(db, uidA, uidB) {
    * invertida — fundir na direção errada apaga a conta que deveria sobreviver, e isso é
    * irreversível. Agora nada que decide é lido antes da posse. */
   let _terminouMerge = false;
-  const posseMerge = await _amizadeLock.adquirir(db, [uidA, uidB], "merging");
+  let posseMerge;
+  try {
+    posseMerge = await _amizadeLock.adquirir(db, [uidA, uidB], "merging");
+  } catch (e) {
+    if (e && e.migracao) throw new HttpsError("unavailable", e.message);
+    throw e;
+  }
   try {
 
   try { ua = await admin.auth().getUser(uidA); } catch (e) { ua = null; }

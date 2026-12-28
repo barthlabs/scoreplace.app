@@ -116,6 +116,27 @@ const TOUR='tour_prova';
   await db.doc('mergeTokens/'+token).set({requesterUid:NOVA,targetUid:VELHA,
     email:'ela@gmail.com',expiresAt:new Date(Date.now()+3600000),used:false});
 
+  const faseAmizade=db.doc('_meta/amizadeMigration');
+  const runTransactionOriginal=db.runTransaction;
+  let ativouManutencao=false;
+  db.runTransaction=async function(...args) {
+    if (!ativouManutencao) {
+      ativouManutencao=true;
+      await faseAmizade.update({maintenance:true});
+    }
+    return runTransactionOriginal.apply(this,args);
+  };
+  try { await chamarCF('confirmEmailMerge',{token:token},VELHA); R['recusouManutencao']=false; }
+  catch(e) { R['recusouManutencao']=ativouManutencao && e.code==='unavailable' && /manutenção/.test(e.message); }
+  finally {
+    db.runTransaction=runTransactionOriginal;
+    await faseAmizade.update({maintenance:false});
+  }
+  R['manutencaoPreservouEstado']=(await db.doc('mergeTokens/'+token).get()).get('used')===false &&
+    (await db.collection('userLifecycle').get()).empty &&
+    canon((await casual.get()).get('players'))===canon(roster) &&
+    canon(await retrato())===canon(R['antes']);
+
   try{ const d=await chamarCF('confirmEmailMerge',{token:token},NOVA);
     R['tentativaDaSolicitante']={ok:true,d:d}; }
   catch(e){ R['tentativaDaSolicitante']={ok:false,erro:String(e&&e.message),codigo:String(e&&e.code)}; }
@@ -262,6 +283,8 @@ const J = (v) => JSON.stringify(v);
 
 console.log('\n──── unir e separar, no emulador de verdade ────\n');
 console.log('── ① a união fez o que tinha de fazer ──');
+ok('a confirmação avisa manutenção ligada entre a leitura e a aquisição', R.recusouManutencao);
+ok('a manutenção preserva link, partida e torneio, sem adquirir trava', R.manutencaoPreservouEstado);
 ok('a solicitante sozinha não consome a prova da outra conta', R.tentativaDaSolicitante.ok === false, J(R.tentativaDaSolicitante));
 ok('recusa a fusão quando as duas contas ocupam vagas adversárias', R.recusouCasual);
 ok('a recusa preserva a partida válida, o torneio e o link de confirmação',
