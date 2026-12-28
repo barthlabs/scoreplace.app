@@ -79,12 +79,17 @@
     if (root.document.visibilityState === 'hidden') root.setTimeout(flush, 0);
   }
 
+  function syncConsentControl(consented) {
+    const checkbox = root.document.getElementById('profile-field-vitals');
+    if (checkbox) checkbox.checked = consented;
+  }
+
   function authChanged(user) {
     uid = user?.uid || null;
     if (documentUid && uid !== documentUid) stop();
-    const checkbox = root.document.getElementById('profile-field-vitals');
-    if (checkbox) checkbox.checked = hasConsent();
-    if (!entryRoute || documentUid || stopped || !hasConsent()) return;
+    const consented = hasConsent();
+    syncConsentControl(consented);
+    if (!entryRoute || documentUid || stopped || !consented) return;
 
     const vitals = root.webVitals;
     if (!vitals?.onLCP || !vitals.onINP || !vitals.onCLS) return;
@@ -114,7 +119,11 @@
   });
   root.addEventListener('pagehide', flush);
   root.addEventListener('storage', event => {
-    if (uid && event.key === storageKey(uid) && event.newValue !== 'yes') stop();
+    if (!uid || (event.key !== null && event.key !== storageKey(uid)) ||
+        event.storageArea !== root.localStorage) return;
+    const consented = hasConsent();
+    if (!consented || (event.key !== null && event.newValue !== 'yes')) stop();
+    syncConsentControl(consented);
   });
   auth.onAuthStateChanged(authChanged);
 })(window);

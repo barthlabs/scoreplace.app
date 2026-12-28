@@ -19,11 +19,12 @@ function fixture({available = true, hash = '#meus-torneios/private-id?x=9', stor
   const observers = [];
   const calls = [];
   const warnings = [];
+  const checkbox = {checked:false};
   const auth = {currentUser:null, onAuthStateChanged(handler) { this.changed = handler; }};
   const window = {
     _FIELD_VITALS_AVAILABLE:available,
     console:{warn:(...args) => warnings.push(args)},
-    document:{visibilityState:'visible',getElementById:() => null,addEventListener:(name, fn) => events[name] = fn},
+    document:{visibilityState:'visible',getElementById:id => id === 'profile-field-vitals' ? checkbox : null,addEventListener:(name, fn) => events[name] = fn},
     location:{hash},innerWidth:390,
     localStorage:{getItem:key=>stored.get(key)||null,setItem:(key,value)=>stored.set(key,value),removeItem:key=>stored.delete(key)},
     addEventListener:(name, fn)=>events[name]=fn,setTimeout:fn=>fn(),
@@ -39,7 +40,7 @@ function fixture({available = true, hash = '#meus-torneios/private-id?x=9', stor
     auth.currentUser = uid ? {uid} : null;
     auth.changed?.(auth.currentUser);
   }
-  return {window,auth,events,observers,calls,warnings,signIn,stored};
+  return {window,auth,events,observers,calls,warnings,signIn,stored,checkbox};
 }
 
 const key = 'sp_field_vitals_consent_v1:a';
@@ -63,6 +64,39 @@ revoked.observers[0]({name:'LCP',value:1234});
 assert.equal(revoked.window.FieldVitals.setConsent(false),true);
 revoked.events.pagehide();
 assert.equal(revoked.calls.length,0);
+
+const otherTab = fixture({stored:new Map([[key,'yes']])});
+otherTab.signIn('a');
+const local = otherTab.window.localStorage;
+assert.equal(otherTab.checkbox.checked,true);
+otherTab.events.storage({storageArea:{},key,newValue:null});
+otherTab.events.storage({storageArea:local,key:'sp_field_vitals_consent_v1:b',newValue:null});
+otherTab.observers[0]({name:'LCP',value:1000});
+otherTab.events.pagehide();
+assert.equal(otherTab.calls.length,1);
+assert.equal(otherTab.checkbox.checked,true);
+
+otherTab.observers[1]({name:'INP',value:100});
+otherTab.stored.delete(key);
+otherTab.events.storage({storageArea:local,key,newValue:null});
+assert.equal(otherTab.checkbox.checked,false);
+otherTab.events.pagehide();
+assert.equal(otherTab.calls.length,1);
+otherTab.stored.set(key,'yes');
+otherTab.events.storage({storageArea:local,key,newValue:'yes'});
+assert.equal(otherTab.checkbox.checked,true);
+otherTab.observers[1]({name:'INP',value:100});
+otherTab.events.pagehide();
+assert.equal(otherTab.calls.length,1);
+
+const cleared = fixture({stored:new Map([[key,'yes']])});
+cleared.signIn('a');
+cleared.observers[0]({name:'LCP',value:1000});
+cleared.stored.clear();
+cleared.events.storage({storageArea:cleared.window.localStorage,key:null,newValue:null});
+assert.equal(cleared.checkbox.checked,false);
+cleared.events.pagehide();
+assert.equal(cleared.calls.length,0);
 
 const scoped = fixture({stored:new Map([[key,'yes']])});
 scoped.signIn('a');
