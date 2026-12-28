@@ -43,6 +43,10 @@
 .phase-grid-fullscreen .phase-grid-tile { touch-action:pan-x pan-y; }
 .phase-grid-tile-heading { display:flex; justify-content:space-between; align-items:baseline; gap:6px; }
 .phase-grid-tile-heading time { flex-shrink:0; font-size:.72rem; font-variant-numeric:tabular-nums; }
+#sp-organizer-distribution .phase-grid-tile { gap:2px; padding:3px 6px; }
+#sp-organizer-distribution .phase-grid-tile-heading,
+#sp-organizer-distribution .phase-grid-tile-progress { flex-shrink:0; }
+#sp-organizer-distribution .phase-grid-tile strong { min-height:0; overflow:hidden; }
 .phase-grid-tile strong { font-size: .75rem; overflow-wrap: anywhere; }
 .phase-grid-tile small { font-size: .69rem; }
 .phase-grid-tile.phase-grid-group { border: 2px solid var(--primary-color); background: var(--bg-card); }

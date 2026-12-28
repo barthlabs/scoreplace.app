@@ -181,12 +181,15 @@
           var start=new Date(item.at);
           var timeLabel=start.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
           var locked=!remaining;
-          return '<div class="'+tileClass+'" data-row="'+item.index+'" tabindex="0" role="button" aria-label="'+esc(row.label+', '+remaining+' jogos restantes, '+timeLabel+', quadra '+court)+'"'+
+          var progress=row.matches.length ? remaining+' de '+row.matches.length+' jogos por jogar' : '';
+          if (locked && played) progress=played===1 ? '1 jogo realizado' : played+' jogos realizados';
+          return '<div class="'+tileClass+'" data-row="'+item.index+'" tabindex="0" role="button" aria-label="'+esc([row.label,progress,timeLabel,'quadra '+court].filter(Boolean).join(', '))+'"'+
             (locked?' aria-disabled="true" title="Jogos desse bloco já realizados"':' draggable="true" ondragstart="window._organizerDistributionDragStart(event)" ondragend="window._organizerDistributionDragEnd()" onkeydown="window._organizerDistributionKey(event)"')+
             ' style="top:'+top+'px;height:'+Math.max(58,Math.min(height-top,duration*pxPerMinute)-3)+'px;'+(locked?'opacity:.48;cursor:not-allowed;':'')+'">'+
             '<div class="phase-grid-tile-heading"><b class="phase-grid-game-number">'+(Number.isFinite(Number(row.baseGameNumber))?'JOGO '+row.baseGameNumber:'')+'</b>'+
             '<time datetime="'+start.toISOString()+'">'+esc(timeLabel)+'</time></div>'+
-            '<strong>'+esc(row.label)+'</strong><small>'+esc(String(remaining)+' de '+row.matches.length+' jogos por jogar'+(played?' · '+played+' já realizados':''))+'</small>'+
+            '<strong>'+esc(row.label)+'</strong>'+
+            (progress?'<small class="phase-grid-tile-progress">'+esc(progress)+'</small>':'')+
             (row.courts&&row.courts.length>1?'<small>Quadras originais: '+esc(row.courts.join(', '))+'</small>':'')+
             '</div>';
         }).join('');

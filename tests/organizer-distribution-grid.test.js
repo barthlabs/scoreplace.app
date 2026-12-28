@@ -74,18 +74,33 @@ const fixture = {
       await render({...fixture,courtNames:['Quadra 4','Quadra 5','Quadra 6','Quadra 7'],matches:[...matches,short]});
       const tile = page.locator('.phase-grid-tile').filter({hasText:'JOGO 13'});
       const time = tile.getByText(/^10:25(?: · Quadra 4)?$/);
-      const bounds = await time.evaluate(el => {
-        const rect = el.getBoundingClientRect();
-        const card = el.closest('.phase-grid-tile').getBoundingClientRect();
-        return {bottom:rect.bottom-card.bottom,right:rect.right-card.right};
+      const bounds = await tile.evaluate(card => {
+        const inside = card.getBoundingClientRect();
+        return [...card.querySelectorAll('time,strong,small')].map(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const rect = range.getBoundingClientRect();
+          return {text:el.textContent,bottom:rect.bottom-inside.bottom,right:rect.right-inside.right,
+            clipped:rect.bottom-el.getBoundingClientRect().bottom>1};
+        });
       });
-      assert.ok(bounds.bottom <= 0 && bounds.right <= 0,
-        'horário do bloco curto precisa caber a ' + width + ' px: ' + JSON.stringify(bounds));
+      assert.ok(bounds.every(rect => rect.bottom <= 0 && rect.right <= 0 && !rect.clipped),
+        'horário, categoria e contagem precisam caber a ' + width + ' px: ' + JSON.stringify(bounds));
+      assert.equal(await time.textContent(),'10:25');
+      assert.equal(await tile.locator('small').first().textContent(),'1 jogo realizado');
+      assert.equal(await page.locator('.phase-grid-tile').filter({hasText:'Grupo 1'}).locator('small').first().textContent(),
+        '3 jogos realizados');
       assert.match(await tile.getAttribute('aria-label'), /10:25.*Quadra 4/);
       assert.equal(await tile.getAttribute('aria-disabled'), 'true');
       assert.equal(await tile.locator('time').getAttribute('datetime'),'2026-12-19T13:25:00.000Z');
       assert.equal(await page.locator('.phase-grid-head').getByText('Quadra 4',{exact:true}).isVisible(),true);
     }
+    await render({...fixture,matches:[game(14,'09:00'),game(15,'09:35',{startedAt:''})]});
+    const partial = page.locator('.phase-grid-tile');
+    assert.equal(await partial.locator('small').first().textContent(),'1 de 2 jogos por jogar');
+    assert.equal(await partial.getAttribute('aria-label'),
+      'Feminino · Grupo 1, 1 de 2 jogos por jogar, 09:35, quadra Quadra 4');
+    assert.equal(await partial.getAttribute('draggable'),'true');
     assert.deepEqual(await render({...fixture,matches:[game(14,'')]}),[]);
     console.log('✓ Grade histórica: 09:00 até 10:25, vizinho às 10:25 e jogos travados');
   } finally {
