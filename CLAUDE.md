@@ -2,7 +2,7 @@
 
 ## ScorePlace 2027
 
-Para execução continuada do programa, aplique `.agents/skills/scoreplace-continuidade-2027/SKILL.md`. Após cada entrega verificável, avance para a próxima entrega autorizada sem aguardar novo comando de rotina.
+Para execução continuada do programa, aplique `.agents/skills/scoreplace-continuidade-2027/SKILL.md`. Após cada entrega verificável, avance para a próxima entrega autorizada sem aguardar novo comando de rotina. Para decidir se uma entrega merece publicação, aplique `.agents/skills/scoreplace-checkpoints-publicacao/SKILL.md`. O corte atual do ScorePlace 2027 é conjunto após a validação do programa.
 
 Para trabalho de arquitetura, design ou continuidade do programa, leia
 `docs/SCOREPLACE-2027.md` e confira o estado do Git. Consulte fontes relevantes

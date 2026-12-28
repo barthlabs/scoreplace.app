@@ -15,6 +15,8 @@ Ao trabalhar no programa, leia `docs/SCOREPLACE-2027.md`, confira o Git e consul
 4. Use atualizações breves durante trabalho prolongado. Uma atualização não encerra a execução.
 5. Antes de encerrar, confronte cada critério final com a evidência. Se houver trabalho autorizado executável, continue. Encerre quando o objetivo estiver concluído e verificado, o usuário cancelar ou não houver caminho autorizado para avançar. Em bloqueio real, conclua o trabalho independente e registre a dependência exata.
 
+Use [checkpoints e publicação](../scoreplace-checkpoints-publicacao/SKILL.md) quando decidir sobre um corte. Se uma etapa externa estiver pendente, continue o trabalho independente.
+
 Preserve decisões aprovadas, dados e trabalho concorrente. Não transforme propostas em decisões aprovadas. Respeite permissões de publicação e limites reais. Não prometa execução em segundo plano após o término da sessão.
 
 ## Revisão Claude
