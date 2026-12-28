@@ -5488,9 +5488,9 @@ function _buscaAbreTudo(abrir) {
     // ① o guardado entra no DOM (senão o card nem existe pra ser achado)
     if (abrir) {
       var g = document.getElementById('novidades-grid');
-      if (g && window._novExtraPend) { g.insertAdjacentHTML('beforeend', window._novExtraPend); window._novExtraPend = ''; }
+      if (g && window._novExtraPend) { g.insertAdjacentHTML('beforeend', window._novExtraPend); window._novExtraPend = ''; _dashHydrateExpandedResults(g); }
       var b = document.getElementById('meus-resultados-body');
-      if (b && window._mrExtraPend) { b.insertAdjacentHTML('beforeend', window._mrExtraPend); window._mrExtraPend = ''; }
+      if (b && window._mrExtraPend) { b.insertAdjacentHTML('beforeend', window._mrExtraPend); window._mrExtraPend = ''; _dashHydrateExpandedResults(b); }
     }
     // ② abre (ou devolve) as seções. ⛔ O estado ESCOLHIDO pela pessoa é guardado na
     // 1ª busca e devolvido ao limpar — buscar não pode reorganizar a tela dela.
@@ -5509,6 +5509,26 @@ function _buscaAbreTudo(abrir) {
         }
       });
   } catch (e) { if (window._warn) window._warn('[busca abre tudo]', e); }
+}
+
+// Os cards guardados como HTML ainda têm os nomes e avatares do primeiro render.
+function _dashHydrateExpandedResults(root) {
+  if (typeof window._hydrateUidNames !== 'function') return;
+  var route = window.location.hash;
+  var uid = window.AppStore?.currentUser?.uid;
+  function stillCurrent() {
+    return root.isConnected && window.location.hash === route && window.AppStore?.currentUser?.uid === uid;
+  }
+  Promise.resolve().then(function () {
+    if (stillCurrent()) return window._hydrateUidNames(root);
+  }).then(function () {
+    if (!stillCurrent() || typeof window._fitNames !== 'function') return;
+    root.querySelectorAll('[data-sp-renamed]').forEach(function (name) {
+      name.closest('.sp-name-fit')?.removeAttribute('data-fitted');
+      name.removeAttribute('data-sp-renamed');
+    });
+    window._fitNames(root);
+  }).catch(function () {});
 }
 
 window._applyDashSearchInPlace = function(typed) {
@@ -5771,7 +5791,7 @@ window._toggleNovidadesCollapse = function() {
   if (!willCollapse && window._novExtraPend) {
     try {
       var _grid = document.getElementById('novidades-grid');
-      if (_grid) { _grid.insertAdjacentHTML('beforeend', window._novExtraPend); window._novExtraPend = ''; }
+      if (_grid) { _grid.insertAdjacentHTML('beforeend', window._novExtraPend); window._novExtraPend = ''; _dashHydrateExpandedResults(_grid); }
     } catch (e) {}
   }
   sec.setAttribute('data-nov-collapsed', willCollapse ? '1' : '0');
@@ -5816,7 +5836,7 @@ window._toggleMyResultsCollapse = function() {
   if (!willCollapse && window._mrExtraPend) {
     try {
       var _body = document.getElementById('meus-resultados-body');
-      if (_body) { _body.insertAdjacentHTML('beforeend', window._mrExtraPend); window._mrExtraPend = ''; }
+      if (_body) { _body.insertAdjacentHTML('beforeend', window._mrExtraPend); window._mrExtraPend = ''; _dashHydrateExpandedResults(_body); }
     } catch (e) {}
   }
   sec.setAttribute('data-mr-collapsed', willCollapse ? '1' : '0');
