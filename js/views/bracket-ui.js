@@ -5037,14 +5037,14 @@ window._openLiveScoring = function(tId, matchId, opts) {
     (function() {
       try {
         window.FirestoreDB.db.collection('casualMatches').doc(_initDocId).get().then(function(doc) {
-          if (!window._isRemoteFirestoreSnapshot(doc)) return;
-          if (doc.exists && doc.data().liveState && doc.data().liveState._ts) {
-            var remote = doc.data().liveState;
-            if (doc.data().casualSeriesAuthority) {
-              _applyProtectedReiRainha(doc.data().casualSeriesAuthority, remote, true);
-              return;
-            }
-            if (_rrProtected) return;
+          if (!doc.exists || !window._isRemoteFirestoreSnapshot(doc)) return;
+          var data = doc.data();
+          var remote = data.liveState;
+          if (data.casualSeriesAuthority) {
+            _applyProtectedRoomSnapshot(data.casualSeriesAuthority, remote, true);
+            return;
+          }
+          if (!_rrProtected && remote && remote._ts) {
             // Apply remote state
             state.sets = remote.sets || state.sets;
             state.currentGameP1 = remote.currentGameP1 != null ? remote.currentGameP1 : 0;
@@ -8600,6 +8600,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
   if (_ils && !(opts && opts.casualSeriesAuthority)) _applyReiRainhaSeries(_ils.casualSeries, _ils._ts);
 
   var _lastProtectedLiveState = null;
+  var _rrSyncWarningShown = false;
 
   function _applyProtectedReiRainha(authority, remote, render, refreshCurrent) {
     if (authority) _rrProtected = true;
@@ -8656,6 +8657,15 @@ window._openLiveScoring = function(tId, matchId, opts) {
     }
     _materializeProtectedRound(authority);
     return true;
+  }
+
+  function _applyProtectedRoomSnapshot(authority, remote, render) {
+    if (_applyProtectedReiRainha(authority, remote, render)) {
+      _rrSyncWarningShown = false;
+    } else if ((!remote || !_rrAuthority) && !_rrSyncWarningShown) {
+      _rrSyncWarningShown = true;
+      _notifyReiRainhaSaveFailure('casual.seriesStateUnavailable');
+    }
   }
 
   function _materializeProtectedRound(authority) {
@@ -9171,7 +9181,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
           }
           // A série protegida usa a autoridade do servidor também no encerramento.
           if (data && data.casualSeriesAuthority) {
-            _applyProtectedReiRainha(data.casualSeriesAuthority, data.liveState, true);
+            _applyProtectedRoomSnapshot(data.casualSeriesAuthority, data.liveState, true);
             return;
           }
           if (_rrProtected) return;
@@ -12001,9 +12011,8 @@ window._openLiveScoring = function(tId, matchId, opts) {
   }
 
   // Initial render
-  if (opts && opts.casualSeriesAuthority &&
-      !_applyProtectedReiRainha(opts.casualSeriesAuthority, opts.initialLiveState, false)) {
-    _notifyReiRainhaSaveFailure('casual.seriesStateUnavailable');
+  if (opts && opts.casualSeriesAuthority) {
+    _applyProtectedRoomSnapshot(opts.casualSeriesAuthority, opts.initialLiveState, false);
   }
   _render();
 };

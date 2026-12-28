@@ -846,6 +846,43 @@ async function checkLiveSeatIdentity() {
     assert.ok(opened.events.every(event => !['snapshot', 'confirm', 'save', 'update'].includes(event[0])));
   }
 
+  const missingLiveState = { status: 'active', casualSeriesAuthority: authority };
+  const synchronizationWarnings = fixture => fixture.events
+    .filter(event => event[0] === 'notice' && event[1] === 'casual.seriesStateUnavailable').length;
+
+  const loadingAuthority = liveSeatsFixture(players);
+  loadingAuthority.publish(missingLiveState);
+  loadingAuthority.publish(missingLiveState);
+  assert.equal(synchronizationWarnings(loadingAuthority), 1, 'só avisa uma vez enquanto falta placar');
+  assert.equal(loadingAuthority.authoritativeRound(), null);
+  assert.equal(loadingAuthority.state.currentGameP2, 3);
+  await loadingAuthority.window._reiRainhaNextRound();
+  assert.ok(loadingAuthority.events.every(event => !['confirm', 'snapshot', 'save', 'update'].includes(event[0])));
+  const warningsBeforeRecovery = synchronizationWarnings(loadingAuthority);
+  loadingAuthority.publish(serverDocument);
+  assert.equal(loadingAuthority.authoritativeRound(), 0);
+  assert.equal(loadingAuthority.state.currentGameP2, 5);
+  loadingAuthority.publish(missingLiveState);
+  assert.equal(synchronizationWarnings(loadingAuthority), warningsBeforeRecovery + 1);
+  assert.equal(loadingAuthority.state.currentGameP2, 5);
+
+  const openingWithoutLiveState = liveSeatsFixture(players, {
+    initialRead: Promise.resolve({ exists: true, data: () => missingLiveState })
+  });
+  await openingWithoutLiveState.readInitial();
+  openingWithoutLiveState.publish(missingLiveState);
+  assert.equal(synchronizationWarnings(openingWithoutLiveState), 1, 'GET e listener compartilham o mesmo aviso');
+  assert.equal(openingWithoutLiveState.authoritativeRound(), null);
+
+  const cachedProtected = liveSeatsFixture(players, {
+    initialRead: Promise.resolve({ exists: true, data: () => serverDocument, metadata: { fromCache: true } })
+  });
+  await cachedProtected.readInitial();
+  assert.equal(cachedProtected.authoritativeRound(), null);
+  assert.equal(cachedProtected.state.currentGameP2, 3);
+  assert.equal(synchronizationWarnings(cachedProtected), 0);
+  assert.equal(synchronizationWarnings(finishViaListener), 0, 'autoridade anterior recusada não gera alerta');
+
   const invalidAuthority = liveSeatsFixture(players, {
     authority, initialLiveState:{...live, casualSeriesId:'another-series'}
   });
