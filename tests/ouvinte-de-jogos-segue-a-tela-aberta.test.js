@@ -127,10 +127,16 @@ ok(iS > 0 && iS < router.indexOf("case 'tournaments':"),
  * abrisse por ali ficava sem atualização ao vivo pela sessão inteira. A intenção não mudou: fora
  * das telas de torneio, nada de assinatura. Mudou o que conta como tela de torneio.
  * [[feedback_enumerar_todos_os_caminhos_antes_de_dar_por_pronto]] */
-ok(/_telaDeTorneio = \(view === 'tournaments' \|\| view === 'bracket'\)/.test(router),
-  '   as DUAS rotas que desenham a chave contam como tela de torneio');
-ok(/&& !_telaDeTorneio\) window\.AppStore\.pararDeOuvirJogos\(\)/.test(router),
-  '   qualquer rota fora delas fica sem assinatura');
+const routeStart = router.indexOf('window._openTournamentRouteId =');
+const routeEnd = router.indexOf('function initRouter()', routeStart);
+const routes = {};
+new Function('window', router.slice(routeStart, routeEnd))(routes);
+ok(routes._openTournamentRouteId('#tournaments/aberto') === 'aberto' &&
+  routes._openTournamentRouteId('#bracket/aberto') === 'aberto',
+  'a ficha e a chave conservam a mesma assinatura de torneio');
+ok(routes._openTournamentRouteId('#dashboard') === null &&
+  /else \{\s*window\.AppStore\.pararDeOuvirTorneioAberto\?\.\(\);\s*window\.AppStore\.pararDeOuvirJogos\?\.\(\);/.test(router),
+  'fora das rotas de torneio, a raiz e as partes são liberadas');
 
 console.log((fail ? '✗' : '✓') + ' ouvinte-de-jogos-segue-a-tela-aberta: ' + pass + ' ok, ' + fail + ' falhas');
 process.exit(fail ? 1 : 0);

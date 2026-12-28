@@ -62,10 +62,16 @@ ok(iT > 0 && iT < iFora,
 
 /* ── ④ A CHAVE NÃO PERDE O OUVINTE ────────────────────────────────────────── */
 const rt = fs.readFileSync(path.join(ROOT, 'js/router.js'), 'utf8');
-ok(/_telaDeTorneio\s*=\s*\(view === 'tournaments' \|\| view === 'bracket'\)/.test(rt),
-  '④ ⛔⛔ a chave conta como tela de torneio — antes o roteador soltava o ouvinte nela');
-ok(/&& !_telaDeTorneio\) window\.AppStore\.pararDeOuvirJogos\(\)/.test(rt),
-  '④ e só solta fora dessas duas');
+const routeStart = rt.indexOf('window._openTournamentRouteId =');
+const routeEnd = rt.indexOf('function initRouter()', routeStart);
+const routes = {};
+new Function('window', rt.slice(routeStart, routeEnd))(routes);
+ok(routes._openTournamentRouteId('#tournaments/aberto') === 'aberto' &&
+  routes._openTournamentRouteId('#bracket/aberto') === 'aberto',
+  '④ a ficha e a chave conservam a mesma assinatura de torneio');
+ok(routes._openTournamentRouteId('#dashboard') === null &&
+  /else \{\s*window\.AppStore\.pararDeOuvirTorneioAberto\?\.\(\);\s*window\.AppStore\.pararDeOuvirJogos\?\.\(\);/.test(rt),
+  '④ fora das rotas de torneio, a raiz e as partes são liberadas');
 
 /* ── ⑤ ABRIR A CHAVE TAMBÉM LIGA O OUVINTE ────────────────────────────────── */
 const br = fs.readFileSync(path.join(ROOT, 'js/views/bracket.js'), 'utf8');

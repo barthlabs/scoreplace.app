@@ -12084,13 +12084,19 @@ window._ensureTournamentLoaded = function (tId, cb, forceFresh) {
     if (_acabou) return;
     _acabou = true;
     try { clearTimeout(_tempo); } catch (e) {}
+    // Encerra o carregamento do chamador sem entregar um documento de outra visita.
+    if (opened && !window.AppStore._isOpenTournamentCurrent(opened)) { cb(null); return; }
     if (!torneio && motivo && window._warn) {
       window._warn('[_ensureTournamentLoaded] ' + motivo + ':', String(tId));
     }
     cb(torneio || null);
   };
 
+  var opened = window.AppStore && window.AppStore._tournamentOpenSub;
+  if (opened && opened.id !== String(tId)) opened = null;
   DB.loadTournamentById(tId).then(function (t) {
+    if (_acabou) return;
+    if (opened && !window.AppStore._isOpenTournamentCurrent(opened)) { _terminar(null); return; }
     if (!t) { _terminar(null, 'torneio não encontrado'); return; }
     if (!t.id) t.id = String(tId);
     // Uma segunda busca pode ter resolvido enquanto a leitura estava em voo — nunca
@@ -12155,6 +12161,7 @@ window.AppStore = {
   _summaryUnsubs: [],
   _summariesById: Object.create(null),
   _hydratedSummaryTournamentsById: Object.create(null),
+  _unavailableTournamentProjections: new Map(),
   _cacheKey: 'scoreplace_tournaments_cache',
 
   // --- Local Cache ---
@@ -12167,7 +12174,10 @@ window.AppStore = {
       // DESARMA a blindagem multi-fase daquele torneio — vetor confirmado do "Confra
       // perdeu as fases horas depois". Strip numa cópia rasa: não muta o objeto vivo
       // (a flag em memória se auto-limpa no próximo echo do onSnapshot).
-      var clean = this.tournaments.map(function(t) {
+      var open = this._tournamentOpenSub;
+      var clean = this.tournaments.filter(function (t) {
+        return !open || open.feedCovered || !open.tournament || String(t?.id) !== open.id;
+      }).map(function(t) {
         if (!t) return t;
         // v4.4.69 FONTE ÚNICA Rei/Rainha: o cache local também guarda os grupos só
         // com matchIds (round.matches é a única lista de jogos). Sem isto o
@@ -13241,6 +13251,10 @@ window.AppStore = {
       window._warn('[realtime] sem uid — listener não inicia (identidade é uid)');
       return;
     }
+    if (this._unavailableTournamentProjectionUid !== _uid) {
+      this._unavailableTournamentProjections.clear();
+      this._unavailableTournamentProjectionUid = _uid;
+    }
     // 1.9.79: o corpo do listener vira função NOMEADA e MEDIDA ('snapshot-torneios')
     // — o relato do aparelho (78) mostrou travadas de ~1,2s repetidas com 'trechos:
     // nenhum': era exatamente este callback, sem nome, pagando doc.data() de TODOS os
@@ -13283,14 +13297,9 @@ window.AppStore = {
     function _aplicaSnapTorneios(snap, preservarAusentesPorFeedsPendentes) {
         var _paraMontar = [];
         try { if (window._noteFsReads) window._noteFsReads(snap.docChanges().length, 'rt-tournaments'); } catch (e) {}
-        // v1.9.81: IDs antes do rebuild — pra detectar torneios REMOVIDOS
-        // (deletados pelo organizador, ou usuário removido do torneio). Se o
-        // participante está vendo a página de um torneio que sumiu, redireciona
-        // pro dashboard (senão fica numa tela morta até dar refresh).
-        /* ⭐ 2.1.91: só ids DA COLEÇÃO `tournaments`. Sandbox não é assunto deste ouvinte —
-         * ver `window._idsDaColecaoTorneios`. Antes, todo sandbox em memória caía em
-         * `_removedIds` a cada eco e a pessoa era expulsa pro dashboard com aviso falso. */
-        var _prevIds = window._idsDaColecaoTorneios(store.tournaments);
+        var open = store._tournamentOpenSub;
+        var openBefore = open && (store.tournaments || []).find(t => String(t?.id) === open.id && !t?._resumo);
+        var openFeedEntry = null;
         // ⭐ e o que já está montado em memória é GUARDADO pra sobreviver ao rebuild abaixo.
         var _sbGuardados = window._sbsNaLista(store.tournaments);
         var tournaments = [];
@@ -13323,6 +13332,18 @@ window.AppStore = {
             data = doc.data();
             _reparseados.push(data);
           }
+          var unavailable = store._unavailableTournamentProjections;
+          if (unavailable?.has(doc.id)) {
+            var projectionKey = store._openTournamentProjectionKey(data);
+            var deniedKey = unavailable.get(doc.id);
+            if (deniedKey === null || deniedKey === projectionKey) {
+              unavailable.set(doc.id, projectionKey);
+              _novoParsed[doc.id] = data;
+              return;
+            }
+            unavailable.delete(doc.id);
+          }
+          if (open && String(doc.id) === open.id) openFeedEntry = data;
           if (data && (data._resumo === true || data.requiresFullRead === true)) {
             if (!data.id) data.id = doc.id;
             _novoParsed[doc.id] = data;
@@ -13462,11 +13483,9 @@ window.AppStore = {
          * fala sobre eles — nem pra remover, nem pra esvaziar. Id, partes montadas,
          * inscritos, jogos, congeladas e rota aberta seguem exatamente como estavam. */
         store.tournaments = window._preservaSandboxes(tournaments, _sbGuardados);
-        // A consulta por memberUids já é a fonte do torneio para um membro.
-        // Solte a escuta direta usada por quem abriu o link sem ser membro.
-        if (store._tournamentOpenSub && !store._tournamentOpenSub.member && tournaments.some(function (t) {
-          return t && t._resumo !== true && String(t.id) === store._tournamentOpenSub.id;
-        })) store.pararDeOuvirTorneioAberto();
+        if (open && store._isOpenTournamentCurrent(open)) {
+          store._reconcileOpenTournamentFeed(open, openFeedEntry, openBefore);
+        }
         /* ⛔ A migração pode chegar DURANTE uma tela aberta. Nesse caso o
          * listener legado de `inscritos` já está ativo; cancelá-lo no mesmo eco
          * que trouxe o fingerprint evita que reponha Jogador NN sobre o cânone. */
@@ -13526,26 +13545,6 @@ window.AppStore = {
         }
         store._loading = false;
         if (typeof window._tvLiveRefresh === 'function') window._tvLiveRefresh();
-
-        // v1.9.81: detecta remoções (presente antes, ausente agora) e, se o
-        // usuário está vendo um torneio removido, tira ele da tela na hora.
-        if (!isFirstSnapshot) {
-          var _newIdSet = {};
-          tournaments.forEach(function(t) { _newIdSet[String(t.id)] = true; });
-          var _removedIds = _prevIds.filter(function(id) { return !_newIdSet[id]; });
-          if (_removedIds.length) {
-            try {
-              var _hp = (window.location.hash || '').replace('#', '').split('/');
-              var _tourViews = ['tournaments', 'bracket', 'participants', 'rules', 'analise', 'categorias'];
-              if (_tourViews.indexOf(_hp[0]) !== -1 && _hp[1] && _removedIds.indexOf(String(_hp[1])) !== -1) {
-                if (typeof showNotification === 'function') {
-                  showNotification('Torneio removido', 'Esse torneio não está mais disponível (foi removido pelo organizador).', 'warning');
-                }
-                window.location.hash = '#dashboard';
-              }
-            } catch (_e) {}
-          }
-        }
 
         // First snapshot = initial load → full render needed
         if (isFirstSnapshot) {
@@ -13775,65 +13774,200 @@ window.AppStore = {
   ouvirTorneioAberto(tournamentId) {
     var id = String(tournamentId || '');
     if (!id || !window.FirestoreDB || !window.FirestoreDB.db) return;
-    if (this._tournamentOpenSub && this._tournamentOpenSub.id === id) return;
+    var uid = this.currentUser?.uid || '';
+    var current = this._tournamentOpenSub;
+    if (current && current.id === id && current.uid === uid) return current;
     this.pararDeOuvirTorneioAberto();
-    var memberIndex = (this.tournaments || []).findIndex(function (t) { return t && String(t.id) === id; });
-    var memberObject = memberIndex >= 0 ? this.tournaments[memberIndex] : null;
-    // An open route needs the canonical root listener even when the list already
-    // contains a summary; a complete document already has its parts listener.
-    if (memberObject && memberObject._resumo !== true && memberObject._hidratadoDeMarcador !== true) return;
+    var sandbox = !!window.FirestoreDB._ehSandbox?.(id);
     var self = this;
-    var sub = { id: id, un: null, member: memberIndex >= 0 };
+    var sub = {
+      id: id, uid: uid, sandbox: sandbox, state: 'waiting',
+      feedCovered: !!this._parsedById?.[id], feedEntry: this._parsedById?.[id],
+      discoveryEntry: (this.publicDiscovery || []).find(t => String(t?.id) === id)
+    };
     this._tournamentOpenSub = sub;
-    try {
-      sub.un = window.FirestoreDB._tRef(id).onSnapshot({ includeMetadataChanges: true }, function (snap) {
-        if (self._tournamentOpenSub !== sub || !window._isRemoteFirestoreSnapshot(snap)) return;
-        if (!snap.exists) return;
-        var data = snap.data();
-        if (!data) return;
-        if (!data.id) data.id = id;
-        var list = sub.member ? (self.tournaments || (self.tournaments = [])) : (self.publicDiscovery || (self.publicDiscovery = []));
-        var index = list.findIndex(function (t) { return t && String(t.id) === id; });
-        var old = index >= 0 ? list[index] : null;
-        var oldFull = old && old._resumo !== true ? old : null;
-        data = window._preservaPartesMontadas(data, oldFull, true);
-        if (typeof window._projectTournamentPhasesForRead === 'function') data = window._projectTournamentPhasesForRead(data);
-        // Keep the hydrated card in sync with the canonical listener while its
-        // detail route is open, so leaving the route cannot restore its first read.
-        if (oldFull && oldFull._hidratadoDeMarcador === true) {
-          var hydratedRecord = self._hydratedSummaryTournamentsById && self._hydratedSummaryTournamentsById[id];
-          if (hydratedRecord) hydratedRecord.tournament = data;
-          data._hidratadoDeMarcador = true;
-        }
-        if (index >= 0) list[index] = data;
-        else list.push(data);
-        if (data._faltamPesados === true && typeof self._montaPesadosQueFaltam === 'function') self._montaPesadosQueFaltam([id]);
-        else if (data._resumo !== true && !sub.partsStarted) { sub.partsStarted = true; self.ouvirPartesDoTorneio(id); }
-        if (typeof window._softRefreshView === 'function') window._softRefreshView();
-      }, function (err) {
-        if (window._warn) window._warn('[torneio] ouvinte do detalhe falhou em ' + id, err);
-      });
-    } catch (e) {
-      this.pararDeOuvirTorneioAberto();
-      if (window._warn) window._warn('[torneio] não consegui ouvir o detalhe de ' + id, e);
+    var ref;
+    function refresh(force) {
+      if (force && typeof window.initRouter === 'function') window.initRouter();
+      else window._softRefreshView?.();
     }
+    function clearTimer() {
+      if (sub.timer != null) clearTimeout(sub.timer);
+      sub.timer = null;
+    }
+    function fail(error) {
+      if (!self._isOpenTournamentCurrent(sub) || sub.state === 'error') return;
+      var code = String(error?.code || '').split('/').pop();
+      if (!sub.sandbox && ['permission-denied', 'unauthenticated', 'not-found'].includes(code)) {
+        self.pararDeOuvirTorneioAberto();
+        var deniedProjection = sub.feedEntry || self._parsedById?.[id];
+        self._unavailableTournamentProjectionUid = sub.uid;
+        self._unavailableTournamentProjections?.set(id, self._openTournamentProjectionKey(deniedProjection));
+        self.tournaments = (self.tournaments || []).filter(t => String(t?.id) !== id);
+        self.publicDiscovery = (self.publicDiscovery || []).filter(t => String(t?.id) !== id);
+        if (self._summariesById) delete self._summariesById[id];
+        if (self._hydratedSummaryTournamentsById) delete self._hydratedSummaryTournamentsById[id];
+        self._agendarSaveCache?.();
+        window.showNotification?.(window._t('tournament.unavailable'), '', 'warning');
+        window.location.hash = '#dashboard';
+        return;
+      }
+      if (sub.sandbox) {
+        clearTimer();
+        window._warn?.('[torneio] ouvinte do sandbox indisponível:', error);
+        return;
+      }
+      clearTimer();
+      sub.state = 'error';
+      if (typeof sub.un === 'function') sub.un();
+      sub.un = null;
+      if (self._jogosSub?.id === id) self.pararDeOuvirJogos();
+      refresh(true);
+    }
+    function apply(data) {
+      if (!self._isOpenTournamentCurrent(sub) || sub.state === 'error') return;
+      var first = sub.state !== 'ready';
+      clearTimer();
+      sub.state = 'ready';
+      self._unavailableTournamentProjections?.delete(id);
+      if (typeof window.FirestoreDB._mergePlaceholderReservationsIntoRoster === 'function') {
+        data = window.FirestoreDB._mergePlaceholderReservationsIntoRoster(data);
+      }
+      self._installOpenTournament(sub, data);
+      var fingerprint = data.canonicalRegistrationMigration?.fingerprint || '';
+      if (first || sub.rosterFingerprint !== fingerprint) {
+        sub.rosterFingerprint = fingerprint;
+        self.ouvirPartesDoTorneio(id);
+      }
+      refresh(first && !sub.sandbox);
+    }
+    function receive(snap) {
+      if (!self._isOpenTournamentCurrent(sub) || sub.state === 'error' ||
+          !window._isRemoteFirestoreSnapshot(snap)) return;
+      if (!snap.exists) {
+        fail({ code: 'not-found' });
+        return;
+      }
+      var data = snap.data();
+      if (!data) return;
+      if (!data.id) data.id = id;
+      var old = sub.tournament || window._findTournamentById?.(id);
+      if (data.isSandbox) sub.sandbox = true;
+      var oldFull = old && old._resumo !== true && old._doCache !== true ? old : null;
+      data = window._preservaPartesMontadas(data, oldFull, true);
+      if (typeof window._projectTournamentPhasesForRead === 'function') data = window._projectTournamentPhasesForRead(data);
+      sub.latest = data;
+      var needsRoster = data.canonicalRegistrationMigration?.fingerprint && !window._elencoCanonicoAtual(data);
+      if (!data._faltamPesados && !needsRoster) {
+        apply(data);
+        return;
+      }
+      if (sub.loadingParts) return;
+      sub.loadingParts = true;
+      // O conjunto só entra na tela depois da carga remota das partes.
+      window.FirestoreDB.loadTournamentById(id).then(function (mounted) {
+        sub.loadingParts = false;
+        if (!self._isOpenTournamentCurrent(sub) || sub.state === 'error') return;
+        if (!mounted || mounted._faltamPesados) {
+          fail({ code: 'unavailable' });
+          return;
+        }
+        var latest = sub.latest;
+        var complete = window._preservaPartesMontadas(latest, mounted, true);
+        if (complete._faltamPesados ||
+            (complete.canonicalRegistrationMigration?.fingerprint && !window._elencoCanonicoAtual(complete))) {
+          fail({ code: 'unavailable' });
+          return;
+        }
+        apply(complete);
+      }, fail);
+    }
+    function listen() {
+      sub.un = ref.onSnapshot({ includeMetadataChanges: true }, receive, function (error) {
+        if (!self._isOpenTournamentCurrent(sub) || sub.state === 'error') return;
+        if (error.code !== 'unauthenticated' || sub.retriedAuth || sub.sandbox) {
+          fail(error);
+          return;
+        }
+        sub.retriedAuth = true;
+        sub.un?.();
+        sub.un = null;
+        if (sub.timer == null) sub.timer = setTimeout(() => fail({ code: 'deadline-exceeded' }), 8000);
+        ref.get({ source: 'server' }).then(function (snap) {
+          if (!self._isOpenTournamentCurrent(sub) || sub.state === 'error') return;
+          receive(snap);
+          if (self._isOpenTournamentCurrent(sub) && sub.state !== 'error') listen();
+        }, fail);
+      });
+    }
+    try {
+      ref = window.FirestoreDB._tRef(id);
+      if (!sandbox) sub.timer = setTimeout(() => fail({ code: 'deadline-exceeded' }), 8000);
+      listen();
+    } catch (error) {
+      fail(error);
+    }
+    return sub;
   },
+
+  _isOpenTournamentCurrent(sub) {
+    if (this._tournamentOpenSub !== sub || (this.currentUser?.uid || '') !== sub.uid) return false;
+    if (window.firebase?.apps?.length && (window.firebase.auth().currentUser?.uid || '') !== sub.uid) return false;
+    return !window._openTournamentRouteId || window._openTournamentRouteId(window.location.hash) === sub.id;
+  },
+
+  _openTournamentProjectionKey(data) {
+    if (!data) return null;
+    if (data.sourceVersionMicros != null) return String(data.sourceVersionMicros);
+    return JSON.stringify(Object.keys(data).sort().map(key => [key, data[key]]));
+  },
+
+  _openTournamentBelongsToList(data, uid) {
+    function includes(field) { return Array.isArray(data[field]) && data[field].includes(uid); }
+    return Boolean(uid) && (data.creatorUid === uid || includes('adminUids') || includes('memberUids') ||
+      (data.isSandbox !== true && includes('refereeUids')));
+  },
+
+  _installOpenTournament(sub, data) {
+    var root = sub.latest || data;
+    sub.member = (sub.sandbox && Boolean(sub.uid) && root.sandboxOwnerUid === sub.uid) ||
+      this._openTournamentBelongsToList(root, sub.uid);
+    sub.tournament = data;
+    var key = sub.member ? 'tournaments' : 'publicDiscovery';
+    var other = sub.member ? 'publicDiscovery' : 'tournaments';
+    var id = sub.id;
+    this[other] = (this[other] || []).filter(t => String(t?.id) !== id);
+    var list = this[key] || (this[key] = []);
+    var index = list.findIndex(t => String(t?.id) === id);
+    if (index < 0) list.push(data);
+    else list[index] = data;
+  },
+
+  _reconcileOpenTournamentFeed(sub, entry, previous) {
+    if (sub.sandbox) return;
+    sub.feedCovered = Boolean(entry);
+    sub.feedEntry = entry;
+    if (!sub.tournament || sub.state !== 'ready') return;
+    // Projeções atualizam a cobertura da lista. A ficha usa o documento remoto.
+    this._installOpenTournament(sub, sub.member && previous && !previous._doCache ? previous : sub.tournament);
+  },
+
   pararDeOuvirTorneioAberto() {
     var sub = this._tournamentOpenSub;
     this._tournamentOpenSub = null;
-    if (sub && typeof sub.un === 'function') { try { sub.un(); } catch (e) {} }
-    if (sub && sub.member) {
-      var summary = this._summariesById && this._summariesById[String(sub.id)];
-      if (summary && summary.requiresFullRead === true) summary = null;
-      var hydrated = this._hydratedSummaryTournamentsById && this._hydratedSummaryTournamentsById[String(sub.id)];
-      var index = (this.tournaments || []).findIndex(function (t) { return t && String(t.id) === String(sub.id); });
-      var current = index >= 0 ? this.tournaments[index] : null;
-      var replacement = summary || (current && current._hidratadoDeMarcador === true ? current : null) || (hydrated && hydrated.tournament);
-      if (replacement && index >= 0 && current && current._resumo !== true) {
-        this.tournaments[index] = replacement;
-        this._agendarSaveCache();
-      }
-    }
+    if (!sub) return;
+    if (sub.timer != null) clearTimeout(sub.timer);
+    if (typeof sub.un === 'function') { try { sub.un(); } catch (e) {} }
+    if (this._jogosSub?.id === sub.id) this.pararDeOuvirJogos();
+    if (!sub.tournament || sub.sandbox) return;
+    var key = sub.member ? 'tournaments' : 'publicDiscovery';
+    var list = this[key];
+    var index = list?.findIndex(t => String(t?.id) === sub.id) ?? -1;
+    if (index < 0) return;
+    var replacement = sub.feedCovered ? sub.feedEntry : null;
+    if (sub.member && replacement && replacement.requiresFullRead !== true) list[index] = replacement;
+    else if (!sub.member && sub.discoveryEntry) list[index] = sub.discoveryEntry;
+    else list.splice(index, 1);
   },
 
   // v1.9.92: listener leve em `discoveryFeed`. NÃO é a fonte de dados — quando
@@ -13889,6 +14023,13 @@ window.AppStore = {
     }
     (this._summaryUnsubs || []).forEach(function (un) { try { un(); } catch (e) {} });
     this._summaryUnsubs = [];
+    // Carregar o perfil reinicia os feeds da mesma conta, mesmo com a ficha aberta.
+    // A projeção que já foi recusada continua defasada nesse reinício.
+    if (window._manualLogoutInProgress ||
+        window.firebase?.auth?.().currentUser?.uid !== this._unavailableTournamentProjectionUid) {
+      this._unavailableTournamentProjections.clear();
+      this._unavailableTournamentProjectionUid = null;
+    }
     // These are session-scoped full-document hydrations, not a cross-account cache.
     this._hydratedSummaryTournamentsById = Object.create(null);
     this._summaryFullReadLoads = Object.create(null);
@@ -14799,6 +14940,8 @@ window.AppStore = {
     }
 
     var self = this, uns = [];
+    var sub = { id: id, uns: uns, rosterFingerprint: _rosterFingerprint };
+    this._jogosSub = sub;
     alvos.forEach(function (nome) {
       try {
         var _col = (typeof S.colecaoDaParte === 'function') ? S.colecaoDaParte(nome) : nome;
@@ -14811,7 +14954,7 @@ window.AppStore = {
         var un = window.FirestoreDB._tSub(id, _col)
           .onSnapshot({ includeMetadataChanges: true }, function (snap) {
             try {
-              if (!window._isRemoteFirestoreSnapshot(snap)) return;
+              if (self._jogosSub !== sub || !window._isRemoteFirestoreSnapshot(snap)) return;
               var vivo = window._findTournamentById(id);
               if (!vivo) return;
               /* ⚠️ `docChanges` e não o snapshot inteiro: é o delta que faz isto valer a
@@ -14891,7 +15034,7 @@ window.AppStore = {
         if (window._error) window._error('[fase2] não consegui ouvir ' + nome + ' de ' + id, e);
       }
     });
-    if (uns.length) this._jogosSub = { id: id, uns: uns, rosterFingerprint: _rosterFingerprint };
+    if (!uns.length && this._jogosSub === sub) this._jogosSub = null;
   },
 
   /* ⛔ Soltar ao sair é obrigatório: assinatura esquecida continua baixando delta de um
@@ -14900,11 +15043,11 @@ window.AppStore = {
    * outras vivas, que é o mesmo vazamento com cara de conserto. */
   pararDeOuvirJogos() {
     var sub = this._jogosSub;
+    this._jogosSub = null;
     if (sub) {
       var lista = Array.isArray(sub.uns) ? sub.uns : (typeof sub.un === 'function' ? [sub.un] : []);
       lista.forEach(function (u) { try { if (typeof u === 'function') u(); } catch (e) {} });
     }
-    this._jogosSub = null;
   },
 
 

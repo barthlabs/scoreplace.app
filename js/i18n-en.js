@@ -350,6 +350,9 @@ window._translations['en'] = {
 
   // Tournament detail
   'tournament.title': 'Tournaments & Leagues',
+  'tournament.unavailable': 'Tournament unavailable',
+  'tournament.loadError': 'Could not load the tournament.',
+  'tournament.retry': 'Try again',
   'tournament.notFound': 'Tournament not found.',
   'tournament.public': 'Public',
   'tournament.private': 'Private',

@@ -15,6 +15,12 @@ window._syncDesignNavigation = function () {
   if (signedIn && typeof window._closeHamburger === 'function' &&
       document.body.classList.contains('hamburger-open')) window._closeHamburger();
 };
+window._openTournamentRouteId = function (hash) {
+  var parts = String(hash || '').replace(/^#/, '').split(/[/?]/);
+  return ['tournament', 'tournaments', 'bracket', 'participants', 'rules', 'analise', 'categorias'].includes(parts[0])
+    ? parts[1] || null : null;
+};
+
 function initRouter() {
   // Disable browser scroll restoration — we manage scroll ourselves. Without
   // this, bfcache + hashchange combinations let the browser repopulate scrollY
@@ -473,25 +479,37 @@ function initRouter() {
    * Espalhar `pararDeOuvirJogos()` por cada `case` seria garantir que uma rota nova
    * amanhã esqueça e deixe a assinatura viva pra sempre. A rota do torneio re-liga logo
    * abaixo; qualquer outra fica sem, que é o certo. */
+  var openTournament = null;
   try {
-    /* ⛔⛔ A CHAVE TAMBÉM É TELA DE TORNEIO. Esta linha soltava o ouvinte em toda rota que não
-     * fosse `tournaments` — e `bracket` é uma delas. Quem abrisse a chave direto (link, recarregar
-     * na chave, notificação) ficava SEM atualização ao vivo pela sessão inteira, com o retrato do
-     * primeiro instante. Foi assim que o dono viu a classificação dizer "eliminado" e o card, logo
-     * abaixo, mostrar o mesmo time jogando.
-     * ⚠️ As DUAS rotas desenham a mesma chave — já foi essa a causa do placar que só aparecia
-     * depois de recarregar. Nomear uma e esquecer a irmã é o erro que mais se repete aqui.
-     * [[feedback_enumerar_todos_os_caminhos_antes_de_dar_por_pronto]] */
-    var _telaDeTorneio = (view === 'tournaments' || view === 'bracket');
-    if (window.AppStore && typeof window.AppStore.pararDeOuvirJogos === 'function'
-        && !_telaDeTorneio) window.AppStore.pararDeOuvirJogos();
-    if (window.AppStore && typeof window.AppStore.ouvirTorneioAberto === 'function') {
-      if (_telaDeTorneio && cleanParam) window.AppStore.ouvirTorneioAberto(String(cleanParam));
-      else if (typeof window.AppStore.pararDeOuvirTorneioAberto === 'function') window.AppStore.pararDeOuvirTorneioAberto();
+    var tournamentRouteId = window._openTournamentRouteId(hash);
+    if (window.AppStore) {
+      if (tournamentRouteId) openTournament = window.AppStore.ouvirTorneioAberto?.(tournamentRouteId);
+      else {
+        window.AppStore.pararDeOuvirTorneioAberto?.();
+        window.AppStore.pararDeOuvirJogos?.();
+      }
+      if (view !== '' && view !== 'dashboard') window.AppStore.pararDeOuvirResultadosDaDashboard?.();
     }
-    if (window.AppStore && typeof window.AppStore.pararDeOuvirResultadosDaDashboard === 'function'
-        && view !== '' && view !== 'dashboard') window.AppStore.pararDeOuvirResultadosDaDashboard();
   } catch (_eSolta) {}
+
+    if (openTournament && !openTournament.sandbox && view !== 'bracket' && openTournament.state !== 'ready') {
+      _finalizarTrocaPrincipal();
+      if (openTournament.state === 'error') {
+        viewContainer.innerHTML = '<div class="card" style="padding:1.5rem;text-align:center;">' +
+          '<p role="alert">' + window._t('tournament.loadError') + '</p>' +
+          '<button type="button" class="btn btn-primary" data-open-tournament-retry>' +
+          window._t('tournament.retry') + '</button></div>';
+        viewContainer.querySelector('[data-open-tournament-retry]').onclick = function () {
+          if (!_routeIsCurrent() || !window.AppStore._isOpenTournamentCurrent(openTournament)) return;
+          window.AppStore.pararDeOuvirTorneioAberto();
+          initRouter();
+        };
+      } else {
+        viewContainer.innerHTML = '<div class="card" role="status" style="padding:1.5rem;text-align:center;">' +
+          window._t('common.loading') + '</div>';
+      }
+      return;
+    }
 
     switch (view) {
       case '':
@@ -691,6 +709,10 @@ function initRouter() {
               // memória (caso comum: os torneios do usuário), e só vai ao banco quando
               // o que há é resumo. ⛔ Sem isto, abrir um torneio da vitrine mostraria
               // chave e inscritos vazios.
+              if (openTournament?.state === 'ready' && !openTournament.sandbox) {
+                if (_routeIsCurrent() && window.AppStore._isOpenTournamentCurrent(openTournament)) _pintaTorneio();
+                return;
+              }
               if (typeof window._ensureTournamentLoaded === 'function' && cleanParam) {
                 // A navegação explícita precisa do documento e do elenco atuais do
                 // servidor. Um objeto em memória pode parecer completo e ainda ser
@@ -836,7 +858,8 @@ function initRouter() {
             viewContainer.innerHTML = '<div class="card" role="alert" style="padding:1.5rem;text-align:center;">' +
               '<h3>Não foi possível carregar os inscritos</h3><p>Nenhum dado foi alterado. Tente abrir esta tela novamente.</p>' +
               '<a class="btn btn-primary" href="#tournaments/' + encodeURIComponent(cleanParam) + '">Voltar ao torneio</a></div>';
-          }, !window._isSoftRefresh);
+          }, !window._isSoftRefresh && !(window.AppStore?._tournamentOpenSub?.id === String(cleanParam) &&
+            window.AppStore._tournamentOpenSub.state === 'ready'));
         } else {
           renderParticipants(viewContainer, cleanParam);
         }

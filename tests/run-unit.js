@@ -2082,6 +2082,7 @@ const SUITES = [
   // determinística (sem updatedAt) → o eco do próprio write vê "igual". v1.3.96.
   'tests/tournament-detail-sig.test.js',
   'tests/tournament-open-realtime.test.js',
+  'tests/torneio-aberto-feed-ausente.test.js',
   // Card da dashboard abre a ficha; a chamada é exclusiva de #participants/:id. v2.1.49.
   'tests/detalhe-abre-detalhe-nao-chamada.test.js',
   // Inscritos (individual E duplas) usam GRID responsivo — várias colunas em tela larga, nunca
