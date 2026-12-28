@@ -1,6 +1,6 @@
 'use strict';
 // Renderização das views reais com identidade e dados sintéticos, sem Firebase.
-const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const os=require('node:os');
 const {measure,WARMUP,SAMPLES}=require('./scoreplace-2027-browser-measure.cjs');
@@ -9,8 +9,16 @@ const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 (async()=>{
  const views=await buildViews();
- const axePath=require.resolve('../prototypes/scoreplace-2027/react-pilot/node_modules/axe-core/axe.min.js');
  const accessibility=process.argv.includes('--axe');
+ let axePath;
+ if(accessibility){
+  try{
+   axePath=require.resolve('axe-core/axe.min.js',{paths:[root,path.join(root,'prototypes/scoreplace-2027/react-pilot')]});
+  }catch(error){
+   if(error.code!=='MODULE_NOT_FOUND') throw error;
+   throw new Error('axe-core ausente. Execute npm ci --prefix prototypes/scoreplace-2027/react-pilot',{cause:error});
+  }
+ }
  const measurement=process.argv.includes('--measure');
  const css=['paleta','style','components','layout','bracket','phase-grid-editor','responsive','trophies'].map(n=>read('css/'+n+'.css')).join('\n');
  const catalog=process.argv.includes('--catalog');
@@ -26,16 +34,15 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
     if(/^https?:/i.test(r.request().url())) externalRequests.push(r.request().url());
     return r.abort();
    });
-   for(const theme of ['default','light']) for(const [name,html] of Object.entries(views)){
+   for(const [name,html] of Object.entries(views)){
     const page=await ctx.newPage();
-    await page.setContent('<!doctype html><html lang="pt-BR"><head><title>ScorePlace — jornada de teste</title></head><body><main style="max-width:1100px;margin:auto;padding:12px">'+html+'</main></body></html>');
-    if(theme==='light') await page.evaluate(()=>document.documentElement.dataset.theme='light');
+    await page.setContent('<!doctype html><html lang="pt-BR"><head><title>ScorePlace — jornada de teste</title></head><body class="sp-ds-navigation"><main style="max-width:1100px;margin:auto;padding:12px">'+html+'</main></body></html>');
     await page.addStyleTag({content:css});
     await page.addStyleTag({content:'*,*::before,*::after{transition:none!important;animation:none!important}'});
     const metrics=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,
       text:document.body.innerText.length,buttons:document.querySelectorAll('button,a[href]').length}));
     if(name==='inicio'){
-     const expected=['Convidar','Fale com o desenvolvedor','Ler QR Code','Partida casual','Torneios','Presença'];
+     const expected=['Partida casual','Torneios','Presença','Fale com o desenvolvedor','Apoie','Convidar','Ler QR Code'];
      for(const label of expected){
       await page.keyboard.press('Tab');
       const focused=await page.evaluate(()=>{
@@ -47,10 +54,12 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
       assert.ok(focused.visible,'Foco visível em Início');
      }
     }
-    if(name==='torneios'){
+    if(name.startsWith('torneios')){
      const create=page.locator('#btn-create-tournament-in-box');
      assert.equal(await create.getAttribute('type'),'button');
      assert.equal((await create.textContent()).trim(),'Criar novo torneio');
+     const visibleText=await page.locator('body').innerText();
+     assert.doesNotMatch(visibleText,/\bundefined\b/,name+' exibe undefined em '+width+' px');
     }
     const timings=measurement ? await measure(page,html) : undefined;
     let violations;
@@ -75,11 +84,14 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
      assert.ok(audit.includesLabelCheck,'Controle negativo confirma que o axe executou a regra de nome acessível');
     }
 
-    if(accessibility) assert.equal(violations.filter(v=>['serious','critical'].includes(v.impact)).length,0, name+' apresenta violações graves axe em '+width+' px / '+theme);
-    results.push({view:name,theme,...metrics,...(measurement?{timings}:{}),...(accessibility?{violations}:{})});
+    if(accessibility){
+     const serious=violations.filter(v=>['serious','critical'].includes(v.impact));
+     assert.deepEqual(serious,[],name+' apresenta violações graves axe na aparência azul em '+width+' px');
+    }
+    results.push({view:name,theme:'default',...metrics,...(measurement?{timings}:{}),...(accessibility?{violations}:{})});
     assert.ok(metrics.text>0,name+' sem conteúdo');
     assert.ok(metrics.scroll<=width+1,name+' transbordou em '+width);
-    if(catalog && theme==='default' && (width===390 || width===1440)){
+    if(catalog && (width===390 || width===1440)){
      await page.locator('main').screenshot({path:path.join(catalogDir,name+'-'+width+'.png'),animations:'disabled'});
     }
     await page.close();

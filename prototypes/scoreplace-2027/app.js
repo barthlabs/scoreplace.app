@@ -38,7 +38,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 document.addEventListener('input',e=>{if(e.target.closest('#draft')&&e.target.name)draft[e.target.name]=e.target.value});
 document.addEventListener('submit',e=>{if(e.target.id==='draft'){e.preventDefault();stack.push('salvo');render();main.focus()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.target.closest('input,select,textarea,summary')&&stack.length>1){e.preventDefault();goBack()}});
-document.querySelector('#theme').addEventListener('change',e=>document.body.dataset.theme=e.target.value);
 // Controle de cenários do protótipo, acessível por URL, sem conexão externa.
 const params=new URLSearchParams(location.search);
 if(['vazio','carregando','erro'].includes(params.get('estado'))){mode=params.get('estado');stack=['inicio',params.get('pagina')==='notificacoes'?'notificacoes':'torneios']}

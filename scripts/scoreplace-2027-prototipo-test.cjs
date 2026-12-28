@@ -22,16 +22,16 @@ function contrast(a,b){const x=[lum(a),lum(b)].sort((a,b)=>b-a);return (x[0]+.05
  try{
   browser=await chromium.launch({headless:true});
 
-  for(const width of [390,1440]) for(const theme of ['azul','claro']) for(const state of ['normal','vazio','carregando','erro']){
-   const page=await browser.newPage({viewport:{width,height:850}});
+  for(const width of [390,1440]) for(const state of ['normal','vazio','carregando','erro']){
+   const page=await browser.newPage({viewport:{width,height:850},colorScheme:width===390?'light':'dark'});
    await page.goto(url+'/?estado='+state);
-   await page.locator('#theme').selectOption(theme);
+   assert.equal(await page.getByLabel('Direção visual').count(),0);
    const colors=await page.evaluate(()=>['--text','--muted','--surface','--bg','--focus','--on','--action'].map(k=>getComputedStyle(document.body).getPropertyValue(k).trim().slice(1)));
    const [text,muted,surface,bg,focus,on,action]=colors;
+   assert.equal(bg.toLowerCase(),'102b40','A demonstração usa a aparência azul');
    for(const color of [text,muted]) for(const background of [surface,bg]) assert.ok(contrast(color,background)>=4.5);
    assert.ok(contrast(focus,surface)>=3);
    assert.ok(contrast(on,action)>=4.5);
-   if(theme==='claro') for(const color of [text,muted]) assert.ok(contrast(color,'eee9f7')>=4.5);
    async function check(){
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.addScriptTag({path:axe});
@@ -78,20 +78,18 @@ function contrast(a,b){const x=[lum(a),lum(b)].sort((a,b)=>b-a);return (x[0]+.05
    await page.getByRole('button',{name:'Voltar'}).click();
    if(state!=='normal'){
     await page.goto(url+'/?estado='+state+'&pagina=notificacoes');
-    await page.locator('#theme').selectOption(theme);
     assert.ok((await page.getByRole('status').innerText()).length>0);
     await check();
    }else{
     await page.getByRole('button',{name:'Notificações'}).click();
     await check();
    }
-   await page.getByRole('button',{name:'Início'}).click();
-   await page.locator('#theme').focus();
+   await page.goto(url);
    await page.keyboard.press('Tab');
    assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),'Criar partida');
    assert.equal(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle),'solid');
    await page.close();
   }
-  console.log('Protótipos: dois temas, quatro estados, duas larguras, navegação e axe OK');
+  console.log('Protótipo azul: quatro estados, duas larguras, navegação e axe OK');
  }finally{if(browser)await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
