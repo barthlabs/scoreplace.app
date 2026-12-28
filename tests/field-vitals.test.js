@@ -18,9 +18,11 @@ function fixture({available = true, hash = '#meus-torneios/private-id?x=9', stor
   const events = {};
   const observers = [];
   const calls = [];
+  const warnings = [];
   const auth = {currentUser:null, onAuthStateChanged(handler) { this.changed = handler; }};
   const window = {
     _FIELD_VITALS_AVAILABLE:available,
+    console:{warn:(...args) => warnings.push(args)},
     document:{visibilityState:'visible',getElementById:() => null,addEventListener:(name, fn) => events[name] = fn},
     location:{hash},innerWidth:390,
     localStorage:{getItem:key=>stored.get(key)||null,setItem:(key,value)=>stored.set(key,value),removeItem:key=>stored.delete(key)},
@@ -37,7 +39,7 @@ function fixture({available = true, hash = '#meus-torneios/private-id?x=9', stor
     auth.currentUser = uid ? {uid} : null;
     auth.changed?.(auth.currentUser);
   }
-  return {window,auth,events,observers,calls,signIn,stored};
+  return {window,auth,events,observers,calls,warnings,signIn,stored};
 }
 
 const key = 'sp_field_vitals_consent_v1:a';
@@ -89,7 +91,9 @@ assert.equal(unknown.observers.length,0);
 async function checkDelivery() {
   const unavailable=fixture({
     stored:new Map([[key,'yes']]),
-    submit:() => Promise.reject(Object.assign(new Error('HTTP 404'),{code:'functions/not-found'}))
+    submit:() => Promise.reject(Object.assign(new Error('HTTP 404 em private-id'), {
+      code: 'functions/not-found'
+    }))
   });
   unavailable.signIn('a');
   unavailable.observers[0]({name:'LCP',value:1234});
@@ -98,6 +102,16 @@ async function checkDelivery() {
   unavailable.observers[0]({name:'LCP',value:2000});
   unavailable.events.pagehide();
   assert.equal(unavailable.calls.length,1);
+  assert.deepEqual(unavailable.warnings, [['A amostra das métricas de desempenho não foi enviada.']]);
+
+  const failedToStart = fixture({
+    stored: new Map([[key, 'yes']]),
+    submit: () => { throw new Error('Falha síncrona em private-id'); }
+  });
+  failedToStart.signIn('a');
+  failedToStart.observers[0]({name:'LCP', value:1234});
+  failedToStart.events.pagehide();
+  assert.deepEqual(failedToStart.warnings, unavailable.warnings);
 
   const databaseSource=fs.readFileSync(path.join(root,'js/firebase-db.js'),'utf8');
   const start=databaseSource.indexOf('  async _callFn(');

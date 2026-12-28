@@ -47,6 +47,10 @@
       auth?.currentUser?.uid === id && hasConsent(id);
   }
 
+  function reportDeliveryFailure() {
+    root.console?.warn('A amostra das métricas de desempenho não foi enviada.');
+  }
+
   function flush() {
     const owner = documentUid;
     if (!canSend(owner)) {
@@ -62,8 +66,10 @@
       const submission = root.FirestoreDB?._callFn('recordFieldVitals',
         { route: entryRoute, width: entryWidth, metrics },
         { canSend: () => canSend(owner) });
-      submission?.catch(() => {});
-    } catch (_) {}
+      submission?.catch(reportDeliveryFailure);
+    } catch (_) {
+      reportDeliveryFailure();
+    }
   }
 
   function receive(metric) {

@@ -60,7 +60,7 @@ ok(iAC > 0 && iFetch > 0 && iAC < iFetch, '② e o cabeçalho é posto ANTES da 
 ok(/catch \(_eAC\)/.test(db),
   '② ⛔ e é best-effort: bloqueador de anúncio comendo o SDK não pode derrubar o app inteiro');
 
-/* ── ③ O SERVIDOR EXIGE, e só nas portas públicas ──────────────────────────── */
+/* ── ③ O SERVIDOR EXIGE nas portas previstas ──────────────────────────── */
 const fn = fs.readFileSync(path.join(ROOT, 'functions/index.js'), 'utf8');
 const bloco = (id) => { const i = fn.indexOf('exports.' + id + ' = onCall'); const j = fn.indexOf('\n);', i); return i < 0 ? '' : fn.slice(i, j); };
 ['iniciarEntradaPorPasskey', 'concluirEntradaPorPasskey'].forEach(function (id) {
@@ -70,7 +70,7 @@ const bloco = (id) => { const i = fn.indexOf('exports.' + id + ' = onCall'); con
   ok(!/App Check, que não existe no projeto/.test(b),
     '③ o comentário de ' + id + ' não contradiz a proteção que ele realmente exige');
 });
-/* ⛔ E NÃO nas portas de quem já está logado: ali a sessão já prova quem é, e exigir App Check
+/* ⛔ E NÃO nas portas de administração de passkeys: ali a sessão já prova quem é, e exigir App Check
  * derrubaria quem estivesse com a página velha aberta no meio de um torneio. */
 ['concluirCadastroDePasskey', 'listarMinhasPasskeys', 'revogarPasskey'].forEach(function (id) {
   const b = bloco(id);
@@ -82,7 +82,13 @@ const quantas = (fn.match(/enforceAppCheck:\s*true/g) || []).length;
 const historico = bloco('getTournamentResultHistoryPage');
 ok(/enforceAppCheck:\s*true/.test(historico) && /request\.auth && request\.auth\.uid/.test(historico),
   '③ a porta de histórico exige App Check E sessão, pois cruza torneios');
-ok(quantas === 3, '③ exatamente TRÊS portas exigem App Check hoje (achei ' + quantas + ')');
+const metricas = fn.match(/^exports\.recordFieldVitals\s*=\s*onCall\(([\s\S]*?)^\}\);/m)?.[1] || '';
+ok(/enforceAppCheck:\s*true/.test(metricas) && /request\.auth && request\.auth\.uid/.test(metricas) &&
+  /if\s*\(!uid\)\s*throw new HttpsError\('unauthenticated'/.test(metricas),
+  '③ a coleta opcional exige App Check e sessão');
+ok(/SP_FIELD_VITALS_ENABLED\s*!==\s*'true'\)\s*throw new HttpsError\('failed-precondition'/.test(metricas),
+  '③ a coleta fica desativada até ser habilitada explicitamente');
+ok(quantas === 4, '③ exatamente QUATRO portas exigem App Check hoje (achei ' + quantas + ')');
 
 console.log('\n' + (fail ? '✗ ' + fail + ' falha(s), ' : '✅ ') + pass + ' verificações');
 process.exit(fail ? 1 : 0);

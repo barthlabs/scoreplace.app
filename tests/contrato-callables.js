@@ -184,6 +184,7 @@ const TABELA = [
   { nome: "reconcileBracket", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
   { nome: "reconcileMonarchEnrollment", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
   { nome: "refreshPhaseTies", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"default"} },
+  { nome: "recordFieldVitals", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "recordPhoneVerificationAttempt", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "registerPhonePassword", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
   { nome: "reclassifyCanonicalRegistration", regiao: "us-central1", modo: "sondavel", origemRegiao: {"tipo":"literal"} },
