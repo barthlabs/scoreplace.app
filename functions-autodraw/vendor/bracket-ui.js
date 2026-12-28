@@ -16104,17 +16104,14 @@ window._renderCasualJoin = function(container, roomCode) {
     // participantes." Lógica em uma função global pra capturar o estado
     // atual (createdBy/uid) no momento do clique.
     function _smartBack() {
-      var _cuBack = (typeof _resolveCurrentUser === 'function') ? _resolveCurrentUser() : null;
-      var _myUid = _cuBack && _cuBack.uid;
-      var _isCreator = !!(_myUid && match.createdBy === _myUid);
-      // Match já começou (active)? Apenas navega — não cancela uma partida
-      // em andamento por engano. Mesma lógica do live scoring.
-      var _matchStarted = match.status === 'active';
-      if (_matchStarted) {
-        if (typeof _evacuateToDashboard === 'function') _evacuateToDashboard();
-        else { try { window.location.replace('#dashboard'); } catch(e) { window.location.hash = '#dashboard'; } }
+      // Fora do lobby inicial, Voltar apenas sai da tela de placar.
+      if (match.status === 'active' || match.status === 'finished') {
+        _evacuateToDashboard();
         return;
       }
+      var _cuBack = _resolveCurrentUser();
+      var _myUid = _cuBack && _cuBack.uid;
+      var _isCreator = !!(_myUid && match.createdBy === _myUid);
       if (_isCreator) {
         // Organizador volta → cancela a partida pra todos. cancelCasualMatch
         // deleta o doc; o lobby polling de cada guest detecta e evacua.
