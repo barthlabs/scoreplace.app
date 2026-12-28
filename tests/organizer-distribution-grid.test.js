@@ -102,6 +102,26 @@ const fixture = {
       'Feminino · Grupo 1, 1 de 2 jogos por jogar, 09:35, quadra Quadra 4');
     assert.equal(await partial.getAttribute('draggable'),'true');
     assert.deepEqual(await render({...fixture,matches:[game(14,'')]}),[]);
+    await render({...fixture, status:'active'});
+    assert.equal(await page.locator('[data-save]').count(),1);
+    const nextDay = game(16, '10:25', {
+      groupNumber:2, scheduledAt:'2026-12-20T10:25:00-03:00', startedAt:''
+    });
+    for (const status of [{status:'finished'}, {_finished:true}]) {
+      await render({...fixture, ...status, matches:[...matches,nextDay], organizerDistributionOverride:{
+        blocks:[{key:JSON.stringify([0,'groups','Feminino',2]), court:'Quadra 5'}]
+      }});
+      assert.equal(await page.locator('[data-save], [data-restore]').count(),0,
+        'a grade encerrada tem apenas ações de consulta');
+      await page.getByRole('button',{name:'20/12/2026'}).click();
+      const historic = page.locator('.phase-grid-tile');
+      assert.equal(await historic.count(),1);
+      assert.match(await historic.getAttribute('aria-label'), /10:25.*Quadra 5/);
+      assert.equal(await historic.getAttribute('draggable'),null);
+      assert.equal(await historic.getAttribute('onkeydown'),null);
+      assert.equal(await page.locator('#sp-organizer-distribution [ondrop]').count(),0);
+      assert.equal(await page.evaluate(()=>typeof window._organizerDistributionKey),'undefined');
+    }
     console.log('✓ Grade histórica: 09:00 até 10:25, vizinho às 10:25 e jogos travados');
   } finally {
     await browser.close();

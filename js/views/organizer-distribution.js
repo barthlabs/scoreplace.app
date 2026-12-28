@@ -106,6 +106,10 @@
   function render(t, draftSeed) {
     window._closeOrganizerDistribution();
     var hasDraw = drawn(t), rows = hasDraw ? blocksFromMatches(t) : blocksBeforeDraw(t);
+    var finished = t.status === 'finished' || t._finished === true ||
+      (typeof window._tournamentResultsComplete === 'function' && window._tournamentResultsComplete(t));
+    var editable = hasDraw && rows.length > 0 && !finished;
+    var dropHandlers = editable ? ' ondragover="event.preventDefault()"' : '';
     var override = t.organizerDistributionOverride || {}, overrides = new Map((override.blocks || []).map(function (b) { return [String(b.key),b]; }));
     rows.sort(function(a,b){var ta=Date.parse(a.baseStartAt||''),tb=Date.parse(b.baseStartAt||'');return Number(a.baseGameNumber||Infinity)-Number(b.baseGameNumber||Infinity)||(Number.isFinite(ta)?ta:Infinity)-(Number.isFinite(tb)?tb:Infinity)||a.label.localeCompare(b.label);});
     rows.forEach(function (row, index) {
@@ -183,9 +187,13 @@
           var locked=!remaining;
           var progress=row.matches.length ? remaining+' de '+row.matches.length+' jogos por jogar' : '';
           if (locked && played) progress=played===1 ? '1 jogo realizado' : played+' jogos realizados';
-          return '<div class="'+tileClass+'" data-row="'+item.index+'" tabindex="0" role="button" aria-label="'+esc([row.label,progress,timeLabel,'quadra '+court].filter(Boolean).join(', '))+'"'+
-            (locked?' aria-disabled="true" title="Jogos desse bloco já realizados"':' draggable="true" ondragstart="window._organizerDistributionDragStart(event)" ondragend="window._organizerDistributionDragEnd()" onkeydown="window._organizerDistributionKey(event)"')+
-            ' style="top:'+top+'px;height:'+Math.max(58,Math.min(height-top,duration*pxPerMinute)-3)+'px;'+(locked?'opacity:.48;cursor:not-allowed;':'')+'">'+
+          var tileRole = finished ? ' role="group"' : ' tabindex="0" role="button"';
+          var tileInteraction = finished ? '' : (locked
+            ? ' aria-disabled="true" title="Jogos desse bloco já realizados"'
+            : ' draggable="true" ondragstart="window._organizerDistributionDragStart(event)" ondragend="window._organizerDistributionDragEnd()" onkeydown="window._organizerDistributionKey(event)"');
+          return '<div class="'+tileClass+'" data-row="'+item.index+'"'+tileRole+' aria-label="'+esc([row.label,progress,timeLabel,'quadra '+court].filter(Boolean).join(', '))+'"'+
+            tileInteraction+
+            ' style="top:'+top+'px;height:'+Math.max(58,Math.min(height-top,duration*pxPerMinute)-3)+'px;'+(locked&&!finished?'opacity:.48;cursor:not-allowed;':'')+'">'+
             '<div class="phase-grid-tile-heading"><b class="phase-grid-game-number">'+(Number.isFinite(Number(row.baseGameNumber))?'JOGO '+row.baseGameNumber:'')+'</b>'+
             '<time datetime="'+start.toISOString()+'">'+esc(timeLabel)+'</time></div>'+
             '<strong>'+esc(row.label)+'</strong>'+
@@ -193,17 +201,17 @@
             (row.courts&&row.courts.length>1?'<small>Quadras originais: '+esc(row.courts.join(', '))+'</small>':'')+
             '</div>';
         }).join('');
-        return '<div class="phase-grid-lane" data-court="'+esc(court)+'" data-lane="'+lane+'" style="height:'+height+'px" ondragover="event.preventDefault()" ondrop="window._organizerDistributionDrop(event)">'+lines+tiles+'</div>';
+        return '<div class="phase-grid-lane" data-court="'+esc(court)+'" data-lane="'+lane+'" style="height:'+height+'px"'+dropHandlers+(editable?' ondrop="window._organizerDistributionDrop(event)"':'')+'>'+lines+tiles+'</div>';
       }).join('');
-      return '<div class="phase-grid-days" aria-label="Data da grade">'+days.map(function(day){return '<button type="button" class="phase-grid-day '+(day===activeDay?'active':'')+'" data-day="'+day+'" ondragover="event.preventDefault()" ondrop="window._organizerDistributionDropDay(event)" onclick="window._organizerDistributionSelectDay(\''+day+'\')">'+new Date(day+'T12:00:00').toLocaleDateString('pt-BR')+'</button>';}).join('')+'</div>'+
+      return '<div class="phase-grid-days" aria-label="Data da grade">'+days.map(function(day){return '<button type="button" class="phase-grid-day '+(day===activeDay?'active':'')+'" data-day="'+day+'"'+dropHandlers+(editable?' ondrop="window._organizerDistributionDropDay(event)"':'')+' onclick="window._organizerDistributionSelectDay(\''+day+'\')">'+new Date(day+'T12:00:00').toLocaleDateString('pt-BR')+'</button>';}).join('')+'</div>'+
         '<div class="phase-grid-viewport"><div class="phase-grid-head" style="--phase-grid-courts:'+columns+'"><span>Hora</span>'+courts.map(function(court){return '<span>'+esc(court)+'</span>';}).join('')+'</div><div class="phase-grid-body" style="height:'+height+'px;grid-template-columns:66px repeat('+columns+',minmax(180px,1fr))"><div class="phase-grid-times" style="height:'+height+'px">'+timeLabels+'</div>'+lanes+'</div></div>';
     }
     shell.innerHTML='<section class="phase-grid-editor phase-grid-fullscreen" role="dialog" aria-modal="true" aria-label="Distribuição de grupos e jogos" style="width:100%;height:100%;background:var(--bg-card,#172334);color:var(--text-main,#fff);border:1px solid #64748b;border-radius:14px;padding:18px;box-shadow:0 20px 70px #0009">'+
-      '<div class="phase-grid-toolbar"><div class="phase-grid-toolbar-main"><h2>Distribuição de grupos e jogos</h2><p>'+esc(t.name||t.title||'Torneio')+' · '+(hasDraw?'Após o sorteio':'Prévia antes do sorteio')+'</p></div><div class="phase-grid-toolbar-actions">'+
-      (hasDraw&&rows.length?'<button type="button" class="btn btn-outline" data-restore '+(!override.blocks||!override.blocks.length?'disabled':'')+'>Restaurar grade original do sorteio</button><button type="button" class="btn btn-primary" data-save>Salvar distribuição</button>':'')+
+      '<div class="phase-grid-toolbar"><div class="phase-grid-toolbar-main"><h2>Distribuição de grupos e jogos</h2><p>'+esc(t.name||t.title||'Torneio')+' · '+(finished?'Torneio encerrado':(hasDraw?'Após o sorteio':'Prévia antes do sorteio'))+'</p></div><div class="phase-grid-toolbar-actions">'+
+      (editable?'<button type="button" class="btn btn-outline" data-restore '+(!override.blocks||!override.blocks.length?'disabled':'')+'>Restaurar grade original do sorteio</button><button type="button" class="btn btn-primary" data-save>Salvar distribuição</button>':'')+
       '<button type="button" class="btn btn-outline" data-close>Fechar</button></div></div>'+
-      (rows.length?'<div class="phase-grid-controls"><p class="phase-grid-drag-help">Arraste um bloco para outra quadra ou horário. Jogos já iniciados ou com resultado ficam fixos; só jogos futuros mudam.</p></div><div data-board style="display:flex;flex:1;min-height:0;flex-direction:column;gap:8px"></div>':'<div style="padding:24px;text-align:center">A distribuição de datas e quadras ainda não foi configurada.</div>')+
-      (hasDraw?'<p style="font-size:.9rem;background:rgba(251,191,36,.12);padding:10px;border-radius:8px;margin:0">A ordem de chamada e os horários podem mudar. Os números oficiais dos jogos sorteados permanecem iguais. Restaurar a grade volta à distribuição original do pós-sorteio; jogos já realizados não são alterados.</p>':'<p style="opacity:.8">Para ajustar a grade antes do sorteio, use Editar torneio. Esta prévia mostra a programação que será usada para gerar os jogos.</p>')+
+      (rows.length?(editable?'<div class="phase-grid-controls"><p class="phase-grid-drag-help">Arraste um bloco para outra quadra ou horário. Jogos já iniciados ou com resultado ficam fixos; só jogos futuros mudam.</p></div>':'')+'<div data-board style="display:flex;flex:1;min-height:0;flex-direction:column;gap:8px"></div>':'<div style="padding:24px;text-align:center">A distribuição de datas e quadras ainda não foi configurada.</div>')+
+      (finished?'':(hasDraw?'<p style="font-size:.9rem;background:rgba(251,191,36,.12);padding:10px;border-radius:8px;margin:0">A ordem de chamada e os horários podem mudar. Os números oficiais dos jogos sorteados permanecem iguais. Restaurar a grade volta à distribuição original do pós-sorteio; jogos já realizados não são alterados.</p>':'<p style="opacity:.8">Para ajustar a grade antes do sorteio, use Editar torneio. Esta prévia mostra a programação que será usada para gerar os jogos.</p>'))+
       '</section>';
     document.body.appendChild(shell);
     shell.querySelector('[data-close]').onclick=window._closeOrganizerDistribution;
@@ -214,9 +222,9 @@
       shell.querySelectorAll('.phase-grid-day').forEach(function(button){button.classList.toggle('active',button.dataset.day===activeDay);});
     }
     redraw();
-    if (!hasDraw || !rows.length) return;
-    var draggingIndex=-1;
     window._organizerDistributionSelectDay=function(day){if(days.includes(day)){activeDay=day;redraw();}};
+    if (!editable) return;
+    var draggingIndex=-1;
     window._organizerDistributionDragStart=function(event){var tile=event.currentTarget;draggingIndex=Number(tile.dataset.row);if(tile.getAttribute('aria-disabled')==='true'){event.preventDefault();return;}event.dataTransfer?.setData('text/plain',String(draggingIndex));if(event.dataTransfer)event.dataTransfer.effectAllowed='move';};
     window._organizerDistributionDragEnd=function(){draggingIndex=-1;};
     function place(event,court,day){

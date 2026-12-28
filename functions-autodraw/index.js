@@ -5291,6 +5291,9 @@ exports.setOrganizerDistribution = onCall({ invoker: 'public' }, async (request)
       if (!_operationReceipt.matches(prior.data(), receipt)) throw new HttpsError('failed-precondition', 'operationId já pertence a outra ação.');
       return _operationReceipt.replay(prior.data());
     }
+    if (t.status === 'finished' || t._finished === true) {
+      throw new HttpsError('failed-precondition', 'O torneio já foi encerrado.');
+    }
     const currentRevision = Number(t.organizerDistributionRevision || 0);
     if (Number(data.expectedRevision) !== currentRevision) throw new HttpsError('aborted', 'A distribuição foi alterada em outra tela. Atualize o torneio e tente novamente.');
     if (!t._hasDrawnBracket && !(Array.isArray(t.matches) && t.matches.length)) throw new HttpsError('failed-precondition', 'O sorteio ainda não foi realizado.');

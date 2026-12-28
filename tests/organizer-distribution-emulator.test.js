@@ -53,6 +53,22 @@ async function driver(){
   assert.equal(restored.restored,true);assert.equal(restored.revision,2);
   const final=(await ref.get()).data();assert.equal(final.organizerDistributionOverride,undefined,'restaurar remove o override e volta à grade original');
   assert.equal(final.organizerDistributionRevision,2);
+  const newOperationId='018f47e0-0000-4000-8000-000000000004';
+  for (const closedState of [{status:'finished',_finished:false}, {status:'active',_finished:true}]) {
+    await ref.update(closedState);
+    const baseline=(await ref.get()).data();
+    const beforeReceipts=(await ref.collection('operationReceipts').get()).docs.map(doc=>doc.id);
+    const replay=await call('setOrganizerDistribution',{tournamentId:tid,sandbox:false,
+      operationId:'018f47e0-0000-4000-8000-000000000003',expectedRevision:1,restore:true});
+    assert.equal(replay.revision,2,'a operação concluída antes do encerramento ainda pode ser repetida');
+    for (const restore of [false,true]) {
+      await assert.rejects(call('setOrganizerDistribution',{tournamentId:tid,sandbox:false,
+        operationId:newOperationId,expectedRevision:2,restore,...(restore?{}:{blocks})}), error =>
+        error.code==='functions/failed-precondition' && /encerrado/i.test(error.message));
+    }
+    assert.deepEqual((await ref.get()).data(),baseline);
+    assert.deepEqual((await ref.collection('operationReceipts').get()).docs.map(doc=>doc.id),beforeReceipts);
+  }
   console.log('ORGANIZER_DISTRIBUTION_OK');process.exit(0);
 }
 if(process.argv.includes('--driver'))driver().catch(error=>{console.error(error.stack||error);process.exit(1);});
