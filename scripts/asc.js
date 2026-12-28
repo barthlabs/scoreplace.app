@@ -8,7 +8,7 @@
  *
  * Uso:
  *   node scripts/asc.js estado                 → app, versões e a última build
- *   node scripts/asc.js checar-auto            → falha se uma versão pendente estiver MANUAL
+ *   node scripts/asc.js checar-auto            → confere o modo de liberação das versões pendentes
  *   node scripts/asc.js submeter <versao> --apply
  *   node scripts/asc.js liberar  <versao> --apply   → publica uma versão APROVADA e parada
  */
@@ -130,6 +130,8 @@ if (require.main === module) {
     // kleaner. `liberar` teria publicado o app errado. O app deste repositório
     // é fixo: escolhe-se por bundle id, e se não achar, PARA.
     const BUNDLE = process.env.ASC_BUNDLE_ID || 'app.scoreplace';
+    const releaseMode = (version) =>
+      BUNDLE === 'app.scoreplace' && version === '3.0.0' ? 'MANUAL' : 'AFTER_APPROVAL';
     const apps = await api('/apps?limit=200');
     const app = (apps.data || []).find(a => a.attributes.bundleId === BUNDLE);
     if (!app) {
@@ -139,45 +141,34 @@ if (require.main === module) {
     }
     console.log(`app: ${app.attributes.name} (${app.attributes.bundleId})  id=${app.id}`);
 
-    // ⛔ POR QUE ISTO EXISTE (medido em 16/set/2026): a 2.3.27 ficou APROVADA e
-    // PARADA esperando o botão, e o dono só descobriu dias depois — por mim,
-    // que fiquei repetindo "aguardando revisão" sem reconferir.
-    //
-    // A causa está nos dados: 2.1.28, 2.2.0 e 2.2.8 nasceram AFTER_APPROVAL
-    // (criadas por ESTE script); 2.2.81 e 2.3.27 nasceram MANUAL, criadas fora
-    // dele. O padrão da conta é MANUAL — então TODA versão que não passa pelo
-    // script fica parada. Corrigir só no ramo que CRIA a versão não bastava.
-    //
-    // `auto` conserta a liberação de tudo que ainda não saiu. `checar-auto`
-    // torna a regra executável: uma versão pendente MANUAL encerra o fluxo antes
-    // de ir à revisão, em vez de depender de alguém lembrar da configuração na UI.
-    const pendentesManuais = (versions) => (versions || []).filter((x) =>
-      x.attributes.appStoreState !== 'READY_FOR_SALE' &&
-      x.attributes.releaseType !== 'AFTER_APPROVAL');
-    if (cmd === 'checar-auto') {
+    // Após a revisão, a 3.0.0 do ScorePlace aguarda Play e Hosting na janela do corte.
+    // Os cortes individuais continuam saindo automaticamente após aprovação.
+    const releaseMismatches = (versions) => (versions || []).filter(({ attributes }) =>
+      attributes.appStoreState !== 'READY_FOR_SALE' &&
+      attributes.releaseType !== releaseMode(attributes.versionString));
+    if (cmd === 'checar-auto' || cmd === 'auto') {
       const vs = await api(`/apps/${app.id}/appStoreVersions?limit=20`);
-      const presas = pendentesManuais(vs.data);
-      if (!presas.length) {
-        console.log('✓ todas as versões pendentes estão em AFTER_APPROVAL.');
+      const mismatches = releaseMismatches(vs.data);
+      if (!mismatches.length) {
+        console.log('✓ versões pendentes com o modo de liberação previsto.');
         return;
       }
-      console.error('✗ publicação automática bloqueada por versão(ões) MANUAL:');
-      presas.forEach((x) => console.error(
-        `  · ${x.attributes.versionString} — ${x.attributes.appStoreState} (release: ${x.attributes.releaseType})`));
-      console.error('  corrija com: node scripts/asc.js auto --apply');
-      process.exit(1);
-    }
-    if (cmd === 'auto') {
-      const vs = await api(`/apps/${app.id}/appStoreVersions?limit=20`);
-      const presas = pendentesManuais(vs.data);
-      if (!presas.length) { console.log('✓ nada preso em liberação manual.'); return; }
-      for (const x of presas) {
-        console.log(`  ${x.attributes.versionString}: ${x.attributes.releaseType} → AFTER_APPROVAL`);
-        if (!process.argv.includes('--apply')) continue;
-        await api('/appStoreVersions/' + x.id, { method: 'PATCH', body: { data: {
-          type: 'appStoreVersions', id: x.id, attributes: { releaseType: 'AFTER_APPROVAL' } } } });
+      const applying = cmd === 'auto' && process.argv.includes('--apply');
+      for (const { id, attributes } of mismatches) {
+        const expected = releaseMode(attributes.versionString);
+        console.log(`  ${attributes.versionString}: ${attributes.releaseType} → ${expected}`);
+        if (!applying) continue;
+        const patched = await api('/appStoreVersions/' + id, { method: 'PATCH', body: { data: {
+          type: 'appStoreVersions', id, attributes: { releaseType: expected } } } });
+        if (patched.data?.id !== id || patched.data?.attributes?.releaseType !== expected) {
+          throw new Error(`a Apple não confirmou ${expected} para ${attributes.versionString}`);
+        }
       }
-      if (!process.argv.includes('--apply')) console.log('\n(sem --apply: nada foi escrito)');
+      if (cmd === 'checar-auto') {
+        console.error('✗ modo de liberação divergente. Corrija com: node scripts/asc.js auto --apply');
+        process.exit(1);
+      }
+      if (!applying) console.log('\n(sem --apply: nada foi escrito)');
       return;
     }
     if (cmd === 'cancelar') {
@@ -220,13 +211,18 @@ if (require.main === module) {
       console.log('\nversões na App Store Connect:');
       (vs.data || []).forEach((v) => {
         console.log(`  · ${String(v.attributes.versionString).padEnd(10)} ${v.attributes.appStoreState}  (release: ${v.attributes.releaseType})  id=${v.id}`);
+        const expected = releaseMode(v.attributes.versionString);
         if (v.attributes.appStoreState === 'PENDING_DEVELOPER_RELEASE') {
-          console.log(`    ⛔ APROVADA E PARADA esperando o botão — publique com:`);
-          console.log(`       node scripts/asc.js liberar ${v.attributes.versionString} --apply`);
-        } else if (v.attributes.appStoreState !== 'READY_FOR_SALE'
-                   && v.attributes.releaseType !== 'AFTER_APPROVAL') {
-          console.log(`    ⚠️ liberação MANUAL: quando a Apple aprovar, esta VAI FICAR PARADA.`);
-          console.log(`       conserte com: node scripts/asc.js auto --apply`);
+          console.log(expected === 'MANUAL'
+            ? '    Aprovada pela Apple. Aguarda a janela de lançamento da web e do Play.'
+            : '    Aprovada pela Apple. Aguarda liberação.');
+          console.log(`    node scripts/asc.js liberar ${v.attributes.versionString} --apply`);
+        } else if (v.attributes.appStoreState !== 'READY_FOR_SALE') {
+          if (v.attributes.releaseType !== expected) {
+            console.log(`    Modo previsto: ${expected}. Corrija com: node scripts/asc.js auto --apply`);
+          } else if (expected === 'MANUAL') {
+            console.log('    Liberação reservada à janela de lançamento da web e do Play.');
+          }
         }
       });
       const bs = await api(`/apps/${app.id}/builds?limit=5`);
@@ -271,6 +267,8 @@ if (require.main === module) {
       const APLICAR = process.argv.includes('--apply');
       if (!versao) { console.error('uso: node scripts/asc.js submeter <versao> --build <inteiro> [--apply]'); process.exit(2); }
 
+      const releaseType = releaseMode(versao);
+
       // A seleção exata ocorre antes de criar ou alterar qualquer versão.
       const selected = await findReleaseBuild(api, app.id, versao, requestedBuild);
       const build = selected.build;
@@ -285,47 +283,31 @@ if (require.main === module) {
         if (ver.attributes.appStoreState === 'READY_FOR_SALE') {
           console.error('✗ essa versão já está publicada. Use um número novo.'); process.exit(1);
         }
-        /* ⛔ VERSÃO QUE JÁ EXISTIA FICAVA COM A LIBERAÇÃO DA APPLE, NÃO COM A NOSSA.
-         * MEDIDO em 12/set/2026: a 2.2.81 foi APROVADA e ficou parada em
-         * `PENDING_DEVELOPER_RELEASE` — esperando alguém apertar o botão — enquanto as
-         * versões anteriores estavam todas em `AFTER_APPROVAL`. A causa está aqui: o
-         * `releaseType: 'AFTER_APPROVAL'` só era escrito no ramo que CRIA a versão. Quando
-         * ela já existia (criada pelo upload do Xcode ou pela interface, que nascem MANUAL),
-         * este ramo não mexia no campo — e mesmo assim o script IMPRIMIA no fim
-         * "Liberação: automática após aprovação". Mensagem falsa é pior que mensagem
-         * nenhuma: foi ela que nos fez acreditar que a publicação sairia sozinha.
-         * [[feedback_nao_prometer_no_botao_o_que_nao_se_pode_conferir]] */
-        if (ver.attributes.releaseType !== 'AFTER_APPROVAL') {
-          console.log(`   liberação estava ${ver.attributes.releaseType} — corrigindo para AFTER_APPROVAL`);
+        if (ver.attributes.releaseType !== releaseType) {
+          console.log(`   modo de liberação: ${ver.attributes.releaseType} → ${releaseType}`);
           if (APLICAR) {
             const patched = await api(`/appStoreVersions/${ver.id}`, { method: 'PATCH', body: { data: {
-              type: 'appStoreVersions', id: ver.id, attributes: { releaseType: 'AFTER_APPROVAL' },
+              type: 'appStoreVersions', id: ver.id, attributes: { releaseType },
             } } });
-            ver = patched.data || ver;
-            if (ver.attributes.releaseType !== 'AFTER_APPROVAL') {
-              throw new Error(`a Apple não confirmou AFTER_APPROVAL para ${versao}; recuso submeter manualmente.`);
+            if (patched.data?.id !== ver.id || patched.data?.attributes?.releaseType !== releaseType) {
+              throw new Error(`a Apple não confirmou ${releaseType} para ${versao}`);
             }
-            console.log('   ✓ liberação automática após aprovação');
-          } else {
-            console.log('   (corrigiria com --apply)');
+            ver = patched.data;
           }
         }
       } else if (!APLICAR) {
-        console.log(`(criaria a versão ${versao})`);
+        console.log(`(criaria a versão ${versao} com modo ${releaseType})`);
       } else {
         ver = (await api('/appStoreVersions', { method: 'POST', body: { data: {
           type: 'appStoreVersions',
-          attributes: { platform: 'IOS', versionString: versao, releaseType: 'AFTER_APPROVAL' },
+          attributes: { platform: 'IOS', versionString: versao, releaseType },
           relationships: { app: { data: { type: 'apps', id: app.id } } },
         } } })).data;
         console.log(`✓ versão ${versao} criada (id=${ver.id})`);
       }
       if (!APLICAR) { console.log('\n(dry-run — rode com --apply)\n'); return; }
-      // ⛔ Fail closed: a submissão nunca pode seguir se a Apple não devolveu
-      // AFTER_APPROVAL. Sem esta confirmação, a versão pode ser aprovada e ficar
-      // invisível em PENDING_DEVELOPER_RELEASE.
-      if (!ver || ver.attributes.releaseType !== 'AFTER_APPROVAL') {
-        throw new Error(`recuso submeter ${versao} sem lançamento automático AFTER_APPROVAL.`);
+      if (ver?.attributes?.releaseType !== releaseType) {
+        throw new Error(`recuso submeter ${versao} sem confirmação do modo ${releaseType}`);
       }
 
       // A Apple pode criar a localização automaticamente ao criar a versão.
@@ -352,6 +334,9 @@ if (require.main === module) {
       if (attached.data?.relationships?.build?.data?.id !== build.id) {
         throw new Error(`a Apple não confirmou a build ${requestedBuild} na versão ${versao}`);
       }
+      if (attached.data?.id !== ver.id || attached.data?.attributes?.releaseType !== releaseType) {
+        throw new Error(`a Apple não confirmou a versão ${versao} no modo ${releaseType} antes da revisão`);
+      }
       console.log(`✓ build ${build.attributes.version} anexada`);
 
       // 4. submete pra revisão
@@ -371,10 +356,9 @@ if (require.main === module) {
         type: 'reviewSubmissions', id: rs.id, attributes: { submitted: true },
       } } });
       console.log(`\n✅ ${versao} (build ${build.attributes.version}) SUBMETIDA para revisão da Apple.`);
-      // ⛔ diz o que É, não o que se espera que seja — ver o comentário longo acima.
-      console.log(`   Liberação: ${ver.attributes.releaseType === 'AFTER_APPROVAL'
-        ? 'automática após aprovação (AFTER_APPROVAL)'
-        : 'MANUAL (' + ver.attributes.releaseType + ') — vai FICAR PARADA esperando o botão'}.`);
+      console.log(releaseType === 'MANUAL'
+        ? '   Após a aprovação, aguarda a janela de lançamento da web e do Play.'
+        : '   Liberação automática após aprovação (AFTER_APPROVAL).');
       return;
     }
     console.error('comando desconhecido:', cmd);

@@ -19,23 +19,30 @@ compila o Scoreplace em um runner macOS hospedado pelo GitHub. Ele fixa o
 O envio ao TestFlight não submete o app à revisão da App Store. A validação em
 um iPhone continua obrigatória antes da submissão à loja.
 
-## Submissão e lançamento após aprovação
+## Submissão e publicação
 
-Depois que a build for validada no TestFlight **e o dono der o OK explícito**,
-a submissão deve ser feita pelo script, nunca pela opção manual da interface do
-App Store Connect:
+Depois de validar a build no TestFlight e obter o OK do proprietário para
+submeter à loja, use o script com a versão e o número da build.
 
 ```sh
 node scripts/asc.js checar-auto
-node scripts/asc.js submeter <versão> --apply
+node scripts/asc.js submeter <versão> --build <número> --apply
 ```
 
-`submeter` cria ou corrige a versão para `AFTER_APPROVAL` antes de enviá-la à
-revisão. `checar-auto` falha quando houver uma versão ainda pendente em
-lançamento manual; nesse caso, corrija-a com `node scripts/asc.js auto --apply`
-e rode a checagem de novo. Assim, a aprovação da Apple publica a versão sem
-depender de alguém voltar à interface para liberá-la. O automatismo começa
-somente depois do OK do dono para sair do TestFlight; ele nunca pula essa etapa.
+A API confirma o modo de liberação e o vínculo com a build antes da submissão.
+Os cortes individuais usam `AFTER_APPROVAL`. A versão 3.0.0 do ScorePlace
+usa `MANUAL` para aguardar o lançamento conjunto com web e Google Play.
+`checar-auto` confere o modo previsto de cada versão pendente.
+`node scripts/asc.js auto --apply` corrige divergências conforme essa regra.
+
+Para o corte conjunto, o responsável pela publicação confere que web e Play
+estão prontos e que a 3.0.0 Apple está em `PENDING_DEVELOPER_RELEASE`. Na
+janela autorizada, usa o comando de liberação e acompanha a disponibilidade
+nas lojas e na web.
+
+```sh
+node scripts/asc.js liberar 3.0.0 --apply
+```
 
 ## Segredos do repositório
 

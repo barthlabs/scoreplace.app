@@ -1,5 +1,5 @@
-Na ficha do torneio, a aba Geral reúne todas as categorias. Toque em uma categoria para ver sua chave. As abas ficam à vista enquanto você rola a tela.
+O Início reúne Partida casual, Torneios e Presença nas cores do pódio. A última partida válida mostra os atletas, o placar e o horário quando disponível. Presença pode mostrar seu local preferido e o logo do clube.
 
-Na operação de quadra, a cor dos botões do relógio indica chamada, aquecimento, jogo ou atraso. A organização também pode liberar a quadra para o próximo jogo e preencher o placar anterior depois.
+Nos torneios, a grade mostra quanto tempo cada grupo ocupa a quadra e avisa sobre conflitos antes de salvar. A organização pode encerrar a chave concluída e abrir o Relatório final, com os pódios de cada categoria quando houver classificação.
 
-Na linha de controle, os filtros das abas afetam apenas as chaves; a chamada de jogos considera todas as categorias. O atalho da linha de controle agora tem um ícone próprio.
+As notificações de placar mostram os atletas e os pontos por set. A escalação de uma partida casual impede que um atleta ocupe duas vagas.

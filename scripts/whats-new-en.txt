@@ -1,5 +1,5 @@
-On the tournament screen, you can see all categories together or tap a category to view its bracket. The tabs stay in view as you scroll.
+Home brings together Casual Matches, Tournaments and Presence in podium colors. Your latest valid match shows the players, score and time when available. Presence can show your preferred venue and its logo.
 
-On the court control screen, the timer buttons change color to show when players have been called, are warming up, are playing or are running late. Organizers can also free up the court for the next match and enter the previous score later.
+The tournament schedule shows how long each group has a court and flags conflicts before you save. Organizers can close a completed bracket and open the final report, with podium finishers for each category when standings are available.
 
-On the control bar, category tabs filter only the brackets; match calling considers every category. The control bar shortcut now has its own icon.
+Score notifications show players and points by set. A player can only occupy one spot in a casual match.
