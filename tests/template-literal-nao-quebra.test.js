@@ -16,7 +16,7 @@
  * Esta suíte trava as DUAS pontas:
  *   (1) a CLASSE — nenhum comentário HTML dentro de js/ pode conter crase;
  *   (2) o CASO — o template do hero da dashboard é avaliado de verdade e tem
- *       que produzir HTML com a saudação e o nome.
+ *       que produzir HTML começando pelos cartões.
  *
  * Mesma família do `<script>` sem fechamento (v0.16.11) e do regex DOTALL que
  * corrompeu o plist: erro que o validador de sintaxe não vê.
@@ -63,14 +63,15 @@ ok(suspeitos.length === 0,
 
 // ── (2) O CASO: o template do hero da dashboard é AVALIADO ────────────────
 // Não basta a varredura: ela pega a forma conhecida. Aqui o bloco real do
-// arquivo é executado como template, e tem que produzir a saudação e o nome.
-const DASH = fs.readFileSync(path.join(ROOT, 'js', 'views', 'dashboard.js'), 'utf8');
+// arquivo é executado como template e tem que produzir os cartões de Início.
 let html = null, erro = null;
 try {
   html = require('./helpers-dashboard-home-render').renderHome('Rodrigo');
 } catch (e) { erro = e; }
 ok(!erro, 'template da entrada avalia sem explodir');
-ok(html && /Rodrigo/.test(html), 'entrada mostra o nome');
+ok(html && /^\s*<section[^>]*aria-label="Início"[^>]*>\s*<div class="sp-home-sections">/.test(html),
+   'região Início começa pelos cartões');
+ok(html && !/Rodrigo/.test(html) && !html.includes('sp-home-greeting'), 'entrada sem saudação nem nome');
 ok(html && html.includes('#meus-torneios') && html.includes('_openCasualMatch') && html.includes('#presence'), 'entrada mantém as três ações');
 ok(html && html.length > 400, 'HTML com corpo de verdade');
 
