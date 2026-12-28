@@ -24,14 +24,8 @@ create_device() {
     first(.supportedDeviceTypes[] | select(.name | startswith($family))) | .identifier')"
   xcrun simctl create "Scoreplace $family" "$type" "$runtime"
 }
-phone="$(create_device iOS iphonesimulator iPhone)"
-watch="$(create_device watchOS watchsimulator 'Apple Watch')"
-xcrun simctl pair "$watch" "$phone"
-xcrun simctl bootstatus "$phone" -b
-xcrun simctl bootstatus "$watch" -b
-
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
-  -destination "platform=iOS Simulator,id=$phone" -derivedDataPath "$temp/derived" \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath "$temp/derived" \
   CODE_SIGNING_ALLOWED=NO build
 app="$temp/derived/Build/Products/Debug-iphonesimulator/App.app"
 companion="$app/Watch/ScoreplaceWatch.app"
@@ -41,6 +35,13 @@ version="$(awk '/MARKETING_VERSION =/{gsub(/;/,"",$3); print $3; exit}' "$projec
 build="$(awk '/CURRENT_PROJECT_VERSION =/{gsub(/;/,"",$3); print $3; exit}' "$project")"
 read_plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
 [[ "$(read_plist "$companion" WKCompanionAppBundleIdentifier)" == app.scoreplace ]]
+
+phone="$(create_device iOS iphonesimulator iPhone)"
+watch="$(create_device watchOS watchsimulator 'Apple Watch')"
+xcrun simctl pair "$watch" "$phone"
+xcrun simctl bootstatus "$phone" -b
+xcrun simctl bootstatus "$watch" -b
+
 check_and_launch() {
   local udid="$1" bundle="$2" id="$3" name="$4" installed launch pid
   xcrun simctl install "$udid" "$bundle"
