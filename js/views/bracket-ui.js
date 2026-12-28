@@ -5037,6 +5037,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
     (function() {
       try {
         window.FirestoreDB.db.collection('casualMatches').doc(_initDocId).get().then(function(doc) {
+          if (!window._isRemoteFirestoreSnapshot(doc)) return;
           if (doc.exists && doc.data().liveState && doc.data().liveState._ts) {
             var remote = doc.data().liveState;
             if (doc.data().casualSeriesAuthority) {
@@ -5074,6 +5075,8 @@ window._openLiveScoring = function(tId, matchId, opts) {
             _localizeRoleLabels();
             _render();
           }
+        }).catch(function(error) {
+          window._warn('[LiveScore] initial read:', error);
         });
       } catch(e) {}
     })();

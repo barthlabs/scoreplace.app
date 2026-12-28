@@ -16,6 +16,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { isRemoteSnapshot } = require('../js/domain/realtime-freshness');
 let pass = 0, fail = 0;
 function ok(c, m) { if (c) pass++; else { fail++; console.log('  ✗ ' + m); } }
 console.log('──── na casual, a mesma pessoa ocupa UM slot só ────');
@@ -394,7 +395,7 @@ function liveSeatsFixture(players, options = {}) {
   }
   const store = fs.readFileSync(path.join(__dirname, '..', 'js/store.js'), 'utf8');
   const anchor = store.match(/^window._anchorUserFirst = function[\s\S]*?^};/m)[0];
-  const run = new Function('opts', 'options', `
+  const run = new Function('opts', 'options', 'isRemoteSnapshot', `
     var events = [];
     var isCasual = true, isDoubles = opts.isDoubles;
     var p1Name = opts.p1Name, p2Name = opts.p2Name;
@@ -435,9 +436,10 @@ function liveSeatsFixture(players, options = {}) {
     var window = {
       AppStore: {currentUser: options.loggedOut ? null : {uid:'b', displayName:'Alex'}},
       location: {hash: '#casual/ROOM'},
-      _isRemoteFirestoreSnapshot: () => true,
+      _isRemoteFirestoreSnapshot: isRemoteSnapshot,
       FirestoreDB: options.noFirestore ? undefined : {
         db: {collection: () => ({doc: () => ({
+          get: () => options.initialRead,
           onSnapshot: (_opts, onNext) => {
             listener = onNext;
             return () => events.push(['unsubscribe']);
@@ -454,7 +456,10 @@ function liveSeatsFixture(players, options = {}) {
           return options.save ? options.save() : 'snapshot-id';
         }
       },
-      _warn: () => {}, _safeHtml: String, _spCor: String, _avatarHtml: profile => profile
+      _warn: message => {
+        if (message === '[LiveScore] initial read:') events.push(['initial-read-error']);
+      },
+      _safeHtml: String, _spCor: String, _avatarHtml: profile => profile
     };
     ${anchor}
     ${between('  function _timesDoRoster()', '  // NOME NO PLACAR')}
@@ -479,6 +484,10 @@ function liveSeatsFixture(players, options = {}) {
       simulateInvalidSeat: () => { _casualSeatOrder[0] = 99; },
       round: () => _reiRainhaRound,
       authoritativeRound: () => _rrAuthority && _rrAuthority.round,
+      readInitial: async () => {
+        ${between('  // If joining an active match, try to load initial liveState', '  // Check if this is the deciding set')}
+        await new Promise(resolve => setImmediate(resolve));
+      },
       publish: data => {
         if (!listener) _startFirestoreListener();
         listener({ exists: data !== null, data: () => data });
@@ -486,8 +495,12 @@ function liveSeatsFixture(players, options = {}) {
       setHistory: history => { _sessionGameHistory = history; }
     };
   `);
-  return run({players, isDoubles: players.length === 4, roomCode:options.local ? '' : 'ROOM', p1Name:'Dois', p2Name:'Outros',
-    createdBy:options.noCreator ? undefined : 'a', autoShuffle:options.autoShuffle, initialLiveState:options.initialLiveState}, options);
+  return run({
+    players, isDoubles: players.length === 4, roomCode: options.local ? '' : 'ROOM',
+    casualDocId: options.local ? null : 'room', p1Name: 'Dois', p2Name: 'Outros',
+    createdBy: options.noCreator ? undefined : 'a', autoShuffle: options.autoShuffle,
+    initialLiveState: options.initialLiveState
+  }, options, isRemoteSnapshot);
 }
 
 async function checkLiveSeatIdentity() {
@@ -799,6 +812,39 @@ async function checkLiveSeatIdentity() {
   await watching.window._reiRainhaNextRound();
   assert.equal(watching.round(), 0);
   assert.equal(watching.events.length, 0);
+
+  const serverDocument = {
+    status: 'active',
+    casualSeriesAuthority: authority,
+    liveState: { ...live, _ts: 500, currentGameP2: 5, casualSeries: seriesState }
+  };
+  const initialGet = liveSeatsFixture(players, {
+    initialRead: Promise.resolve({ exists: true, data: () => serverDocument, metadata: { fromCache: false } })
+  });
+  await initialGet.readInitial();
+  assert.equal(initialGet.authoritativeRound(), 0);
+  assert.equal(initialGet.round(), 0, 'o GET reconhece a autoridade mesmo quando ela não veio nas opções');
+  assert.equal(initialGet.state.currentGameP2, 5);
+
+  const cachedGet = liveSeatsFixture(players, {
+    initialRead: Promise.resolve({ exists: true, data: () => legacySnapshot, metadata: { fromCache: true } })
+  });
+  await cachedGet.readInitial();
+  assert.equal(cachedGet.round(), 0, 'um GET do cache não atualiza a rodada');
+  assert.equal(cachedGet.state.currentGameP2, 3);
+  cachedGet.publish(serverDocument);
+  assert.equal(cachedGet.authoritativeRound(), 0);
+  assert.equal(cachedGet.state.currentGameP2, 5);
+
+  const failedGet = liveSeatsFixture(players, { initialRead: Promise.reject(new Error('offline')) });
+  await failedGet.readInitial();
+  assert.equal(failedGet.events.filter(event => event[0] === 'initial-read-error').length, 1);
+  assert.equal(failedGet.state.currentGameP2, 3);
+  failedGet.publish(serverDocument);
+  assert.equal(failedGet.state.currentGameP2, 5);
+  for (const opened of [initialGet, cachedGet, failedGet]) {
+    assert.ok(opened.events.every(event => !['snapshot', 'confirm', 'save', 'update'].includes(event[0])));
+  }
 
   const invalidAuthority = liveSeatsFixture(players, {
     authority, initialLiveState:{...live, casualSeriesId:'another-series'}
