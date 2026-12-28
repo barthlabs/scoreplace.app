@@ -28,7 +28,7 @@ must(Freshness.serverReadOptions().source === 'server',
   'leitura de recuperação exige o servidor');
 
 const listeners = [
-  ['js/store.js', 6],             // torneios (inclui prévia de audiência), detalhe aberto, discovery, notificações, perfil
+  ['js/store.js', 7],             // sandbox, torneios, ficha, descoberta, notificações, perfil e partes do torneio
   ['js/presence-db.js', 2],       // minha presença e amigos
   ['js/views/presence.js', 1],    // pessoas no local
   ['js/views/bracket-ui.js', 2],  // partida casual e espectador ao vivo
@@ -36,7 +36,7 @@ const listeners = [
 ];
 listeners.forEach(([rel, expected]) => {
   const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-  const configured = (src.match(/\.onSnapshot\(\{ includeMetadataChanges: true \}, function\s*/g) || []).length;
+  const configured = (src.match(/\.onSnapshot\(\{\s*includeMetadataChanges:\s*true\s*\},/g) || []).length;
   must(configured === expected, rel + ' tem ' + expected + ' ouvinte(s) com metadata remota');
   must(!/\.onSnapshot\(function/.test(src), rel + ' não mantém ouvinte sem confirmação de origem');
   must((src.match(/_isRemoteFirestoreSnapshot\(/g) || []).length >= expected,
@@ -71,6 +71,15 @@ must(/loadAllTournaments\(\{ requireRemote: true \}\)/.test(store),
   'o fallback amplo pede confirmação remota');
 must(/requireRemote: true/.test(store.slice(store.indexOf('async loadPublicDiscovery'), store.indexOf('async loadFromFirestore'))),
   'a descoberta preserva a última lista confirmada quando a rede falha');
+const openTournament = store.slice(store.indexOf('  ouvirTorneioAberto(tournamentId) {'), store.indexOf('  _isOpenTournamentCurrent(sub) {'));
+const receiveOpenSnapshot = openTournament.indexOf('function receive(snap) {');
+const openRemoteGuard = openTournament.indexOf('!window._isRemoteFirestoreSnapshot(snap)', receiveOpenSnapshot);
+const openExistenceCheck = openTournament.indexOf('if (!snap.exists)', receiveOpenSnapshot);
+must(/ref\.onSnapshot\(\{ includeMetadataChanges: true \}, receive,/.test(openTournament) &&
+  receiveOpenSnapshot >= 0 && openRemoteGuard > receiveOpenSnapshot && openExistenceCheck > openRemoteGuard,
+  'a ficha aberta entrega a confirmação remota ao callback antes de interpretar a existência do torneio');
+must(/ref\.get\(\{ source: 'server' \}\)/.test(openTournament),
+  'a recuperação da ficha usa a mesma referência em leitura de servidor');
 const fallback = store.slice(store.indexOf('async loadFromFirestore'), store.indexOf('// Load user profile'));
 must(/_lastRemoteLoadError/.test(fallback) && !/this\.tournaments = \[\]/.test(fallback),
   'falha de recuperação não inventa uma lista vazia');
