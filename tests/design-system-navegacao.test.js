@@ -12,6 +12,11 @@ const responsive = fs.readFileSync(require.resolve('../css/responsive.css'), 'ut
 const router = fs.readFileSync(require.resolve('../js/router.js'), 'utf8');
 const nav = html.match(/<nav id="sp-design-nav"[\s\S]*?<\/nav>/)[0];
 const sync = router.slice(0, router.indexOf('function initRouter()'));
+const main = fs.readFileSync(require.resolve('../js/main.js'), 'utf8');
+const indicatorStart = main.indexOf('// === Offline/Online indicator ===');
+const indicatorEnd = main.indexOf('// === Liga auto-draw poller ===', indicatorStart);
+assert.ok(indicatorStart >= 0 && indicatorEnd > indicatorStart);
+const connectivityIndicator = main.slice(indicatorStart, indicatorEnd);
 const baseCss = fs.readFileSync(require.resolve('../css/style.css'), 'utf8');
 const palette = fs.readFileSync(require.resolve('../css/paleta.css'), 'utf8');
 const logo = fs.readFileSync(require.resolve('../icons/logo-podium.svg'), 'utf8');
@@ -207,6 +212,18 @@ async function checkPodium(page) {
       assert.equal(navFit.length, 5);
       assert.ok(navFit.every(item => item.width >= 44 && item.height >= 44 && item.labelWidth <= item.width));
 
+      await page.addScriptTag({content:connectivityIndicator});
+      await page.evaluate(() => window._setServerFreshness('unavailable'));
+      const banner = page.locator('#offline-banner');
+      await banner.waitFor({state:'visible'});
+      const overlap = await banner.evaluate(el =>
+        el.getBoundingClientRect().bottom - document.getElementById('sp-design-nav').getBoundingClientRect().top);
+      assert.ok(overlap <= 1, `aviso cobre o menu em ${width}px: ${overlap}px`);
+      await page.getByRole('link',{name:'Perfil',exact:true}).click();
+      await page.evaluate(() => window._syncDesignNavigation());
+      assert.equal(await page.locator('[aria-current="page"]').getAttribute('href'),'#profile');
+
+
       assert.equal(await page.locator('[data-ds-action]').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(231, 241, 244)');
       assert.equal(await page.locator('.sp-ds-tournament-zone').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(240, 248, 250)');
       const notifications = fs.readFileSync(require.resolve('../js/views/notifications-view.js'), 'utf8');
@@ -229,6 +246,8 @@ async function checkPodium(page) {
       await page.locator('[data-notification-badge]').waitFor({state:'hidden'});
       await page.evaluate(() => { window.AppStore.currentUser = null; window._syncDesignNavigation(); });
       assert.equal(await page.locator('#sp-design-nav').isVisible(), false);
+      assert.equal(await banner.evaluate(el => getComputedStyle(el).bottom),'0px');
+      assert.equal(await banner.isVisible(),true);
       const entryHtml = require('./helpers-dashboard-home-render').renderHome('Ana');
       await page.setContent('<div class="view-container">' + entryHtml + '</div>');
       await page.addStyleTag({content:css});

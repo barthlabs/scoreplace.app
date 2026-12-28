@@ -2249,7 +2249,6 @@ window._log("scoreplace.app v" + (window.SCOREPLACE_VERSION || '?') + " Iniciali
 (function() {
   var banner = document.createElement('div');
   banner.id = 'offline-banner';
-  banner.style.cssText = 'display:none;position:fixed;bottom:0;left:0;right:0;z-index:99999;padding:10px 16px;text-align:center;font-size:0.85rem;font-weight:600;transition:transform 0.3s ease;';
   banner.innerHTML = '<span id="offline-banner-text"></span>';
   document.body.appendChild(banner);
 
@@ -2261,10 +2260,10 @@ window._log("scoreplace.app v" + (window.SCOREPLACE_VERSION || '?') + " Iniciali
     b.style.background = bg;
     b.style.color = color;
     b.style.display = 'block';
-    b.style.transform = 'translateY(0)';
+    b.style.opacity = '1';
     if (autoHide) {
       setTimeout(function() {
-        b.style.transform = 'translateY(100%)';
+        b.style.opacity = '0';
         setTimeout(function() { b.style.display = 'none'; }, 350);
       }, 3000);
     }
