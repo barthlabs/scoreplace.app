@@ -165,6 +165,21 @@ async function verificarRodadaEntregue() {
     }
   }
 
+  const pairInvite = await deliver({
+    kind: 'tournament-notification', type: 'pair_invite', dispatchStatus: 'pending',
+    recipients: ['u-eu'], pairRequestId: 'u-bia__u-eu', ctaLabel: 'Ver convite',
+    ctaUrl: 'https://scoreplace.app/#pair/accept/t1/u-bia__u-eu',
+  });
+  assert.deepEqual(pairInvite.status, ['dispatched']);
+  assert.equal(pairInvite.platform.length, 1);
+  assert.equal(pairInvite.platform[0].data.pairRequestId, 'u-bia__u-eu');
+  assert.equal(pairInvite.email.length, 1);
+  assert.equal(pairInvite.email[0].data.ctaLabel, 'Ver convite');
+  assert.equal(pairInvite.email[0].data.ctaUrl, 'https://scoreplace.app/#tournaments/t1');
+  const pairHtml = await render([], [{ ...pairInvite.platform[0].data, _id: 'pair-fixture' }]);
+  assert.match(pairHtml, /✅ Aceitar/);
+  assert.match(pairHtml, /❌ Recusar/);
+
   const knownCalls = roundCalls;
   const unknown = await deliver({ ...confirmed, matchId: 'm1' });
   assert.equal(unknown.platform.length, 2);

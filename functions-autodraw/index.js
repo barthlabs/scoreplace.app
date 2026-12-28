@@ -2576,7 +2576,7 @@ exports.requestTournamentPair = onCall(async request => {
     if(!out||!out.ok) throw new HttpsError('failed-precondition',String((out&&out.error)||'convite-inválido'));
     if(out.action==='pending'){
       const b=_gravaTorneio(tx,ref,t,before,{agoraIso:nowIso}),r=out.request;
-      tx.set(ref.collection('notificationOutbox').doc('pair-invite-'+_outboxDocIdPart(r.id)),{schema:1,kind:'tournament-notification',type:'pair_invite',title:'🤝 Convite de dupla',message:String(r.inviterName||'Participante')+' quer formar dupla com você em '+String(t.name||'torneio')+'.',tournamentId:tId,tournamentName:t.name||'',pairRequestId:r.id,pairInviterName:r.inviterName,pairInviteeName:r.inviteeName,level:'fundamental',recipients:[inviteeUid],ctaLabel:'Ver convite',ctaUrl:'https://scoreplace.app/#pair/accept/'+encodeURIComponent(tId)+'/'+encodeURIComponent(r.id),createdAt:nowIso,createdAtMs:Date.parse(nowIso),dispatchStatus:'pending'},{merge:true});
+      tx.set(ref.collection('notificationOutbox').doc('pair-invite-'+_outboxDocIdPart(r.id)),{schema:1,kind:'tournament-notification',type:'pair_invite',title:'🤝 Convite de dupla',message:String(r.inviterName||'Participante')+' quer formar dupla com você em '+String(t.name||'torneio')+'.',tournamentId:tId,tournamentName:t.name||'',pairRequestId:r.id,pairInviterName:r.inviterName,pairInviteeName:r.inviteeName,level:'fundamental',recipients:[inviteeUid],ctaLabel:'Ver convite',ctaUrl:'https://scoreplace.app/#tournaments/'+encodeURIComponent(tId),createdAt:nowIso,createdAtMs:Date.parse(nowIso),dispatchStatus:'pending'},{merge:true});
       return {ok:true,action:'pending',requestId:r.id,inviterName:r.inviterName,inviteeName:r.inviteeName,tournament:b.clean};
     }
     if(!reciprocal||!reciprocal.id)throw new HttpsError('failed-precondition','Convite recíproco não encontrado.');
@@ -4129,6 +4129,7 @@ exports.deliverScoreNotification = onDocumentWritten(
     if (!['pending', 'ready'].includes(item.dispatchStatus)) return;
     const tId = String(event.params.tournamentId || item.tournamentId || '');
     const eventId = String(event.params.eventId || '');
+    const tournamentUrl = 'https://scoreplace.app/#tournaments/' + encodeURIComponent(tId);
     const freshItem = await after.ref.get();
     if (!freshItem.exists) return;
     const revision = String(item.consolidationRevision || '');
@@ -4162,6 +4163,7 @@ exports.deliverScoreNotification = onDocumentWritten(
       return;
     }
     const profiles = await _loadLiveNames(new Set(recipients));
+    const isPairInvite = item.type === 'pair_invite';
     const now = Date.now();
     const day = String(item.createdAt || new Date(now).toISOString()).slice(0, 10);
     let batch = db.batch(); let writes = 0;
@@ -4179,6 +4181,8 @@ exports.deliverScoreNotification = onDocumentWritten(
         batch.set(db.collection('users').doc(uid).collection('notifications').doc('score_' + key), {
           type: item.type, title: item.title, message: item.message,
           tournamentId: tId, tournamentName: item.tournamentName || '', matchId: item.matchId || '',
+          ...(isPairInvite && typeof item.pairRequestId === 'string' && item.pairRequestId.trim()
+            ? { pairRequestId: item.pairRequestId } : {}),
           ...(item.kind === 'score-notification' && item.type === 'result' && revision
             ? { matchRound: Number.isInteger(item.matchRound) && item.matchRound > 0 ? item.matchRound : null }
             : {}),
@@ -4198,8 +4202,9 @@ exports.deliverScoreNotification = onDocumentWritten(
         const eKey = _outboxDocIdPart(eventId + '_' + uid + '_' + email);
         batch.set(db.collection('notif_email_queue').doc('score_' + eKey), {
           email, level: item.level || 'fundamental', message: item.message || '',
-          tournamentName: item.tournamentName || '', tournamentUrl: 'https://scoreplace.app/#tournaments/' + tId,
-          ctaLabel: item.ctaLabel || 'Conferir placar', ctaUrl: item.ctaUrl || ('https://scoreplace.app/#tournaments/' + tId),
+          tournamentName: item.tournamentName || '', tournamentUrl,
+          ctaLabel: isPairInvite ? 'Ver convite' : (item.ctaLabel || 'Conferir placar'),
+          ctaUrl: isPairInvite ? tournamentUrl : (item.ctaUrl || tournamentUrl),
           scoreboard: item.scoreboard || null, createdAt: now, flushAtMs: now + 5 * 60 * 1000,
           outboxEventId: eventId, recipientUid: uid, day
         }, { merge: true });

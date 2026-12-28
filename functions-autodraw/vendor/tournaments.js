@@ -2458,13 +2458,13 @@ window._inscritosCycleCat = function(tId) {
 };
 
 // v2.7.94: deep-link dos botões Aceitar/Recusar do EMAIL e do WHATSAPP.
-// #pair/<accept|reject>/<tId>/<reqId> → executa a ação e pula pro torneio (card).
-// Segurança: _acceptPairRequest/_cancelPairRequest já verificam que o usuário logado
-// é o convidado/convidante (via currentUser.uid). Deslogado → guarda a intenção e abre
-// o torneio (gate de login); auth.js retoma após o login (sp_pendingPairAction).
+// Links antigos de aceite também eram usados por “Ver convite” no resumo.
 window._pairActionFromLink = async function(act, tId, reqId) {
-    act = (act === 'accept') ? 'accept' : 'reject';
-    if (!tId || !reqId) { window.location.hash = '#dashboard'; return; }
+    var destination = tId ? '#tournaments/' + tId : '#dashboard';
+    if (!tId || !reqId || (act !== 'accept' && act !== 'reject')) {
+        window.location.hash = destination;
+        return;
+    }
     var cu = window.AppStore && window.AppStore.currentUser;
     if (!cu || !cu.uid) {
         try { sessionStorage.setItem('sp_pendingPairAction', JSON.stringify({ act: act, tId: String(tId), reqId: String(reqId) })); } catch (e) {}
@@ -2479,10 +2479,20 @@ window._pairActionFromLink = async function(act, tId, reqId) {
         try { var doc = await window.FirestoreDB.getTournament(tId); if (doc) { (window.AppStore.tournaments = window.AppStore.tournaments || []).push(doc); t = doc; } } catch (e) {}
     }
     if (!t) { if (typeof showNotification !== 'undefined') showNotification('Torneio não encontrado', 'Abra pelo app.', 'warning'); window.location.hash = '#tournaments/' + tId; return; }
-    if (act === 'accept') window._acceptPairRequest(String(tId), String(reqId));
-    else window._cancelPairRequest(String(tId), String(reqId));
     try { sessionStorage.setItem('sp_scrollToMyCard', '1'); } catch (e) {}
-    window.location.hash = '#tournaments/' + tId;
+    window.location.hash = destination;
+    if (act === 'reject') {
+        window._cancelPairRequest(String(tId), String(reqId));
+        return;
+    }
+    var pending = Array.isArray(t.pairRequests) && t.pairRequests.some(function (request) {
+        return request && String(request.id) === String(reqId) && String(request.inviteeUid) === String(cu.uid);
+    });
+    if (pending && typeof window.showConfirmDialog === 'function') {
+        window.showConfirmDialog('Aceitar convite de dupla?', 'Confirme para formar a dupla neste torneio.',
+            function () { window._acceptPairRequest(String(tId), String(reqId)); },
+            null, { confirmText: 'Aceitar dupla' });
+    }
 };
 
 // v2.8.52: #cohost/<accept|reject>/<tId>/<type> → aceita/recusa o convite de
@@ -2490,9 +2500,12 @@ window._pairActionFromLink = async function(act, tId, reqId) {
 // validam pelo usuário logado. Deslogado → guarda a intenção (sp_pendingCohostAction)
 // e abre o torneio (gate de login); auth.js retoma após o login.
 window._coHostActionFromLink = async function(act, tId, inviteType) {
-    act = (act === 'accept') ? 'accept' : 'reject';
-    inviteType = (inviteType === 'transfer') ? 'transfer' : 'cohost';
-    if (!tId) { window.location.hash = '#dashboard'; return; }
+    if (inviteType == null) inviteType = 'cohost';
+    if (!tId || (act !== 'accept' && act !== 'reject') ||
+        (inviteType !== 'cohost' && inviteType !== 'transfer')) {
+        window.location.hash = tId ? '#tournaments/' + tId : '#dashboard';
+        return;
+    }
     var cu = window.AppStore && window.AppStore.currentUser;
     if (!cu || !cu.uid) {
         try { sessionStorage.setItem('sp_pendingCohostAction', JSON.stringify({ act: act, tId: String(tId), inviteType: inviteType })); } catch (e) {}

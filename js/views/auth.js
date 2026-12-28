@@ -5469,6 +5469,28 @@ async function simulateLoginSuccess(user) {
     try { sessionStorage.removeItem('_inviteRefUid'); } catch(e) {}
   }
 
+  function resumeTournamentInviteActions(tournamentId) {
+    var actions = [
+      { key: 'sp_pendingPairAction', handler: window._pairActionFromLink, pair: true },
+      { key: 'sp_pendingCohostAction', handler: window._coHostActionFromLink, pair: false }
+    ];
+    actions.forEach(function (action) {
+      try {
+        var stored = sessionStorage.getItem(action.key);
+        if (!stored) return;
+        sessionStorage.removeItem(action.key);
+        var invite = JSON.parse(stored);
+        if (!invite || !invite.tId || typeof action.handler !== 'function' ||
+            (tournamentId && String(invite.tId) !== String(tournamentId)) ||
+            (invite.act !== 'accept' && invite.act !== 'reject')) return;
+        var argument = action.pair ? invite.reqId : invite.inviteType;
+        if (action.pair && !argument) return;
+        if (!action.pair && argument != null && argument !== 'cohost' && argument !== 'transfer') return;
+        setTimeout(function () { action.handler(invite.act, invite.tId, argument); }, 1200);
+      } catch (e) {}
+    });
+  }
+
   if (pendingEnrollId) {
     window._pendingEnrollTournamentId = null;
     try { sessionStorage.removeItem('_pendingEnrollTournamentId'); } catch(e) {}
@@ -5514,6 +5536,7 @@ async function simulateLoginSuccess(user) {
     if (_inviteRefUid && typeof window._autoEnrollFromInvite === 'function') {
       try { window._autoEnrollFromInvite(pendingEnrollId, _inviteRefUid); } catch (e) {}
     }
+    resumeTournamentInviteActions(pendingEnrollId);
     window._simulateLoginInProgress = false;
     return;
   }
@@ -5529,31 +5552,7 @@ async function simulateLoginSuccess(user) {
     return;
   }
 
-  // v2.7.94: retoma a ação de convite de dupla (deep-link Aceitar/Recusar do
-  // email/WhatsApp) após o login. O handler espera o torneio carregar e navega.
-  try {
-    var _pp = sessionStorage.getItem('sp_pendingPairAction');
-    if (_pp) {
-      sessionStorage.removeItem('sp_pendingPairAction');
-      var _ppo = JSON.parse(_pp);
-      if (_ppo && _ppo.tId && _ppo.reqId && typeof window._pairActionFromLink === 'function') {
-        setTimeout(function(){ window._pairActionFromLink(_ppo.act, _ppo.tId, _ppo.reqId); }, 1200);
-      }
-    }
-  } catch(e) {}
-
-  // v2.8.52: retoma a ação de convite de CO-ORGANIZAÇÃO (deep-link Aceitar/Recusar)
-  // após o login, mesmo padrão do convite de dupla.
-  try {
-    var _pc = sessionStorage.getItem('sp_pendingCohostAction');
-    if (_pc) {
-      sessionStorage.removeItem('sp_pendingCohostAction');
-      var _pco = JSON.parse(_pc);
-      if (_pco && _pco.tId && typeof window._coHostActionFromLink === 'function') {
-        setTimeout(function(){ window._coHostActionFromLink(_pco.act, _pco.tId, _pco.inviteType); }, 1200);
-      }
-    }
-  } catch(e) {}
+  resumeTournamentInviteActions();
 
   // Redirect to pending invite tournament if there was one
   if (window._pendingInviteHash) {
