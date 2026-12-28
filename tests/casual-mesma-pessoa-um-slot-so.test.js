@@ -403,6 +403,9 @@ function liveSeatsFixture(players, options = {}) {
     var _reiRainhaMode = true, _reiRainhaRound = 0, _reiRainhaPlayers = null;
     var _rrAuthority = null, _syncTimer, _lastSyncTs = 0, _isRemoteUpdate = false;
     var _rrProtected = !!options.authority;
+    var listener, _unsubFirestore, _lastKnownSetupAt, _firstSnapshotSeen;
+    var _casualCancelled, _closePendingTimer, _myCloseClicked, _knownPlayerUids;
+    var _casualCreatedBy = opts.createdBy;
     var _rrMaterialized = new Set();
     var _spectate = !!options.spectate, _viewOnly = false;
     var _reiRainhaWins = [0, 0, 0, 0];
@@ -418,7 +421,11 @@ function liveSeatsFixture(players, options = {}) {
     var _render = () => events.push(['render']);
     var _watchNotify = () => events.push(['watch', _liveMatchEpoch]);
     var topBar = {};
-    var document = { querySelector: () => topBar };
+    var document = {
+      querySelector: () => topBar,
+      getElementById: id => id === 'live-scoring-overlay' ? { remove: () => events.push(['remove-overlay']) } : null
+    };
+    var _watchTeardown = () => events.push(['watch-teardown']);
     var _canShowMixedToggle = () => false;
     var _saveResult = () => events.push(['save']);
     var _reinitServeOrderForNewMatch = () => {};
@@ -426,9 +433,15 @@ function liveSeatsFixture(players, options = {}) {
     var _t = key => key;
     var showNotification = key => events.push(['notice', key]);
     var window = {
-      AppStore: {currentUser: {uid:'b', displayName:'Alex'}},
+      AppStore: {currentUser: options.loggedOut ? null : {uid:'b', displayName:'Alex'}},
+      location: {hash: '#casual/ROOM'},
+      _isRemoteFirestoreSnapshot: () => true,
       FirestoreDB: options.noFirestore ? undefined : {
         db: {collection: () => ({doc: () => ({
+          onSnapshot: (_opts, onNext) => {
+            listener = onNext;
+            return () => events.push(['unsubscribe']);
+          },
           update: async payload => events.push(['update', payload])
         })})},
         materializeOwnCasualMatchHistory: async id => { events.push(['materialize', id]); },
@@ -450,6 +463,7 @@ function liveSeatsFixture(players, options = {}) {
     ${between('  function _liveAvatarHtml(', '  // Sport emoji for serve picker')}
     ${between('  var _lastCasualSeriesTimestamp = 0;', '  // v2.2.1-beta: histórico de jogos na sessão')}
     ${between('  function _applyRemoteState(remote)', '  // v2.2.21-beta: "Fechar agora"')}
+    ${between('  function _startFirestoreListener()', '  var _lastSyncTs = 0;')}
     var _lastProtectedLiveState = null;
     if (options.authority) _applyProtectedReiRainha(options.authority, options.initialLiveState, false);
     ${between('  function _historyCasualTeams(', '  // v1.3.33-beta: render das sugestões')}
@@ -464,11 +478,16 @@ function liveSeatsFixture(players, options = {}) {
       positions: () => _casualSeatOrder,
       simulateInvalidSeat: () => { _casualSeatOrder[0] = 99; },
       round: () => _reiRainhaRound,
+      authoritativeRound: () => _rrAuthority && _rrAuthority.round,
+      publish: data => {
+        if (!listener) _startFirestoreListener();
+        listener({ exists: data !== null, data: () => data });
+      },
       setHistory: history => { _sessionGameHistory = history; }
     };
   `);
   return run({players, isDoubles: players.length === 4, roomCode:options.local ? '' : 'ROOM', p1Name:'Dois', p2Name:'Outros',
-    createdBy:'a', autoShuffle:options.autoShuffle, initialLiveState:options.initialLiveState}, options);
+    createdBy:options.noCreator ? undefined : 'a', autoShuffle:options.autoShuffle, initialLiveState:options.initialLiveState}, options);
 }
 
 async function checkLiveSeatIdentity() {
@@ -585,7 +604,7 @@ async function checkLiveSeatIdentity() {
     assert.equal(changed.events.filter(e => e[0] === 'update').length, 0);
   }
 
-  const local = liveSeatsFixture(players, {local:true, noFirestore:true});
+  const local = liveSeatsFixture(players, {local:true, noFirestore:true, noCreator:true, loggedOut:true});
   await local.window._reiRainhaNextRound();
   assert.equal(local.round(), 1);
   assert.ok(local.events.every(e => e[0] !== 'snapshot' && e[0] !== 'notice'));
@@ -730,6 +749,56 @@ async function checkLiveSeatIdentity() {
   assert.equal(stale.state._undoSnapshots, undoSnapshots);
   assert.equal(stale.state._recentUndoStack, recentUndoStack);
   assert.ok(stale.events.every(event => !['snapshot', 'update', 'save'].includes(event[0])));
+
+  const finishViaListener = liveSeatsFixture(players, { authority: last, initialLiveState: lastLive });
+  const finalAuthority = { ...last, round: 3, finished: true, wins: [1,2,1,2], lastMatchId: 'round-final', roster: next.roster };
+  finishViaListener.publish({
+    status: 'finished',
+    casualSeriesAuthority: finalAuthority,
+    liveState: { ...lastLive, _ts: lastLive._ts + 1, casualSeriesRound: 3 }
+  });
+  assert.equal(finishViaListener.authoritativeRound(), 3);
+  finishViaListener.publish({
+    status: 'finished',
+    casualSeriesAuthority: last,
+    liveState: { ...lastLive, _ts: lastLive._ts + 2 }
+  });
+  assert.equal(finishViaListener.authoritativeRound(), 3, 'um snapshot anterior não reabre a série');
+  assert.deepEqual(finishViaListener.events.filter(event => event[0] === 'materialize'), [['materialize','round-final']]);
+  assert.ok(finishViaListener.events.every(event => !['snapshot', 'update', 'save'].includes(event[0])));
+
+  const legacySnapshot = {
+    status: 'active',
+    liveState: { ...live, _ts: 500, currentGameP2: 4, casualSeries: seriesState }
+  };
+  const protectedBoot = liveSeatsFixture(players, { authority, initialLiveState: { ...live, casualSeriesId: 'outro-id' } });
+  protectedBoot.publish(legacySnapshot);
+  assert.equal(protectedBoot.round(), 0, 'um snapshot legado não assume a série protegida pendente');
+  assert.equal(protectedBoot.state.currentGameP2, 3);
+  protectedBoot.publish(null);
+  assert.ok(protectedBoot.events.some(event => event[0] === 'remove-overlay'));
+  assert.ok(protectedBoot.events.some(event => event[0] === 'unsubscribe'));
+  assert.equal(protectedBoot.window.location.hash, '#dashboard');
+
+  const legacyFirst = liveSeatsFixture(players);
+  legacyFirst.publish(legacySnapshot);
+  assert.equal(legacyFirst.round(), 1, 'uma sala legada ainda recebe o próprio placar');
+  legacyFirst.publish({ status: 'active', casualSeriesAuthority: authority, liveState: { ...live, _ts: 501 } });
+  assert.equal(legacyFirst.authoritativeRound(), 0);
+  legacyFirst.publish({ ...legacySnapshot, liveState: { ...legacySnapshot.liveState, _ts: 502 } });
+  assert.equal(legacyFirst.round(), 0, 'o legado não sobrescreve a autoridade já recebida');
+  assert.equal(legacyFirst.state.currentGameP2, 3);
+
+  const withoutIdentity = liveSeatsFixture(players, { noCreator: true, loggedOut: true });
+  await withoutIdentity.window._reiRainhaNextRound();
+  assert.equal(withoutIdentity.round(), 0);
+  assert.equal(withoutIdentity.events.filter(event => event[0] === 'notice').length, 1);
+  assert.ok(withoutIdentity.events.every(event => !['snapshot', 'save', 'update'].includes(event[0])));
+
+  const watching = liveSeatsFixture(players, { noCreator: true, loggedOut: true, spectate: true });
+  await watching.window._reiRainhaNextRound();
+  assert.equal(watching.round(), 0);
+  assert.equal(watching.events.length, 0);
 
   const invalidAuthority = liveSeatsFixture(players, {
     authority, initialLiveState:{...live, casualSeriesId:'another-series'}

@@ -8572,7 +8572,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
   var _lastCasualSeriesTimestamp = 0;
 
   function _applyReiRainhaSeries(series, timestamp) {
-    if (!Number.isFinite(timestamp) || timestamp <= _lastCasualSeriesTimestamp) return;
+    if (_rrProtected || !Number.isFinite(timestamp) || timestamp <= _lastCasualSeriesTimestamp) return;
     if (!isCasual || !_reiRainhaMode || !series || !_validCasualSeatOrder(series.seats) ||
         series.seats.length !== 4 || !Number.isInteger(series.round) || series.round < 0 || series.round > 3 ||
         !Array.isArray(series.wins) || series.wins.length !== 4 ||
@@ -9166,6 +9166,13 @@ window._openLiveScoring = function(tId, matchId, opts) {
             }
             return;
           }
+          // A série protegida usa a autoridade do servidor também no encerramento.
+          if (data && data.casualSeriesAuthority) {
+            _applyProtectedReiRainha(data.casualSeriesAuthority, data.liveState, true);
+            return;
+          }
+          if (_rrProtected) return;
+
           // v1.7.3-beta: Match ended (status='finished') — APLICA o
           // liveState final no overlay e deixa o usuário ver a tela de
           // stats (renderizada quando state.isFinished=true).
@@ -9249,10 +9256,6 @@ window._openLiveScoring = function(tId, matchId, opts) {
                 _goToSetupLocally();
               }
             }, 50);
-            return;
-          }
-          if (data && data.casualSeriesAuthority) {
-            _applyProtectedReiRainha(data.casualSeriesAuthority, data.liveState, true);
             return;
           }
           // Alguém clicou "Jogar Novamente" nas stats —
@@ -9905,8 +9908,8 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // Permite que as 3 rodadas apareçam individualmente no histórico "Últimas Partidas".
   // Chamado ANTES de resetar o state (para capturar placar/sets do round concluído).
   var _saveReiRainhaRoundSnapshot = async function(roundIndex, winnerSide) {
-    // Uma partida local sem Firestore ou titular não tem arquivo remoto.
-    // Nesse caso, a rodada pode avançar sem aviso de falha de gravação.
+    // Uma série local pode avançar sem histórico remoto.
+    // Uma sala compartilhada exige Firestore e um titular para confirmar a gravação.
     if (!window.FirestoreDB || !window.FirestoreDB.db) return !_casualDocId;
     var cu = window.AppStore && window.AppStore.currentUser;
     var createdByUid = (opts && opts.createdBy) || (cu && cu.uid) || '';
