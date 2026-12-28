@@ -35,7 +35,15 @@ function fixture(entries, opts = {}) {
   const collection = {};
   const journal = new Map();
   const profiles = new Map([[from, { displayName: 'Conta antiga' }], [to, { displayName: 'Conta atual' }]]);
-  const users = { doc: id => ({ userId: id }) };
+  const histories = new Map(opts.histories || []);
+  const users = { doc: id => ({
+    userId: id,
+    collection: name => ({
+      path: 'users/' + id + '/' + name,
+      doc: matchId => ({ id: matchId, historyPath: id + '/' + matchId }),
+      where: () => ({ historyOwner: id })
+    })
+  }) };
   const undo = {
     doc(id) {
       return { key: id, collection: name => ({
@@ -64,11 +72,18 @@ function fixture(entries, opts = {}) {
         observed.attempts++;
         const writes = new Map();
         const undoWrites = new Map();
+        const historyWrites = new Map();
         const result = await run({
           async get(query) {
             if (query === collection) {
               observed.reads++;
               return { docs: Array.from(docs, ([id, match]) => ({ id, ref: id, data: () => match })) };
+            }
+            if (query.historyOwner) {
+              const prefix = query.historyOwner + '/';
+              return { docs: Array.from(histories.entries())
+                .filter(([key]) => key.startsWith(prefix))
+                .map(([key, record]) => ({ id: key.slice(prefix.length), data: () => record })) };
             }
             if (query.key) return snapshot(query.key);
             return { docs: Array.from(journal.keys())
@@ -80,6 +95,8 @@ function fixture(entries, opts = {}) {
               ref, exists: profiles.has(ref.userId),
               get: field => profiles.get(ref.userId)?.[field],
               data: () => profiles.get(ref.userId)
+            } : ref.historyPath ? {
+              ref, exists: histories.has(ref.historyPath), data: () => histories.get(ref.historyPath)
             } : snapshot(ref.key));
           },
           update(id, patch) {
@@ -89,7 +106,8 @@ function fixture(entries, opts = {}) {
           },
           set(ref, data, flags) {
             assert.equal(observed.readOnly, false);
-            undoWrites.set(ref.key, flags?.merge ? { ...journal.get(ref.key), ...data } : data);
+            if (ref.historyPath) historyWrites.set(ref.historyPath, data);
+            else undoWrites.set(ref.key, flags?.merge ? { ...journal.get(ref.key), ...data } : data);
           }
         });
         if (opts.concurrent && observed.attempts === 1) {
@@ -97,8 +115,8 @@ function fixture(entries, opts = {}) {
           continue;
         }
         if (opts.failCommit) throw Object.assign(new Error('Falha do Firestore'), { code: 14 });
-        if (opts.maxWrites !== undefined && writes.size + undoWrites.size > opts.maxWrites) {
-          observed.commitWrites = writes.size + undoWrites.size;
+        if (opts.maxWrites !== undefined && writes.size + undoWrites.size + historyWrites.size > opts.maxWrites) {
+          observed.commitWrites = writes.size + undoWrites.size + historyWrites.size;
           throw Object.assign(new Error('Limite do commit'), { code: 8 });
         }
         for (const [id, patch] of writes) {
@@ -106,11 +124,12 @@ function fixture(entries, opts = {}) {
           else docs.set(id, { ...docs.get(id), ...patch });
         }
         for (const [key, data] of undoWrites) journal.set(key, data);
+        for (const [key, data] of historyWrites) histories.set(key, data);
         return result;
       }
     }
   };
-  return { db, docs, observed, journal, profiles };
+  return { db, docs, observed, journal, profiles, histories };
 }
 
 async function run() {
@@ -154,6 +173,84 @@ async function run() {
   });
   assert.equal(await undoCasualHistories(historyDb, large, to), 401);
   assert.deepEqual([...history.keys()], [changedId]);
+
+  const storedMatch = {
+    ...valid, sport: 'Beach Tennis', players: [player(from, 0, 1), player('terceira', 1, 2)]
+  };
+  const projection = {
+    id: 'casual_projecao', matchType: 'casual', matchId: 'casual_projecao',
+    players: storedMatch.players, playerUids: [from, 'terceira'],
+    scoreSummary: '3 × 4', finishedAt: '2026-12-08T01:00:00.000Z'
+  };
+  const originPath = from + '/casual_projecao', targetPath = to + '/casual_projecao';
+  const pendingResult = { ...storedMatch, result: { winner: null } };
+  const withHistory = fixture([
+    ['projecao', storedMatch], ['sem-historico', storedMatch], ['sem-resultado', pendingResult]
+  ], { histories: [[originPath, projection], [from + '/casual_sem-resultado', {
+    ...projection, matchId: 'casual_sem-resultado'
+  }]] });
+  const writes = await migrateCasualMatches(withHistory.db, from, to, { reversible: true, preserveHistory: true });
+  const next = withHistory.histories.get(targetPath);
+  assert.deepEqual(next.playerUids, [to, 'terceira']);
+  assert.equal(next.scoreSummary, '7 × 5');
+  assert.equal(next.finishedAt, storedMatch.finishedAt);
+  assert.equal(withHistory.histories.get(originPath), projection);
+  assert.equal(withHistory.histories.has(to + '/casual_sem-historico'), false);
+  assert.equal(withHistory.histories.has(to + '/casual_sem-resultado'), false);
+  assert.deepEqual(writes.find(entry => entry.kind === 'casualHistoryCreated')?.written, next);
+  assert.deepEqual(await migrateCasualMatches(withHistory.db, from, to, {
+    reversible: true, preserveHistory: true
+  }), writes);
+
+  const divergent = { ...projection, playerUids: [to, 'terceira'], players: [player(to, 0, 1), player('terceira', 1, 2)] };
+  const destinationPresent = fixture([['projecao', storedMatch]], {
+    histories: [[originPath, projection], [targetPath, divergent]]
+  });
+  await migrateCasualMatches(destinationPresent.db, from, to, { phoneMerge: true, preserveHistory: true });
+  assert.equal(destinationPresent.histories.get(targetPath), divergent);
+  const legacyCopy = fixture([['projecao', storedMatch]], {
+    histories: [[originPath, projection], [targetPath, projection]]
+  });
+  await migrateCasualMatches(legacyCopy.db, from, to, { phoneMerge: true, preserveHistory: true });
+  assert.deepEqual(legacyCopy.histories.get(targetPath).playerUids, [to, 'terceira']);
+  const archivedId = 'casual_arquivada';
+  const archived = { ...projection, schema: 2, matchId: archivedId, tournamentId: null,
+    tournamentName: null, playerStats: {}, winnerTeam: 1, players: storedMatch.players };
+  const archivedFixture = fixture([], { histories: [[from + '/' + archivedId, archived]] });
+  const archivedUndo = await migrateCasualMatches(archivedFixture.db, from, to, {
+    reversible: true, preserveHistory: true
+  });
+  assert.equal(archivedUndo.length, 1);
+  assert.deepEqual(archivedFixture.histories.get(to + '/' + archivedId), {
+    ...archived, players: [{ ...archived.players[0], uid: to }, archived.players[1]],
+    playerUids: [to, 'terceira']
+  });
+  assert.equal(archivedFixture.histories.get(from + '/' + archivedId), archived);
+  const ambiguousArchive = { ...archived, players: [player(from, 0, 1), player(to, 1, 2)], playerUids: [from, to] };
+  const collisionInArchive = fixture([], { histories: [[from + '/' + archivedId, ambiguousArchive]] });
+  await assert.rejects(migrateCasualMatches(collisionInArchive.db, from, to, {
+    reversible: true, preserveHistory: true
+  }), /lados opostos/);
+  assert.equal(collisionInArchive.histories.has(to + '/' + archivedId), false);
+  const incompleteArchive = fixture([['arquivada', pendingResult]], {
+    histories: [[from + '/' + archivedId, archived]]
+  });
+  await migrateCasualMatches(incompleteArchive.db, from, to, { preserveHistory: true });
+  assert.equal(incompleteArchive.histories.has(to + '/' + archivedId), false);
+  const invalidArchive = fixture([], { histories: [[from + '/' + archivedId, { ...archived, scoreSummary: '' }]] });
+  await migrateCasualMatches(invalidArchive.db, from, to, { preserveHistory: true });
+  assert.equal(invalidArchive.histories.has(to + '/' + archivedId), false);
+
+  const nearLimit = Array.from({length: 498}, (_, index) => ['extra-' + index, storedMatch]);
+  const cap = fixture([['projecao', storedMatch], ...nearLimit], { histories: [[originPath, projection]] });
+  await assert.rejects(migrateCasualMatches(cap.db, from, to, {
+    phoneMerge: true, dryRun: true, preserveHistory: true
+  }), { code: 'resource-exhausted' });
+  assert.equal(cap.observed.updates, 0);
+  const manyEmail = fixture(Array.from({length: 520}, (_, index) => ['casual-email-' + index, storedMatch]));
+  assert.equal((await migrateCasualMatches(manyEmail.db, from, to, {
+    reversible: true, preserveHistory: true, dryRun: true
+  })).length, 520);
 
   const legacy = { players: [{ uid: from, team: 1 }, { uid: 'terceira', team: 2 }], createdBy: 'terceira' };
   const unrelated = { players: [player('alheio', 0, 1), player('alheio', 1, 2)] };

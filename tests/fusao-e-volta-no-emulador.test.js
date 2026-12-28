@@ -91,7 +91,18 @@ const TOUR='tour_prova';
   const roster=[{uid:VELHA,slot:0,team:1,name:'Alex'},{uid:'terceira',slot:1,team:2,name:'Alex'}];
   const score={winner:1,summary:'6 × 3'};
   await casual.set({createdBy:VELHA,status:'finished',players:roster,
-    playerUids:[VELHA,'terceira'],participants:[{uid:VELHA}],result:score});
+    playerUids:[VELHA,'terceira'],participants:[{uid:VELHA}],result:score,
+    finishedAt:'2026-12-25T18:00:00.000Z',sport:'Beach Tennis'});
+  const histId='casual_partida-email-prova';
+  await chamarCF('materializeOwnCasualMatchHistory',{casualMatchId:'partida-email-prova'},VELHA);
+  const origemHistoria=db.doc('users/'+VELHA+'/matchHistory/'+histId);
+  R['historicoAntes']=(await origemHistoria.get()).get('playerUids')?.includes(VELHA)===true;
+  await origemHistoria.update({scoreSummary:'4 × 1',finishedAt:'2026-12-25T17:00:00.000Z'});
+  const salaArquivada=db.doc('casualMatches/partida-email-arquivada');
+  const histArquivado='casual_'+salaArquivada.id;
+  await salaArquivada.set({...(await casual.get()).data(),finishedAt:'2026-10-01T17:00:00.000Z'});
+  await chamarCF('materializeOwnCasualMatchHistory',{casualMatchId:salaArquivada.id},VELHA);
+  await salaArquivada.delete();
   await casualConflict.set({createdBy:VELHA,status:'finished',players:[roster[0],{...roster[1],uid:NOVA}],result:score});
 
   const perfilVelhaAntes=(await db.doc('users/'+VELHA).get()).data();
@@ -199,12 +210,26 @@ const TOUR='tour_prova';
 
   R['desviosDepoisDaUniao']=(await db.collection('loginRedirects').get()).size;
 
+  const survivorHistory=(await db.doc('users/'+sobrevivente+'/matchHistory/'+histId).get());
+  R['historicoDepoisExiste']=survivorHistory.exists;
+  R['historicoDepoisAparece']=survivorHistory.exists &&
+    survivorHistory.get('playerUids')?.includes(sobrevivente)===true &&
+    survivorHistory.get('scoreSummary')===score.summary &&
+    survivorHistory.get('finishedAt')==='2026-12-25T18:00:00.000Z';
+  const arquivoNaContaAtual=db.doc('users/'+sobrevivente+'/matchHistory/'+histArquivado);
+  const arquivoMigrado=(await arquivoNaContaAtual.get()).data();
+  R['arquivoMigrou']=arquivoMigrado?.playerUids?.includes(sobrevivente)===true &&
+    arquivoMigrado.finishedAt==='2026-10-01T17:00:00.000Z' && arquivoMigrado.scoreSummary===score.summary;
   /* ── ② A SEPARAÇÃO, de dentro da conta que ficou. ── */
   try{ const d=await chamarCF('desfazerFusao',{absorvida:absorvida},sobrevivente);
     R['separou']={ok:true,d:d}; }
   catch(e){ R['separou']={ok:false,erro:String(e&&e.message),codigo:String(e&&e.code)}; }
 
   const casualVoltou=(await casual.get()).data();
+  R['historicoVoltou']=(await origemHistoria.get()).get('playerUids')?.includes(VELHA)===true &&
+    !(await db.doc('users/'+sobrevivente+'/matchHistory/'+histId).get()).exists &&
+    !(await arquivoNaContaAtual.get()).exists &&
+    (await db.doc('users/'+VELHA+'/matchHistory/'+histArquivado).get()).exists;
   R['casualVoltou'] = casualVoltou.createdBy===VELHA &&
     canon(casualVoltou.players)===canon(roster) &&
     canon(casualVoltou.playerUids)===canon([VELHA,'terceira']) &&
@@ -293,6 +318,10 @@ ok('a falha entre partidas e torneios deixa caderno e link para a próxima tenta
   R.falhaIntermediaria && R.jornalNoRetry, J(R));
 ok('a união rodou', R.uniu.ok, R.uniu.erro);
 ok('a fusão mantém a vaga e o placar da partida válida', R.casualMigrouSemTrocarVaga);
+ok('a projeção confirmada de partida arquivada também chega à conta que ficou', R.arquivoMigrou);
+ok('o histórico antes materializado aparece na conta sobrevivente sem nova confirmação',
+  R.historicoAntes && R.historicoDepoisAparece,
+  J({antes:R.historicoAntes,existeNaSobrevivente:R.historicoDepoisExiste,aparece:R.historicoDepoisAparece,restaurado:R.historicoVoltou}));
 
 ok('⭐ quem ficou foi a conta mais ativa (a que está no torneio)',
   R.quemFicou.sobrevivente && R.quemFicou.absorvida && R.quemFicou.sobrevivente !== R.quemFicou.absorvida,
@@ -347,6 +376,7 @@ ok('⭐ e anotou documentos de verdade', (R.caderno.documentos || 0) > 0, J(R.ca
 console.log('\n── ③ a separação devolveu o que a união moveu ──');
 ok('a separação rodou', R.separou.ok, R.separou.erro);
 ok('a separação restaura dono, vagas e espelhos da partida casual', R.casualVoltou);
+ok('a separação retira apenas o histórico criado para a conta sobrevivente', R.historicoVoltou);
 
 ok('⭐⭐ o torneio VOLTOU para a conta separada — é isto que faz alguém querer separar',
   J(R.depoisDaVolta.memberUids) === J(R.antes.memberUids), 'antes=' + J(R.antes) + ' depois=' + J(R.depoisDaVolta));

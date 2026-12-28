@@ -46,7 +46,7 @@ const _mergeSweep = require("./merge-sweep-core");
 const _profileMerge = require("./profile-merge-core");
 const _uidSweep = require("./uid-sweep");
 const _mergeCols = require("./merge-collections-core");
-const { isSocialProjectionOnly, migrateCasualMatches, undoCasualHistories } = require("./casual-account-merge");
+const { isOwnedCasualHistory, isSocialProjectionOnly, migrateCasualMatches, undoCasualHistories } = require("./casual-account-merge");
 const _dupPerson = require("./duplicate-person-core");
 const _casualStats = require("./casual-stats-core");
 const _pendingMail = require("./pending-mail-core");
@@ -594,7 +594,7 @@ async function _executeMerge(db, keepDoc, dropDoc) {
 
 async function _mergeCasualMatches(db, dropUid, keepUid, options) {
   try {
-    return await migrateCasualMatches(db, dropUid, keepUid, options);
+    return await migrateCasualMatches(db, dropUid, keepUid, { ...options, preserveHistory: true });
   } catch (error) {
     if (error.code === "failed-precondition") {
       throw new HttpsError("failed-precondition", error.message);
@@ -634,7 +634,7 @@ async function _executeMergeInterno(db, keepDoc, dropDoc) {
   const anotacoes = [];
   const casualChanges = await _mergeCasualMatches(db, dropUid, keepUid, { reversible: true });
   for (const change of casualChanges) anotacoes.push(change);
-  const casualFixed = casualChanges.length;
+  const casualFixed = casualChanges.filter(change => change.col === "casualMatches").length;
 
   const tourFixed = await _repairTournaments(
     db, dropUid, dropEmail, dropName, keepUid, keepEmail, keepName, anotacoes
@@ -733,6 +733,7 @@ async function _executeMergeInterno(db, keepDoc, dropDoc) {
    * Se a fusão morrer no meio, o que já mudou nos documentos precisa estar anotado — a lápide
    * é o último passo justamente porque é ela que declara a fusão feita. Anotar depois dela
    * deixaria uma janela em que a fusão vale e a volta não existe. */
+  const temCadernoCasual = casualChanges.length > 0;
   try {
     const _fatias = _desfazer.fatiar(anotacoes);
     const _base = db.collection("mergeUndo").doc(dropUid);
@@ -753,7 +754,7 @@ async function _executeMergeInterno(db, keepDoc, dropDoc) {
     /* ⛔ NÃO ENGOLIR, E NÃO MENTIR DEPOIS. Sem o registro a fusão continua válida, mas não
      * pode mais ser prometida como reversível — e é a marca `completo` que a porta de
      * reversão lê para dizer isso à pessoa, em vez de tentar e estragar. */
-    if (casualFixed) throw e; // A nova tentativa precisa reencontrar o caderno casual pendente.
+    if (temCadernoCasual) throw e; // A nova tentativa precisa reencontrar o caderno casual pendente.
     console.error("[_executeMerge] registro da volta FALHOU — esta fusão não será reversível:", e && e.message);
     try {
       await db.collection("mergeUndo").doc(dropUid).set({
@@ -765,7 +766,7 @@ async function _executeMergeInterno(db, keepDoc, dropDoc) {
 
   // A conclusão da fusão e a retirada do ponteiro casual acontecem juntas.
   const tombstone = { mergedInto: keepUid, mergedAt: admin.firestore.FieldValue.serverTimestamp() };
-  if (casualFixed) {
+  if (temCadernoCasual) {
     const concluir = db.batch();
     concluir.set(db.collection("mergeUndo").doc(dropUid), { casualPending: null }, { merge: true });
     concluir.set(db.collection("users").doc(dropUid), tombstone, { merge: true });
@@ -13275,7 +13276,10 @@ exports.mergePhoneAccount = onCall(
       if (ssnap.empty) continue;
       let sbatch = db.batch(); let scount = 0;
       for (const sdoc of ssnap.docs) {
-        if (!dryRun) sbatch.set(db.collection("users").doc(callerUid).collection(sub).doc(sdoc.id), sdoc.data(), { merge: true });
+        const origem = sdoc.data();
+        // As projeções casuais confirmadas passam pela transação que move as vagas.
+        if (sub === "matchHistory" && isOwnedCasualHistory(sdoc.id, origem, oldUid)) continue;
+        if (!dryRun) sbatch.set(db.collection("users").doc(callerUid).collection(sub).doc(sdoc.id), origem, { merge: true });
         scount++;
         if (scount >= 400) { if (!dryRun) await sbatch.commit(); sbatch = db.batch(); scount = 0; }
       }

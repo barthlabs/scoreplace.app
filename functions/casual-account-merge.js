@@ -2,6 +2,7 @@
 
 const { isDeepStrictEqual } = require('node:util');
 const { hasRepeatedPlayerUid } = require('./casual-stats-core');
+const { buildCasualRecord } = require('./casual-match-history-core');
 const { remapExactUid } = require('./uid-sweep');
 const { fatiar } = require('./desfazer-fusao-core');
 
@@ -143,6 +144,68 @@ function planMatch(match, from, to, roomsById) {
   return Object.keys(patch).length ? patch : null;
 }
 
+function isOwnedCasualHistory(id, record, owner) {
+  return id.startsWith('casual_') && record?.matchType === 'casual' && record.matchId === id &&
+    Array.isArray(record.playerUids) && record.playerUids.filter(uid => uid === owner).length === 1 &&
+    Array.isArray(record.players) && !hasRepeatedPlayerUid(record.players) &&
+    record.players.some(player => player?.uid === owner && [1, 2].includes(player.team));
+}
+
+function archivedHistoryFor(record, from, to) {
+  if (record.schema !== 2 || record.tournamentId !== null || record.tournamentName !== null ||
+      typeof record.scoreSummary !== 'string' || !record.scoreSummary.trim() ||
+      ![0, 1, 2].includes(record.winnerTeam) ||
+      !record.playerStats || Object.keys(record.playerStats).length ||
+      record.players.some(player => typeof player?.uid !== 'string' || !player.uid || ![1, 2].includes(player.team)) ||
+      !record.players.some(player => player.team === 1) || !record.players.some(player => player.team === 2) ||
+      record.players.length !== record.playerUids.length ||
+      record.players.some(player => !record.playerUids.includes(player.uid))) return null;
+  verifySlots(record.players, [], from, to);
+  return {
+    ...record,
+    players: record.players.map(player => player.uid === from ? { ...player, uid: to } : player),
+    playerUids: record.playerUids.map(uid => uid === from ? to : uid)
+  };
+}
+
+async function planHistoryWrites(tx, target, source, changes, roomsById, from, to, phoneOperation) {
+  const patches = new Map(changes.map(({ undo, patch }) => [undo.id, patch]));
+  const candidates = [];
+  for (const doc of source.docs) {
+    const prior = doc.data();
+    if (!isOwnedCasualHistory(doc.id, prior, from)) continue;
+    const roomId = doc.id.slice('casual_'.length);
+    const match = roomsById.get(roomId);
+    let record;
+    if (match) {
+      const patch = patches.get(roomId);
+      const before = patch && buildCasualRecord(roomId, match);
+      if (!before?.recipients.includes(from)) continue;
+      const after = buildCasualRecord(roomId, { ...match, ...patch });
+      if (!after?.recipients.includes(to)) continue;
+      record = after.record;
+    } else {
+      record = archivedHistoryFor(prior, from, to);
+    }
+    if (record) candidates.push({ prior, record, ref: target.doc(doc.id) });
+  }
+
+  const writes = [];
+  for (let offset = 0; offset < candidates.length; offset += 100) {
+    const chunk = candidates.slice(offset, offset + 100);
+    const snapshots = await tx.getAll(...chunk.map(entry => entry.ref));
+    chunk.forEach(({ prior, record, ref }, index) => {
+      const destination = snapshots[index];
+      if (destination.exists && !(phoneOperation && isDeepStrictEqual(destination.data(), prior))) return;
+      writes.push({
+        ref, record,
+        undo: { kind: 'casualHistoryCreated', col: target.path, id: ref.id, written: record }
+      });
+    });
+  }
+  return writes;
+}
+
 function isHistoryUndo(entry, survivor) {
   return entry?.kind === 'casualHistoryCreated' &&
     entry.col === 'users/' + survivor + '/matchHistory' &&
@@ -218,7 +281,7 @@ function combineUndo(previous, changes) {
 }
 
 async function migrateCasualMatches(db, from, to, {
-  dryRun = false, reversible = false, phoneMerge = false, phoneMergedAt
+  dryRun = false, reversible = false, phoneMerge = false, phoneMergedAt, preserveHistory = false
 } = {}) {
   if (!from || !to || from === to) return [];
   const phoneOperation = phoneMerge || phoneMergedAt !== undefined;
@@ -228,9 +291,11 @@ async function migrateCasualMatches(db, from, to, {
   const collection = db.collection('casualMatches');
   const journal = db.collection('mergeUndo');
   return db.runTransaction(async tx => {
+    const users = db.collection('users');
+    const sourceHistory = preserveHistory
+      ? await tx.get(users.doc(from).collection('matchHistory').where('matchType', '==', 'casual')) : null;
     let absorbedProfile;
     if (phoneMergedAt !== undefined) {
-      const users = db.collection('users');
       const profiles = await tx.getAll(users.doc(from), users.doc(to));
       if (profiles.some(doc => !doc.exists || doc.get('mergedInto') || doc.get('deleted') === true) ||
           isSocialProjectionOnly(profiles[0].data())) {
@@ -249,17 +314,20 @@ async function migrateCasualMatches(db, from, to, {
       const before = Object.fromEntries(Object.keys(patch).map(field => [field, match[field]]));
       changes.push({ ref: doc.ref, patch, undo: { col: 'casualMatches', id: doc.id, antes: before } });
     }
-    if (!reversible && phoneOperation && changes.length > 499) {
+    const historyWrites = sourceHistory ? await planHistoryWrites(tx, users.doc(to).collection('matchHistory'),
+      sourceHistory, changes, roomsById, from, to, phoneOperation) : [];
+    if (phoneOperation && changes.length + historyWrites.length > 499) {
       throw Object.assign(new Error('Partidas casuais acima da capacidade da fusão.'), {
         code: 'resource-exhausted'
       });
     }
-    const records = combineUndo(undoState.entries, changes);
+    const records = combineUndo(undoState.entries, reversible ? changes.concat(historyWrites) : changes);
+    const chunks = reversible && (changes.length || historyWrites.length) ? fatiar(records, 250000) : [];
     if (!dryRun) {
       for (const change of changes) tx.update(change.ref, change.patch);
+      for (const history of historyWrites) tx.set(history.ref, history.record);
       if (absorbedProfile) tx.update(absorbedProfile, { mergedInto: to, mergedAt: phoneMergedAt });
-      if (reversible && changes.length) {
-        const chunks = fatiar(records, 250000);
+      if (chunks.length) {
         // Reusa as mesmas fatias por conta absorvida. Só os índices do ponteiro ativo são lidos.
         chunks.forEach((itens, i) => tx.set(undoState.steps.doc('p' + i), { itens }));
         tx.set(undoState.ref, { casualPending: { from, to, count: chunks.length } }, { merge: true });
@@ -269,4 +337,4 @@ async function migrateCasualMatches(db, from, to, {
   }, dryRun ? { readOnly: true } : undefined);
 }
 
-module.exports = { isSocialProjectionOnly, migrateCasualMatches, undoCasualHistories };
+module.exports = { isOwnedCasualHistory, isSocialProjectionOnly, migrateCasualMatches, undoCasualHistories };

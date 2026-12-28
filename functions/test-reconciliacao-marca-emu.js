@@ -296,8 +296,24 @@ const catDe = async (uid) => ((await db.collection("users").doc(uid).get()).data
   const placar = { winner: 1, summary: "6 × 3" };
   const primeiraVaga = { uid: velha, slot: 0, name: "Alex", team: 1 };
   const vagaAdversaria = { uid: "terceira-conta-emulada", slot: 1, name: "Alex", team: 2 };
-  const jogoOriginal = { createdBy: velha, status: "finished", players: [primeiraVaga, vagaAdversaria], result: placar };
+  const jogoOriginal = { createdBy: velha, status: "finished", players: [primeiraVaga, vagaAdversaria], result: placar, finishedAt:"2026-12-25T18:00:00.000Z" };
   await jogoValido.set(jogoOriginal);
+  const hisId="casual_"+jogoValido.id;
+  const historicoVelho=db.doc("users/"+velha+"/matchHistory/"+hisId);
+  const historicoNovo=db.doc("users/"+novoUid+"/matchHistory/"+hisId);
+  const materializado=await chamar("materializeOwnCasualMatchHistory", provaVelha, {casualMatchId:jogoValido.id});
+  ok(materializado.status===200 && (await historicoVelho.get()).get("playerUids")?.includes(velha),
+    "histórico de telefone foi materializado antes da fusão");
+  const salaArquivada=partidas.doc("marca-fusao-casual-arquivada");
+  await salaArquivada.set({ ...jogoOriginal, finishedAt:"2026-10-01T18:00:00.000Z" });
+  const arquivoConfirmado=await chamar("materializeOwnCasualMatchHistory", provaVelha, {casualMatchId:salaArquivada.id});
+  ok(arquivoConfirmado.status===200, "o histórico arquivado foi confirmado antes de remover a sala de teste");
+  await salaArquivada.delete();
+  const idArquivoInvalido="casual_marca-fusao-arquivo-invalidado";
+  const arquivoInvalidoAntes=db.doc("users/"+velha+"/matchHistory/"+idArquivoInvalido);
+  const arquivoInvalidoDepois=db.doc("users/"+novoUid+"/matchHistory/"+idArquivoInvalido);
+  const arquivoConfirmadoAnterior=(await db.doc("users/"+velha+"/matchHistory/casual_"+salaArquivada.id).get()).data();
+  await arquivoInvalidoAntes.set({ ...arquivoConfirmadoAnterior, matchId:idArquivoInvalido, scoreSummary:"" });
   await jogoEmConflito.set({ ...jogoOriginal, players: [primeiraVaga, { ...vagaAdversaria, uid: novoUid }] });
 
   let simulacao = await chamar("mergePhoneAccount", tokenNovo, { oldUid: velha, proofIdToken: provaVelha, dryRun: true });
@@ -308,6 +324,7 @@ const catDe = async (uid) => ((await db.collection("users").doc(uid).get()).data
     [velha, vagaAdversaria.uid], "recusa preserva a partida válida da mesma conta");
   eq((await db.collection("users").doc(velha).get()).get("mergedInto"), undefined, "recusa preserva as duas contas");
 
+  ok(!(await historicoNovo.get()).exists, "recusa não materializa histórico na outra conta");
   await jogoEmConflito.delete();
   const cadernoPendente = db.collection("mergeUndo").doc(velha);
   await cadernoPendente.set({ casualPending: { from: velha, to: novoUid, count: 1 } });
@@ -396,6 +413,19 @@ const catDe = async (uid) => ((await db.collection("users").doc(uid).get()).data
     [[novoUid, 0, 1], [vagaAdversaria.uid, 1, 2]], "migra somente a vaga comprovada, com homônimos");
   eq(jogoMigrado.createdBy, novoUid, "migra a referência real do dono");
   eq(jogoMigrado.result.summary, placar.summary, "preserva o placar gravado");
+  const historicoNaContaAtual=await historicoNovo.get();
+  const uidsNoHistorico=historicoNaContaAtual.get("playerUids") || [];
+  ok(uidsNoHistorico.includes(novoUid) && !uidsNoHistorico.includes(velha) &&
+    historicoNaContaAtual.get("scoreSummary")===placar.summary,
+    "o histórico materializado fica visível à conta sobrevivente na fusão por telefone");
+  const arquivoNaContaNova=(await db.doc("users/"+novoUid+"/matchHistory/casual_"+salaArquivada.id).get()).data();
+  ok(arquivoNaContaNova?.playerUids?.includes(novoUid) &&
+    arquivoNaContaNova.finishedAt==="2026-10-01T18:00:00.000Z" &&
+    arquivoNaContaNova.scoreSummary===placar.summary,
+    "o telefone preserva a partida arquivada com data, placar e identidade atual");
+  ok((await arquivoInvalidoAntes.get()).exists && !(await arquivoInvalidoDepois.get()).exists,
+    "arquivo sem placar fica preservado na origem e fora do histórico do sobrevivente");
+
   const fCat = await catDe(novoUid), fFonte = await fonteDe(novoUid);
   eq(Object.keys(fCat || {}).sort(), ["Beach Tennis", "Futevôlei", "Padel", "Squash", "Tênis"],
     "as categorias das duas contas estão no sobrevivente");
