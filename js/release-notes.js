@@ -1,4 +1,4 @@
-// 2.8.69 — Novo beta das partidas casuais com proteção da escalação, vínculo por consentimento e avanço confirmado das rodadas do Rei/Rainha. Início mais compacto e avisos de carregamento e falha nos resultados dos torneios.
+// 2.8.69 — Novo beta das partidas casuais com proteção da escalação, vínculo por consentimento e avanço confirmado das rodadas do Rei/Rainha. Início mais compacto e avisos de carregamento e falha nos resultados dos torneios. Respostas atrasadas de confirmação preservam o placar mais recente da rodada.
 // 2.8.68 — Alinha o código do histórico casual à proteção contra jogador repetido já ativa no servidor.
 // 2.8.67 — Atualização consolidada de produção com as correções validadas desde a última publicação.
 // 2.8.66 — Atualização consolidada de produção com as correções validadas desde a última publicação.
@@ -2211,6 +2211,7 @@ window._RELEASE_NOTES_HTML = (function () {
     '<div style="margin-bottom:1rem;padding:14px 16px;">' +
       '<div style="font-weight:800;margin-bottom:8px;">v2.8 — Operação do torneio</div>' +
       '<p>O Início abre direto nos cartões, com um pequeno espaço abaixo do cabeçalho. Nos resultados dos torneios, um aviso indica quando os dados estão carregando. Se a leitura falhar, você pode tentar novamente.</p>' +
+      '<p>No Rei/Rainha casual, uma resposta de confirmação atrasada preserva o placar mais recente da rodada.</p>' +
       '<p>Em torneios de vários dias, o progresso acompanha o dia atual desde a virada do dia, antes mesmo da primeira partida. A tela No ar mostra somente os resultados do dia atual. A organização pode aplicar W.O. diretamente no card de qualquer inscrito.</p>' +
       '<p>Em Explorar, a busca fica junto dos controles de ordenação, gênero e habilidade. Nas notificações de resultado de partida, o torneio e a rodada aparecem quando disponíveis. Para resultados que precisam de revisão, o menu Ações reúne as opções de edição e confirmação.</p>' +
       '<p>Nos torneios encerrados, a organização pode abrir o Relatório final e baixar o PDF em Mais ferramentas da ficha. Quando disponíveis, as Súmulas aparecem ao lado do relatório.</p>' +

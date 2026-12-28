@@ -708,6 +708,29 @@ async function checkLiveSeatIdentity() {
   assert.equal(divergent.round(), 0);
   assert.equal(divergent.state.currentGameP2, 4);
   assert.ok(divergent.events.some(event => event[1] === 'Placar atualizado pela sala'));
+  let resolveStaleConfirmation;
+  const stale = liveSeatsFixture(players, {
+    authority,
+    initialLiveState: live,
+    confirm: async () => new Promise(resolve => { resolveStaleConfirmation = resolve; })
+  });
+  const pending = stale.window._reiRainhaNextRound();
+  const newerLive = { ...live, _ts: live._ts + 2, currentGameP2: 5 };
+  assert.equal(stale._applyProtectedReiRainha(authority, newerLive, false), true);
+  assert.equal(stale.state.currentGameP2, 5);
+  const undoSnapshots = stale.state._undoSnapshots;
+  const recentUndoStack = stale.state._recentUndoStack;
+  resolveStaleConfirmation({
+    outcome: 'score-changed',
+    authority,
+    liveState: { ...live, _ts: live._ts + 1, currentGameP2: 4 }
+  });
+  assert.equal(await pending, false);
+  assert.equal(stale.state.currentGameP2, 5, 'preserva o snapshot mais recente da mesma rodada');
+  assert.equal(stale.state._undoSnapshots, undoSnapshots);
+  assert.equal(stale.state._recentUndoStack, recentUndoStack);
+  assert.ok(stale.events.every(event => !['snapshot', 'update', 'save'].includes(event[0])));
+
   const invalidAuthority = liveSeatsFixture(players, {
     authority, initialLiveState:{...live, casualSeriesId:'another-series'}
   });
@@ -864,8 +887,16 @@ async function checkArchivedRoundReplay() {
     assert.equal(compiled._casualHistoryKey({ ...records[0], _docId }), '');
   }
   assert.equal(compiled._casualCanReplayFromHistory({roomCode:'OLD00', result:{winner:0}}), false);
-  compiled._cacheCasualPastMatches([records[0], records[2]]);
+  compiled._cacheCasualPastMatches([
+    records[0],
+    { status: 'finished', result: { winner: 1 } },
+    records[2],
+    { ...records[1], _docId: 'rr/invalid' }
+  ]);
   const keys = records.map(compiled._casualHistoryKey);
+  assert.deepEqual(Object.keys(win._casualPastMatchesCache), [keys[0], keys[2]]);
+  assert.equal(win._casualPastMatchesCache[keys[0]], records[0]);
+  assert.equal(win._casualPastMatchesCache[keys[2]], records[2]);
   const html = win._buildCasualMatchCardsHtml(records);
   for (const key of keys) assert.ok(html.includes('data-casual-history-key="' + key + '"'));
   assert.ok(html.includes('>5<'), 'empate confirmado da série exibe placar');
