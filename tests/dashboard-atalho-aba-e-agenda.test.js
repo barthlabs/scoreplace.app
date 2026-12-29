@@ -118,7 +118,7 @@ ok(bracket.includes('regression_team_standings_before_canonical_key') &&
   bracket.includes('var phase0 = window._renderPhaseBracket(t, canEnterResult, standbyHtml)') &&
   bracket.includes('function preparedPhaseHtml()') && bracket.includes('data-prepared-phase=') &&
   bracket.includes('if (!hasInterleaved) return _competitionTeamStandingsHtml + preparedPhaseHtml() + phase0') &&
-  bracket.includes('return _competitionTeamStandingsHtml + preparedPhaseHtml() + renderGroupStage(t, isOrg, canEnterResult) + standbyHtml'),
+  bracket.includes('return _competitionTeamStandingsHtml + preparedPhaseHtml() + renderGroupStage(t, canOperate, canEnterResult) + standbyHtml'),
   'Neon mantém a súmula preparada antes dos grupos e a classificação geral dos times antes das chaves');
 ok(bracket.includes('class="bracket-round-heading"') &&
   bracket.includes('_bracketUpdateRoundHeadingPortal') &&

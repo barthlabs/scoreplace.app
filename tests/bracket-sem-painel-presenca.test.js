@@ -11,8 +11,8 @@ const route = bracket.slice(bracket.indexOf('function renderBracket(container, t
 assert.ok(route, 'rota das chaves encontrada');
 assert.doesNotMatch(route, /_renderReadyMatchesBanner\s*\(/, 'chave não monta segunda grade de jogos por presença');
 assert.doesNotMatch(route, /readyBannerHtml/, 'nenhum ramo da chave insere o painel acima das abas');
-assert.match(route, /renderStandings\(t, isOrg, canEnterResult, '', progressBarHtml/, 'Liga e Suíço preservam a assinatura posicional sem painel');
-assert.match(route, /renderGroupStage\(t, isOrg, canEnterResult\)/, 'grupos continuam renderizando seus jogos');
+assert.match(route, /renderStandings\(t, canOperate, canEnterResult, '', progressBarHtml/, 'Liga e Suíço preservam a assinatura posicional sem painel');
+assert.match(route, /renderGroupStage\(t, canOperate, canEnterResult\)/, 'grupos continuam renderizando seus jogos');
 assert.match(route, /renderDoubleElimBracket\(t, canEnterResult, standbyHtml\)/, 'dupla eliminatória continua renderizando seus jogos');
 assert.match(route, /renderSingleElimBracket\(t, canEnterResult, standbyHtml\)/, 'eliminatória simples continua renderizando seus jogos');
 assert.match(participants, /_renderReadyMatchesBanner\(t, \{ category: _activeParticipantCategory \}\)/, 'conferência de presença continua em Inscritos');
