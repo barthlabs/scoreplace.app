@@ -129,7 +129,9 @@ async function conferir(nome, token) {
 
 async function main() {
   const alvos = loteNominal(process.env.SP_MAIN_DEPLOY_TARGETS);
-  const segredos = alvos ? segredosDoLote(alvos, lerSegredosDoSdk(), segredosDoCodigo(['functions'])) : segredosDoCodigo();
+  const endpoints = lerSegredosDoSdk();
+  const segredosEndpoint = segredosDoLote(alvos || Object.keys(endpoints), endpoints, segredosDoCodigo(['functions']));
+  const segredos = alvos ? segredosEndpoint : new Map([...segredosDoCodigo(), ...segredosEndpoint]);
   if (alvos) console.log('▸ verificando segredos no escopo nominal de ' + alvos.length + ' função(ões)');
   if (!segredos.size) { console.log('✓ nenhum segredo exigido pelo código'); return; }
 

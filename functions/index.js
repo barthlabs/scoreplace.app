@@ -16274,9 +16274,8 @@ exports.deliverTournamentFinalReport = onDocumentWritten(
 // Core Web Vitals opcionais. O servidor valida identidade e App Check, não o
 // consentimento local. Nenhum valor bruto ou UID é gravado nos histogramas.
 const _fieldVitals=require('./field-vitals-core');
-const FIELD_VITALS_KEY=defineSecret('FIELD_VITALS_HMAC_KEY');
 exports.recordFieldVitals=onCall({
-  region:'us-central1', enforceAppCheck:true, secrets:[FIELD_VITALS_KEY],
+  region:'us-central1', enforceAppCheck:true, secrets:['FIELD_VITALS_HMAC_KEY'],
   memory:'256MiB', timeoutSeconds:30, maxInstances:10
 },async request=>{
   if(process.env.SP_FIELD_VITALS_ENABLED!=='true') throw new HttpsError('failed-precondition','Coleta desativada');
@@ -16284,9 +16283,11 @@ exports.recordFieldVitals=onCall({
   if(!uid)throw new HttpsError('unauthenticated','Login obrigatório');
   let batch;
   try{batch=_fieldVitals.validate(request.data)}catch(e){throw new HttpsError('invalid-argument','Lote inválido')}
+  const key = process.env.FIELD_VITALS_HMAC_KEY;
+  if (!key) throw new HttpsError('failed-precondition', 'Coleta indisponível');
   try{
     await _fieldVitals.recordBatch(admin.firestore(),admin.firestore.FieldValue,
-      admin.firestore.Timestamp,FIELD_VITALS_KEY.value(),uid,batch,Date.now());
+      admin.firestore.Timestamp,key,uid,batch,Date.now());
   }catch(error){
     if(error instanceof _fieldVitals.RateLimitError)throw new HttpsError('resource-exhausted','Limite diário atingido');
     throw error;
