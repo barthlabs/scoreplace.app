@@ -38,12 +38,9 @@ const freshEnd = dashboard.indexOf('} else {', freshStart);
 const fresh = dashboard.slice(freshStart, freshEnd);
 assert.ok(!fresh.includes('<button') && !fresh.includes('#place') && !fresh.includes('#explore'), 'estado vazio não duplica ações');
 const presence = read('js/views/presence.js');
-assert.ok(presence.includes('href="#todas-pessoas"'));
-assert.ok(presence.includes('href="#invite"'));
-for (const dest of ['todas-pessoas', 'invite']) {
-  const link = presence.match(new RegExp('<a[^>]*href="#' + dest + '"[^>]*>'));
-  assert.ok(link && link[0].includes('_spMarcarVolta') && link[0].includes('#presence') && link[0].includes('aplicaEm:this.hash'));
-}
+assert.doesNotMatch(presence, /href="#(?:todas-pessoas|invite)"/,
+  'Presença no local não inclui atalhos de pessoas');
+assert.match(presence, /sp-presence-sports/, 'Presença mantém o filtro por modalidade');
 const profile = read('js/views/auth.js');
 assert.match(profile, /sp-profile-name-actions[\s\S]*?logoutButton.addEventListener[\s\S]*?handleLogout\(\)/);
 assert.doesNotMatch(profile, /data-profile-qr|data-profile-dev|_renderTournamentFinanceAdminEntry/);

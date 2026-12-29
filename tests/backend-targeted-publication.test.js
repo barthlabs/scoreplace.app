@@ -230,6 +230,7 @@ assert.deepStrictEqual(mainRequired.functions, [
   'casualLinkOperation', 'casualSeriesOperation',
   'reconcileOwnTrophies', 'backfillAllUserTrophies', 'scheduledTrophyCheck',
   'confirmEmailMerge', 'mergePhoneAccount', 'desfazerFusao',
+  'syncDiscoveryFeed',
 ]);
 
 const mainManifest = { ...mainRequired, backendTree:backendCommit };
