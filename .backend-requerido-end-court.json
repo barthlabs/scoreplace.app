@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "backendCommit": "1f5a9817dcf4e8c05173a00fb1b5318af8b8a773",
+  "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
   "scopeNote": "Corte Super 8: atualizar endMatchOnCourt e suas portas regionais com a fonte atual do autodraw.",
   "functions": [
     "endMatchOnCourt"
