@@ -72,6 +72,10 @@ const window = {
 };
 const ctx = { window, document, setTimeout() {} };
 vm.createContext(ctx);
+const closedEditorGuard = tree.body.find(node => node.type === 'FunctionDeclaration' &&
+  node.id.name === '_isTournamentClosedForEditor');
+assert.ok(closedEditorGuard, 'a guarda real de encerramento faz parte do script de edição');
+vm.runInContext(source.slice(closedEditorGuard.start, closedEditorGuard.end), ctx);
 window._garanteModal = name => {
   assert.equal(name, 'modal-create-tournament');
   window.setupCreateTournamentModal();
