@@ -9490,12 +9490,16 @@ window._openLiveScoring = function(tId, matchId, opts) {
       document.head.appendChild(_cssSpec);
     }
     if (_liveViewer && window.FirestoreDB && window.FirestoreDB.db) {
+      var closeUnavailableViewer = function () {
+        if (!_liveViewerClosed) overlay?._closeLiveViewer?.();
+      };
       try {
+        // O callback de erro encerra a assinatura, segundo o contrato do SDK.
         _unsubFirestore = window.FirestoreDB.db.collection('liveScores').doc(opts.liveId)
           .onSnapshot({ includeMetadataChanges: true }, function (doc) {
             if (_liveViewerClosed || !window._isRemoteFirestoreSnapshot(doc)) return;
             if (!doc.exists) {
-              overlay?._closeLiveViewer?.();
+              closeUnavailableViewer();
               return;
             }
             var _d = doc.data() || {};
@@ -9504,7 +9508,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
               try { _applyRemoteState(_d.state); } catch (e) {} finally { _isRemoteUpdate = false; }
             }
             try { _render(); } catch (e) {}
-          }, function () {});
+          }, closeUnavailableViewer);
       } catch (e) {}
     }
   }
