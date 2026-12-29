@@ -88,12 +88,47 @@ assert.strictEqual((html.match(/<script(?:\s|>)/g) || []).length, (html.match(/<
       const m = getComputedStyle(document.getElementById('modal'));
       return { visibility: m.visibility, blur: m.backdropFilter, brandTransform: getComputedStyle(document.querySelector('.sp-header-brand')).transform };
     });
-    assert.strictEqual(css.visibility, 'visible', 'Android mantém estilo legado do modal');
+    assert.strictEqual(css.visibility, 'hidden', 'modal fechado também fica invisível no navegador comum');
     assert.notStrictEqual(css.blur, 'none', 'Android mantém blur legado');
     assert.notStrictEqual(css.brandTransform, 'none', 'Android mantém regra móvel de composição');
+    await page.evaluate(() => {
+      const trigger = document.createElement('button');
+      trigger.id = 'outside-modal';
+      trigger.textContent = 'Fora do modal';
+      const dynamic = document.createElement('div');
+      dynamic.id = 'dynamic-modal';
+      dynamic.className = 'modal-overlay';
+      dynamic.innerHTML = '<div class="modal"><button class="btn btn-primary" id="inside-modal">Dentro do modal</button></div>';
+      document.body.append(trigger, dynamic);
+    });
+    for (const pwa of [false, true]) {
+      await page.evaluate(pwa => document.documentElement.classList.toggle('sp-ios-pwa', pwa), pwa);
+      const visibility = () => page.locator('#dynamic-modal').evaluate(el => getComputedStyle(el).visibility);
+      const setActive = active => page.locator('#dynamic-modal').evaluate(
+        (el, active) => el.classList.toggle('active', active), active
+      );
+      const attemptFocus = () => page.evaluate(() => {
+        document.getElementById('outside-modal').focus();
+        document.getElementById('inside-modal').focus();
+        return document.activeElement.id;
+      });
+      assert.strictEqual(await visibility(), 'hidden');
+      assert.strictEqual(await attemptFocus(), 'outside-modal');
+      await setActive(true);
+      assert.strictEqual(await visibility(), 'visible');
+      assert.strictEqual(await attemptFocus(), 'inside-modal');
+      await setActive(false);
+      await page.waitForFunction(() => getComputedStyle(document.getElementById('dynamic-modal')).visibility === 'hidden');
+      assert.strictEqual(await attemptFocus(), 'outside-modal');
+      await setActive(true);
+      assert.strictEqual(await attemptFocus(), 'inside-modal');
+      await setActive(false);
+      await page.waitForFunction(() => getComputedStyle(document.getElementById('dynamic-modal')).visibility === 'hidden');
+    }
+
     await page.close();
   } finally {
     await browser.close();
   }
-  console.log('✓ PWA Apple sem faixa escura nem blur persistente; demais plataformas preservadas');
+  console.log('✓ PWA Apple sem faixa escura e modal fechado fora da navegação por teclado');
 })().catch((err) => { console.error(err); process.exitCode = 1; });

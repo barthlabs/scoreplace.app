@@ -17,6 +17,8 @@ ok(/_hydratePendingDrawMarker/.test(ui) && /getPendingDrawReviewState/.test(ui),
 const start = ui.indexOf('window._openPendingDrawReview = function');
 const end = ui.indexOf('window._renderPendingDrawBanner = function');
 const modal = start >= 0 && end > start ? ui.slice(start, end) : '';
+ok(/overlay\.id = 'pending-draw-review-overlay'; overlay\.className = 'modal-overlay active'/.test(modal),
+  'a janela de revisão nasce ativa e visível');
 ok(/data-annul/.test(modal) && /data-publish/.test(modal) && /_annulPendingDraw\(tId\)/.test(modal) && /_publishPendingDraw\(tId\)/.test(modal),
   'a própria janela de revisão expõe e liga Anular e Publicar');
 ok(/renderTournaments\(container, id\)/.test(ui) && !/_softRefreshView\(\)/.test(modal),

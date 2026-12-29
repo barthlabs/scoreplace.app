@@ -8519,7 +8519,7 @@ window._openPendingDrawReview = function (tId, markerRetry) {
   }
   var old = document.getElementById('pending-draw-review-overlay'); if (old) old.remove();
   var overlay = document.createElement('div');
-  overlay.id = 'pending-draw-review-overlay'; overlay.className = 'modal-overlay';
+  overlay.id = 'pending-draw-review-overlay'; overlay.className = 'modal-overlay active';
   var formedOpening=typeof window._hasFormedOpening==='function' && window._hasFormedOpening(t);
   /* ⛔ Área, não viewport: `.modal-overlay` ocupa o retângulo fixo e `.modal` usa
    * porcentagem por contrato. Não reintroduza vh aqui: sob zoom do body ele escapa da área. */

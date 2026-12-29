@@ -1840,14 +1840,22 @@ a.compact-row,
   justify-content: center;
   z-index: var(--z-modal);  /* see style.css z-index hierarchy */
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity var(--transition-normal);
+  transition: opacity var(--transition-normal), visibility 0s var(--transition-normal);
   padding: 1rem;
 }
 
 .modal-overlay.active {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+  transition: opacity var(--transition-normal), visibility 0s;
+}
+
+/* Botões seguem a visibilidade do modal sem atrasar o foco na abertura ou no fechamento. */
+.modal-overlay .btn {
+  transition-property: color, background-color, background-position, border-color, box-shadow, opacity, transform, filter;
 }
 
 /* No PWA iOS, um modal transparente ainda pode manter uma camada de blur
