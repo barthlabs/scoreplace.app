@@ -238,7 +238,119 @@ async function checkRehearsalReset() {
   assert.equal(blocked.calls.length, 0, 'fotografia de ensaio incompleta não inicia reset');
 }
 
-checkRehearsalReset().then(() => console.log('✅ torneio concluído e reset privado pós-sorteio')).catch(error => {
+async function checkSavedOrganizerLinks() {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const read = name => fs.readFileSync(path.join(__dirname, '../js/views', name + '.js'), 'utf8');
+  const id = 'fixture-organizador';
+  const form = {};
+  const inputs = new Map();
+  const redirects = [];
+  const effects = [];
+  const notices = [];
+  let tournament = { id, maxParticipants:16, participants:[] };
+  const browser = {
+    AppStore: { currentUser:{uid:'org'} },
+    _findTournamentById: () => tournament,
+    _souOrganizador: () => true,
+    _isUserOrgOrCoHost: () => true,
+    location: { hash:'#participantes/' + id, replace:href => redirects.push(href) },
+    setupCreateTournamentModal: () => effects.push('montar editor'),
+    _requestTournamentCategoryNormalization: () => effects.push('normalizar categorias'),
+    _autoAssignCategoriesAsync: () => effects.push('atribuir categorias'),
+    _createTournamentEditorRoot: () => form,
+    _createTournamentEditorField: () => null,
+    _doAddParticipant: () => effects.push('incluir participante'),
+    _addPlaceholdersCore: () => effects.push('reservar vagas'),
+    FirestoreDB: { _callFn: () => effects.push('completar vagas') }
+  };
+  const context = vm.createContext({
+    window:browser,
+    document:{ getElementById:key => inputs.get(key) || null },
+    showNotification:title => notices.push(title),
+    editedTestSettings: () => effects.push('processar edição')
+  });
+  function loadSection(source, begin, end) {
+    const offset = source.indexOf(begin);
+    const limit = source.indexOf(end, offset);
+    assert(offset >= 0 && limit > offset, 'seção do renderizador encontrada');
+    vm.runInContext(source.slice(offset, limit), context);
+  }
+  vm.runInContext(read('tournaments-org-tools'), context);
+  const categorySource = read('tournaments-categories');
+  loadSection(categorySource, 'window.renderCategoryManagerPage = function', '// Central re-render:');
+  const editorSource = read('create-tournament');
+  loadSection(editorSource, 'function _isTournamentClosedForEditor(', '// Expor setupCreateTournamentModal');
+  loadSection(editorSource, 'window._saveTournamentClickHandler = async function', '  const btnSave = document.getElementById');
+
+  const returnLink = '#tournaments/' + id;
+  for (const state of [{status:'finished', _finished:false}, {status:'active', _finished:true}]) {
+    tournament = { ...tournament, ...state };
+    effects.length = 0;
+    redirects.length = 0;
+    const participants = box();
+    browser.renderAddParticipantPage(participants, id);
+    assert(!participants.innerHTML.includes('addpart-name-'), 'link antigo não exibe inclusão');
+    assert.strictEqual(redirects.at(-1),returnLink);
+
+    const oldPanel = { remove: () => inputs.delete('organizer-participant-tools') };
+    inputs.set('organizer-participant-tools',oldPanel);
+    inputs.set('addpart-name-' + id,{value:'Pessoa sintética'});
+    inputs.set('addpart-ph-' + id,{value:'3'});
+    browser._openParticipantTools(id);
+    assert(!inputs.has('organizer-participant-tools'), 'encerramento fecha o painel preexistente');
+    browser._pageAddParticipant(id);
+    browser._pageAddPlaceholders(id);
+    await browser._pageFillPlaceholders(id);
+
+    const categories = box();
+    const previousCategoryRender = browser._catManagerRender;
+    browser.renderCategoryManagerPage(categories, id);
+    assert(!categories.innerHTML && browser._catManagerRender === previousCategoryRender,
+      'histórico não monta gestão de categorias');
+    assert.strictEqual(redirects.at(-1),returnLink);
+
+    const editor = box();
+    browser._editRouteFreshId = id;
+    browser._editRouteLoadedTournament = {id, tournament};
+    browser._legacyFormatLinkTarget = id;
+    browser.renderCreateTournamentPage(editor, id);
+    assert.match(editor.innerHTML,/Torneio encerrado/);
+    assert(editor.innerHTML.includes(returnLink), 'edição oferece retorno à consulta');
+    assert.strictEqual(browser._legacyFormatLinkTarget,null, 'link de formato não conserva intenção de editar');
+
+    // O editor pode ter sido montado enquanto o torneio ainda estava ativo.
+    inputs.set('edit-tournament-id',{value:id});
+    browser._editingTournament = {id,status:'active'};
+    await browser._saveTournamentClickHandler();
+    assert.strictEqual(notices.at(-1),'Torneio encerrado');
+    assert.deepStrictEqual(effects, [], 'encerrado não hidrata formulário, normaliza ou processa alteração');
+  }
+
+  for (const status of ['closed','active',undefined]) {
+    tournament = { ...tournament, status, _finished:false };
+    const participants = box();
+    browser.renderAddParticipantPage(participants, id);
+    assert(participants.innerHTML.includes('addpart-name-'), 'controle mantém inclusão quando só fecharam inscrições ou reabriram');
+    browser._editRouteFreshId = id;
+    browser._editRouteLoadedTournament = {id, tournament};
+    effects.length = 0;
+    browser.renderCreateTournamentPage(box(), id);
+    assert.deepStrictEqual(effects, ['montar editor']);
+  }
+
+  browser._editRouteFreshId = '';
+  browser._editRouteLoadedTournament = null;
+  browser._openEditTournamentFresh = () => false;
+  const failedRead = box();
+  effects.length = 0;
+  browser.renderCreateTournamentPage(failedRead,id);
+  assert.match(failedRead.innerHTML,/Não foi possível carregar/);
+  assert.deepStrictEqual(effects, [], 'sem leitura fresca não monta editor');
+}
+
+Promise.all([checkRehearsalReset(), checkSavedOrganizerLinks()]).then(() => console.log('✅ torneio concluído e reset privado pós-sorteio')).catch(error => {
   console.error(error);
   process.exitCode = 1;
 });

@@ -34,6 +34,16 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     return t;
   }
 
+  function _participantToolsTournament(tId) {
+    var t = _guard(tId);
+    if (t && (t.status === 'finished' || t._finished === true)) {
+      window._closeParticipantTools();
+      window.location.replace('#tournaments/' + tId);
+      return null;
+    }
+    return t;
+  }
+
   function _header(tId, titleHtml, belowHtml) {
     if (typeof window._renderBackHeader !== 'function') return '';
     return window._renderBackHeader({
@@ -166,7 +176,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
 
   // ════════════════ 2) + PARTICIPANTE (nome + placeholders) ════════════════
   window.renderAddParticipantPage = function (container, tId) {
-    var t = _guard(tId); if (!t) return;
+    var t = _participantToolsTournament(tId); if (!t) return;
     var paidEnrollment = !!(window._tournamentRequiresPayment && window._tournamentRequiresPayment(t));
     var safeId = String(tId).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     var controlKey = _participantControlKey(tId);
@@ -217,7 +227,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   // inteira para reservar vagas o jogava na tela de chaves/tempo durante o refresh. Este painel
   // reutiliza os mesmos ids e os mesmos cores da página legada, mas não altera location.hash.
   window._openParticipantTools = function (tId) {
-    var t = _guard(tId); if (!t) return;
+    var t = _participantToolsTournament(tId); if (!t) return;
     var paidEnrollment = !!(window._tournamentRequiresPayment && window._tournamentRequiresPayment(t));
     var old = document.getElementById('organizer-participant-tools');
     if (old) old.remove();
@@ -289,7 +299,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   }
 
   window._pageAddParticipant = function (tId) {
-    var tournament = _guard(tId); if (!tournament) return;
+    var tournament = _participantToolsTournament(tId); if (!tournament) return;
     if (window._paidManualEnrollmentBlocked && window._paidManualEnrollmentBlocked(tournament)) return;
     var controlKey = _participantControlKey(tId);
     var inp = document.getElementById('addpart-name-' + controlKey);
@@ -307,6 +317,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   };
 
   window._pageAddPlaceholders = function (tId) {
+    if (!_participantToolsTournament(tId)) return;
     var controlKey = _participantControlKey(tId);
     var inp = document.getElementById('addpart-ph-' + controlKey);
     var n = inp ? parseInt(inp.value, 10) : NaN;
@@ -323,7 +334,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   };
 
   window._pageFillPlaceholders = async function (tId) {
-    if (!_guard(tId)) return;
+    if (!_participantToolsTournament(tId)) return;
     var btnId = 'addpart-fill-btn-' + _participantControlKey(tId);
     var btn = document.getElementById(btnId);
     if (btn && btn.disabled) return;

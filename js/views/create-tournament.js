@@ -7587,6 +7587,15 @@ window._saveTournamentClickHandler = async function(event) {
       window.ScoreplaceFormOverview?.report(document.getElementById('form-create-tournament'), '');
       try {
         const editId = document.getElementById('edit-tournament-id').value;
+        var observedTournament = editId && typeof window._findTournamentById === 'function'
+          ? window._findTournamentById(editId) : null;
+        var mountedTournament = window._editingTournament;
+        if (editId && (_isTournamentClosedForEditor(observedTournament) ||
+            (mountedTournament && String(mountedTournament.id) === String(editId) &&
+              _isTournamentClosedForEditor(mountedTournament)))) {
+          showNotification('Torneio encerrado', 'A ficha está disponível para consulta.', 'warning');
+          return;
+        }
         var testSettingsPatch = editId ? editedTestSettings(editId) : {};
         var preserveControl = document.getElementById('tourn-preserve-draw');
         var testControl = document.getElementById('tourn-test-mode');
@@ -10186,6 +10195,10 @@ window._navigateToCreateTournament = function (editId) {
   }
 };
 
+function _isTournamentClosedForEditor(tournament) {
+  return !!tournament && (tournament.status === 'finished' || tournament._finished === true);
+}
+
 window.renderCreateTournamentPage = function (container, editId) {
   if (!container) return;
   if (!editId) window._registrationSettingsOriginal = null;
@@ -10221,14 +10234,21 @@ window.renderCreateTournamentPage = function (container, editId) {
   var _routeTournament = editId ? (_freshPair
     ? window._editRouteLoadedTournament.tournament
     : (_sameMountedEdit ? window._editingTournament : null)) : null;
-  if (editId && _routeTournament &&
+  var _routeClosed = _isTournamentClosedForEditor(_routeTournament) ||
+    !!(editId && _sameMountedEdit && typeof window._findTournamentById === 'function' &&
+      _isTournamentClosedForEditor(window._findTournamentById(editId)));
+  if (_routeClosed || (editId && _routeTournament &&
       (typeof window._isUserOrgOrCoHost !== 'function' ||
-       !window._isUserOrgOrCoHost(_routeTournament, window.AppStore && window.AppStore.currentUser))) {
+       !window._isUserOrgOrCoHost(_routeTournament, window.AppStore && window.AppStore.currentUser)))) {
     window._editRouteFreshId = '';
     window._editRouteLoadedTournament = null;
     window._activeEditRouteId = '';
     if (window._legacyFormatLinkTarget === String(editId)) window._legacyFormatLinkTarget = null;
-    container.innerHTML = '<div style="padding:3rem;text-align:center;color:var(--text-muted);">Só a organização pode editar este torneio.</div>';
+    if (typeof window._hideLoading === 'function') window._hideLoading();
+    container.innerHTML = _routeClosed
+      ? '<div class="card" role="status" style="padding:1.5rem;text-align:center;"><p>Torneio encerrado.</p>' +
+        '<a class="btn btn-secondary" href="#tournaments/' + encodeURIComponent(String(editId)) + '">Voltar ao torneio</a></div>'
+      : '<div style="padding:3rem;text-align:center;color:var(--text-muted);">Só a organização pode editar este torneio.</div>';
     return;
   }
   var currentForm = document.getElementById('form-create-tournament');

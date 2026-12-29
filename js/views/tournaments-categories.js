@@ -1342,10 +1342,21 @@ window.renderCategoryManagerPage = function(container, tId) {
     if (!container) return;
     var modalId = 'cat-manager-modal';
 
+    function editableTournament(isOpening) {
+        var t = window._findTournamentById(tId);
+        if (t && (t.status === 'finished' || t._finished === true)) {
+            if (isOpening || window.location.hash === '#categorias/' + tId)
+                window.location.replace('#tournaments/' + tId);
+            return null;
+        }
+        return t;
+    }
+    if (!editableTournament(true)) return;
+
     // ---- Main view: category overview ----
     var _renderModal = function() {
         // Always re-read fresh data from AppStore (fixes stale closure after sync)
-        var t = window._findTournamentById(tId);
+        var t = editableTournament();
         if (!t) return;
         var categories = window._sortCategoriesBySkillOrder(window._getTournamentCategories(t).slice(), t.skillCategories);
         var parts = t.participants ? (Array.isArray(t.participants) ? t.participants : Object.values(t.participants)) : [];
