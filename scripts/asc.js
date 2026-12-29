@@ -130,8 +130,8 @@ if (require.main === module) {
     // kleaner. `liberar` teria publicado o app errado. O app deste repositório
     // é fixo: escolhe-se por bundle id, e se não achar, PARA.
     const BUNDLE = process.env.ASC_BUNDLE_ID || 'app.scoreplace';
-    const releaseMode = (version) =>
-      BUNDLE === 'app.scoreplace' && version === '3.0.0' ? 'MANUAL' : 'AFTER_APPROVAL';
+    const releaseType = 'AFTER_APPROVAL';
+    const editableStates = new Set(['PREPARE_FOR_SUBMISSION', 'REJECTED', 'DEVELOPER_REJECTED']);
     const apps = await api('/apps?limit=200');
     const app = (apps.data || []).find(a => a.attributes.bundleId === BUNDLE);
     if (!app) {
@@ -141,11 +141,8 @@ if (require.main === module) {
     }
     console.log(`app: ${app.attributes.name} (${app.attributes.bundleId})  id=${app.id}`);
 
-    // Após a revisão, a 3.0.0 do ScorePlace aguarda Play e Hosting na janela do corte.
-    // Os cortes individuais continuam saindo automaticamente após aprovação.
     const releaseMismatches = (versions) => (versions || []).filter(({ attributes }) =>
-      attributes.appStoreState !== 'READY_FOR_SALE' &&
-      attributes.releaseType !== releaseMode(attributes.versionString));
+      editableStates.has(attributes.appStoreState) && attributes.releaseType !== releaseType);
     if (cmd === 'checar-auto' || cmd === 'auto') {
       const vs = await api(`/apps/${app.id}/appStoreVersions?limit=20`);
       const mismatches = releaseMismatches(vs.data);
@@ -155,13 +152,12 @@ if (require.main === module) {
       }
       const applying = cmd === 'auto' && process.argv.includes('--apply');
       for (const { id, attributes } of mismatches) {
-        const expected = releaseMode(attributes.versionString);
-        console.log(`  ${attributes.versionString}: ${attributes.releaseType} → ${expected}`);
+        console.log(`  ${attributes.versionString}: ${attributes.releaseType} → ${releaseType}`);
         if (!applying) continue;
         const patched = await api('/appStoreVersions/' + id, { method: 'PATCH', body: { data: {
-          type: 'appStoreVersions', id, attributes: { releaseType: expected } } } });
-        if (patched.data?.id !== id || patched.data?.attributes?.releaseType !== expected) {
-          throw new Error(`a Apple não confirmou ${expected} para ${attributes.versionString}`);
+          type: 'appStoreVersions', id, attributes: { releaseType } } } });
+        if (patched.data?.id !== id || patched.data?.attributes?.releaseType !== releaseType) {
+          throw new Error(`a Apple não confirmou ${releaseType} para ${attributes.versionString}`);
         }
       }
       if (cmd === 'checar-auto') {
@@ -211,18 +207,11 @@ if (require.main === module) {
       console.log('\nversões na App Store Connect:');
       (vs.data || []).forEach((v) => {
         console.log(`  · ${String(v.attributes.versionString).padEnd(10)} ${v.attributes.appStoreState}  (release: ${v.attributes.releaseType})  id=${v.id}`);
-        const expected = releaseMode(v.attributes.versionString);
         if (v.attributes.appStoreState === 'PENDING_DEVELOPER_RELEASE') {
-          console.log(expected === 'MANUAL'
-            ? '    Aprovada pela Apple. Aguarda a janela de lançamento da web e do Play.'
-            : '    Aprovada pela Apple. Aguarda liberação.');
+          console.log('    Aprovada pela Apple. Libere a versão já aprovada com:');
           console.log(`    node scripts/asc.js liberar ${v.attributes.versionString} --apply`);
-        } else if (v.attributes.appStoreState !== 'READY_FOR_SALE') {
-          if (v.attributes.releaseType !== expected) {
-            console.log(`    Modo previsto: ${expected}. Corrija com: node scripts/asc.js auto --apply`);
-          } else if (expected === 'MANUAL') {
-            console.log('    Liberação reservada à janela de lançamento da web e do Play.');
-          }
+        } else if (editableStates.has(v.attributes.appStoreState) && v.attributes.releaseType !== releaseType) {
+          console.log(`    Modo previsto: ${releaseType}. Corrija com: node scripts/asc.js auto --apply`);
         }
       });
       const bs = await api(`/apps/${app.id}/builds?limit=5`);
@@ -267,8 +256,6 @@ if (require.main === module) {
       const APLICAR = process.argv.includes('--apply');
       if (!versao) { console.error('uso: node scripts/asc.js submeter <versao> --build <inteiro> [--apply]'); process.exit(2); }
 
-      const releaseType = releaseMode(versao);
-
       // A seleção exata ocorre antes de criar ou alterar qualquer versão.
       const selected = await findReleaseBuild(api, app.id, versao, requestedBuild);
       const build = selected.build;
@@ -278,11 +265,15 @@ if (require.main === module) {
       // 2. a versão já existe?
       const vs = await api(`/apps/${app.id}/appStoreVersions?limit=20`);
       let ver = (vs.data || []).find((v) => v.attributes.versionString === versao);
+      if (ver && !editableStates.has(ver.attributes.appStoreState)) {
+        const state = ver.attributes.appStoreState;
+        if (state === 'PENDING_DEVELOPER_RELEASE') {
+          throw new Error(`versão ${versao} já aprovada. Use: node scripts/asc.js liberar ${versao} --apply`);
+        }
+        throw new Error(`versão ${versao} em ${state} não aceita nova submissão.`);
+      }
       if (ver) {
         console.log(`versão ${versao} já existe — estado ${ver.attributes.appStoreState}`);
-        if (ver.attributes.appStoreState === 'READY_FOR_SALE') {
-          console.error('✗ essa versão já está publicada. Use um número novo.'); process.exit(1);
-        }
         if (ver.attributes.releaseType !== releaseType) {
           console.log(`   modo de liberação: ${ver.attributes.releaseType} → ${releaseType}`);
           if (APLICAR) {
@@ -356,9 +347,7 @@ if (require.main === module) {
         type: 'reviewSubmissions', id: rs.id, attributes: { submitted: true },
       } } });
       console.log(`\n✅ ${versao} (build ${build.attributes.version}) SUBMETIDA para revisão da Apple.`);
-      console.log(releaseType === 'MANUAL'
-        ? '   Após a aprovação, aguarda a janela de lançamento da web e do Play.'
-        : '   Liberação automática após aprovação (AFTER_APPROVAL).');
+      console.log(`   Liberação automática após aprovação (${releaseType}).`);
       return;
     }
     console.error('comando desconhecido:', cmd);

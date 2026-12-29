@@ -33,18 +33,17 @@ node scripts/asc.js submeter <versão> --build <número> --apply
 ```
 
 A API confirma o modo de liberação e o vínculo com a build antes da submissão.
-Os cortes individuais usam `AFTER_APPROVAL`. A versão 3.0.0 do ScorePlace
-usa `MANUAL` para aguardar o lançamento conjunto com web e Google Play.
-`checar-auto` confere o modo previsto de cada versão pendente.
-`node scripts/asc.js auto --apply` corrige divergências conforme essa regra.
+Toda versão autorizada para produção usa `AFTER_APPROVAL`. A App Store libera
+a versão assim que aprova, independentemente do estado da web e do Google Play.
+`checar-auto` confere a configuração dos rascunhos editáveis.
+`node scripts/asc.js auto --apply` corrige divergências nesses rascunhos.
 
-Para o corte conjunto, o responsável pela publicação confere que web e Play
-estão prontos e que a 3.0.0 Apple está em `PENDING_DEVELOPER_RELEASE`. Na
-janela autorizada, usa o comando de liberação e acompanha a disponibilidade
-nas lojas e na web.
+Uma versão enviada com o modo manual antigo pode chegar a
+`PENDING_DEVELOPER_RELEASE`. Assim que isso ocorrer, use a autorização de
+produção existente para liberar a versão aprovada e confira a distribuição.
 
 ```sh
-node scripts/asc.js liberar 3.0.0 --apply
+node scripts/asc.js liberar <versão> --apply
 ```
 
 ## Segredos do repositório

@@ -80,43 +80,43 @@ if (fixture) {
 
     const manual = versionRow('3.0.0', 'MANUAL');
     const automatic = versionRow('3.0.0', 'AFTER_APPROVAL');
-    const patch = ['PATCH', '/appStoreVersions/version-3.0.0', 'MANUAL'];
+    const patch = ['PATCH', '/appStoreVersions/version-3.0.0', 'AFTER_APPROVAL'];
     const apply = ['submeter', '3.0.0', '--build', '402', '--apply'];
     const sentForReview = ({ writes }) => writes.some(([method, route]) =>
       method === 'POST' && route === '/reviewSubmissions');
 
     const created = cli(apply);
     assert.equal(created.status, 0, created.output);
-    assert.deepEqual(created.writes[0], ['POST', '/appStoreVersions', 'MANUAL']);
+    assert.deepEqual(created.writes[0], ['POST', '/appStoreVersions', 'AFTER_APPROVAL']);
     assert.ok(sentForReview(created));
 
-    const corrected = cli(apply, { listed: [automatic] });
+    const corrected = cli(apply, { listed: [manual] });
     assert.equal(corrected.status, 0, corrected.output);
     assert.deepEqual(corrected.writes[0], patch);
     assert.ok(sentForReview(corrected));
 
-    const preserved = cli(apply, { listed: [manual] });
+    const preserved = cli(apply, { listed: [automatic] });
     assert.equal(preserved.status, 0, preserved.output);
     assert.ok(preserved.writes.every(([, route]) => route !== '/appStoreVersions/version-3.0.0'));
-    assert.deepEqual(cli(['auto', '--apply'], { listed: [manual] }).writes, []);
-    assert.deepEqual(cli(['auto', '--apply'], { listed: [automatic] }).writes, [patch]);
-    assert.equal(cli(['checar-auto'], { listed: [manual] }).status, 0);
-    assert.equal(cli(['checar-auto'], { listed: [automatic] }).status, 1);
-    const dryRun = cli(apply.slice(0, -1), { listed: [automatic] });
+    assert.deepEqual(cli(['auto', '--apply'], { listed: [automatic] }).writes, []);
+    assert.deepEqual(cli(['auto', '--apply'], { listed: [manual] }).writes, [patch]);
+    assert.equal(cli(['checar-auto'], { listed: [automatic] }).status, 0);
+    assert.equal(cli(['checar-auto'], { listed: [manual] }).status, 1);
+    const dryRun = cli(apply.slice(0, -1), { listed: [manual] });
     assert.equal(dryRun.status, 0, dryRun.output);
     assert.deepEqual(dryRun.writes, []);
     assert.deepEqual(cli(['auto', '--apply'], {
       version: '2.8.68', listed: [versionRow('2.8.68', 'MANUAL')],
     }).writes, [['PATCH', '/appStoreVersions/version-2.8.68', 'AFTER_APPROVAL']]);
 
-    const patchRejected = cli(apply, { listed: [automatic], patchMode: 'AFTER_APPROVAL' });
+    const patchRejected = cli(apply, { listed: [manual], patchMode: 'MANUAL' });
     assert.equal(patchRejected.status, 1);
     assert.deepEqual(patchRejected.writes, [patch]);
-    assert.match(patchRejected.output, /não confirmou MANUAL/);
-    const rereadRejected = cli(apply, { listed: [manual], rereadMode: 'AFTER_APPROVAL' });
+    assert.match(patchRejected.output, /não confirmou AFTER_APPROVAL/);
+    const rereadRejected = cli(apply, { listed: [automatic], rereadMode: 'MANUAL' });
     assert.equal(rereadRejected.status, 1);
     assert.ok(rereadRejected.writes.every(([, route]) => !route.startsWith('/reviewSubmissions')));
-    assert.match(rereadRejected.output, /modo MANUAL antes da revisão/);
+    assert.match(rereadRejected.output, /modo AFTER_APPROVAL antes da revisão/);
 
     const prior = cli(['submeter', '2.8.68', '--build', '402', '--apply'], { version: '2.8.68' });
     assert.equal(prior.status, 0, prior.output);
@@ -125,13 +125,29 @@ if (fixture) {
     assert.equal(otherBundle.status, 0, otherBundle.output);
     assert.deepEqual(otherBundle.writes[0], ['POST', '/appStoreVersions', 'AFTER_APPROVAL']);
 
+    for (const state of ['WAITING_FOR_REVIEW', 'IN_REVIEW']) {
+      const inReview = versionRow('3.0.0', 'MANUAL', state);
+      const resubmitted = cli(apply, { listed: [inReview] });
+      assert.equal(resubmitted.status, 1);
+      assert.match(resubmitted.output, new RegExp(state));
+      assert.deepEqual(resubmitted.writes, []);
+      assert.deepEqual(cli(['auto', '--apply'], { listed: [inReview] }).writes, []);
+    }
+
     const pending = versionRow('3.0.0', 'MANUAL', 'PENDING_DEVELOPER_RELEASE');
+    const resubmittedPending = cli(apply, { listed: [pending] });
+    assert.equal(resubmittedPending.status, 1);
+    assert.match(resubmittedPending.output, /já aprovada/);
+    assert.deepEqual(resubmittedPending.writes, []);
+    const correctedPending = cli(['auto', '--apply'], { listed: [pending] });
+    assert.equal(correctedPending.status, 0);
+    assert.deepEqual(correctedPending.writes, []);
     assert.deepEqual(cli(['liberar', '3.0.0'], { listed: [pending] }).writes, []);
     const released = cli(['liberar', '3.0.0', '--apply'], { listed: [pending] });
     assert.equal(released.status, 0, released.output);
     assert.deepEqual(released.writes, [['POST', '/appStoreVersionReleaseRequests', null]]);
     assert.equal(require('../package.json').scripts['apple:check-auto'], 'node scripts/asc.js checar-auto');
-    console.log('✓ App Store mantém o ScorePlace 3.0.0 para o corte coordenado e preserva a liberação automática dos demais');
+    console.log('✓ App Store publica após aprovação e preserva versões já aprovadas de novas submissões');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
