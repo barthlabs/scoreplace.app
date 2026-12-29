@@ -764,6 +764,7 @@ window._selectCommLevel = function(btn, tId) {
     btns.forEach(function(b) {
         var l = b.getAttribute('data-level');
         var c = colors[l];
+        if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String(l === level));
         if (l === level) {
             b.style.background = c + '0.25)';
             b.style.border = '2px solid ' + window._spCor(c, 'borda') + '0.7)';

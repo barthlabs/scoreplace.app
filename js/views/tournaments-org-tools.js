@@ -66,7 +66,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       var bg = active ? c + '0.25)' : c + '0.08)';
       var bd = active ? '2px solid ' + window._spCor(c, 'borda') + '0.7)' : '1px solid ' + window._spCor(c, 'borda') + '0.3)';
       var sh = active ? 'box-shadow:0 0 8px ' + c + '0.2);' : '';
-      return '<button type="button" class="btn org-comm-level-btn" data-level="' + level + '" onclick="window._selectCommLevel(this, \'' + safeId + '\')" ' +
+      return '<button type="button" class="btn org-comm-level-btn" data-level="' + level + '" aria-pressed="' + active + '" onclick="window._selectCommLevel(this, \'' + safeId + '\')" ' +
         'style="padding:8px 6px;border-radius:10px;font-size:0.72rem;font-weight:600;border:' + bd + ';background:' + window._spCor(bg, 'background') + ';color:' + window._spCor(color, 'color') + ';cursor:pointer;text-align:center;' + sh + '">' + emoji + ' ' + label + '</button>';
     };
 
@@ -74,7 +74,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       '<div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:14px;padding:1.1rem;margin-bottom:1.25rem;">' +
         '<h3 style="margin:0 0 0.5rem;font-size:0.92rem;color:var(--text-bright);">📢 ' + (_t('org.commTitle') || 'Comunicar inscritos') + '</h3>' +
         '<p style="font-size:0.72rem;color:var(--text-muted);margin:0 0 0.85rem;">' + _safe(_t('org.commDesc', { name: t.name || '' })) + '</p>' +
-        '<textarea id="org-comm-text-' + safeId + '" class="form-control" rows="4" placeholder="' + (_t('org.commPlaceholder') || 'Escreva o comunicado…') + '" style="width:100%;box-sizing:border-box;resize:vertical;margin-bottom:0.85rem;"></textarea>' +
+        '<textarea id="org-comm-text-' + safeId + '" class="form-control" rows="4" aria-label="Mensagem do comunicado" placeholder="' + (_t('org.commPlaceholder') || 'Escreva o comunicado…') + '" style="width:100%;box-sizing:border-box;resize:vertical;margin-bottom:0.85rem;"></textarea>' +
         '<label class="form-label" style="font-size:0.78rem;font-weight:600;">' + (_t('org.commLevel') || 'Importância') + '</label>' +
         '<p style="font-size:0.64rem;color:var(--text-muted);margin:2px 0 8px;">' + (_t('org.commLevelDesc') || '') + '</p>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:0.85rem;">' +
@@ -91,7 +91,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
         '<h3 style="margin:0;font-size:0.92rem;color:var(--text-bright);">📊 Comunicados enviados</h3>' +
       '</div>' +
-      '<input type="text" id="comms-search-' + safeId + '" placeholder="🔎 Filtrar comunicados…" oninput="window._filterComms(\'' + safeId + '\', this.value)" ' +
+      '<input type="text" id="comms-search-' + safeId + '" aria-label="Filtrar comunicados" placeholder="🔎 Filtrar comunicados…" oninput="window._filterComms(\'' + safeId + '\', this.value)" ' +
         'style="width:100%;box-sizing:border-box;margin-bottom:12px;padding:10px 14px;border-radius:10px;border:1px solid var(--border-color);background:var(--bg-darker);color:var(--text-color);font-size:0.85rem;outline:none;">';
 
     var listBox = '<div id="comms-list-' + safeId + '">' +
@@ -160,16 +160,16 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       var preview = _safe((c.rawMessage || '').slice(0, 90)) + ((c.rawMessage || '').length > 90 ? '…' : '');
       var cc = c.counts || {};
       var cid = String(c.commId).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      return '<div onclick="window._openCommunicationDetail(\'' + safeId + '\',\'' + cid + '\')" style="cursor:pointer;border:1px solid var(--border-color);border-radius:10px;padding:12px 14px;margin-bottom:10px;" onmouseover="this.style.background=\'rgba(255,255,255,0.04)\'" onmouseout="this.style.background=\'transparent\'">' +
-        '<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:6px;">' +
+      return '<button type="button" onclick="window._openCommunicationDetail(\'' + safeId + '\',\'' + cid + '\')" style="display:block;width:100%;box-sizing:border-box;text-align:left;font:inherit;color:inherit;background:transparent;cursor:pointer;border:1px solid var(--border-color);border-radius:10px;padding:12px 14px;margin-bottom:10px;" onmouseover="this.style.background=\'rgba(255,255,255,0.04)\'" onmouseout="this.style.background=\'transparent\'">' +
+        '<span style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:6px;">' +
           '<span style="font-size:0.68rem;color:var(--text-muted);">' + (window._commLevelLabel ? window._commLevelLabel(c.level) : c.level) + ' · ' + when + '</span>' +
           '<span style="font-size:0.68rem;color:var(--text-muted);">' + (c.totalRecipients || 0) + ' inscrito(s) →</span>' +
-        '</div>' +
-        '<div style="font-size:0.85rem;color:var(--text-main);margin-bottom:8px;">' + (preview || '<i style="color:var(--text-muted);">(sem texto)</i>') + '</div>' +
-        '<div style="display:flex;gap:12px;font-size:0.72rem;color:var(--text-muted);">' +
+        '</span>' +
+        '<span style="display:block;font-size:0.85rem;color:var(--text-main);margin-bottom:8px;">' + (preview || '<i style="color:var(--text-muted);">(sem texto)</i>') + '</span>' +
+        '<span style="display:flex;gap:12px;font-size:0.72rem;color:var(--text-muted);">' +
           '<span>📱 ' + (cc.platformSent || 0) + '</span><span>✉️ ' + (cc.emailSent || 0) + '</span><span>💬 ' + (cc.whatsappSent || 0) + '</span>' +
-        '</div>' +
-      '</div>';
+        '</span>' +
+      '</button>';
     }).join('');
     listEl.innerHTML = '<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:10px;">📱 plataforma · ✉️ e-mail · 💬 WhatsApp — toque pra ver quem recebeu/abriu.</div>' + rows;
   };
