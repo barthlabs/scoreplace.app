@@ -96,7 +96,10 @@ const createSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'views', 'cre
 const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8');
 ok(/sport:\s*sportClean/.test(createSrc), 'formulário completo grava sport LIMPO (sport: sportClean)');
 ok(!/sport:\s*sportRaw/.test(createSrc), 'formulário completo NÃO grava o rótulo cru (sport: sportRaw)');
-ok(!/AppStore\.addTournament/.test(mainSrc.slice(mainSrc.indexOf('window.setupQuickCreateModal'), mainSrc.indexOf('// ─── Template Integration'))), 'modal inicial não cria torneio antes do formulário');
+const presetStart = mainSrc.indexOf('window.renderQuickCreatePage =');
+const presetEnd = mainSrc.indexOf('// Inicializa estrutura base da UI', presetStart);
+ok(presetStart >= 0 && presetEnd > presetStart, 'seleção inicial de torneio tem um renderizador próprio');
+ok(!/AppStore\.addTournament/.test(mainSrc.slice(presetStart, presetEnd)), 'seletor inicial não cria torneio antes do formulário');
 
 // O rótulo tem emoji; a seleção precisa comparar o valor canônico do option.
 const selectStart = mainSrc.indexOf('window._qcSelectSport = function(btn)');
