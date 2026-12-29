@@ -14384,7 +14384,7 @@ exports.syncDiscoveryFeed = onDocumentWritten(
       }
       const summary = _discoverySummary(current);
       summary.tid = tid;
-      summary.syncedAt = admin.firestore.FieldValue.serverTimestamp();
+      summary.syncedAt = _FV.serverTimestamp();
       tx.set(feedRef, summary, { merge: true });
     });
   }
