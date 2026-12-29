@@ -102,7 +102,7 @@ function makeCreateTournament({ db, HttpsError, FieldValue, fields, cloneConfig,
       require('./fast8-configuration-core').validateIntent(Object.assign({},config,{scheduleWindow:{groupAlternation:false}}),HttpsError);
     if ('membersOnly' in config || 'organizerOnly' in config) {
       if (typeof config.isPublic !== 'boolean' || typeof config.membersOnly !== 'boolean' || typeof config.organizerOnly !== 'boolean'
-        || [config.isPublic, config.membersOnly, config.organizerOnly].filter(Boolean).length !== 1) {
+        || [config.isPublic, config.membersOnly, config.organizerOnly].filter(Boolean).length > 1) {
         fail('invalid-argument', 'Selecione uma única visibilidade para o torneio.');
       }
     }

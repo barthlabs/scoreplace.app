@@ -346,8 +346,7 @@ function summaryRootBucketsMudaram(antes, depois) {
   var fields = ['participants', 'waitlist', 'standbyParticipants', 'placeholderReservations',
     'monarchWaitlist', 'categories', 'categoryDefinitions'];
   return fields.some(function (field) {
-    return JSON.stringify(antes && antes[field] == null ? null : antes[field]) !==
-      JSON.stringify(depois && depois[field] == null ? null : depois[field]);
+    return JSON.stringify(antes?.[field] ?? null) !== JSON.stringify(depois?.[field] ?? null);
   });
 }
 

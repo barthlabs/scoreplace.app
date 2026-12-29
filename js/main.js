@@ -1433,7 +1433,7 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
         <details style="margin-bottom:12px;"><summary>Modalidade</summary>
           <select id="quick-create-sport" aria-label="Modalidade esportiva" style="width:100%;margin-top:8px;">
             ${(window.SPORT_LIST || ['Beach Tennis']).map(function(s) {
-              return '<option value="' + window._safeHtml(s) + '">' + window._safeHtml(((window._sportIcon && window._sportIcon(s)) || '🎾') + ' ' + s) + '</option>';
+              return '<option value="' + window._safeHtml(s) + '">' + window._safeHtml(s) + '</option>';
             }).join('')}
           </select></details>
         <div id="qc-template-area" style="margin-bottom:10px;display:none;"></div>
@@ -1528,6 +1528,11 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
     if (typeof window._blankTournamentDates === 'function') window._blankTournamentDates();
     const editId = document.getElementById('edit-tournament-id');
     if (editId) editId.value = '';
+    if (form) {
+      window._setRegistrationSource?.('scoreplace', false);
+      window._renderRegistrationPrices?.({ cents: 0 });
+      window._toggleRegistrationPaymentFields?.();
+    }
     const title = document.getElementById('create-modal-title');
     if (title) title.innerText = _t('create.newTournament');
     const pub = document.getElementById('tourn-public');

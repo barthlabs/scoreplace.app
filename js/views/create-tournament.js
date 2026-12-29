@@ -3867,6 +3867,7 @@ function setupCreateTournamentModal() {
     var root = document.getElementById('registration-prices');
     var modeEl = document.getElementById('tourn-registration-price-mode');
     if (!root || !modeEl) return;
+    var isNewTournament = !document.getElementById('edit-tournament-id')?.value;
     var prior = {};
     root.querySelectorAll('[data-registration-category]').forEach(function(input) {
       prior[input.getAttribute('data-registration-category')] = input.value;
@@ -3882,6 +3883,7 @@ function setupCreateTournamentModal() {
       input.type = 'text'; input.inputMode = 'decimal'; input.placeholder = '0,00';
       input.className = 'registration-price-input';
       input.value = value == null ? '0,00' : String(value);
+      if (isNewTournament) input.defaultValue = '0,00';
       if (category == null) input.id = 'tourn-registration-price';
       else input.setAttribute('data-registration-category', category);
       label.append(name, input); root.appendChild(label);
@@ -6667,7 +6669,7 @@ function setupCreateTournamentModal() {
     if (_cpLock) _cpLock.checked = _cpEdit === 'locked';
     if (typeof window._syncCallPolicy === 'function') window._syncCallPolicy();
     if (typeof window._syncEnrollLimitMode === 'function') window._syncEnrollLimitMode();
-    window._setVisibility(t.organizerOnly === true ? 'organizers' : t.membersOnly === true ? 'members' : t.isPublic !== false ? 'public' : t.creationTemplate ? 'invite' : 'members');
+    window._setVisibility(t.organizerOnly === true ? 'organizers' : t.membersOnly === true ? 'members' : t.isPublic !== false ? 'public' : 'invite');
     window._syncTournamentTestMode();
     window._registrationSettingsTouched = false;
     var _regSettingsEdit = t.registrationSettings;

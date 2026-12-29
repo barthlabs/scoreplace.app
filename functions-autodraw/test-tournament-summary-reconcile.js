@@ -5,6 +5,15 @@ const Split = require('./vendor/tournament-split-core');
 const Summary = require('./tournament-summary-core');
 const helpers = Summary.helpersDe(require('./draw-core')._window);
 
+const rosterBuckets = { participants: [], categoryDefinitions: [{ id: 'cat' }] };
+assert.equal(Summary.summaryRootBucketsMudaram(null, rosterBuckets), true, 'criação tem apenas o snapshot posterior');
+assert.equal(Summary.summaryRootBucketsMudaram(rosterBuckets, null), true, 'exclusão tem apenas o snapshot anterior');
+assert.equal(Summary.summaryRootBucketsMudaram(null, null), false);
+assert.equal(Summary.summaryRootBucketsMudaram({ participants: null }, {}), false);
+assert.equal(Summary.summaryRootBucketsMudaram({ participants: [] }, {}), true);
+assert.equal(Summary.summaryRootBucketsMudaram({ categoryDefinitions: false }, {}), true);
+assert.equal(Summary.summaryRootBucketsMudaram({ waitlist: 0 }, {}), true);
+
 assert.equal(eventMicros('2026-11-21T12:00:00Z'), Date.parse('2026-11-21T12:00:00Z') * 1000);
 assert.equal(eventMicros('2026-11-21T12:00:00.123Z'), Date.parse('2026-11-21T12:00:00Z') * 1000 + 123000);
 assert.equal(eventMicros('2026-11-21T12:00:00.123456Z'), Date.parse('2026-11-21T12:00:00Z') * 1000 + 123456);

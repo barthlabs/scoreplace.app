@@ -7240,7 +7240,7 @@ exports.updateTournamentConfiguration = onCall({ timeoutSeconds:540, memory:'512
         organizerOnly: 'organizerOnly' in patch ? patch.organizerOnly : t.organizerOnly === true
       };
       if (['isPublic', 'membersOnly', 'organizerOnly'].some(key => typeof effective[key] !== 'boolean')
-        || Object.values(effective).filter(Boolean).length !== 1) {
+        || Object.values(effective).filter(Boolean).length > 1) {
         throw new HttpsError('invalid-argument', 'Selecione uma única visibilidade para o torneio.');
       }
     }

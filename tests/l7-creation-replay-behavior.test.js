@@ -34,6 +34,30 @@ const read=async(tx,ref,id)=>{const snap=await tx.get(ref);if(!snap.exists)retur
 const summaryCore=require('../functions-autodraw/tournament-summary-core');
 function creator(db,time=clock,helpers=()=>summaryCore.helpersDe(win),gates={}){return makeCreateTournament({db,HttpsError,FieldValue:{serverTimestamp:()=> 'server-time'},...config,...gates,validatePolicy:require('../functions-autodraw/elimination-policy-config-core').validateAndCanonicalizeExplicitPolicy,validateIntent:require('../functions-autodraw/format-intent-validation-core').validateNewFormatIntent,compile:(c,x)=>win.FORMAT2.compileToPhases(c,x),boundary,readTournament:read,summaryCore,summaryHelpers:helpers,now:()=>time});}
 (async()=>{
+ await test('criação preserva torneio não listado e recusa visibilidades incompatíveis', async () => {
+  const variants = [
+   { isPublic:false, membersOnly:false, organizerOnly:false },
+   { isPublic:false },
+   { isPublic:false, membersOnly:true, organizerOnly:false }
+  ];
+  for (const flags of variants) {
+   const db = fakeDB(), fn = creator(db);
+   const result = await fn({auth,data:{...payload,config:{...payload.config,...flags}}});
+   assert.equal(result.ok,true);
+   const saved = db.docs.get('tournaments/'+payload.tournamentId);
+   for (const [field,value] of Object.entries(flags)) assert.equal(saved[field],value);
+  }
+  const conflicts = [
+   { isPublic:true, membersOnly:true, organizerOnly:false },
+   { isPublic:true, membersOnly:true, organizerOnly:true },
+   { isPublic:false, membersOnly:'false', organizerOnly:false }
+  ];
+  const db = fakeDB(), fn = creator(db);
+  for (const flags of conflicts) {
+   await assert.rejects(fn({auth,data:{...payload,config:{...payload.config,...flags}}}), {code:'invalid-argument'});
+  }
+  assert.equal(db.writes,0);
+ });
  await test('templates Super 8 passam por whitelist e gates antes de qualquer gravação',async()=>{
   const req=(preset,offset)=>({auth,data:{tournamentId:'tour_'+(clock+offset)+'_'+'f'.repeat(32),config:{...payload.config},templatePresetId:preset}});
   const closed=fakeDB(),closedFn=creator(closed,clock,undefined,{super8TemplatesEnabled:false});
