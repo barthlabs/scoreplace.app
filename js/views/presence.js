@@ -1433,14 +1433,22 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       state.sports = _defaultSports();
     }
     state.dayKey = window.PresenceDB.dayKey(new Date());
+    if (!(pre && pre._openPlanDialog)) {
+      render(container);
+      return;
+    }
+    var routeHash = window.location.hash;
+    var routeEpoch = window._spRouteEpoch;
+    var actorUid = window.AppStore && window.AppStore.currentUser && window.AppStore.currentUser.uid;
     render(container);
     // Auto-abrir o modal "Planejar ida" quando veio da modal de venue via
     // botão "🗓️ Planejar ida" — evita que o usuário precise localizar o
     // botão na view depois da navegação.
-    if (pre && pre._openPlanDialog) {
-      setTimeout(function() {
-        if (typeof window._presencePlanDialog === 'function') window._presencePlanDialog();
-      }, 450);
-    }
+    setTimeout(function() {
+      var currentUser = window.AppStore && window.AppStore.currentUser;
+      if (!actorUid || !currentUser || currentUser.uid !== actorUid ||
+          window.location.hash !== routeHash || window._spRouteEpoch !== routeEpoch) return;
+      if (typeof window._presencePlanDialog === 'function') window._presencePlanDialog();
+    }, 450);
   };
 })();
