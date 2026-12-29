@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "backendCommit": "0e1c95e3497d5bc75421685a449486a3f25b1aeb",
+  "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
   "scopeNote": "Corte ScorePlace 3.0.0. Consumidores centrais da chave e da grade, remanejamento sem sobreposição e entrega de avisos de placar. Mantém o recibo histórico de createTournament. Rotas regionais e Firestore Rules têm verificações próprias.",
   "functions": [
     "acceptLigaSubstitutionInvite",
