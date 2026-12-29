@@ -5,7 +5,12 @@ const storeSource=fs.readFileSync(root+'js/store.js','utf8');
 const storeMethod=storeSource.slice(storeSource.indexOf('  addTournament(data) {'),storeSource.indexOf('\n  logAction(',storeSource.indexOf('  addTournament(data) {'))).replace(/,\s*$/,'');
 let testSettings,handler,branding,discard,askBalance,scoring,chooseCover,editorRoot,editorField;
 function visit(n){if(!n||typeof n!=='object')return;if(n.type==='FunctionDeclaration'&&n.id?.name==='editedTestSettings')testSettings=source.slice(n.start,n.end);if(n.type==='FunctionDeclaration'&&n.id&&n.id.name==='_perguntarEquilibrio')askBalance=source.slice(n.start,n.end);if(n.type==='AssignmentExpression'){const left=source.slice(n.left.start,n.left.end);if(left==='window._createTournamentEditorRoot')editorRoot=source.slice(n.start,n.end)+';';if(left==='window._createTournamentEditorField')editorField=source.slice(n.start,n.end)+';';if(left==='window._saveTournamentClickHandler')handler=source.slice(n.start,n.end)+';';if(left==='window._readTournamentBrandingPatch')branding=source.slice(n.start,n.end)+';';if(left==='window._discardCreateTournament')discard=source.slice(n.start,n.end)+';';if(left==='window._maybeShowScoringReconcile')scoring=source.slice(n.start,n.end)+';';if(left==='window._chooseCoverMode')chooseCover=source.slice(n.start,n.end)+';';}for(const v of Object.values(n)){if(Array.isArray(v))v.forEach(visit);else if(v&&typeof v==='object')visit(v);}}
-visit(acorn.parse(source,{ecmaVersion:'latest'}));
+const tree = acorn.parse(source, { ecmaVersion:'latest' });
+visit(tree);
+const closedEditorGuard = tree.body.find(node => node.type === 'FunctionDeclaration' &&
+  node.id.name === '_isTournamentClosedForEditor');
+assert.ok(closedEditorGuard, 'a guarda real de encerramento faz parte do script de edição');
+const closedEditorSource = source.slice(closedEditorGuard.start, closedEditorGuard.end);
 (async()=>{const b=await chromium.launch();try{const p=await b.newPage();await p.setContent('<form id="form-create-tournament"></form><button id="btn-save-tournament">Salvar</button>');
 await p.addScriptTag({path:root+'js/domain/tv-result-visibility.js'});
 await p.addScriptTag({path:root+'js/views/tournament-date-card.js'});
@@ -27,7 +32,7 @@ await p.evaluate((src)=>{
  window.AppStore={currentUser:{uid:'owner'},tournaments:[{id:'e',name:'Antigo',format:'Eliminatórias Simples'}],addTournament:async data=>{window._sent=data;return data.id||'CREATED';}};
 },handler);
 await p.addScriptTag({content:fs.readFileSync(root+'js/views/format2.js','utf8')});const coordination=source.slice(source.indexOf('window._tournamentEditorSnapshot ='),source.indexOf('window._saveTournamentClickHandler ='));
-await p.addScriptTag({content:editorRoot+editorField+testSettings+';'+askBalance+';'+scoring+branding+coordination+handler+discard+chooseCover});
+await p.addScriptTag({content:closedEditorSource+';'+editorRoot+editorField+testSettings+';'+askBalance+';'+scoring+branding+coordination+handler+discard+chooseCover});
 await p.addScriptTag({content:'window._actualStoreAdd=({' + storeMethod + '}).addTournament;'});
 await p.evaluate(()=>{window._realMaybeShowScoringReconcile=window._maybeShowScoringReconcile;window._maybeShowScoringReconcile=()=>false;});
 await p.evaluate(()=>{
