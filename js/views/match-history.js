@@ -549,10 +549,20 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       'style="border:1px solid var(--border-color,rgba(255,255,255,0.15));background:var(--bg-darker,#171a2b);color:var(--text-main,#cbd5e1);border-radius:8px;padding:5px 8px;font-size:0.85rem;min-height:44px;width:100%;box-sizing:border-box;">' + opts + '</select></label>';
   }
 
+  var _historyRender = 0;
   window._renderHistoricoPage = async function (container) {
     if (!container) container = document.getElementById('view-container');
     if (!container) return;
     var cu = window.AppStore && window.AppStore.currentUser;
+    var actorUid = cu && cu.uid;
+    var request = ++_historyRender;
+    var routeHash = window.location.hash;
+    var routeEpoch = window._spRouteEpoch;
+    function visitIsCurrent() {
+      return request === _historyRender && window.location.hash === routeHash &&
+        window._spRouteEpoch === routeEpoch && window.AppStore?.currentUser?.uid === actorUid &&
+        container.isConnected !== false;
+    }
     // Nome do dono nos cards — o nome real do perfil (não "Você"). São os jogos DELE.
     _meName = (cu && (cu.displayName || (cu.letzplayHandle ? '@' + cu.letzplayHandle : null) || cu.email)) || 'Você';
 
@@ -576,15 +586,21 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     // histórico: cai pro antigo e segue.
     var lp = null;
     try { lp = await _fromLetzplayCanonical(cu); }
-    catch (e) { window._log && window._log('[histórico] canônico falhou, usando o formato antigo:', (e && e.message) || e); }
+    catch (e) {
+      if (!visitIsCurrent()) return;
+      if (window._log) window._log('[histórico] canônico falhou, usando o formato antigo:', (e && e.message) || e);
+    }
+    if (!visitIsCurrent()) return;
     if (!lp) lp = _fromLetzplay(cu);
     var sp = [], spError = false, spPrivate = false;
     try { sp = await _fromScoreplace(cu); }
     catch (e) {
+      if (!visitIsCurrent()) return;
       if (e && e.code === 'private') spPrivate = true;
       else { spError = true; if (window._warn) window._warn('[histórico] Scoreplace indisponível', e); }
     }
 
+    if (!visitIsCurrent()) return;
     _all = lp.concat(sp).sort(function (a, b) { return b.ts - a.ts; });
     _filters = { source: 'all', sport: '', venue: '', comp: '' };
 
@@ -647,7 +663,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       });
       if (_handles.length) {
         window._loadLetzplayNameCache(_handles).then(function () {
-          if (document.getElementById('hist-list')) _renderList();
+          if (visitIsCurrent() && document.getElementById('hist-list')) _renderList();
         }).catch(function () {});
       }
     }
