@@ -64,36 +64,34 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     return window._formatHHMM(new Date(ts));
   }
 
-  // Build a deduplicated list of venues the user has a relationship with:
-  // profile-saved preferred locations first, then tournament venues.
-  // Returns [{placeId, name, lat, lon}].
+  function _venueName(placeId, labels) {
+    var key = String(placeId || '').trim();
+    return labels.map(function(label) {
+      return typeof label === 'string' ? window._cleanVenueName(label) : '';
+    }).find(function(name) {
+      return name && name !== key && !/^(?:ChIJ[\w-]+$|custom:)/i.test(name);
+    }) || '';
+  }
+
+  // Preserve the preference order and allow tournament records to supply a missing name.
   function _venuesFromTournaments() {
-    var list = [];
-    var seen = {};
-    var push = function(pid, name, lat, lon) {
-      var key = window.PresenceDB.venueKey(pid || '', name || '');
-      if (!key || seen[key]) return;
-      seen[key] = true;
-      list.push({ placeId: key, name: name || pid || '', lat: lat || null, lon: lon || null });
+    var venues = new Map();
+    var push = function(pid, names, lat, lon) {
+      var name = _venueName(pid, names);
+      if (!pid && !name) return;
+      var key = window.PresenceDB.venueKey(pid || '', name);
+      if (!key || venues.get(key)) return;
+      venues.set(key, name ? { placeId: key, name: name, lat: lat ?? null, lon: lon ?? null } : null);
     };
     var cu = window.AppStore && window.AppStore.currentUser;
-    // Profile map picker stores locations as { lat, lng, label } — no placeId
-    // and the human-readable text lives in `label`, not `name`. Map both
-    // possible shapes so entries saved by the old and new code both work.
-    // Strip the address tail so the dropdown shows only the venue name.
-    (cu && Array.isArray(cu.preferredLocations) ? cu.preferredLocations : [])
-      .forEach(function(p) {
-        if (!p) return;
-        var cleaned = _cleanVenueName(p.name || p.label || '');
-        push(p.placeId, cleaned || p.label, p.lat, (p.lng != null ? p.lng : p.lon));
-      });
+    (cu && Array.isArray(cu.preferredLocations) ? cu.preferredLocations : []).forEach(function(p) {
+      if (p) push(p.placeId, [p.name, p.label], p.lat, p.lng ?? p.lon);
+    });
     var tournaments = (window.AppStore && window.AppStore.tournaments) || [];
     tournaments.forEach(function(t) {
-      if (!t) return;
-      if (!t.venuePlaceId && !t.venue) return;
-      push(t.venuePlaceId, t.venue, t.venueLat, t.venueLon);
+      if (t) push(t.venuePlaceId, [t.venueName, t.venue], t.venueLat, t.venueLon);
     });
-    return list;
+    return Array.from(venues.values()).filter(Boolean);
   }
 
   // Sports derived from user tournament history + sensible defaults.
@@ -108,28 +106,6 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       if (s && !seen[s]) { seen[s] = true; out.push(s); }
     });
     return out;
-  }
-
-  // v0.17.2: delega ao helper global em store.js (auditoria L4.3).
-  function _cleanVenueName(label) { return window._cleanVenueName(label); }
-
-  function _defaultVenue() {
-    // Profile preference takes priority — user explicitly saved these.
-    var cu = window.AppStore && window.AppStore.currentUser;
-    var prefLocs = (cu && Array.isArray(cu.preferredLocations)) ? cu.preferredLocations : [];
-    if (prefLocs.length > 0) {
-      var p = prefLocs[0];
-      var humanName = _cleanVenueName(p.name || p.label || '');
-      return {
-        placeId: window.PresenceDB.venueKey(p.placeId || '', humanName || p.label || ''),
-        name: humanName || p.placeId || '',
-        lat: p.lat || null,
-        lon: (p.lng != null ? p.lng : p.lon) || null
-      };
-    }
-    var venues = _venuesFromTournaments();
-    if (venues.length > 0) return venues[0];
-    return null;
   }
 
   function _defaultSport() {
@@ -221,10 +197,6 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:1rem;flex-wrap:wrap;">' +
           '<h2 style="margin:0;font-size:1.45rem;font-weight:800;color:var(--text-bright);flex:1;">📍 Presença no local</h2>' +
         '</div>' +
-        '<nav class="sp-presence-links" aria-label="Pessoas e convidados">' +
-          '<a class="sp-ds-text-action" href="#todas-pessoas" onclick="if(window._spMarcarVolta)window._spMarcarVolta({para:&quot;#presence&quot;,aplicaEm:this.hash})">Pessoas</a>' +
-          '<a class="sp-ds-text-action" href="#invite" onclick="if(window._spMarcarVolta)window._spMarcarVolta({para:&quot;#presence&quot;,aplicaEm:this.hash})">Convidar pessoa</a>' +
-        '</nav>' +
         '<div id="presence-picker" style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:14px;padding:14px;margin-bottom:14px;"></div>' +
         '<div id="presence-myactive" style="margin-bottom:14px;"></div>' +
         '<div id="presence-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;"></div>' +
@@ -245,21 +217,26 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var picker = document.getElementById('presence-picker');
     if (!picker) return;
     var previousDetails = picker.querySelector('.sp-presence-sports');
-    var sportsOpen = previousDetails ? previousDetails.open : false;
+    var sportsOpen = previousDetails ? previousDetails.open : true;
     var focusedSport = picker.contains(document.activeElement) && document.activeElement.dataset
       ? document.activeElement.dataset.sport : null;
     var venues = _venuesFromTournaments();
     var sports = _sportOptions();
+    if (state.prefilledVenue) {
+      var index = venues.findIndex(function(v) { return v.placeId === state.prefilledVenue.placeId; });
+      if (index === -1) venues.unshift(state.prefilledVenue);
+      else venues[index] = state.prefilledVenue;
+    }
 
     var venueOpts = '';
     venues.forEach(function(v) {
-      var sel = (state.venue && state.venue.placeId === v.placeId) ? ' selected' : '';
+      var sel = (!state.customVenue && state.venue && state.venue.placeId === v.placeId) ? ' selected' : '';
       venueOpts += '<option value="' + _safe(v.placeId) + '"' + sel + '>' + _safe(v.name) + '</option>';
     });
-    if (venues.length === 0) {
-      venueOpts = '<option value="">— nenhum local conhecido —</option>';
+    if (!state.venue && !state.customVenue) {
+      venueOpts = '<option value="">— selecione um local —</option>' + venueOpts;
     }
-    venueOpts += '<option value="__custom__">✏️ Digitar outro local…</option>';
+    venueOpts += '<option value="__custom__"' + (state.customVenue ? ' selected' : '') + '>✏️ Digitar outro local…</option>';
     // When the dropdown is empty (no preferredLocations AND no tournament
     // venues) we surface a CTA pointing straight to the profile so the user
     // can add places — without it the "— nenhum —" option feels like a dead end.
@@ -283,15 +260,16 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
 
     picker.innerHTML =
       '<div>' +
-        '<label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:4px;font-weight:600;">Local</label>' +
+        '<label for="presence-venue-select" style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:4px;font-weight:600;">Local</label>' +
         '<select id="presence-venue-select" onchange="window._presenceOnVenueChange(this.value)" style="width:100%;padding:8px 10px;border-radius:8px;background:var(--bg-darker);border:1px solid var(--border-color);color:var(--text-bright);font-size:0.9rem;">' +
           venueOpts +
         '</select>' +
-        '<input id="presence-venue-custom" type="text" placeholder="Nome do local" style="display:none;width:100%;padding:8px 10px;margin-top:6px;border-radius:8px;background:var(--bg-darker);border:1px solid var(--border-color);color:var(--text-bright);font-size:0.9rem;" oninput="window._presenceOnCustomVenue(this.value)">' +
+        '<input id="presence-venue-custom" type="text" placeholder="Nome do local" aria-label="Nome do local" value="' +
+          _safe(state.customVenue && state.venue ? state.venue.name : '') + '" style="display:' + (state.customVenue ? 'block' : 'none') + ';width:100%;padding:8px 10px;margin-top:6px;border-radius:8px;background:var(--bg-darker);border:1px solid var(--border-color);color:var(--text-bright);font-size:0.9rem;" oninput="window._presenceOnCustomVenue(this.value)">' +
         emptyHint +
       '</div>' +
       '<details class="sp-disclosure sp-presence-sports"' + (sportsOpen ? ' open' : '') + '>' +
-        '<summary>Modalidades <span class="sp-presence-sports-summary">' +
+        '<summary>Filtrar por modalidade <span class="sp-presence-sports-summary">' +
           _safe(sportsActive.length > 2 ? sportsActive.length + ' selecionadas' : sportsActive.join(', ') || 'Selecionar') +
         '</span></summary>' +
         '<div class="sp-presence-sport-options">' + sportsPills + '</div>' +
@@ -1145,28 +1123,26 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
 
   window._presenceOnVenueChange = function(value) {
     var custom = document.getElementById('presence-venue-custom');
-    if (value === '__custom__') {
-      if (custom) { custom.style.display = 'block'; custom.focus(); }
-      state.venue = { placeId: '', name: '', lat: null, lon: null };
+    state.customVenue = value === '__custom__';
+    if (state.customVenue) {
+      if (custom) { custom.style.display = 'block'; custom.value = ''; custom.focus(); }
+      state.venue = null;
       renderActions();
       refreshData();
       return;
     }
     if (custom) custom.style.display = 'none';
     var venues = _venuesFromTournaments();
-    var match = venues.filter(function(v) { return v.placeId === value; })[0];
-    state.venue = match || null;
+    state.venue = state.prefilledVenue && state.prefilledVenue.placeId === value
+      ? state.prefilledVenue : venues.find(function(v) { return v.placeId === value; }) || null;
     renderActions();
     refreshData();
   };
 
   window._presenceOnCustomVenue = function(value) {
-    var name = String(value || '').trim();
-    if (!name) { state.venue = null; renderActions(); return; }
-    state.venue = {
-      placeId: window.PresenceDB.venueKey('', name),
-      name: name, lat: null, lon: null
-    };
+    var name = _venueName('', [value]);
+    var key = name && window.PresenceDB.venueKey('', name);
+    state.venue = key ? { placeId: key, name: name, lat: null, lon: null } : null;
     renderActions();
     // Debounce the data refresh so we don't query on every keystroke
     clearTimeout(window._presenceCustomDebounce);
@@ -1422,11 +1398,15 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     _teardownListener();
     // Initialize state from prefill or defaults
     var pre = _readPrefill();
-    if (pre && pre.placeId) {
-      state.venue = { placeId: pre.placeId, name: pre.venueName || pre.placeId, lat: pre.lat || null, lon: pre.lon || null };
-    } else {
-      state.venue = _defaultVenue();
-    }
+    var venues = _venuesFromTournaments();
+    var prefillId = pre && pre.placeId;
+    var knownVenue = prefillId && venues.find(function(v) { return v.placeId === prefillId; });
+    var prefillName = prefillId && _venueName(prefillId, [pre.venueName]);
+    state.prefilledVenue = prefillName
+      ? { placeId: prefillId, name: prefillName, lat: pre.lat ?? knownVenue?.lat ?? null, lon: pre.lon ?? knownVenue?.lon ?? null }
+      : null;
+    state.customVenue = false;
+    state.venue = state.prefilledVenue || knownVenue || venues[0] || null;
     if (pre && Array.isArray(pre.sports) && pre.sports.length > 0) {
       state.sports = pre.sports.slice();
     } else {

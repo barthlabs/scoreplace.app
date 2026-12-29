@@ -4286,7 +4286,7 @@ function renderDashboard(container) {
     const activeList = filtered;
     const visibleActive = activeList.slice(0, pageNum * PAGE_SIZE);
     filteredHtml = visibleActive.length > 0
-      ? (_hubRoute ? _buildCompactList(visibleActive) : visibleActive.map(t => renderTournamentCard(t, '')).join(''))
+      ? visibleActive.map(t => renderTournamentCard(t, '')).join('')
       : _vazioHtml;
     if (activeList.length > visibleActive.length) {
       filteredHtml += '<div style="grid-column:1/-1;text-align:center;padding:1rem;"><button onclick="window._dashPage=(window._dashPage||1)+1;window._dashRerender();" class="btn hover-lift" style="background:rgba(99,102,241,0.15);color:var(--sp-c-a5b4fc,#a5b4fc);border:1px solid rgba(99,102,241,0.3);border-radius:12px;padding:10px 28px;font-weight:600;font-size:0.85rem;cursor:pointer;">' + _t('dashboard.loadMore', {count: activeList.length - visibleActive.length}) + '</button></div>';
@@ -4432,7 +4432,7 @@ function renderDashboard(container) {
   // lista compacta quando _dashView==='compact', senão grid de cards. Usado por
   // TODAS as bandas (Em andamento/Favoritos/Aguardando/Encerrados) + lista principal.
   function _renderTGroup(items) {
-    if (_hubRoute || window._dashView === 'compact') return '<div class="compact-list">' + _buildCompactList(items) + '</div>';
+    if (window._dashView === 'compact') return '<div class="compact-list">' + _buildCompactList(items) + '</div>';
     return '<div class="cards-grid">' + (items || []).map(function(t) { return renderTournamentCard(t, ''); }).join('') + '</div>';
   }
 
@@ -4877,18 +4877,25 @@ function renderDashboard(container) {
         ${favoritosCount > 0 ? _fStyle('favoritos', '❤️', favoritosCount, _t('dashboard.filterFavorites')) : ''}
         ${_encerradosPillCount > 0 ? _fStyle('encerrados', '🏁', _encerradosPillCount, _t('dashboard.filterFinished')) : ''}
       </span>
-      <span style="font-size:0.82rem;font-weight:600;color:var(--text-muted);user-select:none;">☰ ${_t('dashboard.compact') || 'Lista'}</span>
-      <label class="toggle-switch" style="--toggle-on-bg:#6366f1;" title="Ver em lista (desligado = cards)"><input type="checkbox" ${window._dashView === 'compact' ? 'checked' : ''} onchange="window._setDashView(this.checked ? 'compact' : 'cards')"><span class="toggle-slider"></span></label>
     </div>
     <div class="dashboard-list" style="margin-bottom: 2rem;">
       <!-- v3.0.91: barra CANÔNICA (A-Z/🕒 + gênero + modalidade + busca), STICKY abaixo
            da topbar. Aparece com >1 torneio visível (pedido do usuário). -->
       ${allUnique.length > 1 ? _dashFilterBar : ''}
+      <div style="display:flex;justify-content:flex-end;margin-bottom:0.75rem;">
+        <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;font-weight:600;color:var(--text-muted);">
+          ${_t('dashboard.compact') || 'Lista'}
+          <span class="toggle-switch" style="--toggle-on-bg:#6366f1;">
+            <input type="checkbox" aria-label="Ver torneios em lista" ${window._dashView === 'compact' ? 'checked' : ''} onchange="window._setDashView(this.checked ? 'compact' : 'cards')">
+            <span class="toggle-slider"></span>
+          </span>
+        </label>
+      </div>
       ${runningBandHtml}
       ${runningBottomHtml}
       ${awaitingStartHtml}
       ${favoritesBandHtml}
-      ${(_hubRoute || window._dashView === 'compact')
+      ${(window._dashView === 'compact')
         ? (filtered.length ? '<div class="compact-list">' + _buildCompactList(filtered) + '</div>' : _vazioHtml)
         : '<div class="cards-grid">' + filteredHtml + '</div>'}
     </div>

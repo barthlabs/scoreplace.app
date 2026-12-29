@@ -4323,6 +4323,18 @@ body.sp-ds-navigation #offline-banner {
 }
 .sp-ds-notif-badge[hidden] { display:none; }
 
+#casual-match-overlay > #sp-design-nav {
+  position: relative;
+  inset: auto;
+  flex: none;
+}
+#casual-match-overlay:has(> #sp-design-nav:not([hidden])) #casual-setup-content {
+  padding-bottom: 1.5rem !important;
+}
+body.sp-ds-navigation #casual-match-overlay .back-hdr-ham {
+  display: none !important;
+}
+
 /* A navegação principal e o aviso de notificações pertencem à barra inferior.
    A regra também cobre os breakpoints que exibiam o cabeçalho antigo. */
 body.sp-ds-navigation .topbar .hamburger-btn,
@@ -4373,7 +4385,6 @@ body.sp-ds-navigation .back-hdr-ham {
   .sp-dashboard-section { min-height:120px; padding:14px; }
 }
 
-.sp-presence-links { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
 
 .sp-dashboard-section .sp-dashboard-section-status { font-weight:600; color:var(--text-bright); }
 
