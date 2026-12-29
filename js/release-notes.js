@@ -2211,7 +2211,8 @@ window._RELEASE_NOTES_HTML = (function () {
     // Os itens abaixo são consolidados por tema, como manda a convenção do arquivo.
     '<div style="margin-bottom:1rem;padding:14px 16px;">' +
       '<div style="font-weight:800;margin-bottom:8px;">v3.0 — ScorePlace 2027</div>' +
-      '<p>O Início reúne Partida casual, Torneios e Presença nas cores do pódio. A última partida válida mostra nomes, placar e horário quando disponível. Presença pode mostrar o local preferido e seu logo.</p>' +
+      '<p>O Início abre direto nos cartões de Partida casual, Torneios e Presença, com um pequeno espaço abaixo do cabeçalho. A última partida válida mostra nomes, placar e horário quando disponível. Presença pode mostrar o local preferido e seu logo.</p>' +
+      '<p>A configuração da Partida casual usa a navegação no rodapé. Em Torneios, o controle Lista alterna entre cartões e lista. Em Presença, os locais aparecem pelo nome e os filtros por modalidade ficam visíveis ao abrir a tela.</p>' +
       '<p>A distribuição de jogos mostra as reservas do plano, aceita navegação por teclado e explica conflitos de horário antes de salvar. Ao concluir a chave, a organização pode encerrar o torneio e consultar o Relatório final quando estiver disponível.</p>' +
       '<p>Criar torneio preserva a modalidade e o preço escolhidos, inclusive ao usar um modelo. Torneios não listados ficam fora da vitrine pública. A revisão do sorteio abre com a prévia e os comandos da organização. A chave e a grade de torneios encerrados ficam disponíveis para consulta, com o relógio parado no encerramento registrado.</p>' +
       '<p>Convites de dupla e coorganização abertos antes de entrar na conta retomam o destino depois do login. Árbitros, locais, presença, histórico e placar ao vivo preservam a tela atual quando uma leitura anterior termina depois da navegação.</p>' +
