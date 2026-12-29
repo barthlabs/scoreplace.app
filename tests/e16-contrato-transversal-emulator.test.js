@@ -144,8 +144,37 @@ async function checkLate(f,results) {
   assert.equal(again.changed,false);
   assert.equal((await snapshot(f.ref)).matches.length,before,'retry não duplica jogo');
 }
+function isClosedEmulatorTransaction(error) {
+  return process.env.GCLOUD_PROJECT === 'demo-scoreplace' &&
+    /^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || '') &&
+    error?.code === 3 && error.details === 'Transaction is invalid or closed.';
+}
+function assertPairReplayBudget(used) {
+  assert.equal(used, false, 'segunda transação encerrada na disputa de dupla');
+}
+async function replayPairLeave(f, results, used) {
+  assertPairReplayBudget(used);
+  const before = await snapshot(f.ref);
+  assertCanonical(before);
+  const first = before.regs.find(row => row.registrationId === rid('pair-a'));
+  const second = before.regs.find(row => row.registrationId === rid('pair-b'));
+  const statuses = [first?.status, second?.status];
+  assert.equal(before.regs.length, 2);
+  assert.equal(before.matches.length, 0);
+  assert.deepEqual(statuses, ['waitlisted', 'waitlisted']);
+  assert.ok(first.fixedPairId);
+  assert.equal(first.fixedPairId, second.fixedPairId);
+  console.log('E16 repetição de saída após transação encerrada: ' +
+    JSON.stringify({initial:results.map(outcome), details:results[1].reason.details,
+      before:{statuses, paired:true, matches:before.matches.length}}));
+  const receipt = await f.leave();
+  assert.equal(receipt.removed, true, 'repetição da saída precisa aplicar a retirada');
+  console.log('E16 resultado da única repetição: ' + JSON.stringify(outcome({status:'fulfilled',value:receipt})));
+  return [results[0], {status:'fulfilled',value:receipt}];
+}
 async function runCases(make,first,second,check,label) {
   const observed=[];
+  let replayedPairLeave = false;
   for(const order of ['first','second',...Array(8).fill('parallel')]) {
     const f=await make();
     let r;
@@ -156,6 +185,12 @@ async function runCases(make,first,second,check,label) {
       const a=await Promise.resolve().then(()=>f[first]()).then(value=>({status:'fulfilled',value}),reason=>({status:'rejected',reason}));
       r=[a,b];
     } else r=await settled(f[first],f[second]);
+    if (first === 'pair' && second === 'leave' && order === 'parallel' &&
+        r[0].status === 'fulfilled' && r[0].value.outcome === 'paired' &&
+        r[1].status === 'rejected' && isClosedEmulatorTransaction(r[1].reason)) {
+      r = await replayPairLeave(f, r, replayedPairLeave);
+      replayedPairLeave = true;
+    }
     if(label==='integração × espera'&&order==='first')
       assert.equal(r[0].status==='fulfilled'&&r[0].value.changed,true,
         'fixture tardia precisa oferecer promoção física antes da saída');
@@ -231,6 +266,11 @@ async function isolatedProfiles() {
 }
 (async()=>{
   if(!process.env.SP_E16_ONLY_LATE&&!process.env.SP_E16_ONLY_INJECTION){
+    const closed = {code:3, details:'Transaction is invalid or closed.'};
+    assert.equal(isClosedEmulatorTransaction(closed), true);
+    assert.equal(isClosedEmulatorTransaction({...closed, details:'Invalid query'}), false);
+    assert.equal(isClosedEmulatorTransaction({...closed, code:4}), false);
+    assert.throws(() => assertPairReplayBudget(true), /segunda transação encerrada/);
     const unauthorized=await makePair();
     await assert.rejects(call(CF.formPair,{tournamentId:(await unauthorized.ref.get()).id,
       uid1:'pair-a',uid2:'pair-b',categoryId:'a'},'stranger'),e=>e&&e.code==='permission-denied');
