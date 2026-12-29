@@ -23,14 +23,15 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('node:child_process');
 
 const RAIZ = path.resolve(__dirname, '..');
 const CODEBASES = ['functions', 'functions-autodraw', 'functions-stripe'];
 const PROJETO = process.env.SP_PROJETO || 'scoreplace-app';
 
-function segredosDoCodigo() {
+function segredosDoCodigo(codebases = CODEBASES) {
   const achados = new Map();   // nome → arquivos
-  CODEBASES.forEach((cb) => {
+  codebases.forEach((cb) => {
     const dir = path.join(RAIZ, cb);
     if (!fs.existsSync(dir)) return;
     fs.readdirSync(dir).filter((f) => f.endsWith('.js')).forEach((f) => {
@@ -46,6 +47,76 @@ function segredosDoCodigo() {
   return achados;
 }
 
+function nomesDoLote(valor) {
+  const partes = String(valor || '').split(',');
+  if (partes.length > 10 || !partes.every(item => /^functions:[A-Za-z0-9_]+$/.test(item))
+      || new Set(partes).size !== partes.length) return null;
+  return partes.map(item => item.slice('functions:'.length)).sort();
+}
+
+function loteNominal(valor, pai = process.ppid, executar = execFileSync) {
+  const alvos = nomesDoLote(valor);
+  if (!alvos) return null;
+  for (let nivel = 0; nivel < 6 && pai > 1; nivel++) {
+    let linha;
+    try {
+      linha = executar('ps', ['-ww', '-p', String(pai), '-o', 'ppid=,command='],
+        { encoding:'utf8', timeout:2000 }).trim();
+    } catch {
+      return null;
+    }
+    const processo = /^(\d+)\s+(.+)$/.exec(linha);
+    if (!processo) return null;
+    const comando = processo[2];
+    if (/^(?:(?:\S*\/)?node(?:js)?\s+)?(?:\S*\/)?firebase(?:\.js)?\s+deploy(?:\s|$)/.test(comando)) {
+      const filtros = [...comando.matchAll(/(?:^|\s)--only(?:=|\s+)([^\s]+)/g)];
+      if (filtros.length !== 1) return null;
+      const cli = nomesDoLote(filtros[0][1]);
+      return cli && cli.join(',') === alvos.join(',') ? alvos : null;
+    }
+    pai = Number(processo[1]);
+  }
+  return null;
+}
+
+function lerSegredosDoSdk() {
+  // Discovery isolado, da mesma forma que o CLI carrega exports. Nenhum handler é invocado.
+  const script = `
+    const mod = require(process.argv[1]);
+    process.stdout.write(JSON.stringify(Object.fromEntries(Object.entries(mod)
+      .filter(([,fn]) => typeof fn === 'function' && fn.__endpoint)
+      .map(([name,fn]) => [name, fn.__endpoint.secretEnvironmentVariables ?? []]))));
+  `;
+  return JSON.parse(execFileSync(process.execPath, ['-e', script, path.join(RAIZ, 'functions')], {
+    cwd:RAIZ, encoding:'utf8', timeout:15000, maxBuffer:1024*1024,
+    stdio:['ignore','pipe','ignore'],
+  }));
+}
+
+function segredosDoLote(alvos, endpoints, declarados) {
+  const extras = new Set();
+  const conhecidos = new Map();
+  for (const [nome, variaveis] of Object.entries(endpoints)) {
+    if (!Array.isArray(variaveis) || variaveis.some(item => !/^[A-Z0-9_]+$/.test(item?.key || ''))) {
+      throw Error('metadado de segredos inválido no export ' + nome);
+    }
+    conhecidos.set(nome, variaveis.map(item => item.key));
+    for (const {key} of variaveis) extras.add(key);
+  }
+  for (const nome of declarados.keys()) {
+    if (!extras.has(nome)) throw Error('segredo declarado sem endpoint reconhecido: ' + nome);
+  }
+  const selecionados = new Map();
+  for (const alvo of alvos) {
+    if (!conhecidos.has(alvo)) throw Error('export sem metadados do Firebase: ' + alvo);
+    for (const chave of conhecidos.get(alvo)) {
+      if (!selecionados.has(chave)) selecionados.set(chave, []);
+      selecionados.get(chave).push('functions:' + alvo);
+    }
+  }
+  return selecionados;
+}
+
 async function conferir(nome, token) {
   const base = 'https://secretmanager.googleapis.com/v1/projects/' + PROJETO + '/secrets/' + nome;
   const cab = { headers: { Authorization: 'Bearer ' + token } };
@@ -56,8 +127,10 @@ async function conferir(nome, token) {
   return { ok: true };
 }
 
-(async () => {
-  const segredos = segredosDoCodigo();
+async function main() {
+  const alvos = loteNominal(process.env.SP_MAIN_DEPLOY_TARGETS);
+  const segredos = alvos ? segredosDoLote(alvos, lerSegredosDoSdk(), segredosDoCodigo(['functions'])) : segredosDoCodigo();
+  if (alvos) console.log('▸ verificando segredos no escopo nominal de ' + alvos.length + ' função(ões)');
   if (!segredos.size) { console.log('✓ nenhum segredo exigido pelo código'); return; }
 
   let auth;
@@ -105,4 +178,9 @@ async function conferir(nome, token) {
   console.error('    ...add-iam-policy-binding <NOME> --member=serviceAccount:<PUBLICACAO> --role=roles/secretmanager.admin');
   console.error('    ...add-iam-policy-binding <NOME> --member=serviceAccount:<NUM>-compute@developer.gserviceaccount.com --role=roles/secretmanager.secretAccessor');
   process.exit(1);
-})().catch((e) => { console.error('✗ check-segredos-das-functions falhou:', e && e.message); process.exit(1); });
+}
+if (require.main === module) main().catch((e) => {
+  console.error('✗ check-segredos-das-functions falhou:', e && e.message);
+  process.exit(1);
+});
+module.exports = { loteNominal, lerSegredosDoSdk, segredosDoCodigo, segredosDoLote };

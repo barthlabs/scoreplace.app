@@ -271,6 +271,7 @@ const SUITES = [
   'tests/ir-para-o-torneio-leva-ao-jogo.test.js',
   'tests/sessao-do-firebase-nao-da-falso-negativo.test.js',
   'tests/deploy-functions-nao-confirma-falha.test.js',
+  'tests/deploy-functions-segredos-por-lote.test.js',
   'tests/zero-do-set-em-disputa-vira-travessao.test.js',
   'tests/placar-alinha-os-sets-em-coluna.test.js',
   'tests/placar-grade-canonica-todas-telas.test.js',

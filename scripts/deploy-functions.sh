@@ -194,11 +194,13 @@ deploy_dir() { # $1=dir $2=targets $3=descrição $4=pkgdir $5=confirmação est
 _deploy_batch() { # $1=dir $2=targets (máx. 10) $3=descrição $4=confirmação estrita
   local dir="$1" targets="$2" desc="$3" strict_completion="${4:-}" _rc=0 _log
   local -a firebase_args=(deploy --project "$PROJECT" --non-interactive --only "$targets")
+  local scoped_targets=""
+  if [ "$ALVO" = "main" ] && [ -n "$ONLY" ]; then scoped_targets="$targets"; fi
   _log="$(mktemp)"
   echo "   · publicando lote: $(echo "$targets" | tr ',' '\n' | wc -l | tr -d ' ') função(ões)"
   if [ "$INTERACTIVE_RETRY" = "1" ]; then
     firebase_args=(deploy --project "$PROJECT" --only "$targets")
-    if (cd "$dir" && /usr/bin/script -q "$_log" firebase "${firebase_args[@]}"); then
+    if (cd "$dir" && SP_MAIN_DEPLOY_TARGETS="$scoped_targets" /usr/bin/script -q "$_log" firebase "${firebase_args[@]}"); then
       _rc=0
     else
       _rc=$?
@@ -206,7 +208,7 @@ _deploy_batch() { # $1=dir $2=targets (máx. 10) $3=descrição $4=confirmação
     tr -d '\r' <"$_log" >"${_log}.plain"
     mv "${_log}.plain" "$_log"
   else
-    if (cd "$dir" && firebase "${firebase_args[@]}") >"$_log" 2>&1; then
+    if (cd "$dir" && SP_MAIN_DEPLOY_TARGETS="$scoped_targets" firebase "${firebase_args[@]}") >"$_log" 2>&1; then
       _rc=0
     else
       _rc=$?
