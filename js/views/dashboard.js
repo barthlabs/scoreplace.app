@@ -4753,7 +4753,7 @@ function renderDashboard(container) {
     if (_tp > 0) _totalPlataformaHtml = ' <span style="opacity:0.75;font-weight:600;">' + _tp + '</span>';
   } catch (e) {}
 
-  const createTournamentButton = `<button type="button" class="btn btn-primary" id="btn-create-tournament-in-box" data-ensina onclick="if(typeof openModal==='function')openModal('modal-quick-create')">Criar novo torneio</button>`;
+  const createTournamentButton = `<button type="button" class="btn btn-primary" id="btn-create-tournament-in-box" data-ensina onclick="window._openQuickCreate?.()">Criar novo torneio</button>`;
   const tournamentBackHeader = typeof window._renderBackHeader === 'function'
     ? window._renderBackHeader({
         href: '#dashboard',

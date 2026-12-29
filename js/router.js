@@ -1021,6 +1021,14 @@ function initRouter(initialDocumentBoot) {
           return;
         }
         break;
+      case 'escolher-preset':
+        if (typeof window.renderQuickCreatePage === 'function') {
+          window.renderQuickCreatePage(viewContainer);
+        } else {
+          window.location.replace('#meus-torneios');
+          return;
+        }
+        break;
       case 'novo-torneio':
         // v1.3.13-beta: criar/editar torneio como page-route. Pre-population
         // dos campos (form.reset, sport, prefill) já aconteceu antes da

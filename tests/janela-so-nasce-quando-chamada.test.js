@@ -37,11 +37,7 @@ const semComentarios = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/
   [['setupHelpModal', '#modal-help', 1609],
    ['setupProfileModal', '#modal-profile', 327],
    ['setupCreateTournamentModal', '#modal-create-tournament', 835],
-   // 2.0.85: as duas restantes seguem o mesmo caminho. ⚠️ `setupQuickCreateModal`
-   // era uma IIFE — construía no arranque sem sequer existir no `window`, então
-   // não aparecia numa busca por "quem chama".
-   ['setupLoginModal', '#modal-login', 0],
-   ['setupQuickCreateModal', '#modal-quick-create', 0]].forEach(function (t) {
+   ['setupLoginModal', '#modal-login', 0]].forEach(function (t) {
     const nome = t[0], id = t[1], nos = t[2];
     // chamada "solta" no arranque = a função invocada sem estar protegida por uma
     // checagem de ausência do modal na MESMA linha ou logo acima.
@@ -70,7 +66,7 @@ const semComentarios = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/
 {
   ok(/_MODAIS_SOB_DEMANDA/.test(ui), 'existe o registro de janelas sob demanda (js/ui.js)');
   ['modal-help', 'modal-profile', 'modal-create-tournament',
-   'modal-login', 'modal-quick-create'].forEach(function (id) {
+   'modal-login'].forEach(function (id) {
     ok(new RegExp("'" + id + "'").test(ui), '  · ' + id + ' está no registro');
   });
   const i = ui.indexOf('function openModal(');

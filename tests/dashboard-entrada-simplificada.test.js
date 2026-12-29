@@ -49,7 +49,7 @@ assert.match(entry, /href="#invite">[\s\S]*?btn\.invite/);
 const hub = dashboard.slice(dashboard.indexOf('const createTournamentButton'), dashboard.indexOf('<!-- ⛔ 2.1.13'));
 assert.match(hub, /_renderBackHeader\(\{\s*href: '#dashboard',[\s\S]*?rightHtml: createTournamentButton/);
 assert.ok(hub.includes("${tournamentBackHeader ? '' : createTournamentButton}"), 'criação só reaparece no conteúdo se faltar a barra');
-assert.ok(hub.includes('Criar novo torneio</button>') && hub.includes("openModal('modal-quick-create')"));
+assert.ok(hub.includes('Criar novo torneio</button>') && hub.includes('window._openQuickCreate?.()'));
 console.log('✓ Entrada simplificada, presença e ações do perfil');
 
 const { renderHome } = require('./helpers-dashboard-home-render');

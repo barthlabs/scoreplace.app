@@ -51,8 +51,7 @@ var _MODAIS_SOB_DEMANDA = {
   'modal-help': 'setupHelpModal',
   'modal-profile': 'setupProfileModal',
   'modal-create-tournament': 'setupCreateTournamentModal',
-  'modal-login': 'setupLoginModal',
-  'modal-quick-create': 'setupQuickCreateModal'
+  'modal-login': 'setupLoginModal'
 };
 function _garanteModal(modalId) {
   try {
@@ -88,7 +87,6 @@ if (typeof window.openEditModal !== 'function') {
 function openModal(modalId) {
   _garanteModal(modalId);            // ⭐ constrói agora, se ainda não existir
   const modal = document.getElementById(modalId);
-  if (modalId === 'modal-quick-create' && typeof window._qcRenderPresets === 'function') window._qcRenderPresets();
   /* ⛔⛔ A OFERTA DA CHAVE COMEÇA AQUI, NÃO NO BOTÃO (25/set/2026).
    * ⭐ CORREÇÃO DE UM ERRO MEU: eu havia ligado a oferta no ouvinte de UM botão. Mas a tela de
    * entrada é aberta por vários caminhos — a inscrição sem sessão, a página inicial, telas

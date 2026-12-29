@@ -4434,7 +4434,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   window._venuesStartTournamentHere = function(prefillJson) {
     try { sessionStorage.setItem('_venuePrefill', prefillJson); } catch (e) {}
     if (typeof window._venuesCloseDetail === 'function') window._venuesCloseDetail();
-    if (typeof openModal === 'function') openModal('modal-quick-create');
+    window._openQuickCreate?.();
   };
 
   // Share venue — tenta navigator.share (mobile native dialog: WhatsApp,

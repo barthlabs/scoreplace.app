@@ -97,25 +97,25 @@ test.describe('i18n — modais não devem ter keys cruas no DOM ao boot', () => 
     expect(rawKeys).toEqual([]);
   });
 
-  test('modal-quick-create renderiza com botões traduzidos ao abrir', async ({ page }) => {
+  test('seletor de presets renderiza com botões traduzidos ao abrir', async ({ page }) => {
     await page.goto('/', { waitUntil: 'load' });
-    await page.evaluate(() => window.openModal('modal-quick-create'));
+    await page.evaluate(() => window.renderQuickCreatePage(document.getElementById('view-container')));
 
     await page.waitForFunction(
-      () => document.getElementById('modal-quick-create') !== null,
+      () => document.getElementById('sp-quick-create') !== null,
       null,
       { timeout: 10000 }
     );
 
     const html = await page.evaluate(() => {
-      const m = document.getElementById('modal-quick-create');
+      const m = document.getElementById('sp-quick-create');
       return m ? m.innerHTML : null;
     });
 
     expect(html).not.toBeNull();
     const rawKeys = findRawKeys(html);
     if (rawKeys.length > 0) {
-      console.error('Modal Quick-Create com keys cruas:', rawKeys);
+      console.error('Seletor de presets com keys cruas:', rawKeys);
     }
     expect(rawKeys).toEqual([]);
   });

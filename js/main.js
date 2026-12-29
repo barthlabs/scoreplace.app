@@ -1412,85 +1412,182 @@ window.renderHelpPage = function (container) {
 };
 
 // === Modal Criação Rápida ===
-// ⛔ 2.0.85 — era IIFE: construía #modal-quick-create NO ARRANQUE. Agora é função
-// nomeada, chamada sob demanda pela porta única `_garanteModal` (js/ui.js).
-// Tudo que ela define (`_qcSelectSport`, ouvintes dos botões) é do PRÓPRIO
-// modal — nasce junto com ele, nada global fica faltando antes disso.
-window.setupQuickCreateModal = function setupQuickCreateModal() {
-  if (document.getElementById('modal-quick-create')) return;
-  const html = `
-    <div class="modal-overlay" id="modal-quick-create">
-      <div class="modal" style="max-width:420px;">
-        ${typeof window._renderBackHeader === 'function' ? window._renderBackHeader({label:(window._t||function(k){return k;})('btn.back')||'Voltar',onClickOverride:"if(typeof closeModal==='function')closeModal('modal-quick-create');",middleHtml:'<span style="flex:1;text-align:center;font-size:0.9rem;font-weight:700;color:var(--text-bright);">'+ ((window._t||function(k){return k;})('quickCreate.title')||'Novo Torneio') +'</span>'}) : '<div></div>'}
-        <div style="padding:1.25rem 2rem 2rem;">
-        <section class="qc-presets" aria-label="Presets do usuário" style="border:1px solid var(--border-color);border-radius:12px;padding:14px;margin-bottom:16px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-            <strong>Meus presets</strong>
-            <button type="button" id="qc-add-preset" class="btn btn-secondary btn-sm" aria-label="Adicionar preset" title="Adicionar preset">＋</button>
-          </div>
-          <div id="qc-preset-buttons" style="display:flex;flex-direction:column;gap:8px;"></div>
-        </section>
-        <details style="margin-bottom:12px;"><summary>Modalidade</summary>
-          <select id="quick-create-sport" aria-label="Modalidade esportiva" style="width:100%;margin-top:8px;">
+window._openQuickCreate = function () {
+  const target = '#escolher-preset';
+  if (window.location.hash === target) return;
+  window._spMarcarVolta?.({
+    para: window.location.hash || '#meus-torneios',
+    aplicaEm: target,
+    exact: true
+  });
+  window.location.hash = target;
+};
+
+window.renderQuickCreatePage = function (container) {
+  const _t = window._t || (key => key);
+  const uid = window.AppStore?.currentUser?.uid;
+  const previous = container.querySelector('#sp-quick-create');
+  let venuePrefill = previous?.quickCreateUid === uid ? previous?.venuePrefill : null;
+  try {
+    const raw = sessionStorage.getItem('_venuePrefill');
+    if (raw) {
+      sessionStorage.removeItem('_venuePrefill');
+      venuePrefill = JSON.parse(raw);
+    }
+  } catch (error) {
+    // A criação comum também funciona sem acesso ao armazenamento de sessão.
+  }
+
+  const header = window._renderBackHeader({
+    href: '#meus-torneios',
+    label: _t('btn.back'),
+    middleHtml: '<h1 class="qc-title">' + _t('quickCreate.title') + '</h1>'
+  });
+  container.innerHTML = header + `
+    <div id="sp-quick-create" class="qc-content">
+      <details class="sp-disclosure qc-sport">
+        <summary>${_t('quickCreate.sport')}</summary>
+        <select id="quick-create-sport" aria-label="${_t('quickCreate.sportLabel')}">
             ${(window.SPORT_LIST || ['Beach Tennis']).map(function(s) {
               var icon = typeof window._sportIcon === 'function' ? String(window._sportIcon(s) || '').trim() : '';
               if (!icon || icon.includes('<')) icon = '🎾';
               return '<option value="' + window._safeHtml(s) + '">' + window._safeHtml(icon + ' ' + s) + '</option>';
             }).join('')}
-          </select></details>
-        <div id="qc-template-area" style="margin-bottom:10px;display:none;"></div>
-        <div style="display:flex; flex-direction:column; gap:10px;">
-          <button class="btn btn-primary btn-block" id="btn-quick-create">
-            ⚙️ ${(window._t || function(k){return k;})('quickCreate.create')}
-          </button>
-          <button type="button" class="btn btn-tool-amber btn-block" id="btn-quick-template" hidden>Usar Template</button>
-          <button class="btn btn-secondary btn-block" onclick="if(typeof closeModal==='function')closeModal('modal-quick-create');">
-            ${(window._t || function(k){return k;})('btn.cancel')}
-          </button>
+        </select>
+      </details>
+      <section class="qc-presets" aria-labelledby="qc-presets-title">
+        <div class="qc-presets-heading">
+          <strong id="qc-presets-title">${_t('quickCreate.presets')}</strong>
+          <button type="button" id="qc-add-preset" class="btn btn-secondary btn-sm" aria-label="${_t('quickCreate.addPreset')}" title="${_t('quickCreate.addPreset')}">＋</button>
         </div>
+        <div id="qc-preset-buttons" class="qc-preset-list">
+          <button type="button" class="btn btn-secondary qc-preset-main" id="btn-quick-create"><strong>${_t('quickCreate.custom')}</strong></button>
         </div>
-      </div>
+        <details id="qc-hidden-presets" class="sp-disclosure" hidden>
+          <summary>${_t('quickCreate.hidden')}</summary>
+          <div id="qc-hidden-preset-buttons" class="qc-preset-list"></div>
+        </details>
+      </section>
+      <button type="button" class="btn btn-tool-amber btn-block" id="btn-quick-template">${_t('quickCreate.useTemplate')}</button>
+      <div id="qc-template-area" style="margin-top:10px;display:none;"></div>
     </div>`;
-  document.body.insertAdjacentHTML('beforeend', html);
 
-  // Os presets pessoais usam o armazenamento de templates da conta.
-  window._qcRenderPresets = function() {
-    var host = document.getElementById('qc-preset-buttons');
-    if (!host) return;
-    host.innerHTML = '';
-    function add(label, detail, action) {
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'btn btn-secondary';
-      button.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;';
-      var title = document.createElement('strong'); title.textContent = label;
-      var count = document.createElement('span'); count.textContent = detail;
-      count.style.fontSize = '.75rem';
-      button.append(title, count); button.addEventListener('click', action); host.appendChild(button);
+  const root = container.querySelector('#sp-quick-create');
+  root.quickCreateUid = uid;
+  root.venuePrefill = venuePrefill;
+  const host = root.querySelector('#qc-preset-buttons');
+  const custom = root.querySelector('#btn-quick-create');
+  const hiddenDetails = root.querySelector('#qc-hidden-presets');
+  const hiddenHost = root.querySelector('#qc-hidden-preset-buttons');
+  const hiddenSummary = hiddenDetails.querySelector('summary');
+  const storageKey = uid ? 'scoreplace_quick_create_hidden_presets_' + uid : '';
+
+  function readHidden() {
+    if (!storageKey) return new Set();
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      return new Set(Array.isArray(saved) ? saved : []);
+    } catch (error) {
+      return new Set();
     }
-    [['super8_individual','Super 8','8 participantes'],['elimination','Eliminatória','16 participantes'],['rei_rainha','Rei/Rainha','Rodízio']].forEach(function(p) {
-      add(p[1], p[2], function() {
-        window._qcPendingPreset = p[0];
-        document.getElementById('btn-quick-create').click();
-      });
-    });
-    var templates = typeof window._getTemplates === 'function' ? window._getTemplates() : [];
-    templates.forEach(function(t, i) {
-      add(t.name || 'Preset', Number(t.maxParticipants) > 0 ? t.maxParticipants + ' participantes' : 'Salvo', function() {
-        if (typeof window._garanteModal === 'function') window._garanteModal('modal-create-tournament');
-        window._qcApplyTemplate(i);
-      });
-    });
-  };
-  window._qcRenderPresets();
-  if (window._templateCache === null && typeof window._loadTemplates === 'function') {
-    window._loadTemplates().then(window._qcRenderPresets).catch(function() {});
   }
-  document.getElementById('qc-add-preset').addEventListener('click', function() {
-    window._qcPendingPreset = null;
-    document.getElementById('btn-quick-create').click();
-    if (typeof showNotification === 'function') showNotification('Adicionar preset', 'Configure o torneio e use Salvar Template para guardá-lo nos seus presets.', 'info');
+
+  function isCurrentPicker() {
+    return root.isConnected && window.location.hash === '#escolher-preset' && uid === window.AppStore?.currentUser?.uid;
+  }
+
+  function changeVisibility(item, hide) {
+    if (!storageKey || !isCurrentPicker()) return;
+    const hidden = readHidden();
+    if (hide) hidden.add(item.key);
+    else hidden.delete(item.key);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify([...hidden]));
+    } catch (error) {
+      window.showNotification?.(_t('quickCreate.storageError'), '', 'error');
+      return;
+    }
+    const restored = renderPresets(hide ? null : item.key);
+    (hide ? hiddenSummary : restored)?.focus();
+  }
+
+  function templateKey(template) {
+    return template._id ? 'template:' + template._id :
+      'legacy:' + JSON.stringify([template.name, template.createdAt]);
+  }
+
+  function renderPresets(focusKey) {
+    const participants = count => _t('quickCreate.participants').replace('{count}', count);
+    const catalog = [
+      { id: 'super8_individual', label: _t('quickCreate.super8'), detail: participants(8) },
+      { id: 'elimination', label: _t('quickCreate.elimination'), detail: participants(16) },
+      { id: 'rei_rainha', label: _t('quickCreate.kingQueen'), detail: _t('quickCreate.roundRobin') }
+    ];
+    const items = catalog.map(preset => ({
+      ...preset, key: 'builtin:' + preset.id, apply: () => configureTournament(preset.id)
+    }));
+    const templates = window._getTemplates?.() || [];
+    templates.forEach(template => items.push({
+      key: templateKey(template),
+      label: template.name || _t('quickCreate.preset'),
+      detail: Number(template.maxParticipants) > 0 ? participants(template.maxParticipants) : _t('quickCreate.saved'),
+      apply: () => applyTemplate(template)
+    }));
+
+    const hidden = readHidden();
+    const visibleRows = [];
+    const hiddenRows = [];
+    let restoreFocus;
+    for (const item of items) {
+      const isHidden = hidden.has(item.key);
+      const row = document.createElement('div');
+      row.className = 'qc-preset-row';
+      const title = document.createElement('strong');
+      title.textContent = item.label;
+      const detail = document.createElement('span');
+      detail.className = 'qc-preset-detail';
+      detail.textContent = item.detail;
+      if (isHidden) {
+        row.append(title);
+      } else {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-secondary qc-preset-main';
+        button.append(title, detail);
+        button.addEventListener('click', item.apply);
+        row.append(button);
+        if (item.key === focusKey) restoreFocus = button;
+      }
+      if (storageKey) {
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.className = 'btn btn-outline btn-sm qc-preset-visibility';
+        const label = _t(isHidden ? 'quickCreate.show' : 'quickCreate.hide');
+        action.textContent = label;
+        action.setAttribute('aria-label', label + ' ' + item.label);
+        action.addEventListener('click', () => changeVisibility(item, !isHidden));
+        row.append(action);
+      }
+      (isHidden ? hiddenRows : visibleRows).push(row);
+    }
+    host.replaceChildren(...visibleRows, custom);
+    hiddenHost.replaceChildren(...hiddenRows);
+    hiddenDetails.hidden = hiddenRows.length === 0;
+    return restoreFocus;
+  }
+
+  renderPresets();
+  if (window._templateCache === null && typeof window._loadTemplates === 'function') {
+    window._loadTemplates().then(() => {
+      if (isCurrentPicker()) renderPresets();
+    }).catch(() => {});
+  }
+  custom.addEventListener('click', () => configureTournament());
+  root.querySelector('#qc-add-preset').addEventListener('click', () => {
+    configureTournament();
+    window.showNotification?.(_t('quickCreate.addPreset'), _t('quickCreate.addPresetHelp'), 'info');
   });
+  window._reflowChrome?.();
 
   // Quick Create sport button selection
   window._qcSelectSport = function(btn) {
@@ -1516,10 +1613,9 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
   };
 
   // Porta única de criação: modalidade primeiro, depois formulário completo.
-  document.getElementById('btn-quick-create').addEventListener('click', function () {
-    var _t = window._t || function(k) { return k; };
-    const sportVal = document.getElementById('quick-create-sport').value;
-    if (typeof closeModal === 'function') closeModal('modal-quick-create');
+  function configureTournament(presetId) {
+    if (!isCurrentPicker()) return;
+    const sportVal = root.querySelector('#quick-create-sport').value;
 
     if (typeof window._garanteModal === 'function') window._garanteModal('modal-create-tournament');
     // Reset formulário completo
@@ -1577,13 +1673,8 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
     if (document.getElementById('tourn-gender-categories') && typeof window._updateCategoryPreview === 'function') window._updateCategoryPreview();
 
     if (document.getElementById('select-formato') && typeof window._onFormatoChange === 'function') window._onFormatoChange();
-    // If a venue prefill arrived from #venues "Criar torneio aqui", populate
-    // the venue fields before we open the modal so the user sees it ready.
-    var _advVenuePref = null;
-    try {
-      var _advRaw = sessionStorage.getItem('_venuePrefill');
-      if (_advRaw) { _advVenuePref = JSON.parse(_advRaw); sessionStorage.removeItem('_venuePrefill'); }
-    } catch (e) {}
+    const _advVenuePref = root.venuePrefill;
+    root.venuePrefill = null;
     if (_advVenuePref) {
       var _venueInp = document.getElementById('tourn-venue');
       var _latInp = document.getElementById('tourn-venue-lat');
@@ -1595,8 +1686,6 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
       if (_pidInp)   _pidInp.value = _advVenuePref.placeId || '';
     }
 
-    var presetId = window._qcPendingPreset;
-    window._qcPendingPreset = null;
     if (presetId && typeof window._builtinTournamentPreset === 'function') {
       var preset = window._builtinTournamentPreset(presetId, sportVal);
       if (preset && typeof window._applyBuiltInTemplateInCreate === 'function') window._applyBuiltInTemplateInCreate(preset);
@@ -1614,47 +1703,54 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
     // depois que renderCreateTournamentPage moveu o .modal pro container.
     if (_advVenuePref && _advVenuePref.lat != null && _advVenuePref.lon != null) {
       setTimeout(function () {
-        if (typeof window._initVenueCreateMap === 'function') {
+        if (window.location.hash === '#novo-torneio' && typeof window._initVenueCreateMap === 'function') {
           window._initVenueCreateMap(parseFloat(_advVenuePref.lat), parseFloat(_advVenuePref.lon), _advVenuePref.venueName || '');
         }
       }, 150);
     }
-  });
+  }
 
   // ─── Template Integration ────────────────────────────────────────────────
   // "Usar Template" button handler (always visible, loads on demand)
-  document.getElementById('btn-quick-template').addEventListener('click', function() {
-    var area = document.getElementById('qc-template-area');
+  root.querySelector('#btn-quick-template').addEventListener('click', function() {
+    var area = root.querySelector('#qc-template-area');
     if (!area) return;
     var templates = typeof window._getTemplates === 'function' ? window._getTemplates() : [];
-    var _t = window._t || function(k) { return k; };
     if (templates.length === 0) {
       area.style.display = 'block';
-      area.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;text-align:center;">Nenhum template salvo. Salve um a partir de um torneio existente (Ferramentas do Organizador → Salvar como Template).</p>';
+      area.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;text-align:center;">' + _t('quickCreate.noTemplates') + '</p>';
       return;
     }
     var html = '<div style="max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">';
     templates.forEach(function(tpl, i) {
       var sportIcon = tpl.sport ? tpl.sport.split(' ')[0] : '🏆';
       html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;cursor:pointer;" ' +
-        'onclick="window._qcApplyTemplate(' + i + ')">' +
+        '>' +
         '<span style="font-size:1.2rem;">' + sportIcon + '</span>' +
         '<div style="flex:1;min-width:0;">' +
           '<div style="font-weight:600;font-size:0.85rem;color:var(--text-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + window._safeHtml(tpl.name) + '</div>' +
           '<div style="font-size:0.75rem;color:var(--text-muted);">' + window._safeHtml((window._formatLabel ? window._formatLabel(tpl) : tpl.format) || '') + '</div>' +
         '</div>' +
-        '<button type="button" class="cancel-x-btn" onclick="event.stopPropagation();window._qcDeleteTemplate(\'' + window._safeHtml(tpl._id || String(i)) + '\')" title="Apagar" style="--cx-size:20px;">✕</button>' +
+        '<button type="button" class="cancel-x-btn" onclick="event.stopPropagation();window._qcDeleteTemplate(\'' + window._safeHtml(tpl._id || String(i)) + '\')" title="' + _t('quickCreate.deleteTemplate') + '" style="--cx-size:20px;">✕</button>' +
       '</div>';
     });
     html += '</div>';
     area.style.display = 'block';
     area.innerHTML = html;
+    Array.from(area.firstElementChild.children).forEach((row, index) => {
+      row.addEventListener('click', () => applyTemplate(templates[index]));
+    });
   });
 
-  window._qcApplyTemplate = function(index) {
-    var tpl = typeof window._applyTemplate === 'function' ? window._applyTemplate(index) : null;
+  function applyTemplate(selectedTemplate) {
+    if (!isCurrentPicker()) return;
+    const templates = window._getTemplates?.() || [];
+    const key = templateKey(selectedTemplate);
+    const matches = templates.filter(template => templateKey(template) === key);
+    const tpl = templates.includes(selectedTemplate) ? selectedTemplate :
+      matches.length === 1 ? matches[0] : null;
     if (!tpl) return;
-    if (typeof closeModal === 'function') closeModal('modal-quick-create');
+    window._garanteModal?.('modal-create-tournament');
     // Open advanced form and pre-fill
     var form = document.getElementById('form-create-tournament');
     if (form) form.reset();
@@ -1685,11 +1781,15 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
   };
 
   window._qcDeleteTemplate = async function(templateId) {
+    if (!isCurrentPicker()) return;
     if (typeof window._deleteTemplate === 'function') await window._deleteTemplate(templateId);
     var _t = window._t || function(k) { return k; };
     if (typeof showNotification === 'function') showNotification(_t('template.deleted'), '', 'info');
     // Refresh the list
-    document.getElementById('btn-quick-template').click();
+    if (isCurrentPicker()) {
+      renderPresets();
+      root.querySelector('#btn-quick-template').click();
+    }
   };
 };
 
@@ -2373,7 +2473,7 @@ window._log("scoreplace.app v" + (window.SCOREPLACE_VERSION || '?') + " Iniciali
     if (!resultsDiv) return;
     var html = '<div style="padding:8px 12px;font-size:0.7rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;">Ações rápidas</div>';
     var actions = [
-      { icon: '➕', label: 'Novo Torneio', action: "if(typeof openModal==='function')openModal('modal-quick-create');window._closeQuickSearch();" },
+      { icon: '➕', label: 'Novo Torneio', action: "window._closeQuickSearch();window._openQuickCreate?.();" },
       { icon: '🏠', label: 'Dashboard', action: "window.location.hash='#dashboard';window._closeQuickSearch();" },
       { icon: '🔍', label: 'Explorar Comunidade', action: "window.location.hash='#explore';window._closeQuickSearch();" },
       { icon: '🔔', label: 'Notificações', action: "window.location.hash='#notifications';window._closeQuickSearch();" },

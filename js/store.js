@@ -5421,8 +5421,12 @@ window._spLerVolta = function () {
     var b = JSON.parse(sessionStorage.getItem('sp_volta') || 'null');
     if (!b || !b.para || !b.aplicaEm) return null;
     var h = window.location.hash || '';
-    if (h.indexOf(b.aplicaEm) === 0) return b;          // estou no destino → o bilhete vale
-    if (h.indexOf(b.para) === 0) return b;              // voltei → quem consome é a tela de origem
+    if (b.exact) {
+      if (h === b.aplicaEm || h === b.para) return b;
+    } else {
+      if (h.indexOf(b.aplicaEm) === 0) return b;        // estou no destino → o bilhete vale
+      if (h.indexOf(b.para) === 0) return b;            // voltei → quem consome é a tela de origem
+    }
     window._spLimparVolta();                            // foi pra outro lugar → bilhete morreu
     return null;
   } catch (e) { return null; }
@@ -5439,7 +5443,8 @@ window._renderBackHeader = function(opts) {
   // atropela um override explícito (quem passou onClickOverride sabe o que quer fazer).
   if (!opts.onClickOverride && typeof window._spLerVolta === 'function') {
     var _b = window._spLerVolta();
-    if (_b && (window.location.hash || '').indexOf(_b.aplicaEm) === 0) _href = _b.para;
+    var _hash = window.location.hash || '';
+    if (_b && (_b.exact ? _hash === _b.aplicaEm : _hash.indexOf(_b.aplicaEm) === 0)) _href = _b.para;
   }
   var _safeHrefAttr = String(_href).replace(/"/g, '&quot;');
   var _extraStyle = opts.extraStyle ? (' style="' + opts.extraStyle + '"') : '';

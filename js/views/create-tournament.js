@@ -7174,7 +7174,7 @@ function setupCreateTournamentModal() {
   }
 
   // NOTE: btn-create-tournament não existe no HTML.
-  // A criação é feita via btn-create-tournament-in-box (dashboard.js) → modal-quick-create → main.js.
+  // A criação é feita via btn-create-tournament-in-box (dashboard.js) → #escolher-preset → main.js.
   // Bloco de dead code removido em v0.2.4-alpha.
 
   // ── v2.4.11: Engine de reconciliação de edição — TROCA DE PONTUAÇÃO ──────────

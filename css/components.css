@@ -351,7 +351,6 @@ input[type="time"].sp-team-draw-time::-webkit-datetime-edit-minute-field {
 /* Back header inside overlays/card-modals: remains in flex flow, but must be positioned.
    Its absolute ::before mask is then anchored to this header, never the whole overlay.
    JS (_reflowChrome) pushes the sibling content down by dropdown height when hamburger opens. */
-#modal-quick-create .sticky-back-header,
 #casual-match-overlay .sticky-back-header,
 #modal-support-pix .sticky-back-header,
 #qr-modal-overlay .sticky-back-header,
@@ -365,7 +364,6 @@ input[type="time"].sp-team-draw-time::-webkit-datetime-edit-minute-field {
 }
 /* The generic back-header mask overhangs by 4px to seal bracket seams. These
    overlay headers have no seam: keep their mask inside the header's own box. */
-#modal-quick-create .sticky-back-header::before,
 #casual-match-overlay .sticky-back-header::before,
 #modal-support-pix .sticky-back-header::before,
 #qr-modal-overlay .sticky-back-header::before,
@@ -378,7 +376,6 @@ input[type="time"].sp-team-draw-time::-webkit-datetime-edit-minute-field {
    nativo o webview vai full-bleed (viewport-fit=cover), então empurramos o header
    pra baixo do inset (o fundo bg-darker cobre a faixa). Espelha o fix da .topbar
    (layout.css). Na WEB não há .sp-native → regra inerte (insets=0). */
-html.sp-native #modal-quick-create .sticky-back-header,
 html.sp-native #casual-match-overlay .sticky-back-header,
 html.sp-native #modal-support-pix .sticky-back-header,
 html.sp-native #qr-modal-overlay .sticky-back-header,
@@ -389,7 +386,6 @@ html.sp-native #venues-detail-overlay .sticky-back-header {
    de overlays fullscreen. O shell já não solicita barra de status translúcida;
    esta regra protege versões com safe-area própria. Inerte no navegador comum. */
 @media (display-mode: standalone) {
-  html:not(.sp-native) #modal-quick-create .sticky-back-header,
   html:not(.sp-native) #casual-match-overlay .sticky-back-header,
   html:not(.sp-native) #modal-support-pix .sticky-back-header,
   html:not(.sp-native) #qr-modal-overlay .sticky-back-header,
@@ -415,15 +411,13 @@ html.sp-native #ppo-header {
   }
 }
 /* Suppress default 50px spacer in overlay contexts — JS sets it dynamically */
-#modal-quick-create .sticky-back-header + *,
 #casual-match-overlay .sticky-back-header + *,
 #modal-support-pix .sticky-back-header + *,
 #qr-modal-overlay .sticky-back-header + *,
 #venues-detail-overlay .sticky-back-header + * {
   margin-top: 0 !important;
 }
-/* v4.3.26: overlays FULL-SCREEN top:0 (Partida Casual + quick-create bottom-sheet no
-   mobile) usam a .sticky-back-header como topo, SEM a topbar acima — no app NATIVO o
+/* v4.3.26: a Partida Casual em tela cheia usa a .sticky-back-header como topo, SEM a topbar acima — no app NATIVO o
    header (Voltar / título / ação) encavalava no notch/ilha dinâmica. env(safe-area-
    inset-top) volta 0 pra elementos fixed no WKWebView (mesmo caso do modal de login,
    v4.3.20), então usamos PISO fixo de 50px. O fundo dark do header cobre a faixa do
@@ -432,14 +426,12 @@ html.sp-native #ppo-header {
    que já limpa o notch) e #qr-modal-overlay (modal CENTRADO, header não fica no notch).
    Gated por sp-IOS (não sp-native): no Android o WebView já é inset abaixo da status bar,
    então o overlay top:0 não encavala — 50px lá viraria gap à toa. */
-html.sp-ios #modal-quick-create .sticky-back-header,
 html.sp-ios #casual-match-overlay .sticky-back-header {
   padding-top: max(env(safe-area-inset-top, 0px), 50px) !important;
 }
 /* Mesmo header, mas no PWA instalado (Add to Home Screen) — pra ficar consistente com
    o placar ao vivo/scanner: o usuário consegue validar isso no app instalado da web. */
 @media (display-mode: standalone) {
-  html:not(.sp-native) #modal-quick-create .sticky-back-header,
   html:not(.sp-native) #casual-match-overlay .sticky-back-header {
     padding-top: max(env(safe-area-inset-top, 0px), 50px) !important;
   }
@@ -4950,3 +4942,53 @@ body.sp-ds-navigation .back-hdr-ham {
 .sp-notification-menu { margin-top:8px; color:var(--text-bright); }
 .sp-notification-menu > summary { cursor:pointer; font-size:.8rem; font-weight:600; width:fit-content; padding:5px 8px; border-radius:7px; }
 .sp-notification-menu > summary:focus-visible { outline:2px solid var(--sp-accent,#ffc500); }
+
+/* Escolha inicial de torneio na navegação padrão. */
+.qc-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 1.15rem;
+}
+.qc-content {
+  width: 100%;
+  max-width: 38rem;
+  margin-inline: auto;
+  padding-block: 1rem 2rem;
+}
+.qc-sport { margin-bottom: 0.75rem; }
+.qc-sport select { width: 100%; margin-top: 0.5rem; }
+.qc-presets {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 0.75rem;
+  margin-bottom: 1rem;
+}
+.qc-presets-heading,
+.qc-preset-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.qc-presets-heading { margin-bottom: 0.625rem; }
+.qc-preset-list { display: grid; gap: 0.5rem; }
+.qc-preset-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 0.375rem;
+}
+.qc-preset-main {
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  padding-inline: 0.75rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.qc-preset-detail { font-size: 0.75rem; }
+.qc-preset-visibility { min-height: 44px; padding-inline: 0.5rem; }
+#qc-hidden-presets { margin-top: 0.75rem; }
+#qc-hidden-presets .qc-preset-row { align-items: center; }

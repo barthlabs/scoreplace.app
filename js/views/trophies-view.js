@@ -628,7 +628,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       // Nenhum torneio aberto — vai para o dashboard e abre "Novo Torneio" com dica
       window.location.hash = '#dashboard';
       setTimeout(function() {
-        if (typeof openModal === 'function') openModal('modal-quick-create');
+        window._openQuickCreate?.();
         if (typeof window.showNotification === 'function') {
           window.showNotification(
             '🏆 Crie um torneio!',
