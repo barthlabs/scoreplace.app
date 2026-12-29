@@ -16,13 +16,16 @@ compila o Scoreplace em um runner macOS hospedado pelo GitHub. Ele fixa o
 - **Disparo manual com `upload_testflight=true`:** gera o mesmo archive, valida
   que `ScoreplaceWatch.app` está dentro dele e o envia ao TestFlight.
 
-O envio ao TestFlight não submete o app à revisão da App Store. A validação em
-um iPhone continua obrigatória antes da submissão à loja.
+Um corte de produção encaminha a mesma build ao TestFlight e à revisão da App
+Store na mesma janela. Assim que a Apple processar a build, prepare a versão
+pública e a submeta com os metadados completos. A instalação e a validação
+em iPhone correm pelo TestFlight em paralelo com a revisão da App Store.
 
 ## Submissão e publicação
 
-Depois de validar a build no TestFlight e obter o OK do proprietário para
-submeter à loja, use o script com a versão e o número da build.
+Com o corte de produção autorizado, aguarde a build ficar válida no App Store
+Connect. Confira as capturas e demais metadados do corte e use o script com
+a versão e o número exato da build.
 
 ```sh
 node scripts/asc.js checar-auto
@@ -71,8 +74,9 @@ segredos relacionados ao `.p12`.
    `upload_testflight=false`. Conferir o archive e o log do companion Watch.
 3. Executar novamente com `upload_testflight=true` quando a build estiver
    autorizada para TestFlight.
-4. Instalar a build no iPhone, validar login e os fluxos críticos, e só então
-   preparar a submissão à App Store.
+4. Para um corte de produção, fazer a submissão assim que a Apple processar a
+   build e os metadados estiverem prontos. Em paralelo, instalar a mesma build
+   pelo TestFlight e validar o login e os fluxos críticos no iPhone.
 
 Após a primeira execução bem-sucedida, o Xcode local deixa de ser requisito para
 gerar builds. Ainda pode ser útil para depuração visual em aparelho.
