@@ -25,21 +25,21 @@ const iSub = ASC.indexOf("if (cmd === 'submeter')");
 assert.ok(iSub > 0, 'âncora: o verbo submeter');
 const sub = semComentario(ASC.slice(iSub));
 
-must(/const releaseType = releaseMode\(versao\)/.test(sub),
-  '① seleciona o modo de liberação definido para o corte');
+must(/const releaseType = 'AFTER_APPROVAL';/.test(semComentario(ASC)),
+  '① configura a liberação automática após aprovação');
 must(/if \(ver\.attributes\.releaseType !== releaseType\)[\s\S]*?if \(APLICAR\) \{\s*const patched = await api\(`\/appStoreVersions\/\$\{ver\.id\}`, \{ method: 'PATCH'[\s\S]*?attributes: \{ releaseType \}/.test(sub),
   '① versão existente com modo divergente só é corrigida por PATCH com --apply');
 must(/patched\.data\?\.attributes\?\.releaseType !== releaseType[\s\S]*?throw new Error/.test(sub),
   '① confere o modo devolvido no PATCH antes de continuar');
 
-// ── ② a mensagem condicional segue o modo confirmado ─────────────────────────
+// ── ② a mensagem segue o modo confirmado ─────────────────────────
 const confirmation = sub.indexOf('attached.data?.attributes?.releaseType !== releaseType');
 const sendForReview = sub.indexOf("await api('/reviewSubmissions'");
 must(confirmation >= 0 && sendForReview > confirmation &&
   /throw new Error/.test(sub.slice(confirmation, sendForReview)),
   '② recusa a submissão se reler um modo divergente');
-must(/console\.log\(releaseType === 'MANUAL'\s*\? '[^']*aguarda a janela[^']*'\s*:\s*'[^']*Liberação automática após aprovação/.test(sub),
-  '② o aviso final distingue os dois modos confirmados');
+const releaseNotice = sub.indexOf('console.log(`   Liberação automática após aprovação (${releaseType}).`);');
+must(releaseNotice > sendForReview, '② anuncia a liberação automática só depois da submissão');
 
 // ── ③ existe o verbo de liberar, e ele é estreito ───────────────────────────
 const iLib = ASC.indexOf("if (cmd === 'liberar')");

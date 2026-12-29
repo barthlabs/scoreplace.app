@@ -210,6 +210,13 @@
     "evidenciaGeral": null
   },
   {
+    "route": "escolher-preset",
+    "area": "torneio",
+    "validacao": "Cabeçalho, navegação e visibilidade dos presets conferidos em teste de navegador",
+    "orientacaoProposta": "Escolher um preset ou iniciar um torneio personalizado; ocultar e restaurar presets",
+    "evidenciaGeral": "tests/quick-create-presets-browser.test.js"
+  },
+  {
     "route": "novo-torneio",
     "area": "torneio",
     "validacao": "Auditoria específica da jornada pendente",
