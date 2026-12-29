@@ -547,13 +547,18 @@ self.addEventListener('fetch', function(event) {
   // Skip non-GET requests
   if (event.request.method !== 'GET') return;
 
-  // Skip API/Firebase/auth requests — always network
-  for (var i = 0; i < NO_CACHE_PATTERNS.length; i++) {
-    if (url.indexOf(NO_CACHE_PATTERNS[i]) !== -1) return;
-  }
-
   // Skip chrome-extension and other non-http
   if (url.indexOf('http') !== 0) return;
+
+  // The local Firebase adapter is a static script, not an API response.
+  var scriptUrl = event.request.destination === 'script' ? new URL(url) : null;
+  var localFirebaseAdapter = scriptUrl && scriptUrl.origin === self.location.origin &&
+    scriptUrl.pathname === '/js/firebase-db.js';
+  if (!localFirebaseAdapter) {
+    for (var i = 0; i < NO_CACHE_PATTERNS.length; i++) {
+      if (url.indexOf(NO_CACHE_PATTERNS[i]) !== -1) return;
+    }
+  }
 
   // v4.5.96: pings de checagem de versão (_checkForUpdate) NÃO passam pelo SW — vão
   // direto à rede (fresh) e NÃO entram no cache. Sem isso, cada ping com `?_swcheck=<now>`

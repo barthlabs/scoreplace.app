@@ -92,6 +92,7 @@ function makeSW(opts) {
       init = init || {};
       this.url = typeof url === 'string' ? url : url.url;
       this.method = init.method || 'GET';
+      this.destination = init.destination || '';
       this.mode = init.mode || (typeof url === 'object' ? url.mode : 'no-cors');
       this.cache = init.cache;
     }
@@ -307,6 +308,30 @@ const CACHE_QUENTE = {
 (async () => {
   await checaPush;
   await checaForeground;
+
+
+  {
+    const localAdapter = 'https://scoreplace.app/js/firebase-db.js';
+    const swOffline = makeSW({ cached: { [localAdapter]: 'ADAPTADOR' }, netFails: true });
+    const adapterUrl = localAdapter + '?v=10.0.1';
+    const result = await fetchVia(swOffline, new swOffline.FakeRequest(adapterUrl, { destination: 'script' }));
+    ok('o adaptador Firebase do aplicativo responde do precache sob a URL versionada',
+      result && result.body === 'ADAPTADOR');
+
+    const outside = [
+      [adapterUrl, { destination: '' }],
+      [adapterUrl, { destination: 'image' }],
+      [adapterUrl, { destination: 'script', method: 'POST' }],
+      [localAdapter + '.map', { destination: 'script' }],
+      ['https://outside.firebaseapp.com/js/firebase-db.js?v=10.0.1', { destination: 'script' }],
+      ['https://firestore.googleapis.com/v1/projects/example', { destination: '' }]
+    ];
+    for (const [url, options] of outside) {
+      const response = fetchVia(swOffline, new swOffline.FakeRequest(url, options));
+      ok('a exceção do adaptador não interfere em ' + url + ' ' +
+        (options.method || 'GET') + '/' + (options.destination || 'fetch'), response === null);
+    }
+  }
 
   // 3a) Navegação com a rede PENDURADA → não pode ficar esperando pra sempre.
   //
