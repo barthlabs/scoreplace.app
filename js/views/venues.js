@@ -2910,21 +2910,48 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     '</div>';
   }
 
+  var _venueDetailRequest = 0;
+  var _venueDetailHash = null;
+
+  function _venueDetailVisit() {
+    var hash = window.location.hash;
+    var epoch = window._spRouteEpoch;
+    var uid = window.AppStore?.currentUser?.uid;
+    return function() {
+      return window.location.hash === hash && window._spRouteEpoch === epoch &&
+        (!uid || window.AppStore?.currentUser?.uid === uid);
+    };
+  }
+
   // Fecha o overlay de detalhe + restaura a back-header padrão da página que
   // estava por trás. Usado por todos os call sites que antes faziam
   // `document.getElementById('venues-detail-overlay').remove()` direto —
   // agora passam por aqui pra não vazar a classe `.venue-detail-open` no
   // body (que esconde a back-header da página durante o overlay).
   window._venuesCloseDetail = function() {
+    _venueDetailRequest++;
+    _venueDetailHash = null;
+    state.detailVenue = null;
     var el = document.getElementById('venues-detail-overlay');
     if (el) el.remove();
     document.body.classList.remove('venue-detail-open');
   };
 
+  window.addEventListener?.('hashchange', function() {
+    if (_venueDetailHash !== null && _venueDetailHash !== window.location.hash) {
+      window._venuesCloseDetail();
+    }
+  });
+
   // Detail: compact modal with contact actions + quick links into the rest of the app.
-  window._venuesOpenDetail = async function(placeId) {
+  window._venuesOpenDetail = async function(placeId, visitIsCurrent) {
+    visitIsCurrent = visitIsCurrent || _venueDetailVisit();
+    var request = ++_venueDetailRequest;
     var v = await window.VenueDB.loadVenue(placeId);
+    if (request !== _venueDetailRequest || !visitIsCurrent()) return;
+    _venueDetailHash = window.location.hash;
     if (!v) {
+      state.detailVenue = null;
       // Invalid deep link or deleted venue — surface a friendly message
       // instead of silently doing nothing.
       var prev = document.getElementById('venues-detail-overlay');
@@ -4923,9 +4950,17 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     if (fresh.priceRange != null) state.priceRange = fresh.priceRange;
     if (fresh.minCourts) state.minCourts = fresh.minCourts;
     if (fresh.distanceKm) state.distanceKm = fresh.distanceKm;
-    render(container);
-    if (deepLinkPlaceId && typeof window._venuesOpenDetail === 'function') {
-      setTimeout(function() { window._venuesOpenDetail(deepLinkPlaceId); }, 150);
+    if (!deepLinkPlaceId || typeof window._venuesOpenDetail !== 'function') {
+      render(container);
+      return;
     }
+    var visitIsCurrent = _venueDetailVisit();
+    var request = ++_venueDetailRequest;
+    render(container);
+    setTimeout(function() {
+      if (request === _venueDetailRequest && visitIsCurrent()) {
+        window._venuesOpenDetail(deepLinkPlaceId, visitIsCurrent);
+      }
+    }, 150);
   };
 })();
