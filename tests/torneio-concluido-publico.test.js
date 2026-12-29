@@ -26,7 +26,7 @@ function show(t, role) {
 
 const t = H.simulate(H.buildDupla(6));
 Object.assign(t, { id: 'finished-fixture', name: 'Torneio concluído', sport: 'Beach Tennis',
-  organizerEmail: 'org@scoreplace.test', status: 'finished', tournamentStarted: 123,
+  creatorUid: 'org', organizerEmail: 'org@scoreplace.test', status: 'finished', tournamentStarted: 123,
   allowPrePublicationRestore: true, rulesContractVersion: 2,
   titleAwards: [{ scope:'overall', winnerName:'Campeão' }] });
 for (const role of ['visitor', 'player', 'org']) {
@@ -48,6 +48,87 @@ assert(bracket.innerHTML.length > 10000, 'chave histórica carregada');
 assert(!bracket.innerHTML.includes('operational-schedule-'), 'sem faixa de operação');
 assert(!bracket.innerHTML.includes('Jogos Prontos'), 'sem chamada para quadra');
 assert(!bracket.innerHTML.includes('Avançar</button>'), 'sem avanço de fase na chave');
+
+const matchEdit = /window\._edit(?:Result|Sets)Inline/;
+const operationalAction = /window\._(?:editResultInline|editSetsInline|editPendingResult|approveResult|contestResult|revertWO|assignMatchCourtFromSelect|advanceMultiPhase|phaseTiePanelForExisting|handleSortearClick|saveEditedSetsInCard)\(/;
+assert(!operationalAction.test(bracket.innerHTML), 'chave encerrada não oferece ações de jogo');
+assert(bracket.innerHTML.includes('_openFinalTournamentReport'), 'organização pode abrir relatório pela chave');
+assert(show(t, 'org').includes('data-final-report-tool'), 'organização encontra relatório no primeiro bloco');
+assert(!show(t, 'visitor').includes('data-final-report-tool'), 'relatório mantém a visibilidade da organização');
+
+function bracketOf(tournament) {
+  W.AppStore.tournaments = [tournament];
+  W.AppStore.currentUser = { uid: 'org', email: 'org@scoreplace.test', _profileLoaded: true };
+  W._findTournamentById = id => W.AppStore.tournaments.find(item => item.id === id);
+  const container = box();
+  W.renderBracket(container, tournament.id, false);
+  return container.innerHTML;
+}
+
+const played = t.matches.find(match => match.winner && !match.wo && !match.isBye &&
+  typeof match.scoreP1 === 'number' && typeof match.scoreP2 === 'number');
+assert(played && !String(played.p1).includes('TBD'), 'controle com jogo realmente disputado');
+const done = { ...t, _finished: false };
+const active = { ...done, status: 'active' };
+const dashboardOptions = { readOnly: true, dashConsensus: true };
+const dashboardCard = () => W.renderMatchCard(played, false, t.id, 1, false, null, dashboardOptions);
+assert(matchEdit.test(bracketOf(active)), 'o último placar ainda admite correção antes do encerramento');
+assert(dashboardCard().includes('data-pending-action="goedit"'), 'dashboard ativa oferece revisão de placar');
+assert(matchEdit.test(bracketOf({ ...active, status: 'closed' })), 'fechar inscrições não encerra a chave');
+
+W._setsEditState = { tId: t.id, matchId: played.id };
+const historic = bracketOf(done);
+assert(!operationalAction.test(historic), 'encerrar retira também o formulário que estava aberto');
+assert.strictEqual(W._setsEditState, null, 'o formulário aberto é descartado ao encerrar');
+assert(!dashboardCard().includes('data-pending-action'), 'dashboard histórica não oferece alteração de resultado');
+const pending = { ...played, winner: null, pendingResult: { proposedBy: 'other', scoreP1: 6, scoreP2: 4 } };
+const pendingHtml = W.renderMatchCard(pending, true, t.id, 1, false, null, dashboardOptions);
+assert(!operationalAction.test(pendingHtml) && !pendingHtml.includes('data-pending-action'),
+  'pendência antiga não permite confirmar, contestar ou editar em torneio já encerrado');
+const reopened = bracketOf(active);
+assert(matchEdit.test(reopened), 'reabrir devolve o botão de edição');
+assert(!reopened.includes('_saveEditedSetsInCard'), 'reabertura não restaura formulário antigo');
+assert(!operationalAction.test(bracketOf({ ...active, _finished: true })), 'marcador legado também preserva a consulta');
+
+const repairCalls = [];
+const priorFirebase = W.firebase;
+const priorCall = W._callCF;
+const priorIntegration = W._triggerLateIntegration;
+W.firebase = { auth: () => ({ currentUser: { uid: 'org' } }) };
+W._callCF = name => { repairCalls.push(name); return Promise.resolve({}); };
+W._triggerLateIntegration = () => repairCalls.push('lateIntegration');
+bracketOf(done);
+assert.deepEqual(repairCalls, [], 'abrir histórico não dispara integração tardia ou reconciliação');
+bracketOf(active);
+assert(repairCalls.includes('reconcileBracket') && repairCalls.includes('lateIntegration'),
+  'torneio ativo ainda recebe os reparos previstos');
+W.firebase = priorFirebase;
+W._callCF = priorCall;
+W._triggerLateIntegration = priorIntegration;
+
+const empty = { ...done, id: 'empty-fixture', enrollmentMode: 'teams', teamSize: 3,
+  participants: [], matches: [], rounds: [], groups: [], status: 'finished' };
+assert(!bracketOf(empty).includes('window._handleSortearClick'), 'histórico sem chave não oferece gerar jogos');
+assert(!show(empty, 'org').includes('window.addTeamFunction'), 'ficha encerrada sem sorteio não adiciona time');
+assert(show({ ...empty, status: 'open' }, 'org').includes('window.addTeamFunction'), 'ficha ativa mantém adicionar time');
+assert(!show({ ...done, enrollmentMode: 'teams', teamSize: 3 }, 'org').includes('window.addTeamFunction'),
+  'ficha encerrada com chave não oferece adicionar time');
+
+W._findTournamentById = id => W.AppStore.tournaments.find(item => item.id === id);
+const variants = [
+  ['Liga', H.simulateRounds(H.buildViaDraw('Liga', 8, { drawManual: true }))],
+  ['Grupos', H.simulate(H.hydrateGroups(H.buildViaDraw('Fase de Grupos + Eliminatórias', 8)))],
+  ['Rei/Rainha', H.simulateRounds(H.hydrateMonarchGroups(H.buildViaDraw('Liga', 8, {
+    ligaRoundFormat: 'rei_rainha', drawMode: 'rei_rainha', drawManual: true
+  })))],
+];
+for (const [format, tournament] of variants) {
+  Object.assign(tournament, { status: 'finished', creatorUid: 'org', organizerEmail: 'org@scoreplace.test', name: format });
+  const html = bracketOf(tournament);
+  assert.match(html, /card-/, format + ': confrontos continuam em consulta');
+  assert.match(html, /J1/, format + ': nomes continuam visíveis');
+  assert(!operationalAction.test(html), format + ': sem ações de operação no histórico');
+}
 
 const started = H.buildDupla(6);
 Object.assign(started, { id: 'started-fixture', name: 'Torneio em andamento', sport: 'Beach Tennis',

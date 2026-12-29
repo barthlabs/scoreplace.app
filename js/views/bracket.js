@@ -6571,6 +6571,10 @@ function _renderCompetitionTeamStandings(t) {
 }
 window._renderCompetitionTeamStandings = _renderCompetitionTeamStandings;
 
+function _bracketTournamentFinished(t) {
+  return !!(t && (t.status === 'finished' || t._finished === true));
+}
+
 function renderBracket(container, tournamentId, isInline) {
   // v1.4.20: a barra de busca da CLASSIFICAÇÃO sai no PRIMEIRO bloco deste render.
   // Reset aqui = começo do passo; sem isto, um render posterior não emitiria a barra.
@@ -6593,6 +6597,11 @@ function renderBracket(container, tournamentId, isInline) {
   let t = tId && window.AppStore ? window._findTournamentById(tId) : null;
   if (!t && tId && window.AppStore && Array.isArray(window.AppStore.publicDiscovery)) {
     t = window.AppStore.publicDiscovery.find(tour => tour.id.toString() === tId.toString()) || null;
+  }
+
+  const isTournamentFinished = _bracketTournamentFinished(t);
+  if (isTournamentFinished && window._setsEditState && String(window._setsEditState.tId) === String(tId)) {
+    window._setsEditState = null;
   }
 
   // Calculada do retrato atual; o rerender normal após confirmar resultado atualiza a
@@ -6639,7 +6648,7 @@ function renderBracket(container, tournamentId, isInline) {
   // REPESCADO = MELHOR DERROTADO — a tela apenas pede a reconciliação ao servidor.
   // O motor da Function relê o documento fresco e só escreve se a vaga legada realmente
   // precisar mudar. Assim abrir a chave nunca mais persiste cálculo de um bundle local.
-  if (t && window.firebase && window.firebase.auth && window.firebase.auth().currentUser &&
+  if (t && !isTournamentFinished && window.firebase && window.firebase.auth && window.firebase.auth().currentUser &&
       typeof window._callCF === 'function' && !((window._repechageReconcileRequested || {})[String(tId)])) {
     window._repechageReconcileRequested = window._repechageReconcileRequested || {};
     window._repechageReconcileRequested[String(tId)] = true;
@@ -6817,10 +6826,11 @@ function renderBracket(container, tournamentId, isInline) {
   }, 0);
 
   const isOrg = window._souOrganizador(t);
+  const canOperate = isOrg && !isTournamentFinished;
 
   // Placar anterior à regra nova: pede à CF uma reconciliação única ao abrir a
   // chave, para o empate já concluído aparecer também na fila de decisões.
-  if (t && isOrg && t.fmt2 && t.fmt2.tieResolution === 'referee_draw' &&
+  if (canOperate && t.fmt2 && t.fmt2.tieResolution === 'referee_draw' &&
       Array.isArray(t.phases) && Number(t.currentPhaseIndex || 0) + 1 < t.phases.length &&
       typeof window._callCF === 'function') {
     var refreshMap=window._phaseTieRefreshRequested||(window._phaseTieRefreshRequested={});
@@ -6851,10 +6861,11 @@ function renderBracket(container, tournamentId, isInline) {
   // _expandMonarchFromWaitlist continuam DEFINIDAS só porque a CF as roda via vendor/ — o cliente
   // nunca mais as chama. Regra do dono: "no cliente só o disparo do sorteio e as respostas às
   // perguntas que vão pra CF". Ver [[feedback_draw_is_cf_only]] / [[project_autodraw_server_parity]].
-  if (isOrg && t.status !== 'finished' && t._finished !== true && typeof window._triggerLateIntegration === 'function') {
+  if (canOperate && typeof window._triggerLateIntegration === 'function') {
     try { window._triggerLateIntegration(t); } catch (e) {}
   }
-  const canEnterResult = isOrg || window._resultEntryIncludes(t, 'players') || window._resultEntryIncludes(t, 'referee');
+  const canEnterResult = !isTournamentFinished &&
+    (isOrg || window._resultEntryIncludes(t, 'players') || window._resultEntryIncludes(t, 'referee'));
   // O formato no topo é histórico depois que o torneio entra numa segunda fase.
   // A tela precisa decidir pela fase corrente: uma classificatória não-grupos
   // renderiza classificação; grupos e eliminatória não herdam o antigo "Liga".
@@ -6877,7 +6888,6 @@ function renderBracket(container, tournamentId, isInline) {
     ? (currentPhase.kind === 'classification' && currentPhase.classification && currentPhase.classification.structure === 'groups')
     : t.format === 'Fase de Grupos + Eliminatórias';
   const hasContent = (t.matches && t.matches.length) || (t.rounds && t.rounds.length) || (t.groups && t.groups.length);
-  const isTournamentFinished = t.status === 'finished' || t._finished === true;
 
   const _tIdSafe = String(t.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
@@ -6893,7 +6903,7 @@ function renderBracket(container, tournamentId, isInline) {
       ${hasContent ? `<button class="btn btn-secondary btn-sm hover-lift no-print" onclick="window._tvMode('${_tIdSafe}')">📺 Modo TV</button>` : '<span></span>'}
       ${isOrg && t.status === 'finished' && !t.isSandbox && t.testModeEnabled !== true ? `<button class="btn btn-secondary btn-sm no-print" onclick="window._openFinalTournamentReport('${_tIdSafe}')">${_t('report.final')}</button>` : ''}
       ${hasContent && isOrg && typeof window._downloadTournamentSumula === 'function' ? `<button class="btn btn-secondary btn-sm hover-lift no-print" onclick="window._downloadTournamentSumula('${_tIdSafe}', 'both')">📋 Súmulas</button>` : ''}
-      ${isOrg && !isTournamentFinished && !hasContent ? `<button class="btn btn-primary btn-sm hover-lift" style="grid-column:span 2;" onclick="if(window._handleSortearClick)window._handleSortearClick('${_tIdSafe}',false);else window.generateDrawFunction('${_tIdSafe}')">${window._hasFormedOpening(t) ? '🎾 Gerar jogos' : '🎲 '+_t('btn.draw')}</button>` : ''}
+      ${canOperate && !hasContent ? `<button class="btn btn-primary btn-sm hover-lift" style="grid-column:span 2;" onclick="if(window._handleSortearClick)window._handleSortearClick('${_tIdSafe}',false);else window.generateDrawFunction('${_tIdSafe}')">${window._hasFormedOpening(t) ? '🎾 Gerar jogos' : '🎲 '+_t('btn.draw')}</button>` : ''}
     </div>
     <style>
       @media (min-width: 768px) {
@@ -6904,7 +6914,7 @@ function renderBracket(container, tournamentId, isInline) {
   // Filtros operacionais do cabeçalho — mesmos controles da visualização inline.
   window._showOnlyMyMatches = false;
   window._showOnlyPendingMatches = false;
-  const _myMatchesToggleHtml = window._bracketHeaderFilterButtons(isOrg && !isTournamentFinished, hasContent, t);
+  const _myMatchesToggleHtml = window._bracketHeaderFilterButtons(canOperate, hasContent, t);
 
   // Group nav buttons for Fase de Grupos (also shown inline)
   const _hasGroupStage = t.groups && t.groups.length > 0;
@@ -7013,7 +7023,7 @@ function renderBracket(container, tournamentId, isInline) {
           const groupMatch = groupName.match(/(?:^|\s|·)(Grupo\s+[^·]+)$/i);
           const pendingGroup = groupMatch ? groupMatch[1].trim() : groupName;
           const phaseName = window._openingPhaseDisplayName(t, Number(phaseIndex), 'Fase ' + (Number(phaseIndex) + 1));
-          const manage = isOrg && Number(phaseIndex) === Number(t.currentPhaseIndex || 0)
+          const manage = canOperate && Number(phaseIndex) === Number(t.currentPhaseIndex || 0)
             ? '<button type="button" class="btn btn-primary btn-sm no-print" style="margin-top:8px;" onclick="window._phaseTiePanelForExisting(\'' +
               _tIdSafe + '\',' + window._safeHtml(JSON.stringify(decisionId)) + ')">Registrar sorteio presencial</button>' : '';
           pendingDrawItems.push('<div role="status" style="padding:10px 0;border-top:1px solid var(--border-color);"><b>' +
@@ -7046,7 +7056,7 @@ function renderBracket(container, tournamentId, isInline) {
         const result = decision.status === 'complete' && decision.reason !== 'referee-in-person-choice' && Array.isArray(decision.order)
           ? '<div>Ordem definida: ' + decision.order.map(k => window._safeHtml(labels[k] || String(k).replace(/^name:/, ''))).join(' → ') + '</div>' : '';
         const phaseName = window._openingPhaseDisplayName(t, Number(phaseIndex), 'Fase ' + (Number(phaseIndex) + 1));
-        const manage = isOrg && Number(phaseIndex) === Number(t.currentPhaseIndex || 0) &&
+        const manage = canOperate && Number(phaseIndex) === Number(t.currentPhaseIndex || 0) &&
           (decision.status === 'pending' || decision.status === 'review')
           ? '<button type="button" class="btn btn-primary btn-sm no-print" style="margin-top:8px;" onclick="window._phaseTiePanelForExisting(\'' +
             _tIdSafe + '\',' + window._safeHtml(JSON.stringify(decisionId)) + ')">Abrir desempate</button>' : '';
@@ -7063,7 +7073,7 @@ function renderBracket(container, tournamentId, isInline) {
     if (pendingDrawItems.length) headerHtml += '<section aria-label="Resultados pendentes: sorteio de classificação" style="margin:12px 0;padding:12px 16px;border:2px solid #f59e0b;border-radius:10px;background:rgba(245,158,11,.08);">' +
       '<b>Resultados pendentes · decisão da direção do evento</b>' + pendingDrawItems.join('') + '</section>';
   }
-  if (isOrg && t.phaseTieAutoError && Number(t.phaseTieAutoError.phaseIndex) === Number(t.currentPhaseIndex || 0)) {
+  if (canOperate && t.phaseTieAutoError && Number(t.phaseTieAutoError.phaseIndex) === Number(t.currentPhaseIndex || 0)) {
     headerHtml += '<div role="alert" style="margin:12px 0;padding:12px 16px;border:1px solid #f59e0b;border-radius:10px;color:#fbbf24;">' +
       '<b>Desempate pendente de ajuste:</b> ' + window._safeHtml(t.phaseTieAutoError.message || 'Verifique a configuração do desempate.') + '</div>';
   }
@@ -7084,7 +7094,7 @@ function renderBracket(container, tournamentId, isInline) {
 
   // Banner "Jogos Prontos" — shown at the top of every bracket view after tournament start
   // Waitlist panel — shown at the end of every bracket view (Liga/Suíço/Grupos/Monarch/Elim)
-  const standbyHtml = _renderStandbyPanel(t, isOrg);
+  const standbyHtml = _renderStandbyPanel(t, canOperate);
 
   function preparedPhaseHtml() {
     var plan = t && t.phaseBracketPlanVersion === 1 && t.phaseBracketPlanV1;
@@ -7141,7 +7151,7 @@ function renderBracket(container, tournamentId, isInline) {
   // Banner: W.O. onde nenhum suplente presente atende a categoria — o organizador escolhe
   // quem assume (ou dá W.O. ao time). Persistente até resolver (o dialog pode ser fechado).
   var _subChoiceBanner = '';
-  if (isOrg && !isTournamentFinished && Array.isArray(t.woSubChoices) && t.woSubChoices.some(function (x) { return x && !x.resolved; })) {
+  if (canOperate && Array.isArray(t.woSubChoices) && t.woSubChoices.some(function (x) { return x && !x.resolved; })) {
     var _nPend = t.woSubChoices.filter(function (x) { return x && !x.resolved; }).length;
     _subChoiceBanner = '<div style="margin:0 0 1rem;padding:13px 16px;background:linear-gradient(135deg,rgba(251,191,36,0.16),rgba(239,68,68,0.12));border:1px solid rgba(251,191,36,0.5);border-radius:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">' +
       '<span style="font-size:1.3rem;">⚠️</span>' +
@@ -7165,7 +7175,7 @@ function renderBracket(container, tournamentId, isInline) {
 
       // Fase de chave concluída E existe próxima fase → banner pra avançar (fase ATUAL).
       var _nextBanner = '';
-      if (isOrg && !isTournamentFinished && window._phasesPhaseComplete && window._phasesPhaseComplete(t) && (_curPh + 1) < ((t.phases || []).length)) {
+      if (canOperate && window._phasesPhaseComplete && window._phasesPhaseComplete(t) && (_curPh + 1) < ((t.phases || []).length)) {
         var _nnNm = window._safeHtml(((t.phases[_curPh + 1] || {}).name) || 'próxima fase');
         _nextBanner = '<div id="phase-advance-banner" style="margin:0 0 1rem;padding:14px 16px;background:linear-gradient(135deg,rgba(251,191,36,0.16),rgba(99,102,241,0.12));border:1px solid rgba(251,191,36,0.45);border-radius:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">' +
           '<div style="flex:1;min-width:180px;"><div style="font-weight:800;color:var(--text-bright);">Fase concluída ✓</div><div style="font-size:0.82rem;color:var(--text-muted);margin-top:2px;">Avance para <strong>' + _nnNm + '</strong> — as chaves serão geradas pelas colocações desta fase.</div></div>' +
@@ -7217,7 +7227,7 @@ function renderBracket(container, tournamentId, isInline) {
       _applyMyMatchesFilter();
       return;
     }
-    if (_curPh === 0 && t.phaseBracketPlanVersion !== 1 && !(t.scheduleWindow && t.scheduleWindow.interleavedPlan) && isOrg && !isTournamentFinished &&
+    if (_curPh === 0 && t.phaseBracketPlanVersion !== 1 && !(t.scheduleWindow && t.scheduleWindow.interleavedPlan) && canOperate &&
         window._phasesPhaseComplete && window._phasesPhaseComplete(t) && (_curPh + 1) < ((t.phases || []).length)) {
       var _nextPhaseName = window._safeHtml(((t.phases[_curPh + 1] || {}).name) || 'próxima fase');
       // v4.2.2 (pedido do dono): SEM auto-avanço — botão explícito "Avançar" (o
@@ -7274,7 +7284,7 @@ function renderBracket(container, tournamentId, isInline) {
   if (isLiga || isSuico) {
     _pintarEmEtapas(container, headerHtml + _subChoiceBanner + _ligaInviteBanner + _phaseAdvanceBanner + startTournamentBanner,
       function () {
-        var standings = renderStandings(t, isOrg, canEnterResult, '', progressBarHtml, { standbyHtml: standbyHtml });
+        var standings = renderStandings(t, canOperate, canEnterResult, '', progressBarHtml, { standbyHtml: standbyHtml });
         var hasInterleaved =
           (t.matches || []).some(function (m) { return m && Number(m.phaseIndex) === 1; });
         return hasInterleaved && typeof window._renderPhaseBracket === 'function'
@@ -7301,7 +7311,7 @@ function renderBracket(container, tournamentId, isInline) {
       // Mesmo contrato explicitamente pedido para o Neon: a classificação geral dos times é
       // o resumo acima da chave; os detalhes por categoria ficam recolhidos.
       _pintarEmEtapas(container, headerHtml + _subChoiceBanner + startTournamentBanner + _phaseAdvanceBanner + progressBarHtml,
-        function () { return _competitionTeamStandingsHtml + preparedPhaseHtml() + renderGroupStage(t, isOrg, canEnterResult) + standbyHtml; }, _applyMyMatchesFilter);
+        function () { return _competitionTeamStandingsHtml + preparedPhaseHtml() + renderGroupStage(t, canOperate, canEnterResult) + standbyHtml; }, _applyMyMatchesFilter);
       return;
     }
     // If stage is elimination, fall through to bracket rendering below
@@ -7320,7 +7330,7 @@ function renderBracket(container, tournamentId, isInline) {
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom:1rem;opacity:0.5;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
           <h3 style="color:var(--text-bright);margin-bottom:.5rem;">Nenhuma chave gerada ainda</h3>
           <p style="max-width:400px;margin:0 auto 1.5rem;">${window._hasFormedOpening(t) ? _t('bracket.formedOpeningDrawHint') : 'As chaves aparecerão aqui após o organizador realizar o sorteio.'}</p>
-          ${isOrg ? `<button class="btn btn-success hover-lift" onclick="if(window._handleSortearClick)window._handleSortearClick('${String(t.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")}',false);else window.generateDrawFunction('${String(t.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')">${window._hasFormedOpening(t) ? '🎾 Gerar jogos' : '🎲 '+_t('btn.draw')}</button>` : ''}
+          ${canOperate ? `<button class="btn btn-success hover-lift" onclick="if(window._handleSortearClick)window._handleSortearClick('${String(t.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")}',false);else window.generateDrawFunction('${String(t.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')">${window._hasFormedOpening(t) ? '🎾 Gerar jogos' : '🎲 '+_t('btn.draw')}</button>` : ''}
         </div>
       </div>`;
     return;
@@ -7330,7 +7340,7 @@ function renderBracket(container, tournamentId, isInline) {
   // Swiss-as-p2 past rounds render as columns inside the main bracket strip
   // (see renderSingleElimBracket / renderDoubleElimBracket). No separate card.
   var _opSlotId = 'operational-schedule-' + String(t.id || '').replace(/[^a-zA-Z0-9_-]/g, '_');
-  var operationalSlot = isOrg && !isTournamentFinished ? '<div id="' + _opSlotId + '"></div>' : '';
+  var operationalSlot = canOperate ? '<div id="' + _opSlotId + '"></div>' : '';
   try {
     if (isDupla) {
       container.innerHTML = headerHtml + _subChoiceBanner + startTournamentBanner + _phaseAdvanceBanner + progressBarHtml + operationalSlot + renderDoubleElimBracket(t, canEnterResult, standbyHtml);
@@ -10047,6 +10057,7 @@ function _phaseOperationalCategoriesForPreview(t, phaseIndex) {
 // ─── Construtor de Fases: render das chaves da fase atual (Ouro/Prata + final) ─
 function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx, _viewCategory) {
   var _t = window._t || function (k) { return k; };
+  var canOperate = !_bracketTournamentFinished(t) && window._souOrganizador(t);
   if (_viewCategory == null && typeof _updateProgressiveClassification === 'function') {
     try { _updateProgressiveClassification(t); } catch (e) {}
   }
@@ -10623,9 +10634,8 @@ function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx, _vie
       // standings) e do status/formato (gate do controle de W.O. por grupo).
       ligaGhosts: t.ligaGhosts, status: t.status, format: t.format, ligaRoundFormat: t.ligaRoundFormat, participants: t.participants, absent: t.absent, checkedIn: t.checkedIn
     };
-    var _mIsOrg = window._souOrganizador(t);
     body = (typeof window._renderMonarchStage === 'function')
-      ? window._renderMonarchStage(_mFaux, _mIsOrg, canEnterResult, { suppressAutoAdvance: true })
+      ? window._renderMonarchStage(_mFaux, canOperate, canEnterResult, { suppressAutoAdvance: true })
       : '';
     body += _sb; // Rei/Rainha: classificação é por grupo (inline) → espera vai após as chaves
   } else if (_isLeaguePhase) {
@@ -10640,7 +10650,6 @@ function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx, _vie
     // (renderBracket já mostra o banner de próxima fase). O antigo _renderPhaseLeague
     // (tabela pobre P/V/E/D/± via groupTeamStandings, sem %G/PA/medalhas/CLASSIF) foi
     // removido em favor do canônico.
-    var _lIsOrg = window._souOrganizador(t);
     var _lRounds, _lOpts, _lMs;
     if (phaseCfg.ligaCadence === 'incremental' && _lSlot) {
       // v3.1.16 (inc 8): rodada a rodada — rodadas REAIS já moram em t.phaseRounds[cur]
@@ -10699,7 +10708,7 @@ function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx, _vie
     };
     if (_lOpts) _lOpts.standbyHtml = standbyHtml; // espera interposta antes da classificação (dentro de renderStandings)
     body = (typeof window.renderStandings === 'function')
-      ? window.renderStandings(_lFaux, _lIsOrg, canEnterResult, '', '', _lOpts)
+      ? window.renderStandings(_lFaux, canOperate, canEnterResult, '', '', _lOpts)
       : '';
   } else if (_isGroupPhase) {
     // v3.1.7: Fase N grupos = MESMO renderer canônico da Fase 0 (renderGroupStage),
@@ -10752,9 +10761,8 @@ function _renderPhaseBracket(t, canEnterResult, standbyHtml, _viewPhaseIdx, _vie
       fmt2: t.fmt2,
       phases: t.phases
     };
-    var _gIsOrg = window._souOrganizador(t);
     body = (typeof window.renderGroupStage === 'function')
-      ? window.renderGroupStage(_gFaux, _gIsOrg, canEnterResult, { suppressAutoAdvance: true })
+      ? window.renderGroupStage(_gFaux, canOperate, canEnterResult, { suppressAutoAdvance: true })
       : '';
     body += _sb; // Grupos: classificação é por grupo (inline) → espera vai após as chaves
   } else if (_hasGF && _tierKeys.length) {
@@ -12101,7 +12109,15 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   // então o organizador via "✏️ Editar" num card fora da chave; clicar ali cai em
   // `_editPendingResult`, que mexe no DOM por `getElementById('score-p1-'+matchId)` —
   // ids que só existem na tela da chave.
-  var _readOnly = !!(opts && opts.readOnly);
+  const t = window.AppStore ? window._findTournamentById(tId) : null;
+  const finished = _bracketTournamentFinished(t);
+  if (finished) {
+    canEnterResult = false;
+    if (window._setsEditState && String(window._setsEditState.tId) === String(tId)) {
+      window._setsEditState = null;
+    }
+  }
+  var _readOnly = finished || !!(opts && opts.readOnly);
   // A dashboard compartilha a geometria do card, mas não apresenta estados
   // operacionais de chamada, presença, conflito de quadra ou disputa em cores.
   var _dashboardPresentation = !!(opts && opts.dashboardPresentation);
@@ -12122,14 +12138,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   // no Editar carimba `sp_pendingEdit` e navega pra chave, que abre a edição sozinha.
   // Quem decide QUEM vê O QUÊ continua sendo a mesma régua de papel de baixo — e a
   // permissão de verdade é a de `_approveResult`/`_contestResult`, no servidor do fluxo.
-  var _dashConsensus = !!(opts && opts.dashConsensus);
-
-  // ⚠️ O `const t` tem que vir ANTES do branch de Folga: a 4.0.84 (nome ao vivo
-  // por uid) pôs `t ? _resolveSideLive(…)` dentro do card de Folga com esta
-  // declaração ainda lá embaixo — TDZ, e a tela da fase de grupos MORRIA em
-  // qualquer Folga renderizada por aqui (Sentry WEB-83). Teste trava a ordem:
-  // tests/card-de-folga-nao-derruba-a-tela.test.js.
-  const t = window.AppStore ? window._findTournamentById(tId) : null;
+  var _dashConsensus = !finished && !!(opts && opts.dashConsensus);
 
   // Sit-out (Folga): render compact info card instead of full match card
   if (m.isSitOut) {
@@ -12587,7 +12596,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
     ? window.ScoreplaceMatchTiming.phaseAt(_callStartedMs, window.ScoreplaceMatchTiming.config(t), Date.now()).phase === 'call'
     : Date.now() < _callStartedMs + _callMinutes * 60000);
   var _releasedForCard = window._bracketCourtReleased ? window._bracketCourtReleased(tId) : {};
-  var _canOperateCourt = !!(typeof window._isUserAuthority === 'function' &&
+  var _canOperateCourt = !finished && !!(typeof window._isUserAuthority === 'function' &&
     window._isUserAuthority(t, window.AppStore && window.AppStore.currentUser));
   var _canCheckInFromBracket = _canOperateCourt &&
     (!(t && (t.isSandbox === true || String(tId).indexOf('sb_') === 0)) ||
@@ -13368,7 +13377,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
       ${_tbHintHtml}
       ${winnerBadge}
       ${_courtCardHtml}
-      ${_cardFooterChips(t, m, { semCabecalhoDeGrupo: _dashConsensus })}
+      ${finished ? '' : _cardFooterChips(t, m, { semCabecalhoDeGrupo: _dashConsensus })}
       ${_resultFooter}
     </div>`;
   if (_callDayStatus.otherDay) _matchHtml = _matchHtml.replace('class="sp-match-card"', 'class="sp-match-card sp-match-other-day"');

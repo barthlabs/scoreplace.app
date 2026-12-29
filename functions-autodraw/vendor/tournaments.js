@@ -3982,7 +3982,7 @@ function renderTournaments(container, tournamentId = null) {
              ${!isFinished
                ? `<button class="btn btn-cyan hover-lift" onclick="event.stopPropagation(); if(window._openParticipantTools){window._openParticipantTools('${t.id}');}else{window.addParticipantFunction('${t.id}');}">👤 + Participante</button>`
                : ''}
-             ${((allowsTeams && !isDoublesMode) && !sorteioRealizado) ? `<button class="btn btn-purple hover-lift" onclick="event.stopPropagation(); window.addTeamFunction('${t.id}')">👥 + Time</button>` : ''}
+             ${(!isFinished && allowsTeams && !isDoublesMode && !sorteioRealizado) ? `<button class="btn btn-purple hover-lift" onclick="event.stopPropagation(); window.addTeamFunction('${t.id}')">👥 + Time</button>` : ''}
         ` : '';
 
         // Categorias button removed — category management is now inline in "Inscritos Confirmados"
