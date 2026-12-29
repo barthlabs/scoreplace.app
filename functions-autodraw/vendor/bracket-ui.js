@@ -12666,7 +12666,10 @@ window._openScanQRNative = function() {
 window._openCasualMatch = function(restoreOpts) {
   // Remove existing
   var existing = document.getElementById('casual-match-overlay');
-  if (existing) existing.remove();
+  if (existing) {
+    if (existing._restoreBottomNav) existing._restoreBottomNav();
+    existing.remove();
+  }
 
   // Detect user's preferred sport. Aceita array (forma moderna) ou string
   // CSV (legacy) — v0.15.19 migrou o profile pra array mas docs antigos em
@@ -15507,6 +15510,24 @@ window._openCasualMatch = function(restoreOpts) {
     // padding-bottom com safe-area pra o último card não ficar sob o notch/home.
     '<div id="casual-setup-content" style="flex:1;overflow-y:auto;overscroll-behavior:contain;padding:1rem 0.8rem calc(1.5rem + env(safe-area-inset-bottom)) 0.8rem;-webkit-overflow-scrolling:touch;"></div>';
 
+  var bottomNav = document.getElementById('sp-design-nav');
+  if (cu && bottomNav && !bottomNav.hidden) {
+    var navSlot = document.createComment('sp-design-nav');
+    bottomNav.before(navSlot);
+    overlay.appendChild(bottomNav);
+    var leaveViaNavigation = function(event) {
+      var link = event.target.closest('[data-ds-route]');
+      if (!link || event.defaultPrevented || event.button !== 0 ||
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      window._casualSetupClose({ fromNavigation: true });
+    };
+    bottomNav.addEventListener('click', leaveViaNavigation);
+    overlay._restoreBottomNav = function() {
+      if (!navSlot.parentNode) return;
+      bottomNav.removeEventListener('click', leaveViaNavigation);
+      navSlot.replaceWith(bottomNav);
+    };
+  }
   document.body.appendChild(overlay);
   // Prevent body scroll and pinch-zoom while casual overlay is open
   document.body.style.overflow = 'hidden';
@@ -15522,6 +15543,7 @@ window._openCasualMatch = function(restoreOpts) {
   if (_metaVp) _metaVp.setAttribute('content', 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
   // Restore on close
   var _ovObs = new MutationObserver(function(muts) {
+    if (!overlay.isConnected && overlay._restoreBottomNav) overlay._restoreBottomNav();
     if (!document.getElementById('casual-match-overlay') && !document.getElementById('live-scoring-overlay')) {
       document.body.style.overflow = '';
       if (_metaVp && _origVpContent) _metaVp.setAttribute('content', _origVpContent);
@@ -15929,11 +15951,12 @@ window._openCasualMatch = function(restoreOpts) {
   //   - há outros → só libera minha vaga (leave) — sala continua pros outros
   // Antes esta versão, sempre cancelava — modelo antigo onde quem criou era
   // "dono" da sala. Agora todos são iguais, então sair = liberar slot.
-  window._casualSetupClose = function() {
+  window._casualSetupClose = function(options) {
+    var fromNavigation = options && options.fromNavigation;
     // v4.0.4: na tela de Configuração, o Voltar do topo volta pro LOBBY da
     // partida que está sendo configurada (não fecha a partida nem vai pra
     // dashboard). Só fecha de verdade quando já está no lobby.
-    if (_configOpen) { window._casualCloseConfig(); return; }
+    if (_configOpen && !fromNavigation) { window._casualCloseConfig(); return; }
     // 1. Stop polling interval
     try { if (window._casualSetupCleanup) window._casualSetupCleanup(); } catch(e) {}
 
@@ -15994,6 +16017,7 @@ window._openCasualMatch = function(restoreOpts) {
         }
       }
     } catch(e) {}
+    if (fromNavigation) return;
     try {
       if (window.location.hash === '#dashboard' || window.location.hash === '') {
         var _vc = document.getElementById('view-container');
