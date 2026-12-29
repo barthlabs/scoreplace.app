@@ -52,11 +52,36 @@ ARQS.forEach(function (rel) {
     rel + ': <option> de modalidade SEM atributo value (o valor viraria o rótulo): ' + semValue.slice(0, 3).join(' '));
 
   // ④ o emoji continua no RÓTULO — tirar o emoji da tela não era o pedido
-  if (/id="(select-sport|quick-create-sport)"/.test(s)) {
+  if (/id="select-sport"/.test(s)) {
     ok(/<option value="[^"]+">[^<]*[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(s),
       rel + ': o emoji tem que continuar no RÓTULO da opção (só saiu do valor)');
   }
 });
+
+const quickCreate = fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8');
+const quickOptions = quickCreate.match(/<select\b[^>]*\bid="quick-create-sport"[^>]*>\s*(\$\{[\s\S]*?\})\s*<\/select>/);
+ok(Boolean(quickOptions), 'expressão das opções do seletor rápido encontrada');
+if (quickOptions) {
+  const render = new Function('window', 'return `' + quickOptions[1] + '`;');
+  const safeHtml = value => String(value).replace(/[&<>"]/g, char => (
+    {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[char]));
+  const sportIcon = sport => sport === 'Beach Tennis' ? '<svg><path/></svg>' :
+    sport === 'Pickleball' ? '🟡' : '';
+  for (const { label, list, icon } of [
+    { label: 'ícone específico, SVG e retorno vazio', list: CANON, icon: sportIcon },
+    { label: 'gerador de ícones ausente', list: CANON },
+    { label: 'lista de modalidades ausente', icon: sportIcon }
+  ]) {
+    const html = render({ SPORT_LIST: list, _sportIcon: icon, _safeHtml: safeHtml });
+    const expected = (list || ['Beach Tennis']).map(sport => [
+      safeHtml(sport), safeHtml((icon && sport === 'Pickleball' ? '🟡' : '🎾') + ' ' + sport)
+    ]);
+    const options = [...html.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)]
+      .map(match => match.slice(1));
+    ok(JSON.stringify(options) === JSON.stringify(expected), label + ': valor canônico e ícone visível');
+    ok(!/(<|&lt;)svg\b/i.test(html), label + ': opção sem SVG literal');
+  }
+}
 
 console.log((fail ? '✗' : '✓') + ' modalidade-e-valor-canonico: ' + pass + ' ok, ' + fail + ' falhas');
 process.exit(fail ? 1 : 0);

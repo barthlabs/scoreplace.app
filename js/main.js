@@ -1433,7 +1433,9 @@ window.setupQuickCreateModal = function setupQuickCreateModal() {
         <details style="margin-bottom:12px;"><summary>Modalidade</summary>
           <select id="quick-create-sport" aria-label="Modalidade esportiva" style="width:100%;margin-top:8px;">
             ${(window.SPORT_LIST || ['Beach Tennis']).map(function(s) {
-              return '<option value="' + window._safeHtml(s) + '">' + window._safeHtml(s) + '</option>';
+              var icon = typeof window._sportIcon === 'function' ? String(window._sportIcon(s) || '').trim() : '';
+              if (!icon || icon.includes('<')) icon = '🎾';
+              return '<option value="' + window._safeHtml(s) + '">' + window._safeHtml(icon + ' ' + s) + '</option>';
             }).join('')}
           </select></details>
         <div id="qc-template-area" style="margin-bottom:10px;display:none;"></div>
