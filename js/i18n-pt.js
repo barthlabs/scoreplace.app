@@ -117,6 +117,7 @@ window._translations['pt'] = {
   'phaseGrid.remove': 'Remover distribuição',
   'phaseGrid.pending': 'Aplique ou cancele a distribuição antes de sortear.',
   'phaseGrid.groupAssignmentStale': 'Revise as vagas e os grupos e gere a grade novamente.',
+  'progress.administrativeClose': 'Encerramento',
   'progress.awaitingCourtCall': 'Aguardando chamada à quadra',
   'draw.monarchPairBlockedTitle': 'Duplas após a classificação',
   'draw.monarchPairBlockedBody': 'Na fase inicial Rei/Rainha, as inscrições são individuais. As duplas serão formadas depois da classificação.',

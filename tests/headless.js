@@ -37,6 +37,7 @@ sandbox.clearTimeout = clearTimeout;
 // no headless (falso "vaga morta"). Espelha o pt-BR real.
 const _T_LABELS = {
   'bui.byeLabel': 'BYE (Avança Direto)',
+  'progress.administrativeClose': 'Encerramento',
   'progress.awaitingCourtCall': 'Aguardando chamada à quadra'
 };
 sandbox._t = function (k, vars) {

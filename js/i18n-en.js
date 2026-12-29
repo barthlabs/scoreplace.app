@@ -117,6 +117,7 @@ window._translations['en'] = {
   'phaseGrid.remove': 'Remove assignments',
   'phaseGrid.pending': 'Apply or cancel the assignments before drawing.',
   'phaseGrid.groupAssignmentStale': 'Review the capacities and groups and generate the schedule again.',
+  'progress.administrativeClose': 'Closed',
   'progress.awaitingCourtCall': 'Waiting for first court call',
   'draw.monarchPairBlockedTitle': 'Pairs after standings',
   'draw.monarchPairBlockedBody': 'In the initial King/Queen phase, entries are individual. Pairs are formed after the standings are final.',

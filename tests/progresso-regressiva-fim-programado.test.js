@@ -282,6 +282,48 @@ ok(typeof W._tProgClock2L === 'function', '_tProgClock2L existe (FONTE ÚNICA do
   ok(central.indexOf('data-sp-el2l="') === -1, '[legado] o relógio encerrado não continua ticando');
 })();
 
+// A visualização do histórico não pode usar a hora de consulta como horário do jogo.
+(function () {
+  const t = confra(now, fimFase0, fimTorneio);
+  const at = now + 120 * D;
+  const render = (tournament, instant = at) => W._buildProgressInner(tournament, false, instant);
+  const liveClock = /data-sp-(el|cd)2l=/;
+  const legacy = { ...t, _finished: true };
+  const legacyHtml = render(legacy);
+  ok(!liveClock.test(legacyHtml) && legacyHtml.includes('>durou<'), '[histórico] marca legada congela os dois relógios com dados');
+  ok(legacyHtml === render(legacy, at + HOUR), '[histórico] duração conhecida permanece igual entre consultas');
+
+  const noResults = t.rounds[0].matches.map(({ resultAt, ...match }) => match);
+  const started = { ...t, status: 'finished', rounds: [{ round: 1, matches: noResults }] };
+  const startedHtml = render(started);
+  ok(startedHtml === render(started, at + HOUR), '[histórico] início sem fim tem renderização estável');
+  ok(!liveClock.test(startedHtml) && !/durou|final<br>real|Encerramento/.test(startedHtml), '[histórico] não mostra duração nem fim inventado quando só há início');
+  ok(/primeiro<br>registro|início<br>real/.test(startedHtml), '[histórico] mantém o início conhecido');
+
+  const withClose = render({ ...started, finishedAt: now - HOUR });
+  ok(withClose.includes('Encerramento') && !withClose.includes('final<br>real'), '[histórico] distingue fechamento administrativo do último placar');
+
+  const noTimestamps = noResults.map(({ courtCalledAt, startedAt, ...match }) => match);
+  const withoutDates = { ...started, rounds: [{ round: 1, matches: noTimestamps }] };
+  const unknownHtml = render(withoutDates);
+  ok(unknownHtml === render(withoutDates, at + HOUR), '[histórico] horários ausentes continuam ausentes na consulta seguinte');
+  ok(!liveClock.test(unknownHtml) && !/Aguardando início|durou|final<br>real/.test(unknownHtml), '[histórico] sem horários não espera início nem simula duração e fim');
+  const onlyClose = render({ ...withoutDates, finishedAt: now - HOUR });
+  ok(onlyClose.includes('Encerramento') && !/durou|Aguardando início/.test(onlyClose), '[histórico] exibe apenas o fechamento se não há início');
+
+  const isContinuous = W._isContinuousClassificationTournament;
+  const getPlan = W._tournamentGamesPlan;
+  W._isContinuousClassificationTournament = () => true;
+  W._tournamentGamesPlan = () => ({ complete: true, totalPlanned: 8, totalDone: 8, pct: 100 });
+  try {
+    ok(liveClock.test(render(t)), '[contínuo] conclusão do plano sozinha não encerra o relógio operacional');
+    ok(!liveClock.test(render(legacy)), '[contínuo] marca legada encerra também o relógio operacional');
+  } finally {
+    W._isContinuousClassificationTournament = isContinuous;
+    W._tournamentGamesPlan = getPlan;
+  }
+})();
+
 // ─── 5) O helper isolado, nas 4 esquinas ───────────────────────────────────────────────
 (function () {
   const alvo = now + 3 * D, anc = now - 5000;

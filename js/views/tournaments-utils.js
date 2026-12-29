@@ -1997,10 +1997,10 @@ window._buildProgressInner = function(t, barsOnly, nowMs) {
     }
   }
   if (!prog.total) return '';
-  var isFinished = t.status === 'finished' || !!t.finishedAt || !!(_continuousPlan && _continuousPlan.complete);
   // O encerramento gravado preserva a âncora histórica quando não houve chamada.
   // A chave oficial já jogada pode parar o relógio sem encerrar o torneio.
-  var _opDone = t.status === 'finished' || !!t.finishedAt;
+  var _opDone = t.status === 'finished' || t._finished === true || !!t.finishedAt;
+  var isFinished = _opDone || !!(_continuousPlan && _continuousPlan.complete);
   var now = Number.isFinite(nowMs) ? nowMs : Date.now();
   // INÍCIO EFETIVO = tournamentStarted OU, na falta dele, o PRIMEIRO jogo jogado (menor
   // startedAt/resultAt). Lançar resultado É iniciar → a barra não pode ficar em "aguardando
@@ -2400,7 +2400,7 @@ window._buildProgressInner = function(t, barsOnly, nowMs) {
             dayStages.days[dayStages.days.length - 1].endTime, dayStages.zone) }
       : ((_mp && window._tournamentScheduledWindow) ? window._tournamentScheduledWindow(t) : null);
     var _deadlineMs = (_win && _win.endMs) ? _win.endMs : window._tProgParseMs(t.endDate);
-    var _tournDone = _continuous ? !!(_gp && _gp.complete) : _barDone >= _barTotal && _barTotal > 0;
+    var _tournDone = _opDone || (_continuous ? !!(_gp && _gp.complete) : _barDone >= _barTotal && _barTotal > 0);
 
     // Linha INÍCIO REAL / DUROU / FINAL REAL (só quando há 1º e último placar).
     var _durRow = '';
@@ -2431,7 +2431,7 @@ window._buildProgressInner = function(t, barsOnly, nowMs) {
       // FIM EFETIVO: encerrado → o último placar lançado (o fim que de fato aconteceu);
       // correndo → AGORA. Fim = último placar enquanto o torneio corre foi o defeito da
       // 1.8.80: entre um jogo e outro o número ficava parado, parecendo relógio quebrado.
-      var _tEndMs = _tournDone ? _lastPointMs : Date.now();
+      var _tEndMs = _tournDone ? _lastPointMs : now;
       var _tDurMs = Math.max(0, _tEndMs - _tStartMs);
       // 1.9.107: o DECORRIDO do torneio também ganha a cor do ritmo — a mesma régua da
       // rodada, medida na travessia inteira: quanto do torneio já foi jogado (_barPct)
@@ -2573,14 +2573,12 @@ window._buildProgressInner = function(t, barsOnly, nowMs) {
   }
 
   var finishedMs = t.finishedAt ? (typeof t.finishedAt === 'number' ? t.finishedAt : new Date(t.finishedAt).getTime()) : null;
-  if (finishedMs != null && isNaN(finishedMs)) finishedMs = null;
+  if (!Number.isFinite(finishedMs)) finishedMs = null;
   // fim "real" da rodada (Liga) quando completa → congela o cronômetro
   var _roundEndReal = ((_isLiga || _phaseRoundActive) && _roundComplete && _roundCompletedMs) ? _roundCompletedMs : null;
-  var endForElapsed = _roundEndReal ? _roundEndReal : (isFinished ? (finishedMs || _latestGameMs || now) : now);
   // v2.7.79: não iniciado (sorteado, sem 1º ponto) → modo "aguardando início":
   // não há "início real / decorrido"; usamos só a janela programada + barras.
   var _notStarted = !actualStart;
-  var elapsedMs = _notStarted ? 0 : (endForElapsed - actualStart);
   // No evento concentrado, a grade informa a DURAÇÃO prevista, mas o relógio
   // azul começa no início efetivo. Um torneio adiantado por horas ou dias não
   // pode permanecer em 0% até a data originalmente marcada.
@@ -2605,10 +2603,8 @@ window._buildProgressInner = function(t, barsOnly, nowMs) {
 
   var estEndMs;
   if (_roundEndReal) estEndMs = _roundEndReal;
-  // FIM REAL do torneio encerrado = ÚLTIMO jogo jogado (maior resultAt); só cai no finishedAt/
-  // now se não houver jogo com resultado. Assim o fim mostra a hora/dia do jogo final, não a
-  // hora em que o status virou 'finished'.
-  else if (isFinished) estEndMs = (_latestGameMs != null ? _latestGameMs : (finishedMs != null ? finishedMs : now));
+  // Um encerramento administrativo é informação válida quando falta o horário do último placar.
+  else if (isFinished) estEndMs = _latestGameMs ?? finishedMs;
   // A barra azul continua sendo a grade programada. O fim estimado passa a usar
   // a taxa efetiva do torneio inteiro (inclusive fases futuras), se já houver
   // cinco jogos; assim 51% real contra 32% programado antecipa o horário final.
@@ -2617,26 +2613,25 @@ window._buildProgressInner = function(t, barsOnly, nowMs) {
   // Rodada eliminatória com prazo definido: a previsão é o limite que o organizador
   // configurou, não uma extrapolação volátil baseada nos poucos jogos já lançados.
   else if (_phaseRoundActive && _schedEndReal) estEndMs = plannedEnd;
-  else if (!_notStarted && progFrac > 0.001) estEndMs = actualStart + (elapsedMs / progFrac);
+  else if (!_notStarted && progFrac > 0.001) estEndMs = actualStart + ((now - actualStart) / progFrac);
   else estEndMs = plannedEnd;
 
-  var _endLabel = _roundEndReal ? 'final real' : (isFinished ? 'final real' : 'final estimado');
-  var _elapsedLabel = (_roundEndReal || isFinished) ? 'durou' : 'decorrido';
-  // O cronômetro central da operação mede a corrida desde a primeira chamada à quadra.
-  // As métricas de prazo/rodada continuam nas colunas e no card separado do torneio completo.
+  var _endLabel = 'final estimado';
+  if (_roundEndReal || (isFinished && _latestGameMs != null)) _endLabel = 'final real';
+  else if (isFinished) _endLabel = _t('progress.administrativeClose');
+  // O cronômetro central mede o tempo desde a primeira chamada à quadra.
   var _officialBracketComplete = !_opDone && window._completedOfficialBracketAwaitingClose(t, _gp);
   var _clockFrozen = _opDone || _officialBracketComplete;
-  var _callEndMs = _clockFrozen ? (_latestGameMs ?? finishedMs ?? now) : now;
-  var callElapsedMs = callAnchorMs != null ? Math.max(0, _callEndMs - callAnchorMs) : 0;
+  var _callEndMs = _clockFrozen ? (_latestGameMs ?? (_opDone ? finishedMs : null)) : now;
   var _clk;
-  if (_officialBracketComplete && (callAnchorMs == null || _latestGameMs == null || _latestGameMs < callAnchorMs)) {
-    _clk = { attr: '', html: '—', label: '' };
+  if (_clockFrozen && (callAnchorMs == null || _callEndMs == null || _callEndMs < callAnchorMs)) {
+    _clk = null;
   } else if (!_clockFrozen && callAnchorMs == null) {
     _clk = { attr: '', html: '—', label: _t('progress.awaitingCourtCall') };
   } else {
     _clk = window._tProgClock2L({
       frozen: _clockFrozen,
-      elapsedMs: callElapsedMs,
+      elapsedMs: Math.max(0, _callEndMs - callAnchorMs),
       elapsedLabel: _clockFrozen ? 'durou' : 'decorrido',
       anchorMs: callAnchorMs
     });
@@ -2644,11 +2639,10 @@ window._buildProgressInner = function(t, barsOnly, nowMs) {
   // mostra DATA (dia) na linha REAL quando: (a) início e fim reais caem em dias diferentes, OU
   // (b) o dia REAL dos jogos difere do dia PROGRAMADO (ex.: jogado hoje, programado p/ 25/07) —
   // aí o horário sozinho engana. Pedido do dono.
-  var _multiDay = !!dayStages || (!_notStarted && (
-    _date(actualStart) !== _date(estEndMs) ||
-    (schedStart && _date(actualStart) !== _date(schedStart)) ||
-    (schedStart && _date(estEndMs) !== _date(schedStart))
-  ));
+  var _multiDay = !!dayStages ||
+    (actualStart != null && estEndMs != null && _date(actualStart) !== _date(estEndMs)) ||
+    (schedStart && actualStart != null && _date(actualStart) !== _date(schedStart)) ||
+    (schedStart && estEndMs != null && _date(estEndMs) !== _date(schedStart));
 
   var _timeS = 'font-size:1rem;font-weight:800;color:var(--text-bright);line-height:1.1;';
   var _lblS = 'font-size:0.6rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.4px;font-weight:700;line-height:1.25;';
@@ -2674,24 +2668,27 @@ window._buildProgressInner = function(t, barsOnly, nowMs) {
 
   // Antes do primeiro jogo, a janela programada já permite contar até o
   // início. O mesmo atributo do relógio central mantém os segundos vivos.
-  var _startCountdown = _notStarted && schedStart > now
+  var _awaitingStart = _notStarted && !isFinished && !_clockFrozen;
+  var _startCountdown = _awaitingStart && schedStart > now
     ? window._tProgClock2L({ deadlineMs: schedStart }) : null;
-  var topRow = _notStarted
+  var topRow = _awaitingStart
     ? '<div style="text-align:center;margin-bottom:8px;color:var(--sp-c-93c5fd,#93c5fd);">' +
         '<div style="font-size:0.82rem;font-weight:700;">⏳ Aguardando início</div>' +
         (_startCountdown ? '<strong' + _startCountdown.attr + ' style="display:block;margin-top:3px;font-size:1.05rem;font-variant-numeric:tabular-nums;">' + _startCountdown.html + '</strong><small>para o início</small>' : '') +
       '</div>'
-    : '<div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:flex-start;margin-bottom:7px;gap:8px;">' +
-        _realCol(actualStart, _labelActualStart, 'flex-start', _multiDay) +
-        '<div style="display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;">' +
-          // v1.7.83/84: 2 linhas — este é o SEGUNDO renderizador do relógio (o do
-          // painel da rodada); o outro é o do TORNEIO COMPLETO. Consertar só um
-          // deixava o defeito de pé, que foi exatamente o que a verificação pegou.
-          '<span' + _clk.attr + window._tProgRitmoAttr(_ritmo) + ' style="font-size:1rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15;text-align:center;">' + _clk.html + '</span>' +
-          '<span style="' + _lblS + '">' + _clk.label + '</span>' +
-        '</div>' +
-        _realCol(estEndMs, _endLabel, 'flex-end', _multiDay || !!_roundEndReal) +
-      '</div>';
+    : '';
+  if (!_awaitingStart && (!_notStarted || estEndMs != null)) {
+    topRow = '<div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:flex-start;margin-bottom:7px;gap:8px;">' +
+      (_notStarted ? '<div></div>' : _realCol(actualStart, _labelActualStart, 'flex-start', _multiDay)) +
+      (_clk
+        ? '<div style="display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;">' +
+            '<span' + _clk.attr + window._tProgRitmoAttr(_ritmo) + ' style="font-size:1rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15;text-align:center;">' + _clk.html + '</span>' +
+            '<span style="' + _lblS + '">' + _clk.label + '</span>' +
+          '</div>'
+        : '<div></div>') +
+      (estEndMs == null ? '<div></div>' : _realCol(estEndMs, _endLabel, 'flex-end', _multiDay || !!_roundEndReal)) +
+    '</div>';
+  }
   // realizado (cor do ritmo) em cima, previsto (azul) embaixo — coladas, com o
   // percentual de cada uma dentro da própria cor.
   var realBar = window._progBarPct(progFrac * 100, color, 18, '7px 7px 0 0', 'rgba(255,255,255,0.1)', color);
