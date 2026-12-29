@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "entries": {
+    "casualLinkOperation": {
+      "backendTree": "a442409c96c2e5d2ca8119f0d1c3e2f109b17379",
+      "deployedAt": "2026-12-29T04:28:26.433Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "casualSeriesOperation": {
+      "backendTree": "a442409c96c2e5d2ca8119f0d1c3e2f109b17379",
+      "deployedAt": "2026-12-29T04:28:26.433Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "reconcileOwnTrophies": {
+      "backendTree": "a442409c96c2e5d2ca8119f0d1c3e2f109b17379",
+      "deployedAt": "2026-12-29T04:28:26.433Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "backfillAllUserTrophies": {
+      "backendTree": "a442409c96c2e5d2ca8119f0d1c3e2f109b17379",
+      "deployedAt": "2026-12-29T04:28:26.433Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "scheduledTrophyCheck": {
+      "backendTree": "a442409c96c2e5d2ca8119f0d1c3e2f109b17379",
+      "deployedAt": "2026-12-29T04:28:26.433Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "confirmEmailMerge": {
+      "backendTree": "a442409c96c2e5d2ca8119f0d1c3e2f109b17379",
+      "deployedAt": "2026-12-29T04:28:26.433Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "mergePhoneAccount": {
+      "backendTree": "a442409c96c2e5d2ca8119f0d1c3e2f109b17379",
+      "deployedAt": "2026-12-29T04:28:26.433Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "desfazerFusao": {
+      "backendTree": "a442409c96c2e5d2ca8119f0d1c3e2f109b17379",
+      "deployedAt": "2026-12-29T04:28:26.433Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "syncDiscoveryFeed": {
+      "backendTree": "a442409c96c2e5d2ca8119f0d1c3e2f109b17379",
+      "deployedAt": "2026-12-29T04:28:26.433Z",
+      "result": "success",
+      "mode": "only"
+    }
+  }
+}
