@@ -240,15 +240,15 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
              'font-size:0.72rem;font-weight:700;color:var(--text-main);background:var(--sp-g-255-255-255-006,rgba(255,255,255,0.06));' +
              'border-radius:4px;padding:1px 3px;margin-left:3px;">' + v + '</span>';
     }).join('');
-    return '<div style="padding:8px 10px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;' +
+    return '<span style="padding:8px 10px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;' +
         'background:' + window._spCor(fundo, 'background') + ';border-left:3px solid ' + window._spCor(borda, 'borda') + ';margin-bottom:2px;">' +
-        '<div style="flex:1;overflow:hidden;min-width:0;font-size:0.8rem;font-weight:600;color:var(--text-bright);' +
-          'white-space:nowrap;text-overflow:ellipsis;">' + (sacando ? '🎾 ' : '') + _esc(_timeLabel(nomes)) + '</div>' +
-        '<div style="display:flex;align-items:center;flex-shrink:0;gap:2px;">' + chips +
+        '<span style="flex:1;overflow:hidden;min-width:0;font-size:0.8rem;font-weight:600;color:var(--text-bright);' +
+          'white-space:nowrap;text-overflow:ellipsis;">' + (sacando ? '🎾 ' : '') + _esc(_timeLabel(nomes)) + '</span>' +
+        '<span style="display:flex;align-items:center;flex-shrink:0;gap:2px;">' + chips +
           '<span style="min-width:30px;text-align:center;font-family:ui-monospace,Menlo,monospace;font-size:0.95rem;' +
             'font-weight:800;color:' + window._spCor((sacando ? cor : 'var(--text-bright)'), 'color') + ';margin-left:5px;">' + ponto + '</span>' +
-        '</div>' +
-      '</div>';
+        '</span>' +
+      '</span>';
   }
 
   // sets fechados de cada lado + ponto do game corrente + quem saca
@@ -285,31 +285,32 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       ? (d.title || 'Jogo') : 'Partida casual';
     var sub = d.kind === 'tournament' ? (d.tournamentName || '') : (d.title || '');
     return '' +
-      '<div onclick="window._openLiveSpectator(\'' + _jsEsc(d.id) + '\')" ' +
-        'style="background:var(--bg-card);border:2px solid rgba(239,68,68,0.55);border-radius:12px;padding:14px;cursor:pointer;' +
+      '<button type="button" aria-label="' + _esc('Assistir ' + [rotulo, sub].filter(Boolean).join(' · ')) +
+        '" onclick="window._openLiveSpectator(\'' + _jsEsc(d.id) + '\')" ' +
+        'style="display:block;width:100%;box-sizing:border-box;text-align:left;font:inherit;background:var(--bg-card);border:2px solid rgba(239,68,68,0.55);border-radius:12px;padding:14px;cursor:pointer;' +
         'box-shadow:0 0 16px rgba(239,68,68,0.18),0 4px 12px rgba(0,0,0,0.15);">' +
-        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;' +
+        '<span style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;' +
           'margin-bottom:10px;border-bottom:1px solid var(--sp-b-255-255-255-008,rgba(255,255,255,0.08));padding-bottom:5px;">' +
-          '<div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start;min-width:0;">' +
+          '<span style="display:flex;flex-direction:column;gap:3px;align-items:flex-start;min-width:0;">' +
             '<span style="font-size:0.7rem;font-weight:700;color:var(--sp-c-38bdf8,#38bdf8);text-transform:uppercase;">' + _esc(rotulo) + '</span>' +
             (sub ? '<span style="font-size:0.6rem;color:var(--text-muted);line-height:1.3;overflow:hidden;text-overflow:ellipsis;">' + _esc(sub) + '</span>' : '') +
-          '</div>' +
-          '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0;margin-left:auto;">' +
+          '</span>' +
+          '<span style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0;margin-left:auto;">' +
             '<span style="display:inline-flex;align-items:center;gap:4px;font-size:0.56rem;font-weight:800;' +
               'color:var(--sp-c-f87171,#f87171);text-transform:uppercase;letter-spacing:0.02em;">' +
               '<span class="sp-live-dot" style="width:7px;height:7px;border-radius:50%;background:#ef4444;display:inline-block;"></span>AO VIVO</span>' +
             badge +
             '<span style="font-size:0.56rem;color:var(--text-muted);">' + _esc(_minutos(d)) + '</span>' +
-          '</div>' +
-        '</div>' +
+          '</span>' +
+        '</span>' +
         _linhaTime(d.p1Players, l.s1, l.pt1, l.saca === 1, '#ef4444') +
-        '<div style="text-align:center;font-size:0.65rem;color:var(--text-muted);font-weight:800;letter-spacing:2px;padding:3px 0;">VS</div>' +
+        '<span style="display:block;text-align:center;font-size:0.65rem;color:var(--text-muted);font-weight:800;letter-spacing:2px;padding:3px 0;">VS</span>' +
         _linhaTime(d.p2Players, l.s2, l.pt2, l.saca === 2, '#ef4444') +
-        '<div class="btn-row" style="display:flex;justify-content:center;align-items:center;gap:6px;margin:8px 0 2px;">' +
+        '<span class="btn-row" style="display:flex;justify-content:center;align-items:center;gap:6px;margin:8px 0 2px;">' +
           '<span class="btn btn-micro" style="font-size:0.72rem;background:rgba(239,68,68,0.16);color:var(--sp-c-fca5a5,#fca5a5);' +
             'border:1px solid rgba(239,68,68,0.4);border-radius:8px;padding:4px 12px;font-weight:700;">👀 Assistir</span>' +
-        '</div>' +
-      '</div>';
+        '</span>' +
+      '</button>';
   };
 
   // ── A SEÇÃO ───────────────────────────────────────────────────────────────────
@@ -357,10 +358,17 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   // Quando a partida encerra, a própria tela do placar mostra o resumo do jogo — com o
   // botão de REPLAY, que existe pra casual E pra torneio desde a 1.8.79 (o ponto a ponto
   // é gravado no doc do jogo justamente pra qualquer pessoa poder rever).
+  var _spectatorRequest = 0;
   window._openLiveSpectator = function (id) {
     var db = _db();
     if (!db || !id) return;
+    var request = ++_spectatorRequest;
+    var hash = window.location.hash;
+    var epoch = window._spRouteEpoch;
+    var uid = _uid();
     db.collection(COL).doc(id).get().then(function (doc) {
+      if (request !== _spectatorRequest || window.location.hash !== hash ||
+          window._spRouteEpoch !== epoch || _uid() !== uid) return;
       if (!doc.exists) {
         if (typeof showNotification === 'function') {
           showNotification('Partida encerrada', 'Este placar não está mais disponível.', 'info');

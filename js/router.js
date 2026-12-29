@@ -920,8 +920,14 @@ function initRouter(initialDocumentBoot) {
       // que o convite do sininho e o e-mail levem direto ao jogo, sem passar pela lista.
       case 'live':
         if (cleanParam && typeof window._openLiveSpectator === 'function') {
+          var _liveViewerUid = window.AppStore?.currentUser?.uid;
           window.location.replace('#dashboard');
-          setTimeout(function () { window._openLiveSpectator(cleanParam); }, 60);
+          setTimeout(function () {
+            if (window.location.hash === '#dashboard' && window._spRouteEpoch === _routeEpoch + 1 &&
+                window.AppStore?.currentUser?.uid === _liveViewerUid) {
+              window._openLiveSpectator(cleanParam);
+            }
+          }, 60);
           return;
         }
         window.location.replace('#dashboard');

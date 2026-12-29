@@ -4392,6 +4392,9 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // no-op e o CSS esconde/desarma os controles. Nível (b) sozinho é aparência; nível
   // (a) sozinho deixaria botão vivo que não faz nada.
   var _spectate = !!(opts && opts.spectate);
+  var _liveViewer = !!(opts && opts.spectate && opts.liveId);
+  var _liveViewerClosed = false;
+  var _liveViewerHash = _liveViewer ? window.location.hash : null;
   if (opts && opts.casualSeriesAuthority) {
     var seriesUser = window.AppStore && window.AppStore.currentUser;
     var seriesPlayerUids = opts.casualSeriesAuthority.playerUids || [];
@@ -4471,9 +4474,12 @@ window._openLiveScoring = function(tId, matchId, opts) {
   var casualTitle = isCasual ? (opts.title || (typeof _t === 'function' ? _t('casual.title') : 'Partida Casual')) : '';
   var _esc = function(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); };
 
-  // Remove existing overlay
   var existing = document.getElementById('live-scoring-overlay');
-  if (existing) existing.remove();
+  if (existing) {
+    if (typeof existing._closeLiveViewer === 'function') existing._closeLiveViewer();
+    else if (_liveViewer) return;
+    else existing.remove();
+  }
 
   // ── QUEM JOGA COM QUEM SAI DO ROSTER, NÃO DE FATIAR TEXTO ─────────────────
   // `opts.players` é a lista canônica da partida casual — cada entrada tem `name`,
@@ -6662,6 +6668,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
 
   // ── Render function ──
   function _render() {
+    if (_liveViewerClosed) return;
     var container = document.getElementById('live-score-content');
     if (!container) return;
 
@@ -9448,6 +9455,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // PRA TODOS — o jogo de torneio e o dono da sala casual. Convidado que abandona só cala a
   // própria batida: se os outros seguem jogando, a batida deles mantém o jogo no ar.
   function _lnTeardown() {
+    if (_liveViewer) return;
     if (typeof window._liveNowStopHeartbeat === 'function') window._liveNowStopHeartbeat();
     try { clearTimeout(_lnTimer); } catch (e) {}
     if (!_lnPub || _spectate || _replay) return;
@@ -9481,12 +9489,15 @@ window._openLiveScoring = function(tId, matchId, opts) {
         '#live-scoring-overlay[data-spectate="1"] [onclick*="_liveScorePoint"]{pointer-events:none !important;}';
       document.head.appendChild(_cssSpec);
     }
-    if (opts && opts.liveId && window.FirestoreDB && window.FirestoreDB.db) {
+    if (_liveViewer && window.FirestoreDB && window.FirestoreDB.db) {
       try {
-        window.FirestoreDB.db.collection('liveScores').doc(opts.liveId)
+        _unsubFirestore = window.FirestoreDB.db.collection('liveScores').doc(opts.liveId)
           .onSnapshot({ includeMetadataChanges: true }, function (doc) {
-            if (!window._isRemoteFirestoreSnapshot(doc)) return;
-            if (!doc.exists) return;
+            if (_liveViewerClosed || !window._isRemoteFirestoreSnapshot(doc)) return;
+            if (!doc.exists) {
+              overlay?._closeLiveViewer?.();
+              return;
+            }
             var _d = doc.data() || {};
             if (_d.state) {
               _isRemoteUpdate = true;
@@ -9499,7 +9510,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
   }
 
   // ── Global handlers (attached to window for onclick access) ──
-  window._liveScorePoint = function(player) { _addPoint(player); _watchNotify(); };
+  if (!_liveViewer) window._liveScorePoint = function(player) { _addPoint(player); _watchNotify(); };
 
   // ── Ponte pro smartwatch (fase 4, contrato docs/smartwatch-bridge.md) ──
   // Leitor read-only do estado do placar, indexado por TIME (1/2). Vive aqui
@@ -9535,7 +9546,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
     return map;
   }
 
-  window._getLiveScoreState = function() {
+  if (!_liveViewer) window._getLiveScoreState = function() {
     var cs = _currentSet();
     var srv = _getCurrentServer();
     // Mapa de abreviação construído da UNIÃO de todos os nomes da partida
@@ -9718,6 +9729,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
     // que está sendo reproduzida no celular sequestraria o mostrador — e, pior, o
     // motor nativo dele (Caminho B) trataria isso como partida em curso.
     if (_replay) return;
+    if (_liveViewer) return;
     if (window.WatchBridge && window.WatchBridge._onEngineState) {
       try { window.WatchBridge._onEngineState(window._getLiveScoreState()); } catch (e) {}
     }
@@ -9730,6 +9742,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // removia o overlay mas não avisava a ponte, enquanto _closeLiveScoring avisava.
   // Agora os dois chamam ESTA função — o teardown é único de fato.
   function _watchTeardown() {
+    if (_liveViewer) return;
     window._getLiveScoreState = null;
     window._liveScorePoint = null;
     window._liveScoreUndoLastPoint = null;
@@ -9810,7 +9823,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // o ponto vitorioso ser marcado por acidente para o lado errado e
   // atualmente não temos como corrigir". Agora basta clicar ↶ Desfazer no
   // header da tela de placar e o estado volta exatamente pra antes do tap.
-  window._liveScoreUndoLastPoint = function() {
+  if (!_liveViewer) window._liveScoreUndoLastPoint = function() {
     if (_spectate) return;   // assistindo: nada aqui muda a partida de ninguém
     if (_rrProtected && (!_rrAuthority || _rrTransitionPending || _rrAuthority.finished)) return;
     if (state.tieRulePending) {
@@ -11464,7 +11477,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
   };
 
   window._liveScoreCloseStats = function() {
-    if (_rrProtected) return window._closeLiveScoring({ semDialogo: true });
+    if (_liveViewer || _rrProtected) return window._closeLiveScoring({ semDialogo: true });
     if (!_resultSaved) {
       try { _saveResult({ keepOpen: true, silent: true }); } catch(_e) {}
     }
@@ -11539,6 +11552,11 @@ window._openLiveScoring = function(tId, matchId, opts) {
     // diz o que vai acontecer com o resultado e com os outros jogadores, e encerra na hora.
     // Uma pergunta, uma resposta, e sai.
     var _cleanup = function() {
+      if (_liveViewer) {
+        if (_liveViewerClosed) return;
+        _liveViewerClosed = true;
+        window.removeEventListener('hashchange', _closeLiveViewerOnNavigation);
+      }
       _lnTeardown();        // sai da vitrine "Ao vivo agora" (ver _lnTeardown)
       if (_unsubFirestore) { try { _unsubFirestore(); } catch(e) {} _unsubFirestore = null; }
       window.removeEventListener('resize', _onResize);
@@ -11562,7 +11580,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
     // nem de "o resultado será salvo": não há partida a abandonar (ela terminou há
     // tempo) e não há nada a salvar (`_saveResult` sai na 1ª linha no replay).
     // Perguntar aqui ofereceria desfechos que não existem.
-    if (_replay) { _cleanup(); return; }
+    if (_replay || _liveViewer) { _cleanup(); return; }
     if (_rrProtected) {
       // Sair do placar é pessoal. A rodada confirmada continua disponível na sala.
       if (_rrTransitionPending) return;
@@ -11682,11 +11700,19 @@ window._openLiveScoring = function(tId, matchId, opts) {
     showConfirmDialog(_title, _msg, _confirmarFechamento);
   };
 
+  function _closeLiveViewerOnNavigation() {
+    if (window.location.hash !== _liveViewerHash) overlay._closeLiveViewer();
+  }
+  if (_liveViewer) {
+    overlay._closeLiveViewer = window._closeLiveScoring;
+    window.addEventListener('hashchange', _closeLiveViewerOnNavigation);
+  }
+
   // Encerrar tocado NO RELÓGIO. Fecha o placar sem diálogo e devolve o celular
   // à tela de configuração — o mesmo caminho do ✕ Fechar, sem a pergunta. O
   // `_watchTeardown()` que o fechamento já faz empurra o estado INATIVO, e é ele
   // que tira o relógio da tela de resultado e o devolve à espera.
-  window._liveScoreCloseFromWatch = function () {
+  if (!_liveViewer) window._liveScoreCloseFromWatch = function () {
     try { window._closeLiveScoring({ semDialogo: true }); } catch (e) {}
   };
 

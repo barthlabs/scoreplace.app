@@ -136,19 +136,75 @@ ok(/_spectate\) return;\s*\/\/ espectador NÃO publica/.test(bui) || /if \(_spec
   'quem assiste não publica de volta na vitrine (senão o espectador vira emissor)');
 
 // ── 5. o convite alcança QUEM ESTÁ FORA DO ELENCO também ─────────────────────
-const avisados = [];
-W._sendUserNotification = function (uid, nd) { avisados.push({ uid: uid, tipo: nd.type, liveId: nd.liveId }); return Promise.resolve(); };
-W._participantUids = function (p) { return p && p.uid ? [p.uid] : (p && p.p1Uid ? [p.p1Uid, p.p2Uid].filter(Boolean) : []); };
-W._getWaitlist = function () { return [{ uid: 'naEspera' }]; };
-W.FirestoreDB = { db: {} };
-const torneio = {
-  id: 'tour_1', name: 'Confra', creatorUid: 'org',
-  participants: [{ uid: 'eu' }, { uid: 'ativo' }, { uid: 'desativado', ligaActive: false }, { uid: 'levouWo' }],
-  coHosts: [{ uid: 'coorg', status: 'active' }, { uid: 'coorgSaiu', status: 'removed' }]
-};
-const info = { id: 't_tour_1__m9', title: 'Grupo Q', p1Players: ['Ana'], p2Players: ['Bia'] };
+async function checkSpectatorNavigation() {
+  const pending = new Map();
+  const opened = [];
+  const notices = [];
+  W.location = { hash:'#dashboard' };
+  W._spRouteEpoch = 1;
+  W._openLiveScoring = (_tId, _mId, options) => opened.push(options);
+  W.showNotification = title => notices.push(title);
+  W.FirestoreDB = { db: { collection: () => ({ doc: id => ({
+    get: () => new Promise(resolve => pending.set(id, resolve))
+  }) }) } };
+  const doc = { exists:true, data:() => ({p1Players:['Ana','Bia'],p2Players:['Cris','Dan']}) };
+  async function send(id, result = doc) {
+    pending.get(id)(result);
+    await Promise.resolve();
+  }
 
-W._liveNowNotifyEnrolled(torneio, info).then(function () {
+  W._openLiveSpectator('old-page');
+  W.location.hash = '#profile';
+  W._spRouteEpoch++;
+  await send('old-page');
+  ok(opened.length === 0, 'resposta pendente não abre sobre outra tela');
+
+  W.location.hash = '#dashboard';
+  W._spRouteEpoch++;
+  W._openLiveSpectator('previous-visit');
+  W._spRouteEpoch += 2;
+  await send('previous-visit', {exists:false});
+  ok(notices.length === 0, 'voltar à mesma tela não ressuscita avisos da visita anterior');
+
+  W._openLiveSpectator('first');
+  W._openLiveSpectator('latest');
+  await send('latest');
+  await send('first');
+  ok(opened.length === 1 && opened[0].liveId === 'latest' &&
+    opened[0].spectate === true && opened[0].isDoubles === true,
+    'entre dois cliques, só o pedido mais recente abre o placar em consulta');
+
+  W._openLiveSpectator('old-account');
+  const prior = W.AppStore.currentUser;
+  W.AppStore.currentUser = {uid:'outra-conta'};
+  await send('old-account');
+  ok(opened.length === 1, 'troca de conta descarta a leitura anterior');
+  W.AppStore.currentUser = prior;
+  W._openLiveSpectator('missing');
+  await send('missing', {exists:false});
+  ok(notices.length === 1 && notices[0] === 'Partida encerrada', 'documento ausente ainda tem retorno na tela válida');
+}
+ok(/<button type="button" aria-label="Assistir/.test(card) && /<\/button>$/.test(card),
+  'cartão de assistir é um botão nativo com nome acessível');
+ok(/_liveViewer\s*=\s*!!\(opts && opts\.spectate && opts\.liveId\)/.test(bui),
+  'papel de espectador de série sem liveId não ativa o modo de vitrine');
+ok(/_unsubFirestore\s*=\s*window\.FirestoreDB\.db\.collection\('liveScores'\)/.test(bui),
+  'observação do placar usa a mesma porta de cancelamento do overlay');
+
+async function checkNotifications() {
+  const avisados = [];
+  W._sendUserNotification = function (uid, nd) { avisados.push({ uid: uid, tipo: nd.type, liveId: nd.liveId }); return Promise.resolve(); };
+  W._participantUids = function (p) { return p && p.uid ? [p.uid] : (p && p.p1Uid ? [p.p1Uid, p.p2Uid].filter(Boolean) : []); };
+  W._getWaitlist = function () { return [{ uid: 'naEspera' }]; };
+  W.FirestoreDB = { db: {} };
+  const torneio = {
+    id: 'tour_1', name: 'Confra', creatorUid: 'org',
+    participants: [{ uid: 'eu' }, { uid: 'ativo' }, { uid: 'desativado', ligaActive: false }, { uid: 'levouWo' }],
+    coHosts: [{ uid: 'coorg', status: 'active' }, { uid: 'coorgSaiu', status: 'removed' }]
+  };
+  const info = { id: 't_tour_1__m9', title: 'Grupo Q', p1Players: ['Ana'], p2Players: ['Bia'] };
+
+  await W._liveNowNotifyEnrolled(torneio, info);
   const uids = avisados.map(function (a) { return a.uid; }).sort().join(',');
   ok(uids.indexOf('naEspera') !== -1, 'quem está na LISTA DE ESPERA é convidado');
   ok(uids.indexOf('desativado') !== -1, 'quem está DESATIVADO é convidado');
@@ -161,9 +217,13 @@ W._liveNowNotifyEnrolled(torneio, info).then(function () {
 
   // 2ª chamada não repete o convite
   const antes = avisados.length;
-  W._liveNowNotifyEnrolled(torneio, info).then(function () {
-    ok(avisados.length === antes, 'o convite sai UMA vez por partida, não a cada re-render');
-    console.log((fail ? '❌' : '✅') + ' ao-vivo-agora: ' + pass + ' asserções, ' + fail + ' falha(s)');
-    process.exit(fail ? 1 : 0);
-  });
+  await W._liveNowNotifyEnrolled(torneio, info);
+  ok(avisados.length === antes, 'o convite sai UMA vez por partida, não a cada re-render');
+}
+checkSpectatorNavigation().then(checkNotifications).then(function () {
+  console.log((fail ? '❌' : '✅') + ' ao-vivo-agora: ' + pass + ' asserções, ' + fail + ' falha(s)');
+  process.exitCode = fail ? 1 : 0;
+}).catch(function (error) {
+  console.error(error);
+  process.exitCode = 1;
 });
