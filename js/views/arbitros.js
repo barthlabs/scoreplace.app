@@ -141,10 +141,19 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         '<div id="arbitros-content"><div style="text-align:center;padding:40px 0;color:var(--text-muted);font-size:0.85rem;">Carregando árbitros…</div></div>' +
       '</div>';
 
-    // Load tournament + available referees in parallel
+    var content = container.querySelector('#arbitros-content');
+    var routeHash = window.location.hash;
+    var routeEpoch = window._spRouteEpoch;
+    var actorUid = cu.uid;
+    function visitIsCurrent() {
+      return window.location.hash === routeHash && window._spRouteEpoch === routeEpoch &&
+        window.AppStore?.currentUser?.uid === actorUid &&
+        container.querySelector('#arbitros-content') === content;
+    }
+
     var db = window.FirestoreDB && window.FirestoreDB.db;
     if (!db) {
-      document.getElementById('arbitros-content').innerHTML =
+      content.innerHTML =
         '<div style="color:var(--sp-c-f87171,#f87171);font-size:0.85rem;">Banco de dados indisponível.</div>';
       return;
     }
@@ -152,6 +161,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     // Fetch tournament
     window.FirestoreDB._tRef(tId).get({ source: 'server' })
       .then(function(doc) {
+        if (!visitIsCurrent()) return;
         if (!doc.exists) throw new Error('Torneio não encontrado');
         var t = Object.assign({ id: doc.id }, doc.data());
 
@@ -163,7 +173,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
          * lado errado do erro. Sem a porta, o acesso a esta tela é NEGADO. */
         var isOrg = window._souOrganizador(t);
         if (!isOrg) {
-          document.getElementById('arbitros-content').innerHTML =
+          content.innerHTML =
             '<div style="color:var(--sp-c-f87171,#f87171);font-size:0.85rem;">Somente o organizador pode gerenciar árbitros.</div>';
           return;
         }
@@ -192,6 +202,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
           ? db.collection(window._COLECAO_PERFIL_PUBLICO || 'usersPublic').where('refereeSports', 'array-contains', sport)
           : db.collection(window._COLECAO_PERFIL_PUBLICO || 'usersPublic').orderBy('refereeSports');   // só quem TEM a marca
         return refQuery.limit(80).get({ source: 'server' }).then(function(snap) {
+          if (!visitIsCurrent()) return;
           var available = [];
           snap.forEach(function(d) {
             var u = Object.assign({ uid: d.id }, d.data());
@@ -219,15 +230,11 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
             _arbSection('Convidados',  '⏳', 'invited', invitedCards)  +
             _arbSection('Disponíveis' + (sport ? ' em ' + sport : ''), '🔍', 'available', availableCards);
 
-          var el = document.getElementById('arbitros-content');
-          if (el) el.innerHTML = html;
-
-          // Expose tId for action handlers
+          content.innerHTML = html;
         });
       })
       .catch(function(err) {
-        var el = document.getElementById('arbitros-content');
-        if (el) el.innerHTML = '<div style="color:var(--sp-c-f87171,#f87171);font-size:0.85rem;">Erro ao carregar: ' + window._safeHtml(String(err.message || err)) + '</div>';
+        if (visitIsCurrent()) content.innerHTML = '<div style="color:var(--sp-c-f87171,#f87171);font-size:0.85rem;">Erro ao carregar: ' + window._safeHtml(String(err.message || err)) + '</div>';
       });
   };
 
@@ -235,7 +242,8 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   function _refreshArbitros(tId) {
     // Esta rotina também é chamada pelo convite na ficha do torneio. Não
     // substitua a ficha inteira pela página de arbitragem após o envio.
-    if (String(window.location.hash || '').indexOf('#arbitros/') !== 0) return;
+    var parts = String(window.location.hash || '').split('/');
+    if (parts[0] !== '#arbitros' || (parts[1] || '').split('?')[0] !== String(tId)) return;
     if (typeof window.renderArbitrosPage !== 'function') return;
     var view = document.getElementById('view-container');
     if (view) window.renderArbitrosPage(view, tId);
@@ -250,8 +258,13 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       }
       return;
     }
+    var actorUid = window.AppStore?.currentUser?.uid;
+    var routeHash = window.location.hash;
+    var routeEpoch = window._spRouteEpoch;
+    var fromNotifications = String(routeHash || '').split('/')[0] === '#notifications';
     return db.manageTournamentReferee(tId, action, uid)
       .then(function(result) {
+        if (window.AppStore?.currentUser?.uid !== actorUid) return result;
         if (result && result.notFound) {
           if (typeof window.showNotification === 'function') window.showNotification('Convite indisponível', 'Este convite não está mais disponível.', 'error');
         } else if (result && result.changed === false) {
@@ -259,7 +272,8 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         } else if (typeof window.showNotification === 'function') {
           window.showNotification(title, message, 'success');
         }
-        if (String(window.location.hash || '').indexOf('#notifications') === 0 && typeof window.renderNotifications === 'function') {
+        if (window.location.hash !== routeHash || window._spRouteEpoch !== routeEpoch) return result;
+        if (fromNotifications && typeof window.renderNotifications === 'function') {
           var view = document.getElementById('view-container');
           if (view) window.renderNotifications(view);
         } else {
@@ -268,7 +282,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         return result;
       })
       .catch(function(err) {
-        if (typeof window.showNotification === 'function') {
+        if (window.AppStore?.currentUser?.uid === actorUid && typeof window.showNotification === 'function') {
           window.showNotification('Erro', String(err.message || err), 'error');
         }
         return { error: true };
