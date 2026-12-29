@@ -25,20 +25,21 @@ const iSub = ASC.indexOf("if (cmd === 'submeter')");
 assert.ok(iSub > 0, 'âncora: o verbo submeter');
 const sub = semComentario(ASC.slice(iSub));
 
-must(/if \(ver\.attributes\.releaseType !== 'AFTER_APPROVAL'\)/.test(sub),
-  '① ⭐ o ramo do "já existe" confere a liberação (antes só o ramo que CRIA definia)');
-must(/attributes: \{ releaseType: 'AFTER_APPROVAL' \}/.test(sub),
-  '① e corrige, com PATCH na própria versão');
-must(/if \(APLICAR\)/.test(sub.slice(sub.indexOf("!== 'AFTER_APPROVAL'"))),
-  '① ⛔ a correção é escrita e exige --apply, como todo verbo que escreve');
+must(/const releaseType = releaseMode\(versao\)/.test(sub),
+  '① seleciona o modo de liberação definido para o corte');
+must(/if \(ver\.attributes\.releaseType !== releaseType\)[\s\S]*?if \(APLICAR\) \{\s*const patched = await api\(`\/appStoreVersions\/\$\{ver\.id\}`, \{ method: 'PATCH'[\s\S]*?attributes: \{ releaseType \}/.test(sub),
+  '① versão existente com modo divergente só é corrigida por PATCH com --apply');
+must(/patched\.data\?\.attributes\?\.releaseType !== releaseType[\s\S]*?throw new Error/.test(sub),
+  '① confere o modo devolvido no PATCH antes de continuar');
 
-// ── ② a mensagem final diz o que É ──────────────────────────────────────────
-must(!/console\.log\('   Liberação: automática após aprovação \(AFTER_APPROVAL\)\.'\)/.test(ASC),
-  '② ⛔ sumiu a frase cravada que prometia liberação automática sempre');
-must(/Liberação: \$\{ver\.attributes\.releaseType === 'AFTER_APPROVAL'/.test(sub),
-  '② ⭐ agora a frase é lida do estado real da versão');
-must(/vai FICAR PARADA esperando o botão/.test(ASC),
-  '② e quando for manual, o script DIZ que vai ficar parada');
+// ── ② a mensagem condicional segue o modo confirmado ─────────────────────────
+const confirmation = sub.indexOf('attached.data?.attributes?.releaseType !== releaseType');
+const sendForReview = sub.indexOf("await api('/reviewSubmissions'");
+must(confirmation >= 0 && sendForReview > confirmation &&
+  /throw new Error/.test(sub.slice(confirmation, sendForReview)),
+  '② recusa a submissão se reler um modo divergente');
+must(/console\.log\(releaseType === 'MANUAL'\s*\? '[^']*aguarda a janela[^']*'\s*:\s*'[^']*Liberação automática após aprovação/.test(sub),
+  '② o aviso final distingue os dois modos confirmados');
 
 // ── ③ existe o verbo de liberar, e ele é estreito ───────────────────────────
 const iLib = ASC.indexOf("if (cmd === 'liberar')");
