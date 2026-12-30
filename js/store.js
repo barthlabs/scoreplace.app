@@ -10021,16 +10021,14 @@ try {
 //   1. o realce de toque é do CSS (`.card:active`) — INSTANTÂNEO, sem passar por JS,
 //      e não tem como ficar presa na tela;
 //   2. o "Abrindo o torneio…" cobre a espera de ler o dado e montar a tela.
+var _tournamentCardControls = 'button, input, label, select, textarea, a[href], summary, [role="button"], [data-no-card-nav], [data-liga-toggle-tid]';
 window._openTournamentCard = function (event, tournamentId) {
   if (!tournamentId) return;
   var target = event && event.target;
   // Toque que veio de um controle DENTRO do card não navega (toggle da Liga, botão de
   // inscrever, link). Os botões já param a propagação no próprio onclick; isto aqui é
   // a defesa em profundidade que o `_dashCardClick` já fazia — agora vale pra todos.
-  if (target && target.closest) {
-    if (target.closest('[data-liga-toggle-tid]')) return;
-    if (target.closest('button, input, label, select, textarea, a[href], summary, [role="button"], [data-no-card-nav]')) return;
-  }
+  if (target && target.closest && target.closest(_tournamentCardControls)) return;
   window._navTorneioComAviso(tournamentId, event);
 };
 
@@ -10321,7 +10319,7 @@ try {
       if (!t || !t.closest) return;
       // controle DENTRO do card (botao, link, input, toggle da Liga) tem o proprio
       // feedback — e o toggle nao navega, entao acender o card ali mentiria clique
-      if (t.closest('button, input, label, select, textarea, a[href], [data-no-card-nav], [data-liga-toggle-tid]')) return;
+      if (t.closest(_tournamentCardControls)) return;
       var card = t.closest(_ALVO);
       if (!card) return;
       card.classList.add('sp-tocado');

@@ -152,8 +152,8 @@ ok(/document\.addEventListener\('touchstart', function \(ev\)[\s\S]{0,600}classL
   ok(/alvo\.click\(\)/.test(te), 'e o click REAL dispara no ato do touchend');
   ok(/> 700\) return;/.test(te), 'long-press nao vira clique (teto de 700ms)');
 }
-ok(/closest\('button, input, label, select, textarea, a\[href\], \[data-no-card-nav\]'\)/.test(store),
-   'controle DENTRO do card nao acende o card (ele tem o proprio feedback)');
+ok(/document\.addEventListener\('touchstart', function \(ev\)[\s\S]{0,500}t\.closest\(_tournamentCardControls\)[\s\S]{0,150}classList\.add\('sp-tocado'\)/.test(store),
+   'touchstart usa a mesma guarda de controles antes de acender o card');
 const comps3 = R('css/components.css').replace(/\/\*[\s\S]*?\*\//g, '');
 // ⚠️ SO `opacity`, e de proposito (1.9.114). O realce ja passou por
 // `filter: brightness()` e por `transform: scale()`, e os dois sairam pelo MESMO

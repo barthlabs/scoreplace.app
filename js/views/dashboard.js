@@ -1463,7 +1463,7 @@ function renderDashboard(container) {
                       style="margin:0;font-weight:800;color:white;flex:1;min-width:0;">
                     <a class="sp-ds-tournament-title" href="#tournaments/${encodeURIComponent(t.id)}">${window._safeHtml(t.name)}</a>
                   </h4>
-                  <span data-fav-id="${t.id}" onclick="window._toggleFavorite('${t.id}', event)" title="${_isFav ? _t('fav.remove') : _t('fav.add')}" style="font-size:1.4rem;cursor:pointer;flex-shrink:0;color:${window._spCor(_isFav ? '#f43f5e' : 'rgba(255,255,255,0.4)', 'color')};transition:color 0.2s;line-height:1;margin-top:2px;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">${_isFav ? '❤️' : '♡'}</span>
+                  <span data-no-card-nav data-fav-id="${t.id}" onclick="window._toggleFavorite('${t.id}', event)" title="${_isFav ? _t('fav.remove') : _t('fav.add')}" style="font-size:1.4rem;cursor:pointer;flex-shrink:0;color:${window._spCor(_isFav ? '#f43f5e' : 'rgba(255,255,255,0.4)', 'color')};transition:color 0.2s;line-height:1;margin-top:2px;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">${_isFav ? '❤️' : '♡'}</span>
                 </div>
                 ${_finDurStr ? `<div style="font-size:0.78rem;color:var(--sp-c-fbbf24,#fbbf24);font-weight:600;margin-top:4px;">⏱️ durou ${_finDurStr}</div>` : ''}
                 ${/* v2.8.67: enquete ativa → botão brilhante abaixo do nome */ ''}
@@ -1698,7 +1698,7 @@ function renderDashboard(container) {
                   var _pHasVoted = !!((_pUser && _pUser.uid && _pVotesMap[_pUser.uid])
                     || (_pUserEmail && _pVotesMap[_pUserEmail]));
                   var _pStatusText = _pHasVoted ? '✅ ' + _t('poll.voted') : '⏳ ' + _t('poll.awaitingVote');
-                  _html += '<div onclick="event.stopPropagation();window._showPollVotingDialog(\'' + t.id + '\',\'' + _activePoll.id + '\')" style="margin-top:10px;background:linear-gradient(135deg,rgba(99,102,241,0.15),rgba(139,92,246,0.08));border:2px solid rgba(99,102,241,0.4);border-radius:20px;padding:1rem 1.25rem;cursor:pointer;box-shadow:0 4px 20px rgba(99,102,241,0.1);">';
+                  _html += '<div data-no-card-nav onclick="event.stopPropagation();window._showPollVotingDialog(\'' + t.id + '\',\'' + _activePoll.id + '\')" style="margin-top:10px;background:linear-gradient(135deg,rgba(99,102,241,0.15),rgba(139,92,246,0.08));border:2px solid rgba(99,102,241,0.4);border-radius:20px;padding:1rem 1.25rem;cursor:pointer;box-shadow:0 4px 20px rgba(99,102,241,0.1);">';
                   _html += '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">';
                   _html += '<div style="display:flex;align-items:center;gap:12px;">';
                   _html += '<div style="width:42px;height:42px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0;">🗳️</div>';

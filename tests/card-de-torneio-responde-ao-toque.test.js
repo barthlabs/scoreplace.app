@@ -100,12 +100,15 @@ ok(/=\s*function\s*\(\)\s*\{[^}]*location\.hash\s*=/.test(corpoPorta),
 
 // ── 4. GUARDA DE "NÃO NAVEGA" SOBREVIVEU À UNIFICAÇÃO ────────────────────────
 // Tocar no toggle da Liga ou num botão dentro do card não pode abrir o torneio.
-ok(/data-liga-toggle-tid/.test(corpoPorta),
+const cardControls = (store.match(/var _tournamentCardControls = '([^']+)'/) || ['', ''])[1];
+ok(/data-liga-toggle-tid/.test(cardControls),
    'a porta preserva a guarda do toggle da Liga');
-ok(/button, input, label, select, textarea/.test(corpoPorta),
+ok(/button, input, label, select, textarea/.test(cardControls),
    'a porta preserva a guarda de botão/campo dentro do card');
-ok(/summary, \[role="button"\]/.test(corpoPorta),
-   'a porta protege o resumo expansível e os botões personalizados');
+ok(/summary, \[role="button"\]/.test(cardControls) && /target\.closest\(_tournamentCardControls\)/.test(corpoPorta),
+   'a porta usa a guarda compartilhada do resumo expansível e dos botões personalizados');
+ok(/<span data-no-card-nav data-fav-id=/.test(dashboard),
+   'o favorito do card mantém sua própria ação ao toque');
 
 // ── 5. REALCE DE TOQUE EM CSS (o único que responde sem JS) ──────────────────
 const cssSemComentario = componentsCss.replace(/\/\*[\s\S]*?\*\//g, '');
