@@ -1609,7 +1609,7 @@ window.renderQuickCreatePage = function (container, templatesOnly = false) {
         });
       }
       settings.append(line);
-      return { line, sync() {
+      return { line, refreshBounds() {
         field.max = range.max = max();
         range.value = model[key] ?? min;
       } };
@@ -1655,9 +1655,9 @@ window.renderQuickCreatePage = function (container, templatesOnly = false) {
     copyArea.append(copy);
     destination.addEventListener('change', update);
     function update() {
-      count?.sync();
-      group?.sync();
-      cut?.sync();
+      count?.refreshBounds();
+      group?.refreshBounds();
+      cut?.refreshBounds();
       if (group && cut) group.line.hidden = cut.line.hidden = !model.opening;
       let error = '';
       let info = '';
