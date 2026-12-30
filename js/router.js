@@ -538,6 +538,10 @@ function initRouter(initialDocumentBoot) {
       return;
     }
 
+    if (!['escolher-preset', 'templates-torneio', 'novo-torneio'].includes(view)) {
+      delete viewContainer.quickCreateContext;
+    }
+    if (view !== 'novo-torneio') window._quickCreateEditorSource = null;
     switch (view) {
       case '':
       case 'dashboard':
@@ -1022,8 +1026,9 @@ function initRouter(initialDocumentBoot) {
         }
         break;
       case 'escolher-preset':
+      case 'templates-torneio':
         if (typeof window.renderQuickCreatePage === 'function') {
-          window.renderQuickCreatePage(viewContainer);
+          window.renderQuickCreatePage(viewContainer, window.location.hash === '#templates-torneio');
         } else {
           window.location.replace('#meus-torneios');
           return;

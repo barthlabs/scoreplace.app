@@ -1241,6 +1241,7 @@ const SUITES = [
   'tests/presence-chart-disclosure.test.js',
   'tests/presence-modalidades-browser.test.js',
   'tests/quick-create-presets-browser.test.js',
+  'tests/quick-create-template-account-cache.test.js',
   'tests/scoreplace-2027-rotas.test.js',
   'tests/inscritos-categoria-compacta.test.js',
   'tests/historico-filtros-progressivos.test.js',

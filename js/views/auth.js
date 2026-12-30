@@ -813,6 +813,7 @@ if (typeof firebase !== 'undefined' && firebase.auth) {
     if (typeof window._clearDiscoveryCache === 'function') window._clearDiscoveryCache();
     try { localStorage.removeItem('scoreplace_authCache'); } catch(e) {}
     if (window.AppStore) {
+      window._resetTemplateCache?.();
       window.AppStore.currentUser = null;
       if (window._syncDesignNavigation) window._syncDesignNavigation();
       if (window.AppStore.stopRealtimeListener) window.AppStore.stopRealtimeListener();
@@ -1837,6 +1838,7 @@ window._abortIncompleteProfileLogin = async function (uid, reason) {
   window._simulateLoginInProgressAt = 0;
   window._simulateLoginInProgressUid = '';
   if (window.AppStore && window.AppStore.currentUser && String(window.AppStore.currentUser.uid || '') === String(uid || '')) {
+    window._resetTemplateCache?.();
     window.AppStore.currentUser = null;
     if (window._syncDesignNavigation) window._syncDesignNavigation();
   }
@@ -4004,6 +4006,7 @@ async function simulateLoginSuccess(user) {
     // da conta anterior contaminem ações do novo usuário.
     if (inProgressUid && newUid && inProgressUid !== newUid) {
       window._warn('[scoreplace-auth] uid diferente durante login ativo — limpando currentUser para prevenir contaminação de dados (LGPD)');
+      window._resetTemplateCache?.();
       window.AppStore.currentUser = null;
       if (window._syncDesignNavigation) window._syncDesignNavigation();
       // Não retornar — deixa prosseguir com o novo usuário
@@ -4173,6 +4176,7 @@ async function simulateLoginSuccess(user) {
   // Se o uid mudou (account switch), substituição completa.
   var existingUser = window.AppStore.currentUser || {};
   var sameUser = existingUser.uid && user.uid && existingUser.uid === user.uid;
+  if (!sameUser) window._resetTemplateCache?.();
   window.AppStore.currentUser = sameUser
     ? Object.assign({}, existingUser, user)
     : Object.assign({}, user);
@@ -6030,6 +6034,7 @@ function handleLogout() {
 
   // Stop real-time listener and clear AppStore state
   if (window.AppStore.stopRealtimeListener) window.AppStore.stopRealtimeListener();
+  window._resetTemplateCache?.();
   window.AppStore.currentUser = null;
   if (window._syncDesignNavigation) window._syncDesignNavigation();
   window.AppStore.tournaments = [];

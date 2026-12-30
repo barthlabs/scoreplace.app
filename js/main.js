@@ -1418,175 +1418,345 @@ window._openQuickCreate = function () {
   window._spMarcarVolta?.({
     para: window.location.hash || '#meus-torneios',
     aplicaEm: target,
+    via: '#templates-torneio',
     exact: true
   });
   window.location.hash = target;
 };
 
-window.renderQuickCreatePage = function (container) {
-  const _t = window._t || (key => key);
-  const uid = window.AppStore?.currentUser?.uid;
-  const previous = container.querySelector('#sp-quick-create');
-  let venuePrefill = previous?.quickCreateUid === uid ? previous?.venuePrefill : null;
+window.renderQuickCreatePage = function (container, templatesOnly = false) {
+  const t = window._t || (key => key);
+  const user = window.AppStore?.currentUser;
+  const uid = user?.uid;
+  const sports = window.SPORT_LIST || ['Beach Tennis'];
+  const pickerRoute = '#escolher-preset';
+  const templateRoute = '#templates-torneio';
+  const route = templatesOnly ? templateRoute : pickerRoute;
+  const context = container.quickCreateContext?.uid === uid && container.quickCreateContext
+    || { uid, sport: sports[0], venuePrefill: null };
+  container.quickCreateContext = context;
   try {
     const raw = sessionStorage.getItem('_venuePrefill');
     if (raw) {
       sessionStorage.removeItem('_venuePrefill');
-      venuePrefill = JSON.parse(raw);
+      context.venuePrefill = JSON.parse(raw);
     }
-  } catch (error) {
-    // A criação comum também funciona sem acesso ao armazenamento de sessão.
-  }
+  } catch (error) {}
 
-  const header = window._renderBackHeader({
-    href: '#meus-torneios',
-    label: _t('btn.back'),
-    middleHtml: '<h1 class="qc-title">' + _t('quickCreate.title') + '</h1>'
-  });
-  container.innerHTML = header + `
+  const esc = window._safeHtml;
+  container.innerHTML = window._renderBackHeader({
+    href: templatesOnly ? pickerRoute : '#meus-torneios',
+    label: t('btn.back'),
+    middleHtml: '<h1 class="qc-title">' + t(templatesOnly ? 'quickCreate.templates' : 'quickCreate.title') + '</h1>'
+  }) + `
     <div id="sp-quick-create" class="qc-content">
-      <details class="sp-disclosure qc-sport">
-        <summary>${_t('quickCreate.sport')}</summary>
-        <select id="quick-create-sport" aria-label="${_t('quickCreate.sportLabel')}">
-            ${(window.SPORT_LIST || ['Beach Tennis']).map(function(s) {
-              var icon = typeof window._sportIcon === 'function' ? String(window._sportIcon(s) || '').trim() : '';
-              if (!icon || icon.includes('<')) icon = '🎾';
-              return '<option value="' + window._safeHtml(s) + '">' + window._safeHtml(icon + ' ' + s) + '</option>';
-            }).join('')}
-        </select>
-      </details>
-      <section class="qc-presets" aria-labelledby="qc-presets-title">
-        <div class="qc-presets-heading">
-          <strong id="qc-presets-title">${_t('quickCreate.presets')}</strong>
-          <button type="button" id="qc-add-preset" class="btn btn-secondary btn-sm" aria-label="${_t('quickCreate.addPreset')}" title="${_t('quickCreate.addPreset')}">＋</button>
-        </div>
-        <div id="qc-preset-buttons" class="qc-preset-list">
-          <button type="button" class="btn btn-secondary qc-preset-main" id="btn-quick-create"><strong>${_t('quickCreate.custom')}</strong></button>
-        </div>
-        <details id="qc-hidden-presets" class="sp-disclosure" hidden>
-          <summary>${_t('quickCreate.hidden')}</summary>
-          <div id="qc-hidden-preset-buttons" class="qc-preset-list"></div>
-        </details>
-      </section>
-      <button type="button" class="btn btn-tool-amber btn-block" id="btn-quick-template">${_t('quickCreate.useTemplate')}</button>
-      <div id="qc-template-area" style="margin-top:10px;display:none;"></div>
+      <label class="qc-sport">
+        <span>${t('quickCreate.sport')}</span>
+        <select id="quick-create-sport" class="form-control">${sports.map(sport =>
+          '<option value="' + esc(sport) + '">' + esc(sport) + '</option>').join('')}</select>
+      </label>
+      ${templatesOnly ? `
+        <div id="qc-template-area" class="qc-preset-list"></div>
+        <button type="button" class="btn btn-primary" id="qc-create-template">${t('quickCreate.createTemplate')}</button>
+      ` : `
+        <section class="qc-presets" aria-labelledby="qc-presets-title">
+          <strong id="qc-presets-title">${t('quickCreate.presets')}</strong>
+          <div id="qc-preset-buttons" class="qc-preset-list"></div>
+          <details id="qc-hidden-presets" class="sp-disclosure" hidden>
+            <summary>${t('quickCreate.hidden')}</summary>
+            <div id="qc-hidden-preset-buttons" class="qc-preset-list"></div>
+          </details>
+        </section>
+        <a class="btn btn-tool-amber btn-block" id="btn-quick-template" href="${templateRoute}">${t('quickCreate.templates')}</a>
+        <div id="qc-adjust" class="qc-presets" hidden></div>
+      `}
     </div>`;
-
   const root = container.querySelector('#sp-quick-create');
-  root.quickCreateUid = uid;
-  root.venuePrefill = venuePrefill;
-  const host = root.querySelector('#qc-preset-buttons');
-  const custom = root.querySelector('#btn-quick-create');
-  const hiddenDetails = root.querySelector('#qc-hidden-presets');
-  const hiddenHost = root.querySelector('#qc-hidden-preset-buttons');
-  const hiddenSummary = hiddenDetails.querySelector('summary');
-  const storageKey = uid ? 'scoreplace_quick_create_hidden_presets_' + uid : '';
+  const sportSelect = root.querySelector('#quick-create-sport');
+  sportSelect.value = context.sport;
+  const panel = root.querySelector('#qc-adjust');
+  const isCurrentPicker = () => root.isConnected && window.location.hash === route && uid === window.AppStore?.currentUser?.uid;
+  const storageKey = sport => 'scoreplace_quick_create_presets_' + uid + '_' + sport;
+  const peopleLabel = count => t('quickCreate.participants').replace('{count}', count);
+  const doubles = sport => window.FORMAT2?.defaultConfig(sport).disputa === 'dupla';
+  const catalog = [
+    { id: 'super8_individual', title: 'Super 8', count: 8 },
+    { id: 'ranking', title: 'Ranking' },
+    { id: 'elimination', title: 'Eliminatória 16', count: 16, opening: false, groupSize: 4, cut: 2 },
+    { id: 'elimination_32', title: 'Eliminatória 32', count: 32, opening: true, groupSize: 4, cut: 2 }
+  ];
 
-  function readHidden() {
-    if (!storageKey) return new Set();
+  function readPresets(sport) {
+    if (!uid) return {};
     try {
-      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
-      return new Set(Array.isArray(saved) ? saved : []);
+      const saved = JSON.parse(localStorage.getItem(storageKey(sport)) || 'null');
+      if (saved && typeof saved === 'object' && !Array.isArray(saved)) return saved;
+      if (sport === 'Beach Tennis') {
+        const legacy = JSON.parse(localStorage.getItem('scoreplace_quick_create_hidden_presets_' + uid) || '[]');
+        return Object.fromEntries(catalog.filter(item => legacy.includes('builtin:' + item.id))
+          .map(item => [item.id, { hidden: true }]));
+      }
+    } catch (error) {}
+    return {};
+  }
+
+  function persistPreset(sport, key, settings) {
+    if (!uid || !isCurrentPicker()) return false;
+    try {
+      localStorage.setItem(storageKey(sport), JSON.stringify({ ...readPresets(sport), [key]: settings }));
+      return true;
     } catch (error) {
-      return new Set();
+      window.showNotification?.(t('quickCreate.storageError'), '', 'error');
+      return false;
     }
   }
 
-  function isCurrentPicker() {
-    return root.isConnected && window.location.hash === '#escolher-preset' && uid === window.AppStore?.currentUser?.uid;
+  function presetSummary(item) {
+    const summary = item.count ? [peopleLabel(item.count)] : [t('quickCreate.rankingDetail')];
+    if (item.opening) {
+      summary.push(t('quickCreate.qualifier') + ' ' + t('quickCreate.kingQueen'),
+        t('quickCreate.groupsOf').replace('{count}', item.groupSize),
+        t('quickCreate.advanceCount').replace('{count}', item.cut));
+    }
+    return summary.join(' · ');
   }
 
-  function changeVisibility(item, hide) {
-    if (!storageKey || !isCurrentPicker()) return;
-    const hidden = readHidden();
-    if (hide) hidden.add(item.key);
-    else hidden.delete(item.key);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify([...hidden]));
-    } catch (error) {
-      window.showNotification?.(_t('quickCreate.storageError'), '', 'error');
-      return;
+  function button(label, onClick, className = 'btn btn-outline btn-sm') {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = className;
+    el.textContent = label;
+    el.addEventListener('click', onClick);
+    return el;
+  }
+
+  function row(title, detail, apply, action) {
+    const el = document.createElement('div');
+    el.className = 'qc-preset-row';
+    const main = apply ? button('', apply, 'btn btn-secondary qc-preset-main') : document.createElement('div');
+    main.classList.add('qc-preset-main');
+    const name = document.createElement('strong');
+    name.textContent = title;
+    const subtitle = document.createElement('span');
+    subtitle.className = 'qc-preset-detail';
+    subtitle.textContent = detail;
+    main.append(name, subtitle);
+    if (action) el.append(main, action);
+    else el.append(main);
+    return el;
+  }
+
+  function renderPresets() {
+    const saved = readPresets(context.sport);
+    const defaults = catalog.filter(item => !['super8_individual', 'elimination_32'].includes(item.id) || doubles(context.sport));
+    const copied = Object.entries(saved).filter(([key, item]) => key.startsWith('copy-') && item &&
+      catalog.some(preset => preset.id === item.id)).map(([key, item]) => ({ ...item, key }));
+    const items = defaults.map(item => ({
+      ...item, opening: !!item.opening && doubles(context.sport), ...saved[item.id], key: item.id
+    })).concat(copied);
+    const visible = [];
+    const hidden = [];
+    for (const item of items) {
+      const adjust = button(t('quickCreate.adjust'), () => adjustPreset(item, adjust));
+      adjust.setAttribute('aria-label', t('quickCreate.adjust') + ' ' + item.title);
+      const select = item.hidden ? null : () => configureTournament(item);
+      (item.hidden ? hidden : visible).push(row(item.title, presetSummary(item), select, adjust));
     }
-    const restored = renderPresets(hide ? null : item.key);
-    (hide ? hiddenSummary : restored)?.focus();
+    const custom = button(t('quickCreate.custom'), () => configureTournament(), 'btn btn-secondary qc-preset-main');
+    custom.id = 'btn-quick-create';
+    root.querySelector('#qc-preset-buttons').replaceChildren(...visible, custom);
+    root.querySelector('#qc-hidden-presets').hidden = !hidden.length;
+    root.querySelector('#qc-hidden-preset-buttons').replaceChildren(...hidden);
+  }
+
+  function adjustPreset(item, trigger) {
+    const sport = context.sport;
+    const model = { ...item };
+    panel.hidden = false;
+    panel.innerHTML = `
+      <h2 tabindex="-1">${esc(item.title)}</h2>
+      <label class="qc-toggle"><input type="checkbox" id="qc-preset-visible"> ${t('quickCreate.showAsPreset')}</label>
+      <div id="qc-settings"></div>
+      <output id="qc-preview" aria-live="polite"></output>
+      <p id="qc-validation" role="status"></p>
+      <div class="qc-adjust-actions"></div>
+      <details class="sp-disclosure" id="qc-copy">
+        <summary>${t('quickCreate.copyPreset')}</summary>
+        <label>${t('quickCreate.destination')} <select class="form-control"></select></label>
+        <p role="status"></p>
+      </details>`;
+    const settings = panel.querySelector('#qc-settings');
+    const openingSupported = item.id.startsWith('elimination') && doubles(sport);
+    const show = panel.querySelector('#qc-preset-visible');
+    show.checked = !model.hidden;
+    function numeric(key, label, min, max) {
+      const line = document.createElement('div');
+      line.className = 'qc-numeric';
+      const id = 'qc-' + key;
+      line.innerHTML = `<label for="${id}">${label}</label><div>
+        <input type="range" step="1" aria-label="${label}">
+        <input type="number" id="${id}" step="1" class="form-control"></div>`;
+      const range = line.querySelector('input[type="range"]');
+      const field = line.querySelector('input[type="number"]');
+      field.value = model[key] ?? '';
+      for (const input of [range, field]) {
+        input.min = min;
+        input.max = max();
+        input.addEventListener('input', () => {
+          model[key] = input.value === '' ? null : Number(input.value);
+          if (input === range) field.value = input.value;
+          update();
+        });
+      }
+      settings.append(line);
+      return { line, sync() {
+        field.max = range.max = max();
+        range.value = model[key] ?? min;
+      } };
+    }
+    const maxCount = Math.max(128, Number(model.count) || 0);
+    const count = item.id.startsWith('elimination') ? numeric('count', t('quickCreate.total'), 4, () => maxCount) : null;
+    let group, cut, opening;
+    if (openingSupported) {
+      const label = document.createElement('label');
+      label.className = 'qc-toggle';
+      label.innerHTML = '<input type="checkbox" id="qc-opening"> ' + t('quickCreate.qualifier') + ' ' + t('quickCreate.kingQueen');
+      opening = label.firstElementChild;
+      opening.checked = model.opening;
+      opening.addEventListener('change', () => { model.opening = opening.checked; update(); });
+      settings.append(label);
+      group = numeric('groupSize', t('quickCreate.groupSize'), 4, () => Math.max(4, model.count ?? 4));
+      cut = numeric('cut', t('quickCreate.cut'), 1, () => Math.max(1, Math.min(model.groupSize ?? 1,
+        Math.floor((model.count || 0) / Math.ceil((model.count || 1) / (model.groupSize || 1))))));
+    }
+    const actions = panel.querySelector('.qc-adjust-actions');
+    const save = button(t('quickCreate.savePreset'), () => {
+      model.hidden = !show.checked;
+      if (persistPreset(sport, item.key, model)) {
+        panel.hidden = true;
+        renderPresets();
+        (show.checked ? root.querySelector('#qc-preset-buttons button') : root.querySelector('#qc-hidden-presets summary'))?.focus();
+      }
+    }, 'btn btn-primary');
+    const cancel = button(t('btn.back'), () => { panel.hidden = true; trigger.focus(); });
+    actions.append(save, cancel);
+    const copyArea = panel.querySelector('#qc-copy');
+    const destination = copyArea.querySelector('select');
+    destination.innerHTML = sports.filter(other => other !== sport).map(other =>
+      '<option value="' + esc(other) + '">' + esc(other) + '</option>').join('');
+    copyArea.hidden = !destination.options.length || !uid;
+    const copyStatus = copyArea.querySelector('p');
+    const copy = button(t('quickCreate.confirmCopy'), () => {
+      const target = destination.value;
+      const key = 'copy-' + (globalThis.crypto?.randomUUID?.() || Date.now());
+      const copyModel = { ...model, key, hidden: false, opening: model.opening && doubles(target) };
+      if (persistPreset(target, key, copyModel)) copyStatus.textContent = t('quickCreate.copied');
+    });
+    copyArea.append(copy);
+    destination.addEventListener('change', update);
+    function update() {
+      count?.sync();
+      group?.sync();
+      cut?.sync();
+      if (group && cut) group.line.hidden = cut.line.hidden = !model.opening;
+      let error = '';
+      let info = '';
+      if (count && (!Number.isInteger(model.count) || model.count < 4 || model.count > maxCount)) {
+        error = t('quickCreate.invalidCount').replace('{max}', maxCount);
+      } else if (model.opening) {
+        const { count: total, groupSize, cut: advance } = model;
+        const formation = window.FORMAT2?.resolveGroupFormation({ mode: 'size', value: groupSize }, total, 1);
+        const smallest = formation?.sizes ? Math.min(...formation.sizes) : 0;
+        if (!Number.isInteger(groupSize) || groupSize < 4 || groupSize > total || smallest < 4) {
+          error = t('quickCreate.invalidGroups');
+        } else if (!Number.isInteger(advance) || advance < 2 || advance > smallest || advance % 2) {
+          error = t('quickCreate.invalidCut');
+        } else {
+          error = window.ScoreplaceSuperEight?.formationError({ groupFormation: { mode: 'size', value: groupSize },
+            rounds: 3, allowRepeatPartners: false }, total) || '';
+          if (!error) {
+            const pairs = formation.groups * advance / 2;
+            if (pairs < 2) error = t('quickCreate.invalidBracket');
+            else info = [formation.sizes.join(' + '), t('quickCreate.fixedPairs'),
+              t('quickCreate.bracketPairs').replace('{count}', pairs)].join(' · ');
+          }
+        }
+      } else if (count && doubles(sport) && model.count % 2) {
+        error = t('quickCreate.invalidPairCapacity');
+      }
+      panel.querySelector('#qc-preview').textContent = presetSummary(model) + (info ? ' · ' + info : '');
+      panel.querySelector('#qc-validation').textContent = error;
+      save.disabled = !!error || !uid;
+      const unsupported = model.id === 'super8_individual' && !doubles(destination.value);
+      const removesOpening = model.opening && !doubles(destination.value);
+      const modeChanged = doubles(sport) !== doubles(destination.value);
+      copy.disabled = !!error || unsupported || (modeChanged && doubles(destination.value) && model.count % 2 === 1);
+      copyStatus.textContent = unsupported ? t('quickCreate.copyUnsupported') :
+        [t('quickCreate.copyReview'), removesOpening ? t('quickCreate.copyWithoutQualifier') :
+          modeChanged ? t('quickCreate.copyEnrollment') : ''].filter(Boolean).join(' ');
+    }
+    update();
+    panel.querySelector('h2').focus();
+    panel.scrollIntoView({ block: 'nearest' });
   }
 
   function templateKey(template) {
-    return template._id ? 'template:' + template._id :
-      'legacy:' + JSON.stringify([template.name, template.createdAt]);
+    return template._id || JSON.stringify([template.name, template.createdAt]);
   }
 
-  function renderPresets(focusKey) {
-    const participants = count => _t('quickCreate.participants').replace('{count}', count);
-    const catalog = [
-      { id: 'super8_individual', label: _t('quickCreate.super8'), detail: participants(8) },
-      { id: 'elimination', label: _t('quickCreate.elimination'), detail: participants(16) },
-      { id: 'rei_rainha', label: _t('quickCreate.kingQueen'), detail: _t('quickCreate.roundRobin') }
-    ];
-    const items = catalog.map(preset => ({
-      ...preset, key: 'builtin:' + preset.id, apply: () => configureTournament(preset.id)
-    }));
-    const templates = window._getTemplates?.() || [];
-    templates.forEach(template => items.push({
-      key: templateKey(template),
-      label: template.name || _t('quickCreate.preset'),
-      detail: Number(template.maxParticipants) > 0 ? participants(template.maxParticipants) : _t('quickCreate.saved'),
-      apply: () => applyTemplate(template)
-    }));
-
-    const hidden = readHidden();
-    const visibleRows = [];
-    const hiddenRows = [];
-    let restoreFocus;
-    for (const item of items) {
-      const isHidden = hidden.has(item.key);
-      const row = document.createElement('div');
-      row.className = 'qc-preset-row';
-      const title = document.createElement('strong');
-      title.textContent = item.label;
-      const detail = document.createElement('span');
-      detail.className = 'qc-preset-detail';
-      detail.textContent = item.detail;
-      if (isHidden) {
-        row.append(title);
-      } else {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'btn btn-secondary qc-preset-main';
-        button.append(title, detail);
-        button.addEventListener('click', item.apply);
-        row.append(button);
-        if (item.key === focusKey) restoreFocus = button;
+  function renderTemplates() {
+    const templates = (window._getTemplates?.() || []).filter(model => (model.sport || 'Beach Tennis') === context.sport);
+    const area = root.querySelector('#qc-template-area');
+    const list = templates.map(model => {
+      const label = [context.sport, window._formatLabel?.(model) || model.format,
+        Number(model.maxParticipants) > 0 ? peopleLabel(model.maxParticipants) : ''].filter(Boolean).join(' · ');
+      const actions = document.createElement('div');
+      actions.className = 'qc-template-actions';
+      actions.append(button(t('quickCreate.use'), () => applyTemplate(model)));
+      if (model._id && window.showConfirmDialog) {
+        const remove = button('×', () => {
+          window.showConfirmDialog(t('quickCreate.deleteTemplate'), model.name || '', async () => {
+            if (!isCurrentPicker()) return;
+            const deleted = await window._deleteTemplate?.(model._id);
+            if (!isCurrentPicker()) return;
+            if (deleted) renderTemplates();
+            else window.showNotification?.(t('quickCreate.templateSyncError'), '', 'error');
+          });
+        });
+        remove.setAttribute('aria-label', t('quickCreate.deleteTemplate') + ' ' + model.name);
+        actions.append(remove);
       }
-      if (storageKey) {
-        const action = document.createElement('button');
-        action.type = 'button';
-        action.className = 'btn btn-outline btn-sm qc-preset-visibility';
-        const label = _t(isHidden ? 'quickCreate.show' : 'quickCreate.hide');
-        action.textContent = label;
-        action.setAttribute('aria-label', label + ' ' + item.label);
-        action.addEventListener('click', () => changeVisibility(item, !isHidden));
-        row.append(action);
-      }
-      (isHidden ? hiddenRows : visibleRows).push(row);
+      return row(model.name || t('quickCreate.preset'), label, null, actions);
+    });
+    if (!list.length) {
+      const empty = document.createElement('p');
+      const loading = uid && window._templateCacheUid !== uid && typeof window._loadTemplates === 'function';
+      empty.textContent = t(loading ? 'quickCreate.loadingTemplates' : 'quickCreate.noTemplates');
+      empty.setAttribute('role', 'status');
+      list.push(empty);
     }
-    host.replaceChildren(...visibleRows, custom);
-    hiddenHost.replaceChildren(...hiddenRows);
-    hiddenDetails.hidden = hiddenRows.length === 0;
-    return restoreFocus;
+    if (window._templatesLocalPendingUid === uid) {
+      const note = document.createElement('p');
+      note.setAttribute('role', 'status');
+      note.textContent = t('quickCreate.localTemplates');
+      list.unshift(note);
+    }
+    area.replaceChildren(...list);
   }
 
-  renderPresets();
-  if (window._templateCache === null && typeof window._loadTemplates === 'function') {
-    window._loadTemplates().then(() => {
-      if (isCurrentPicker()) renderPresets();
-    }).catch(() => {});
-  }
-  custom.addEventListener('click', () => configureTournament());
-  root.querySelector('#qc-add-preset').addEventListener('click', () => {
-    configureTournament();
-    window.showNotification?.(_t('quickCreate.addPreset'), _t('quickCreate.addPresetHelp'), 'info');
+  const render = templatesOnly ? renderTemplates : renderPresets;
+  sportSelect.addEventListener('change', () => {
+    context.sport = sportSelect.value;
+    if (panel) panel.hidden = true;
+    render();
   });
+  if (templatesOnly) {
+    root.querySelector('#qc-create-template').addEventListener('click', () => configureTournament(null, true));
+    if (uid && window._templateCacheUid !== uid) {
+      window._loadTemplates?.().then(() => { if (isCurrentPicker()) render(); }).catch(() => {});
+    }
+  }
+  render();
   window._reflowChrome?.();
 
   // Quick Create sport button selection
@@ -1612,10 +1782,35 @@ window.renderQuickCreatePage = function (container) {
     }
   };
 
-  // Porta única de criação: modalidade primeiro, depois formulário completo.
-  function configureTournament(presetId) {
+  function preferredVenue() {
+    const locations = new Map();
+    for (const tournament of window.AppStore?.getMyOrganized?.() || []) {
+      const name = tournament.venueName || tournament.venue;
+      if (!name || tournament.sport !== context.sport) continue;
+      const entry = locations.get(name) || { count: 0, venueName: name, lat: tournament.venueLat,
+        lon: tournament.venueLon, placeId: tournament.venuePlaceId };
+      entry.count++;
+      locations.set(name, entry);
+    }
+    return [...locations.values()].sort((a, b) => b.count - a.count)[0] || user?.preferredLocations?.[0];
+  }
+
+  function setSuggestedVenue(venue) {
+    const field = document.getElementById('tourn-venue');
+    if (!venue || !field || field.value) return null;
+    const venueName = venue.venueName || venue.name || venue.label;
+    if (!venueName) return null;
+    field.value = venueName;
+    for (const [id, value] of [['lat', venue.lat], ['lon', venue.lon ?? venue.lng], ['place-id', venue.placeId]]) {
+      const input = document.getElementById('tourn-venue-' + id);
+      if (input) input.value = value ?? '';
+    }
+    return { ...venue, venueName, lon: venue.lon ?? venue.lng };
+  }
+
+  function configureTournament(item, creatingTemplate = false) {
     if (!isCurrentPicker()) return;
-    const sportVal = root.querySelector('#quick-create-sport').value;
+    const sportVal = context.sport;
 
     if (typeof window._garanteModal === 'function') window._garanteModal('modal-create-tournament');
     // Reset formulário completo
@@ -1673,24 +1868,12 @@ window.renderQuickCreatePage = function (container) {
     if (document.getElementById('tourn-gender-categories') && typeof window._updateCategoryPreview === 'function') window._updateCategoryPreview();
 
     if (document.getElementById('select-formato') && typeof window._onFormatoChange === 'function') window._onFormatoChange();
-    const _advVenuePref = root.venuePrefill;
-    root.venuePrefill = null;
-    if (_advVenuePref) {
-      var _venueInp = document.getElementById('tourn-venue');
-      var _latInp = document.getElementById('tourn-venue-lat');
-      var _lonInp = document.getElementById('tourn-venue-lon');
-      var _pidInp = document.getElementById('tourn-venue-place-id');
-      if (_venueInp) _venueInp.value = _advVenuePref.venueName || '';
-      if (_latInp)   _latInp.value = _advVenuePref.lat != null ? _advVenuePref.lat : '';
-      if (_lonInp)   _lonInp.value = _advVenuePref.lon != null ? _advVenuePref.lon : '';
-      if (_pidInp)   _pidInp.value = _advVenuePref.placeId || '';
+    if (item && window._builtinTournamentPreset) {
+      const preset = window._builtinTournamentPreset(item.id, sportVal, item);
+      if (preset) window._applyBuiltInTemplateInCreate?.(preset);
     }
-
-    if (presetId && typeof window._builtinTournamentPreset === 'function') {
-      var preset = window._builtinTournamentPreset(presetId, sportVal);
-      if (preset && typeof window._applyBuiltInTemplateInCreate === 'function') window._applyBuiltInTemplateInCreate(preset);
-    }
-
+    const _advVenuePref = setSuggestedVenue(context.venuePrefill || (creatingTemplate && preferredVenue()));
+    window._quickCreateEditorSource = { uid, route, creatingTemplate };
     // v1.3.13-beta: navega pra rota #novo-torneio. Pre-population (form
     // reset, sport selection, venue prefill) já rolou acima.
     if (typeof window._navigateToCreateTournament === 'function') {
@@ -1710,38 +1893,6 @@ window.renderQuickCreatePage = function (container) {
     }
   }
 
-  // ─── Template Integration ────────────────────────────────────────────────
-  // "Usar Template" button handler (always visible, loads on demand)
-  root.querySelector('#btn-quick-template').addEventListener('click', function() {
-    var area = root.querySelector('#qc-template-area');
-    if (!area) return;
-    var templates = typeof window._getTemplates === 'function' ? window._getTemplates() : [];
-    if (templates.length === 0) {
-      area.style.display = 'block';
-      area.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;text-align:center;">' + _t('quickCreate.noTemplates') + '</p>';
-      return;
-    }
-    var html = '<div style="max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">';
-    templates.forEach(function(tpl, i) {
-      var sportIcon = tpl.sport ? tpl.sport.split(' ')[0] : '🏆';
-      html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;cursor:pointer;" ' +
-        '>' +
-        '<span style="font-size:1.2rem;">' + sportIcon + '</span>' +
-        '<div style="flex:1;min-width:0;">' +
-          '<div style="font-weight:600;font-size:0.85rem;color:var(--text-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + window._safeHtml(tpl.name) + '</div>' +
-          '<div style="font-size:0.75rem;color:var(--text-muted);">' + window._safeHtml((window._formatLabel ? window._formatLabel(tpl) : tpl.format) || '') + '</div>' +
-        '</div>' +
-        '<button type="button" class="cancel-x-btn" onclick="event.stopPropagation();window._qcDeleteTemplate(\'' + window._safeHtml(tpl._id || String(i)) + '\')" title="' + _t('quickCreate.deleteTemplate') + '" style="--cx-size:20px;">✕</button>' +
-      '</div>';
-    });
-    html += '</div>';
-    area.style.display = 'block';
-    area.innerHTML = html;
-    Array.from(area.firstElementChild.children).forEach((row, index) => {
-      row.addEventListener('click', () => applyTemplate(templates[index]));
-    });
-  });
-
   function applyTemplate(selectedTemplate) {
     if (!isCurrentPicker()) return;
     const templates = window._getTemplates?.() || [];
@@ -1749,7 +1900,7 @@ window.renderQuickCreatePage = function (container) {
     const matches = templates.filter(template => templateKey(template) === key);
     const tpl = templates.includes(selectedTemplate) ? selectedTemplate :
       matches.length === 1 ? matches[0] : null;
-    if (!tpl) return;
+    if (!tpl || (tpl.sport || 'Beach Tennis') !== context.sport) return;
     window._garanteModal?.('modal-create-tournament');
     // Open advanced form and pre-fill
     var form = document.getElementById('form-create-tournament');
@@ -1769,8 +1920,12 @@ window.renderQuickCreatePage = function (container) {
 
     // Pre-fill from template
     if (typeof window._prefillFromTemplate === 'function') {
-      window._prefillFromTemplate(tpl);
+      window._prefillFromTemplate({ ...tpl, sport: context.sport });
     }
+    const name = document.getElementById('tourn-name');
+    if (name && !name.value) name.value = tpl.name || '';
+    setSuggestedVenue(context.venuePrefill || preferredVenue());
+    window._quickCreateEditorSource = { uid, route };
     // v1.3.13-beta: navega pra rota #novo-torneio (page-route padronizada).
     if (typeof window._navigateToCreateTournament === 'function') {
       window._navigateToCreateTournament();
@@ -1780,17 +1935,6 @@ window.renderQuickCreatePage = function (container) {
     if (typeof window._refreshTemplateBtn === 'function') window._refreshTemplateBtn();
   };
 
-  window._qcDeleteTemplate = async function(templateId) {
-    if (!isCurrentPicker()) return;
-    if (typeof window._deleteTemplate === 'function') await window._deleteTemplate(templateId);
-    var _t = window._t || function(k) { return k; };
-    if (typeof showNotification === 'function') showNotification(_t('template.deleted'), '', 'info');
-    // Refresh the list
-    if (isCurrentPicker()) {
-      renderPresets();
-      root.querySelector('#btn-quick-template').click();
-    }
-  };
 };
 
 // Inicializa estrutura base da UI (Modais, Menus).

@@ -59,3 +59,29 @@ assert.throws(()=>validate(forbidden,Error,null,2,['A'],()=>8));
 const noOpening=config(4,3);noOpening.eliminatoria.openReiRainha=false;
 assert.throws(()=>validate(noOpening,Error,null,2,['A'],()=>8));
 console.log('✓ Abertura configurável direta: geometria, cotas, sorteio, validação e legado.');
+
+for (const [size, cut] of [[4, 2], [8, 4]]) {
+  const cfg = config(size, 3, cut);
+  cfg.eliminatoria.openingGroupSource = 'draw';
+  cfg.eliminatoria.reiRainhaCut = cut;
+  if (size === 4) {
+    delete cfg.eliminatoria.formationCategoryRules;
+    delete cfg.eliminatoria.formationQualificationCategoryRules;
+  }
+  assert.doesNotThrow(() => validate(structuredClone(cfg), Error, null, 2, ['A'], () => 32));
+  const tournament = {id:'quick-elimination-32',sport:'Beach Tennis',fmt2:cfg,combinedCategories:['A'],
+    participants:Array.from({length:32},(_,i)=>({uid:'u'+i,displayName:'Atleta '+i,category:'A',categories:['A'],ligaActive:true})),
+    rulesContractVersion:2,storageCanonico:true,status:'closed',matches:[],rounds:[]};
+  assert.equal(draw.compileFromFmt2(tournament).ok, true);
+  assert.equal(draw.drawInitial(tournament, {idStamp:1}).ok, true);
+  const opening = tournament.matches.filter(match => match.phaseIndex === 0);
+  assert.equal(opening.length, 24);
+  opening.forEach((match, i) => Object.assign(match, {scoreP1:6,scoreP2:i%4,winner:match.p1,winnerUids:match.team1Uids}));
+  const engine = draw._window._phasesEngine;
+  const next = engine.materializeNextPhase(tournament,
+    group => engine.standingsDaFaseAnterior(group,tournament,{},true,0),
+    'quick-elimination-fixed-pairs',{agoraIso:'2030-01-01',rnd:()=>0.63});
+  assert.equal(next.ok, true, JSON.stringify(next));
+  assert.equal(tournament.matches.filter(match => match.phaseIndex === 1 &&
+    match.team1Uids?.length === 2 && match.team2Uids?.length === 2).length, 4);
+}

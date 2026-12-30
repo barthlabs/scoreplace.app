@@ -7,6 +7,8 @@ description: Criar, corrigir ou reutilizar templates de torneio no Scoreplace, c
 
 Use um torneio anterior como exemplo de configuração, não como fonte de participantes ou resultados. Compare o que a organização escolheu na criação, no sorteio, nas fases, na pontuação, na agenda e na apresentação com o que o template realmente salva e restaura. O editor de criação deve mostrar essas escolhas e permitir alterá-las antes de criar o novo torneio.
 
+O seletor de criação mostra presets rápidos da modalidade ativa. Super 8, Ranking e Eliminatória 16/32 são atalhos ajustáveis. Ajustar inclui a visibilidade e a cópia para outra modalidade com revisão das regras que mudam. Personalizado permanece no fim. Modelos salvos, como Camis e Neon, aparecem na página Templates da respectiva modalidade. A Eliminatória 32 de fábrica começa com Rei/Rainha em grupos de quatro, dois classificados por grupo e duplas fixas na chave.
+
 Quando uma capacidade nova entrar no configurador, percorra também o ciclo salvar template → carregar template → revisar → criar torneio → executar a regra. Inclua as configurações por fase, inclusive o formato de placar da eliminatória, e os modelos da tela No Ar quando forem parte da escolha. Deixe nomes, datas, local, elenco, jogos, placares, artes e regulamento próprios para o novo evento; recursos visuais reutilizáveis devem aceitar arquivos escolhidos pelo organizador.
 
 Verifique com um segundo torneio e, quando a opção puder variar, altere ao menos um valor depois de aplicar o template. Uma cópia que só funciona com o ID ou nome do torneio original não é um template funcional. Consulte `js/views/create-tournament.js`, `js/views/format2.js`, `js/views/tv-layout-editor.js` e os testes de template conforme a alteração.

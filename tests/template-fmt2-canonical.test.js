@@ -381,7 +381,7 @@ assert(!create.includes('window._selectedBuiltInTemplateId'),'template não fica
 assert(main.includes('_clearCreateTemplateSelection(form)'), 'atalhos de criação rápida limpam seleção ao abrir torneio comum ou modelo salvo');
 assert(create.includes("_clearCreateTemplateSelection(createForm)"), 'descartar criação limpa o template aplicado');
 let madePreset;
-const presetWindow={FORMAT2:{defaultConfig:()=>({rodadas:{n:5},eliminatoria:{ativa:true}})},
+const presetWindow={FORMAT2:{defaultConfig:()=>({disputa:'dupla',rodadas:{n:5},eliminatoria:{ativa:true}})},
   _currentSportName:()=> 'Beach Tennis',_applyBuiltInTemplateInCreate:tpl=>{madePreset=tpl;}};
 vm.runInNewContext(functionBlock(create,'window._builtinTournamentPreset = function(id, sport)',
   'window._applySuper8Template = function(id)'),{window:presetWindow});
@@ -400,6 +400,37 @@ const eliminationPreset = presetWindow._builtinTournamentPreset('elimination', '
 assert.equal(eliminationPreset.maxParticipants,16);
 assert.equal(eliminationPreset.fmt2.eliminatoria.ativa,true);
 assert.equal(eliminationPreset.customCategories.length,0);
+const elim32 = presetWindow._builtinTournamentPreset('elimination_32', 'Beach Tennis');
+assert.equal(elim32.maxParticipants, 32);
+assert.equal(elim32.fmt2.classifAtiva, false);
+assert.equal(elim32.fmt2.eliminatoria.openReiRainha, true);
+assert.equal(elim32.fmt2.eliminatoria.openingGroupSource, 'draw');
+assert.equal(elim32.fmt2.eliminatoria.reiRainhaCut, 2);
+assert.equal(elim32.enrollmentMode, 'individual');
+const adjusted = presetWindow._builtinTournamentPreset('elimination_32', 'Beach Tennis', { groupSize: 8, cut: 4 });
+assert.equal(adjusted.fmt2.eliminatoria.formationCategoryRules[0].groupFormation.value, 8);
+assert.equal(adjusted.fmt2.eliminatoria.formationQualificationCategoryRules[0].perGroup, 4);
+const ranking = presetWindow._builtinTournamentPreset('ranking', 'Beach Tennis');
+assert.equal(ranking.format, 'Liga');
+assert.equal(ranking.fmt2.classifAtiva, true);
+assert.equal(ranking.fmt2.eliminatoria.ativa, false);
+const openingCompiler = require('../functions-autodraw/draw-core')._window.FORMAT2;
+presetWindow.FORMAT2 = openingCompiler;
+for (const [id, config, format, mode] of [
+  ['ranking', {}, 'Liga', 'sorteio'],
+  ['super8_individual', {}, 'Liga', 'rei_rainha'],
+  ['super8_doubles', {}, 'Liga', 'sorteio'],
+  ['rei_rainha', {}, 'Liga', 'rei_rainha'],
+  ['elimination', {}, 'Eliminatórias Simples', 'sorteio'],
+  ['elimination_32', {}, 'Liga', 'rei_rainha'],
+  ['elimination_32', { groupSize: 8, cut: 4 }, 'Fase de Grupos + Eliminatórias', 'sorteio']
+]) {
+  const template = presetWindow._builtinTournamentPreset(id, 'Beach Tennis', config);
+  const payload = openingCompiler.compileToPhases(template.fmt2, { sport: 'Beach Tennis', categories: [] }).topLevel;
+  assert.equal(payload.format, format, id);
+  assert.equal(payload.drawMode, mode, id);
+}
+
 const monarchPreset = presetWindow._builtinTournamentPreset('rei_rainha', 'Beach Tennis');
 assert.equal(monarchPreset.maxParticipants,8);
 assert.equal(monarchPreset.fmt2.parceria,'rei_rainha');

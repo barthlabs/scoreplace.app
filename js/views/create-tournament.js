@@ -7676,7 +7676,11 @@ window._saveTournamentClickHandler = async function(event) {
           return;
         }
         const name = document.getElementById('tourn-name').value.trim();
-        if (!name) { showAlertDialog(window._t('create.nameRequired'), window._t('create.nameRequiredMsg'), null, { type: 'warning' }); return; }
+        if (!name) {
+          window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'tourn-name');
+          showAlertDialog(window._t('create.nameRequired'), window._t('create.nameRequiredMsg'), null, { type: 'warning' });
+          return;
+        }
 
         // Impede nome duplicado (ignora o próprio torneio em edição)
         const editingTournament = editId && window.AppStore.tournaments.find(function(t) { return String(t.id) === String(editId); });
@@ -7850,6 +7854,19 @@ window._saveTournamentClickHandler = async function(event) {
         const targetSlotsVal = parseInt((document.getElementById('tourn-target-slots') || {}).value) || null;
         const callPolicyVal = (document.getElementById('call-policy') || {}).value || 'present';
         const isDrawMode = enrollLimitModeVal === 'draw';
+        const capacityTournament = mountedTournament && String(mountedTournament.id) === String(editId)
+          ? mountedTournament : observedTournament;
+        if (capacityTournament && maxPartsVal && maxPartsVal !== Number(capacityTournament.maxParticipants)) {
+          const activeSlots = window._countCompetitors?.({
+            participants: capacityTournament.participants,
+            placeholderReservations: capacityTournament.placeholderReservations
+          })?.people || Number(capacityTournament._nPartes?.participants || capacityTournament._nInscritos || 0);
+          if (maxPartsVal < activeSlots) {
+            window.ScoreplaceFormOverview?.reveal(capacityRoot.querySelector('form') || capacityRoot, 'cap-max-container');
+            showAlertDialog('Capacidade do torneio', 'A capacidade precisa comportar as inscrições atuais.', null, { type:'warning' });
+            return;
+          }
+        }
         const waitlistEnabled = !isDrawMode && !!((document.getElementById('waitlist-enabled') || {}).checked);
         const waitlistCapacityVal = waitlistEnabled ? Number((document.getElementById('waitlist-capacity') || {}).value) : 0;
         if (waitlistEnabled && (!Number.isSafeInteger(waitlistCapacityVal) || waitlistCapacityVal < 1 || waitlistCapacityVal > 999 || !maxPartsVal)) {
@@ -10109,7 +10126,8 @@ window._discardCreateTournament = function() {
       showNotification(_t('create.discarded'), '', 'info');
       window.location.hash = '#tournaments/' + editId;
     } else {
-      window.location.hash = '#dashboard';
+      const source = window._quickCreateEditorSource;
+      window.location.hash = source?.uid === window.AppStore?.currentUser?.uid && source?.route || '#dashboard';
     }
     return;
   }
@@ -10324,6 +10342,11 @@ window.renderCreateTournamentPage = function (container, editId) {
   // TODO torneio (criar OU editar, navegação OU refresh) mostra o mesmo configurador
   // e nunca o construtor de fases antigo (que fica só escondido). Idempotente por editId.
   if (typeof window._f2MountInEditForm === 'function') { try { window._f2MountInEditForm(); } catch (e) {} }
+  const formSnapshot = document.getElementById('form-create-tournament');
+  if (formSnapshot && formSnapshot._backBaseline === undefined) {
+    formSnapshot._backBaseline = window._tournamentEditorSnapshot?.();
+    formSnapshot._backName = document.getElementById('tourn-name')?.value;
+  }
   if (editId && window._legacyFormatLinkTarget === String(editId)) {
     window._legacyFormatLinkTarget = null;
     setTimeout(function () {
@@ -10374,46 +10397,48 @@ window._renderCreateTournamentHeader = function() {
   if (!host || typeof window._renderBackHeader !== 'function') return;
   var _t = window._t || function(k) { return k; };
 
-  // Template buttons: icon-only on narrow screens via CSS (not JS), so they
-  // respond to actual viewport at display time — not at render-call time.
-  var tplPad  = 'padding:5px 10px;font-size:0.75rem;';
-  var loadLbl = ' <span class="tpl-label">' + (_t('create.loadTemplate') || 'Carregar Template') + '</span>';
-  var saveLbl = ' <span class="tpl-label">' + (_t('create.saveTemplate') || 'Salvar Template') + '</span>';
-
-  // Descartar and Salvar: text-only (no icon), minimum width needed for their words
-  var actPad  = 'padding:5px 12px;font-size:0.8rem;';
-
-  var actionsHtml =
-    '<div class="create-hdr-actions" style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:nowrap;">' +
-      '<button class="btn btn-tool-amber btn-sm" id="btn-save-template-create" type="button" ' +
-              'onclick="window._saveCurrentFormAsTemplate(this)" ' +
-              'style="' + tplPad + 'flex-shrink:0;border-radius:10px;" ' +
-              'title="' + (_t('create.saveTemplate') || 'Salvar Template') + '">💾' + saveLbl + '</button>' +
-      '<button class="btn btn-tool-indigo btn-sm" id="btn-load-template-create" type="button" ' +
-              'onclick="window._showTemplatePickerInCreate()" ' +
-              'style="' + tplPad + 'flex-shrink:0;border-radius:10px;" ' +
-              'title="' + (_t('create.loadTemplate') || 'Carregar Template') + '">⭐' + loadLbl + '</button>' +
-      '<button class="btn btn-danger-ghost btn-sm hover-lift" id="btn-discard-tournament" type="button" ' +
-              'onclick="window._discardCreateTournament()" ' +
-              'style="' + actPad + 'flex-shrink:0;border-radius:10px;" ' +
-              'title="' + (_t('btn.discard') || 'Descartar') + '">' + (_t('btn.discard') || 'Descartar') + '</button>' +
-      '<button class="btn btn-primary btn-sm hover-lift" id="btn-save-tournament" type="button" ' +
-              'style="' + actPad + 'font-weight:700;flex-shrink:0;border-radius:10px;" ' +
-              'title="' + (_t('btn.save') || 'Salvar') + '">' + (_t('btn.save') || 'Salvar') + '</button>' +
-    '</div>';
+  var creatingTemplate = !!window._quickCreateEditorSource?.creatingTemplate;
+  var editId = document.getElementById('edit-tournament-id')?.value;
+  var saveLabel = creatingTemplate ? _t('quickCreate.saveTemplate') : editId ? _t('btn.save') : _t('quickCreate.createAction');
+  var templateActions = creatingTemplate ? '' :
+    '<details class="create-template-menu">' +
+    '<summary class="btn btn-outline btn-sm">' + _t('quickCreate.templates') + '</summary>' +
+    '<div class="create-template-menu-actions">' +
+    '<button class="btn btn-secondary btn-sm" id="btn-load-template-create" type="button" ' +
+    'onclick="this.closest(\'details\').open=false; window._showTemplatePickerInCreate()">' + _t('create.loadTemplate') + '</button>' +
+    '<button class="btn btn-secondary btn-sm" id="btn-save-template-create" type="button" ' +
+    'onclick="this.closest(\'details\').open=false; window._saveCurrentFormAsTemplate(this)">' + _t('create.saveTemplate') + '</button>' +
+    '</div></details>';
+  var actionsHtml = '<div class="create-hdr-actions">' + templateActions +
+    '<button class="btn btn-primary btn-sm" id="btn-save-tournament" type="button">' + saveLabel + '</button></div>';
 
   host.innerHTML = window._renderBackHeader({
     href: '#dashboard',
     label: _t('btn.back') || 'Voltar',
-    onClickOverride: window._discardCreateTournament,
+    onClickOverride: function () {
+      const form = document.getElementById('form-create-tournament');
+      const changed = form?._backBaseline != null && (
+        form._backBaseline !== window._tournamentEditorSnapshot?.() ||
+        form._backName !== document.getElementById('tourn-name')?.value);
+      if (changed && typeof showConfirmDialog === 'function') {
+        showConfirmDialog(_t('quickCreate.discardTitle'), _t('quickCreate.discardMessage'),
+          window._discardCreateTournament, null, { confirmText: _t('btn.discard'), cancelText: _t('btn.cancel') });
+      } else {
+        window._discardCreateTournament();
+      }
+    },
+    middleHtml: '<h1 class="qc-title">' + (creatingTemplate ? _t('quickCreate.createTemplate') : editId ? _t('create.editTournament') : _t('create.newTournament')) + '</h1>',
     rightHtml: actionsHtml
   });
 
   // v1.4.20-beta: innerHTML destroys the old btn-save-tournament and its listener.
   // Re-attach the save handler to the freshly created button every time.
   var _saveBtn = host.querySelector('#btn-save-tournament');
-  if (_saveBtn && typeof window._saveTournamentClickHandler === 'function') {
-    _saveBtn.addEventListener('click', window._saveTournamentClickHandler);
+  if (_saveBtn) {
+    if (creatingTemplate) _saveBtn.addEventListener('click', () => window._saveCurrentFormAsTemplate(_saveBtn));
+    else if (typeof window._saveTournamentClickHandler === 'function') {
+      _saveBtn.addEventListener('click', window._saveTournamentClickHandler);
+    }
   }
 
   // Override header padding via JS (bypasses CSS specificity entirely — guaranteed to apply)
@@ -10647,9 +10672,11 @@ window._saveCurrentFormAsTemplate = function(saveButton) {
       if (saveButton && typeof window._spinButton === 'function') window._spinButton(saveButton, 'Salvando…');
       else if (saveButton) saveButton.disabled = true;
       window._saveTemplate(template).then(function(result) {
-        if (result === 'ok') {
-          if (typeof showNotification === 'function') showNotification(_t('template.saved') || 'Template salvo', template.name, 'success');
-          if (typeof window._renderTemplateShortcuts === 'function') window._renderTemplateShortcuts();
+        if (result === 'ok' || result === 'local') {
+          if (typeof showNotification === 'function') showNotification(_t(result === 'local' ? 'quickCreate.localTemplates' : 'template.saved') || 'Template salvo', template.name, 'success');
+          if (window._quickCreateEditorSource?.creatingTemplate && window.location.hash === '#novo-torneio') {
+            window.location.hash = '#templates-torneio';
+          } else if (typeof window._renderTemplateShortcuts === 'function') window._renderTemplateShortcuts();
         } else if (result === 'limit') {
           if (typeof showNotification === 'function') showNotification(_t('template.limitFree') || 'Limite de templates atingido', '', 'warning');
         } else {
@@ -10664,14 +10691,18 @@ window._saveCurrentFormAsTemplate = function(saveButton) {
     };
     // v2.1.33: nome duplicado → confirma substituir (atualiza por cima) ou cancela.
     var _existing = (typeof window._getTemplates === 'function' ? window._getTemplates() : []).find(function(x) {
-      return x && (x.name || '').trim().toLowerCase() === tname.toLowerCase();
+      return x && (x.sport || 'Beach Tennis') === sportClean && (x.name || '').trim().toLowerCase() === tname.toLowerCase();
     });
     if (_existing) {
       var _overwrite = function() {
         // remove o antigo e grava o novo no lugar
         if (typeof window._deleteTemplate === 'function' && _existing._id) {
           var _p = window._deleteTemplate(_existing._id);
-          if (_p && typeof _p.then === 'function') _p.then(_doSave); else _doSave();
+          if (_p && typeof _p.then === 'function') _p.then(deleted => {
+            if (deleted) _doSave();
+            else showNotification(_t('quickCreate.templateSyncError'), '', 'error');
+          });
+          else _doSave();
         } else { _doSave(); }
       };
       if (typeof showConfirmDialog === 'function') {
@@ -10699,24 +10730,21 @@ window._refreshTemplateBtn = function() {
 window._renderTemplateShortcuts = function() {
   var host = document.getElementById('tournament-template-shortcuts');
   if (!host) return;
-  if (window._templateCache === null && typeof window._loadTemplates === 'function') {
+  if (window._templateCacheUid !== window.AppStore?.currentUser?.uid && typeof window._loadTemplates === 'function') {
     host.style.display = 'none';
-    window._loadTemplates().then(function() { window._renderTemplateShortcuts(); });
+    const uid = window.AppStore?.currentUser?.uid;
+    if (!uid) return;
+    window._loadTemplates().then(function() {
+      if (window.AppStore?.currentUser?.uid === uid && window._templateCacheUid === uid) window._renderTemplateShortcuts();
+    });
     return;
   }
-  var templates = typeof window._getTemplates === 'function' ? window._getTemplates() : [];
-  var builtins = '<span style="flex-basis:100%;font-size:.78rem;font-weight:700;color:var(--text-bright);">' + window._t('create.templateQuickHeading') + '</span>' +
+  var sport = window._currentSportName?.() || 'Beach Tennis';
+  var builtins = document.getElementById('edit-tournament-id')?.value ? '' : '<span style="flex-basis:100%;font-size:.78rem;font-weight:700;color:var(--text-bright);">' + window._t('create.templateQuickHeading') + '</span>' +
     '<button type="button" class="btn btn-sm" onclick="window._applySuper8Template(\'super8_individual\')">' + window._t('create.templateSuper8Individual') + '</button>' +
     '<button type="button" class="btn btn-sm" onclick="window._applySuper8Template(\'super8_doubles\')">' + window._t('create.templateSuper8Doubles') + '</button>';
-  host.style.display = 'flex';
-  host.innerHTML = builtins + (templates.length
-    ? '<span style="flex-basis:100%;font-size:0.72rem;color:var(--text-muted);">Modelos salvos</span>' +
-      templates.map(function(tpl, index) {
-        return '<button type="button" class="btn btn-sm" onclick="window._applyTemplateInCreate(' + index + ')" ' +
-          'title="Aplicar modelo ' + window._safeHtml(tpl.name || '') + '" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid rgba(99,102,241,0.45);background:rgba(99,102,241,0.12);color:var(--text-bright);">' +
-          '⭐ ' + window._safeHtml(tpl.name || 'Modelo') + '</button>';
-      }).join('')
-    : '');
+  host.style.display = builtins && (window.FORMAT2?.defaultConfig(sport).disputa === 'dupla') ? 'flex' : 'none';
+  host.innerHTML = builtins;
 };
 
 // Os modelos pagos ficam fora da interface até o fluxo de cobrança estar habilitado.
@@ -10726,12 +10754,17 @@ window._clearCreateTemplateSelection = function(form) {
 
 window._builtinTournamentPreset = function(id, sport) {
   if (!window.FORMAT2 || typeof window.FORMAT2.defaultConfig !== 'function') return null;
-  if (['super8_individual','super8_doubles','elimination','rei_rainha'].indexOf(id) < 0) return null;
+  if (['super8_individual','super8_doubles','elimination','elimination_32','ranking','rei_rainha'].indexOf(id) < 0) return null;
   sport = sport || 'Beach Tennis';
   var cfg = window.FORMAT2.defaultConfig(sport);
-  var elimination = id === 'elimination', super8 = id === 'super8_individual' || id === 'super8_doubles';
-  cfg.disputa = 'dupla';
-  cfg.parceria = super8 && id === 'super8_individual' ? 'super_eight' : elimination || id === 'super8_doubles' ? 'fixa' : 'rei_rainha';
+  var options = arguments[2] || {};
+  var elimination = id === 'elimination' || id === 'elimination_32';
+  var ranking = id === 'ranking', super8 = id === 'super8_individual' || id === 'super8_doubles';
+  if (!ranking && !elimination) cfg.disputa = 'dupla';
+  var opening = elimination && cfg.disputa === 'dupla' && (options.opening ?? id === 'elimination_32');
+  var groupSize = options.groupSize ?? 4;
+  var cut = options.cut ?? 2;
+  cfg.parceria = ranking ? cfg.parceria : super8 && id === 'super8_individual' ? 'super_eight' : elimination || id === 'super8_doubles' ? 'fixa' : 'rei_rainha';
   if (id === 'super8_individual') cfg.superEightDrawMode = 'single';
   cfg.formacaoDupla = elimination || id === 'super8_doubles' ? 'manual' : 'sorteio';
   cfg.grupos = 1;
@@ -10739,12 +10772,23 @@ window._builtinTournamentPreset = function(id, sport) {
   cfg.classifAtiva = !elimination;
   cfg.eliminatoria = Object.assign({}, cfg.eliminatoria, { ativa:elimination, dupla:false });
   if (super8) cfg.rotationAllowRepeatPartners = false;
-  var count = elimination || id === 'super8_doubles' ? 16 : 8;
-  return { name:elimination ? 'Eliminatória' : id === 'rei_rainha' ? 'Rei/Rainha' : id === 'super8_doubles' ? 'Super 8 Duplas' : 'Super 8',
-    sport:sport, format:elimination ? 'elim_simples' : 'liga', drawMode:id === 'rei_rainha' ? 'rei_rainha' : 'sorteio', fmt2:cfg,
+  if (opening) {
+    Object.assign(cfg.eliminatoria, { openReiRainha: true, openingGroupSource: 'draw', reiRainhaCut: cut === 4 ? 4 : 2 });
+    if (groupSize !== 4 || (cut !== 2 && cut !== 4)) {
+      Object.assign(cfg.eliminatoria, {
+        formationCategoryRules: [{ category: '', groupFormation: { mode: 'size', value: groupSize },
+          rounds: 3, allowRepeatPartners: false, destination: 'elimination' }],
+        formationQualificationCategoryRules: [{ category: '', perGroup: cut }],
+        formationSliderMode: 'common'
+      });
+    }
+  }
+  var count = options.count ?? (ranking ? null : id === 'elimination_32' ? 32 : elimination || id === 'super8_doubles' ? 16 : 8);
+  return { name:ranking ? 'Ranking' : elimination ? (id === 'elimination_32' ? 'Eliminatória 32' : 'Eliminatória 16') : id === 'rei_rainha' ? 'Rei/Rainha' : id === 'super8_doubles' ? 'Super 8 Duplas' : 'Super 8',
+    sport:sport, format:elimination ? 'elim_simples' : 'Liga', drawMode:id === 'rei_rainha' || (opening && groupSize === 4) ? 'rei_rainha' : 'sorteio', fmt2:cfg,
     maxParticipants:count, maxParticipantsPerCategory:'', combinedCategories:[], customCategories:[],
     visibility:'invite', isPublic:false, creationTemplateId:id, membersOnly:false, organizerOnly:false,
-    enrollmentMode:elimination || id === 'super8_doubles' ? 'teams' : 'individual' };
+    enrollmentMode:(elimination && !opening && cfg.disputa === 'dupla') || id === 'super8_doubles' ? 'teams' : 'individual' };
 };
 
 window._applySuper8Template = function(id) {
@@ -10755,6 +10799,7 @@ window._applySuper8Template = function(id) {
 };
 
 window._applyBuiltInTemplateInCreate = function(template) {
+  if (document.getElementById('edit-tournament-id')?.value) return;
   var form = document.getElementById('form-create-tournament');
   var nameField = form && form.querySelector('#tourn-name');
   var typedName = nameField ? nameField.value : '';
@@ -10766,7 +10811,7 @@ window._applyBuiltInTemplateInCreate = function(template) {
   }
   if (typeof window._prefillFromTemplate === 'function') window._prefillFromTemplate(template);
   if (nameField) nameField.value = typedName || template.name;
-  var cap = document.getElementById('tourn-max-participants'); if (cap) cap.value = String(template.maxParticipants);
+  var cap = document.getElementById('tourn-max-participants'); if (cap) cap.value = String(template.maxParticipants ?? '');
   var per = document.getElementById('tourn-max-per-category'); if (per) per.value = template.maxParticipantsPerCategory ? String(template.maxParticipantsPerCategory) : '';
   if (typeof window._syncCategoryCapacity === 'function') window._syncCategoryCapacity({userChanged:true});
   if (typeof window._setVisibility === 'function') window._setVisibility('invite');
@@ -10775,13 +10820,19 @@ window._applyBuiltInTemplateInCreate = function(template) {
 
 window._showTemplatePickerInCreate = function() {
   // If cache not loaded yet, load from Firestore first
-  if (window._templateCache === null && typeof window._loadTemplates === 'function') {
-    window._loadTemplates().then(function() { window._showTemplatePickerInCreate(); });
+  if (window._templateCacheUid !== window.AppStore?.currentUser?.uid && typeof window._loadTemplates === 'function') {
+    const uid = window.AppStore?.currentUser?.uid;
+    if (!uid) return;
+    window._loadTemplates().then(function() {
+      if (window.AppStore?.currentUser?.uid === uid && window._templateCacheUid === uid) window._showTemplatePickerInCreate();
+    });
     return;
   }
   var templates = typeof window._getTemplates === 'function' ? window._getTemplates() : [];
 
-  if (templates.length === 0) {
+  const sport = window._currentSportName?.() || 'Beach Tennis';
+  const matchesSport = template => (template.sport || 'Beach Tennis') === sport;
+  if (!templates.some(matchesSport)) {
     var emptyHtml = '<div style="padding:1.5rem;text-align:center;">' +
       '<p style="font-size:1.2rem;margin-bottom:8px;">📁</p>' +
       '<p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:12px;">Nenhum template salvo.</p>' +
@@ -10794,6 +10845,7 @@ window._showTemplatePickerInCreate = function() {
   var html = '<div style="max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:1rem;">';
   html += '<h3 style="margin:0 0 8px;font-size:1rem;color:var(--text-bright);">Carregar Template</h3>';
   templates.forEach(function(tpl, i) {
+    if (!matchesSport(tpl)) return;
     var sportIcon = tpl.sport ? tpl.sport.split(' ')[0] : '🏆';
     // v3.0.54: subtítulo reflete MULTIFASE. Antes mostrava só o formato da Fase 1
     // (ex.: "Liga") mesmo num torneio multifase. Agora, se há fases extras, lista
@@ -10860,7 +10912,10 @@ window._applyTemplateInCreate = function(index) {
 };
 
 window._deleteTemplateInCreate = async function(templateId) {
-  if (typeof window._deleteTemplate === 'function') await window._deleteTemplate(templateId);
+  if (!await window._deleteTemplate?.(templateId)) {
+    if (typeof showNotification === 'function') showNotification(window._t('quickCreate.templateSyncError'), '', 'error');
+    return;
+  }
   if (typeof showNotification === 'function') showNotification(window._t('create.templateDeleted'), '', 'info');
   // Refresh picker
   var overlay = document.querySelector('.alert-dialog-overlay');

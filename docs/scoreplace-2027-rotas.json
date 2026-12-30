@@ -217,6 +217,13 @@
     "evidenciaGeral": "tests/quick-create-presets-browser.test.js"
   },
   {
+    "route": "templates-torneio",
+    "area": "torneio",
+    "validacao": "Validação de navegação e filtro por modalidade",
+    "orientacaoProposta": "Consultar e usar os templates da modalidade selecionada",
+    "evidenciaGeral": "tests/quick-create-presets-browser.test.js"
+  },
+  {
     "route": "novo-torneio",
     "area": "torneio",
     "validacao": "Auditoria específica da jornada pendente",

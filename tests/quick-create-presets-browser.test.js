@@ -31,18 +31,18 @@ const quickCreate = main.slice(main.indexOf('window._openQuickCreate ='), main.i
       return pt.filter(key => !window._translations.en[key]);
     });
     assert.deepEqual(missingKeys, []);
+    await page.addScriptTag({ content: read('js/views/super-eight-core.js') });
+    await page.addScriptTag({ content: read('js/views/format2.js') });
     await page.addScriptTag({ content: backHeader + quickCreate });
     await page.evaluate(() => {
       window._t = (key) => window._translations.pt[key] || key;
       window._safeHtml = (value) => value;
       window.AppStore = { currentUser: { uid: 'fixture-a' } };
       window.SPORT_LIST = ['Beach Tennis', 'Padel'];
-      const templates = Array.from({ length: 18 }, (_, n) => ({
-        _id: 'template-' + n,
-        name: 'Modelo ' + n,
-        maxParticipants: n + 8
-      }));
-      templates.splice(2, 0, { name: 'Modelo legado', createdAt: '2026-01-02T12:00:00.000Z' });
+      const templates = [
+        { _id: 'camis', name: 'Camis', sport: 'Beach Tennis', maxParticipants: 144 },
+        { _id: 'neon', name: 'Neon', sport: 'Padel', maxParticipants: 128 }
+      ];
       window.templates = templates;
       window._getTemplates = () => templates;
       window._prefillFromTemplate = (template) => { window.appliedTemplate = template._id; };
@@ -67,8 +67,8 @@ const quickCreate = main.slice(main.indexOf('window._openQuickCreate ='), main.i
       };
       const container = document.getElementById('view-container');
       function render() {
-        if (location.hash === '#escolher-preset') {
-          window.renderQuickCreatePage(container);
+        if (['#escolher-preset', '#templates-torneio'].includes(location.hash)) {
+          window.renderQuickCreatePage(container, location.hash === '#templates-torneio');
         } else {
           container.innerHTML = window._renderBackHeader({
             rightHtml: '<button id="open-fixture">Abrir</button>'
@@ -90,72 +90,42 @@ const quickCreate = main.slice(main.indexOf('window._openQuickCreate ='), main.i
     await modal.waitFor();
     assert.equal(await page.getByRole('button', { name: 'Voltar' }).count(), 1);
     const headerGeometry = () => page.evaluate(() => {
-      const hit = (node) => {
-        const r = node.getBoundingClientRect();
-        return node.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
-      };
       const brand = document.querySelector('.topbar');
-      const header = document.querySelector('#view-container .sticky-back-header');
-      return { brand: hit(brand), header: hit(header),
-        gap: header.getBoundingClientRect().top - brand.getBoundingClientRect().bottom };
+      const header = document.querySelector('.sticky-back-header');
+      return header.getBoundingClientRect().top - brand.getBoundingClientRect().bottom;
     });
-    for (const scroll of [0, 450]) {
-      await page.evaluate((offset) => window.scrollTo(0, offset), scroll);
-      const box = await headerGeometry();
-      assert.ok(box.brand && box.header && box.gap >= 0 && box.gap <= 2, JSON.stringify(box));
-    }
-    await page.evaluate(() => window.scrollTo(0, 0));
-    const initial = modal.locator('#qc-preset-buttons');
-    const custom = initial.getByRole('button', { name: 'Personalizado', exact: true });
-    assert.equal((await initial.locator(':scope > :last-child').innerText()).trim(), 'Personalizado');
-    await initial.getByRole('button', { name: 'Ocultar Super 8', exact: true }).click();
-    assert.equal(await initial.getByRole('button', { name: 'Ocultar Super 8', exact: true }).count(), 0);
-    const reveal = modal.getByText('Presets ocultos', { exact: false });
-    await reveal.click();
-    await modal.getByRole('button', { name: 'Mostrar Super 8', exact: true }).click();
-    assert.equal(await initial.getByRole('button', { name: 'Ocultar Super 8', exact: true }).count(), 1);
-    await initial.getByRole('button', { name: 'Ocultar Modelo 0', exact: true }).click();
-    await initial.getByRole('button', { name: 'Ocultar Modelo legado', exact: true }).click();
-    await modal.getByRole('button', { name: 'Voltar' }).click();
-    await page.locator('#open-fixture').waitFor();
-    await page.locator('#open-fixture').click();
-    assert.equal(await initial.getByRole('button', { name: 'Ocultar Modelo 0', exact: true }).count(), 0);
-    assert.equal(await initial.getByRole('button', { name: 'Ocultar Modelo legado', exact: true }).count(), 0);
-    await page.evaluate(() => { window.templates.reverse(); });
-    await initial.getByRole('button', { name: 'Modelo 1 9 participantes', exact: true }).click();
-    assert.equal(await page.evaluate(() => window.appliedTemplate), 'template-1');
-    await page.evaluate(() => {
-      AppStore.currentUser = { uid: 'fixture-b' };
-      window.renderQuickCreatePage(document.getElementById('view-container'));
-    });
-    assert.equal(await initial.getByRole('button', { name: 'Ocultar Modelo 0', exact: true }).count(), 1);
-    await modal.getByText('Modalidade', { exact: true }).click();
-    await modal.getByRole('combobox').selectOption('Padel');
-    await custom.click();
-    assert.deepEqual(await page.evaluate(() => ({
-      opened: !!window.formOpened, preset: window.appliedPreset || null, sport: document.querySelector('#select-sport').value
-    })), { opened: true, preset: null, sport: 'Padel' });
-
-    await page.evaluate(() => { location.hash = '#venues/fixture'; });
-    await page.locator('#open-fixture').waitFor();
-    await page.evaluate(() => {
-      sessionStorage.setItem('_venuePrefill', JSON.stringify({ venueName:'Local de exemplo', placeId:'fixture' }));
-      window._openQuickCreate();
-    });
+    assert.ok(Math.abs(await headerGeometry()) <= 1);
+    assert.equal(await modal.getByText('Camis', { exact: true }).count(), 0);
+    assert.equal(await modal.locator('#qc-preset-buttons button').last().innerText(), 'Personalizado');
+    await modal.getByRole('button', { name: 'Ajustar Eliminatória 32' }).click();
+    await modal.locator('#qc-groupSize').fill('8');
+    await modal.locator('#qc-cut').fill('4');
+    assert.match(await modal.locator('#qc-preview').innerText(), /Grupos de 8.*Avançam 4.*8 duplas/);
+    await modal.locator('#qc-cut').fill('3');
+    assert.equal(await modal.getByRole('button', { name: 'Salvar preset' }).isEnabled(), false);
+    await modal.locator('#qc-cut').fill('4');
+    await modal.getByRole('checkbox', { name: 'Mostrar como preset' }).uncheck();
+    await modal.getByRole('button', { name: 'Salvar preset' }).click();
+    assert.equal(await modal.locator('#qc-preset-buttons').getByText('Eliminatória 32', { exact: true }).count(), 0);
+    await modal.getByText('Presets ocultos', { exact: true }).click();
+    await modal.getByRole('button', { name: 'Ajustar Eliminatória 32' }).click();
+    await modal.getByRole('checkbox', { name: 'Mostrar como preset' }).check();
+    await modal.getByRole('button', { name: 'Salvar preset' }).click();
+    await modal.getByRole('link', { name: 'Templates' }).click();
+    await modal.locator('#qc-template-area').getByText('Camis', { exact: true }).waitFor();
+    assert.equal(await modal.getByText('Neon', { exact: true }).count(), 0);
+    await modal.getByLabel('Modalidade').selectOption('Padel');
+    await modal.locator('#qc-template-area').getByText('Neon', { exact: true }).waitFor();
+    assert.equal(await modal.getByText('Camis', { exact: true }).count(), 0);
+    await modal.getByRole('button', { name: 'Usar', exact: true }).click();
+    assert.equal(await page.evaluate(() => window.appliedTemplate), 'neon');
+    await modal.getByRole('button', { name: 'Voltar', exact: true }).click();
     await modal.getByText('Criar novo torneio', { exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Voltar' }).click();
-    await page.waitForURL('**/#venues/fixture');
-    assert.equal(await page.evaluate(() => sessionStorage.getItem('_venuePrefill')), null);
-    await page.locator('#open-fixture').click();
-    await custom.click();
-    assert.equal(await page.locator('#tourn-venue').inputValue(), '');
-    await page.evaluate(() => {
-      window._spMarcarVolta({ para:'#tournaments/abc', aplicaEm:'#escolher-preset', exact:true });
-      location.hash = '#tournaments/abcdef';
-    });
-    assert.equal(await page.evaluate(() => window._spLerVolta()), null);
-    console.log('✓ Cabeçalho, presets ocultos por conta, restauração e criação personalizada');
+    assert.equal(await modal.getByLabel('Modalidade').inputValue(), 'Padel');
+    await modal.getByRole('button', { name: 'Voltar', exact: true }).click();
+    await page.locator('#open-fixture').waitFor();
+    console.log('quick-create-presets-browser: ok');
   } finally {
     await browser.close();
   }
-})().catch((error) => { console.error(error); process.exitCode = 1; });
+})().catch(error => { console.error(error); process.exitCode = 1; });

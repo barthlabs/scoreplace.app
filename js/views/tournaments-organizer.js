@@ -1548,8 +1548,8 @@ window._saveAsTemplate = function(tId) {
       }
       if (!template.fmt2) delete template.fmt2;
       window._saveTemplate(template).then(function(result) {
-        if (result === 'ok') {
-          showNotification(_t('template.saved'), '', 'success');
+        if (result === 'ok' || result === 'local') {
+          showNotification(_t(result === 'local' ? 'quickCreate.localTemplates' : 'template.saved'), '', 'success');
         } else if (result === 'limit') {
           showNotification(_t('template.limitFree'), '', 'warning');
         } else {

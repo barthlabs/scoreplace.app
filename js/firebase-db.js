@@ -4002,10 +4002,14 @@ window.FirestoreDB = {
     }
   },
 
-  async getTemplates(uid) {
-    if (!this.db || !uid) return [];
+  async getTemplates(uid, { strict = false } = {}) {
+    if (!this.db || !uid) {
+      if (strict) throw new Error('Templates indisponíveis');
+      return [];
+    }
     try {
-      var snap = await this.db.collection('users').doc(uid).collection('templates').get();
+      var collection = this.db.collection('users').doc(uid).collection('templates');
+      var snap = strict ? await collection.get({ source: 'server' }) : await collection.get();
       var templates = [];
       snap.forEach(function(doc) {
         var data = doc.data();
@@ -4018,16 +4022,18 @@ window.FirestoreDB = {
       });
       return templates;
     } catch (e) {
+      if (strict) throw e;
       window._error('Erro ao carregar templates:', e);
       return [];
     }
   },
 
-  async deleteTemplate(uid, templateId) {
+  async deleteTemplate(uid, templateId, { strict = false } = {}) {
     if (!uid || !templateId) return;
     try {
       await this._callFn('deleteOwnTournamentTemplate', { templateId: String(templateId) });
     } catch (e) {
+      if (strict) throw e;
       window._error('Erro ao excluir template:', e);
     }
   },

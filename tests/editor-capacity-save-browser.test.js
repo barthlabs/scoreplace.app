@@ -15,10 +15,11 @@ const root=path.resolve(__dirname,'..');
    window._renderBackHeader=o=>'<header class="sticky-back-header">'+o.rightHtml+'</header>';
    window._tourCoverSrc=()=>'';
    window.AppStore={tournaments:[],currentUser:{uid:'synthetic-org'},users:[],venues:[],customSports:[],_invitedTournamentIds:[]};
+   window._canCreateTournament=()=>true;
    window._isUserOrgOrCoHost=(t,user)=>!!(t&&user&&t.creatorUid===user.uid);
    window.alerts=[];window.saves=[];window.draftSaves=[];window.notifications=[];window.showNotification=(...args)=>notifications.push(args);
   });
-  for(const file of ['ui','domain/standings','domain/team-competition','domain/phase-grid-plan','domain/regulation-upload-policy'])
+  for(const file of ['ui','domain/standings','domain/team-competition','domain/phase-grid-plan','domain/regulation-upload-policy','domain/tv-result-visibility'])
    await page.addScriptTag({path:path.join(root,'js/'+file+'.js')});
   await page.addStyleTag({content:'#form-create-tournament [data-sp-overview-hidden] { display:none !important; }'});
   await page.addScriptTag({path:path.join(root,'js/views/tournament-form-overview.js')});
@@ -68,7 +69,7 @@ const root=path.resolve(__dirname,'..');
    }
    await page.waitForTimeout(80); // The route intentionally schedules its final placement/init.
    if (!simplified) {
-    const expand=page.locator('[data-form-overview]').getByRole('button',{name:'Todas as configurações'});
+    const expand=page.locator('[data-form-overview]').getByRole('button',{name:'Outras configurações'});
     if (await expand.count()) await expand.click();
    }
   }
@@ -116,10 +117,13 @@ const root=path.resolve(__dirname,'..');
   await page.evaluate(()=>ScoreplaceFormOverview.reveal(document.getElementById('form-create-tournament'),'waitlist-config-section'));
   assert.equal(await field('waitlist-config-section').isVisible(),true,'validação revela a seção realocada');
   await active().getByRole('button',{name:'Voltar à visão geral'}).click();
-  await active().getByRole('button',{name:'Todas as configurações'}).click();
+  await active().getByRole('button',{name:'Outras configurações'}).click();
   assert.equal(await field('tourn-venue').isVisible(),true,'acesso completo preservado');
 
   assert.equal(await field('tourn-venue').inputValue(),'Venue from canonical server','editor uses the fresh server document, not the stale summary');
+  await page.evaluate(() => window._applySuper8Template('super8_individual'));
+  assert.equal(await field('tourn-max-participants').inputValue(), '48', 'built-in shortcut cannot overwrite an edit');
+
   assert.equal(await field('tourn-court-count').inputValue(),'9','court count comes from the canonical document');
   assert.deepEqual(await active().locator('input[data-category]').evaluateAll(inputs=>inputs.map(input=>input.value)),['13','35'],'category capacities hydrate from the canonical document');
   await open('synthetic-a');
@@ -269,6 +273,21 @@ const root=path.resolve(__dirname,'..');
   assert.equal(await field('edit-tournament-id').inputValue(),'');
   assert.equal(await field('tourn-name').inputValue(),'','creation does not inherit edited name');
   assert.equal(await field('regulation-upload-policy').count(),0,'criação também não configura permissão');
+  await page.evaluate(() => {
+    window._applyBuiltInTemplateInCreate(window._builtinTournamentPreset('ranking', 'Beach Tennis'));
+    window._f2SchedManual(true);
+    window._drawBalanceConfirmed = true;
+    document.getElementById('tourn-start-date').value = '2030-01-02';
+    document.getElementById('tourn-end-date').value = '2030-01-02';
+  });
+  await page.evaluate(() => {
+    window._error = (...args) => alerts.push(args.map(x => x?.stack || String(x)));
+    window._warn = (...args) => alerts.push(args.map(String));
+  });
+  const ranked = await save();
+  assert.equal(ranked.saves[0]?.format, 'Liga', JSON.stringify({ranked, errors}));
+  assert.equal(ranked.saves[0]?.drawMode, 'sorteio');
+  await open(null);
   await field('tourn-name').fill('Creation draft');
   await open(null,false);
   assert.equal(await field('tourn-name').inputValue(),'Creation draft');
