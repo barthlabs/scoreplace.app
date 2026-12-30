@@ -19,7 +19,7 @@ for (const directory of ['functions', 'functions-autodraw']) {
     }
   }
 }
-function fixture() {
+function fixture({ locks = true } = {}) {
   const values = new Map();
   const cloud = [];
   const user = { uid: 'one', email: 'one@example.org' };
@@ -41,7 +41,7 @@ function fixture() {
   };
   const window = { AppStore: { currentUser: user }, FirestoreDB: db, _warn() {},
     ScoreplaceTvLayout: { normalize: value => layout.normalize(JSON.parse(JSON.stringify(value))) }, ScoreplaceTvResultVisibility: visibility };
-  vm.runInNewContext(blocks, { window, localStorage: storage, navigator: { locks: { request: (_, load) => load() } } });
+  vm.runInNewContext(blocks, { window, localStorage: storage, navigator: { locks: locks ? { request: (_, load) => load() } : undefined } });
   return { window, values, cloud, db, user, get writes() { return writes; } };
 }
 
@@ -128,5 +128,16 @@ function fixture() {
   assert.equal(oversized.window._getTemplates()[0].name, 'Local');
   assert.equal(oversized.values.has(key), true);
   assert.equal(oversized.writes, 0);
+  const unlocked = fixture({ locks: false });
+  unlocked.values.set(key, JSON.stringify([{ name: 'Sem trava' }]));
+  await unlocked.window._loadTemplates();
+  assert.equal(unlocked.writes, 0);
+  assert.equal(unlocked.window._getTemplates()[0].name, 'Sem trava');
+  assert.equal(unlocked.values.has(key), true);
+
+  const deleted = fixture();
+  await deleted.window._loadTemplates();
+  deleted.db.deleteTemplate = async () => { throw new Error('offline'); };
+  assert.equal(await deleted.window._deleteTemplate('tpl_orphan'), true);
   console.log('quick-create-template-account-cache: ok');
 })().catch(error => { console.error(error); process.exitCode = 1; });

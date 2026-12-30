@@ -15769,6 +15769,7 @@ window._loadTemplates = function() {
       remote = await window.FirestoreDB.getTemplates(uid, { strict: true });
       if (!current()) return [];
       confirmedTemplates = { uid, entries: remote };
+      // Sem trava entre abas, os modelos locais continuam disponíveis e não são migrados.
       if (!locks && local.length) throw new Error('Migração local aguardando acesso exclusivo');
       if (local.some(item => (item.tvLayout != null && !window.ScoreplaceTvLayout)
         || (Object.hasOwn(item, 'tvResultVisibility') && !window.ScoreplaceTvResultVisibility))) {
@@ -15917,9 +15918,7 @@ window._deleteTemplate = async function(templateId) {
       for (const { key, items } of matches) {
         localStorage.setItem(key, JSON.stringify(items.filter(template => template._id !== templateId || (template.ownerUid && template.ownerUid !== uid))));
       }
-    } else if (String(templateId).startsWith('tpl_')) {
-      return false;
-    } else {
+    } else if (!String(templateId).startsWith('tpl_')) {
       await window.FirestoreDB.deleteTemplate(uid, templateId, { strict: true });
     }
   } catch (error) {

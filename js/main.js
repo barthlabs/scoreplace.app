@@ -1667,7 +1667,7 @@ window.renderQuickCreatePage = function (container, templatesOnly = false) {
         const { count: total, groupSize, cut: advance } = model;
         const formation = window.FORMAT2?.resolveGroupFormation({ mode: 'size', value: groupSize }, total, 1);
         const smallest = formation?.sizes ? Math.min(...formation.sizes) : 0;
-        if (!Number.isInteger(groupSize) || groupSize < 4 || groupSize > total || smallest < 4) {
+        if (!formation?.sizes?.length || !Number.isInteger(groupSize) || groupSize < 4 || groupSize > total || smallest < 4) {
           error = t('quickCreate.invalidGroups');
         } else if (!Number.isInteger(advance) || advance < 2 || advance > smallest || advance % 2) {
           error = t('quickCreate.invalidCut');
