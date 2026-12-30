@@ -166,5 +166,11 @@ console.log('\n── nome e foto: uma medida só, proporcional ──');
      'e CRESCE até encher a largura livre — com só o primeiro nome, sobrava espaço');
 }
 
+const webLayout = fs.readFileSync(path.join(__dirname, '..', 'js/views/live-score-layout.js'), 'utf8');
+ok(/name\.scrollWidth > name\.clientWidth/.test(webLayout),
+   'na web, o ajuste de nome usa a largura medida na linha renderizada');
+ok(/plate\.clientHeight \* 0\.88/.test(webLayout) && /actualBoundingBoxAscent/.test(webLayout),
+   'na web, a placa superior reserva margem para a tinta do número');
+
 console.log((fail ? '✗' : '✓') + ' live-score-retrato: ' + pass + ' passaram, ' + fail + ' falharam');
 process.exit(fail ? 1 : 0);

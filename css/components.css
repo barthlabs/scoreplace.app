@@ -386,7 +386,6 @@ html.sp-native #venues-detail-overlay .sticky-back-header {
    de overlays fullscreen. O shell já não solicita barra de status translúcida;
    esta regra protege versões com safe-area própria. Inerte no navegador comum. */
 @media (display-mode: standalone) {
-  html:not(.sp-native) #casual-match-overlay .sticky-back-header,
   html:not(.sp-native) #modal-support-pix .sticky-back-header,
   html:not(.sp-native) #qr-modal-overlay .sticky-back-header,
   html:not(.sp-native) #venues-detail-overlay .sticky-back-header {
@@ -429,12 +428,9 @@ html.sp-native #ppo-header {
 html.sp-ios #casual-match-overlay .sticky-back-header {
   padding-top: max(env(safe-area-inset-top, 0px), 50px) !important;
 }
-/* Mesmo header, mas no PWA instalado (Add to Home Screen) — pra ficar consistente com
-   o placar ao vivo/scanner: o usuário consegue validar isso no app instalado da web. */
-@media (display-mode: standalone) {
-  html:not(.sp-native) #casual-match-overlay .sticky-back-header {
-    padding-top: max(env(safe-area-inset-top, 0px), 50px) !important;
-  }
+/* Na web, o sistema pode já posicionar a viewport abaixo da barra de status. */
+html:not(.sp-native) #casual-match-overlay > .sticky-back-header {
+  padding-top: max(4px, env(safe-area-inset-top, 0px)) !important;
 }
 /* v4.3.26: PLACAR AO VIVO (courtside, base do smartwatch) — overlay full-screen top:0
    cujo header (📡 AO VIVO / Ajustar / Resetar / Fechar) encavalava na ilha dinâmica no
@@ -4320,11 +4316,32 @@ body.sp-ds-navigation #offline-banner {
   inset: auto;
   flex: none;
 }
+@media (max-width: 767px) {
+  html:not(.sp-native) #casual-match-overlay > #sp-design-nav {
+    --ds-nav-item-min-height: 44px;
+    padding-top: 2px;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
 #casual-match-overlay:has(> #sp-design-nav:not([hidden])) #casual-setup-content {
   padding-bottom: 1.5rem !important;
 }
 body.sp-ds-navigation #casual-match-overlay .back-hdr-ham {
   display: none !important;
+}
+
+html:not(.sp-native) #live-scoring-overlay .court-side span[data-serve-drop]:has(> .ls-name) {
+  width: 100%;
+  box-sizing: border-box;
+  padding-inline: 3px;
+}
+html:not(.sp-native) #live-scoring-overlay .ls-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html:not(.sp-native) #live-scoring-overlay .ls-games-plate > span {
+  flex-shrink: 0;
 }
 
 /* A navegação principal e o aviso de notificações pertencem à barra inferior.

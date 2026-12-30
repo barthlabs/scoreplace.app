@@ -1,3 +1,4 @@
+// 3.0.3 — A preparação da Partida Casual ganha espaço entre as barras. O placar ajusta os nomes e centraliza o número de games em retrato e paisagem. Em Meus torneios, o card inteiro abre os detalhes, e os controles internos mantêm suas ações.
 // 3.0.2 — Criação e edição de torneios com presets ajustáveis por modalidade, templates em página própria por conta e classificatória Rei/Rainha com duplas fixas na Eliminatória 32. A ficha tem cabeçalho compacto e os modelos locais ficam disponíveis enquanto a sincronização está pendente. A ficha confirma o descarte de alterações e o seletor mantém os ícones das modalidades.
 // 3.0.1 — Criar novo torneio tem cabeçalho visível, um único Voltar, presets que podem ser ocultados e restaurados e a opção Personalizado.
 // 3.0.0 — Início, partidas casuais, torneios, presença e notificações do ScorePlace 2027.

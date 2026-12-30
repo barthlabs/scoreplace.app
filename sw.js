@@ -162,6 +162,7 @@ var STATIC_ASSETS = [
   '/js/views/bracket-model.js',
   '/js/views/bracket.js',
   '/js/views/bracket-ui.js',
+  '/js/views/live-score-layout.js',
   '/js/domain/match-timing.js',
   '/js/domain/court-occupancy.js',
   '/js/views/tv-live.js',
