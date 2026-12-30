@@ -1,4 +1,4 @@
-// 3.0.2 — Criação e edição de torneios com presets ajustáveis por modalidade, templates em página própria por conta e classificatória Rei/Rainha com duplas fixas na Eliminatória 32. A ficha tem cabeçalho compacto e os modelos locais ficam disponíveis enquanto a sincronização está pendente.
+// 3.0.2 — Criação e edição de torneios com presets ajustáveis por modalidade, templates em página própria por conta e classificatória Rei/Rainha com duplas fixas na Eliminatória 32. A ficha tem cabeçalho compacto e os modelos locais ficam disponíveis enquanto a sincronização está pendente. A ficha pede confirmação antes de descartar alterações.
 // 3.0.1 — Criar novo torneio tem cabeçalho visível, um único Voltar, presets que podem ser ocultados e restaurados e a opção Personalizado.
 // 3.0.0 — Início, partidas casuais, torneios, presença e notificações do ScorePlace 2027.
 // Próximo corte — Prévia com reservas, navegação por teclado e aviso na confirmação de horários. Encerramento após a chave oficial e relógio no fim real. Configuração versionada das métricas opcionais e sincronização da revogação entre abas.

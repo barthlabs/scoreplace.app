@@ -10708,7 +10708,7 @@ window._saveCurrentFormAsTemplate = function(saveButton) {
       if (typeof showConfirmDialog === 'function') {
         showConfirmDialog(
           'Atualizar template?',
-          'Já existe um template chamado "' + tname + '". Deseja substituí-lo pelas configurações atuais?',
+          'Já existe um template chamado "' + window._safeHtml(tname) + '". Deseja substituí-lo pelas configurações atuais?',
           _overwrite,
           { confirmText: 'Atualizar', cancelText: 'Cancelar', type: 'warning' }
         );

@@ -1715,7 +1715,7 @@ window.renderQuickCreatePage = function (container, templatesOnly = false) {
       actions.append(button(t('quickCreate.use'), () => applyTemplate(model)));
       if (model._id && window.showConfirmDialog) {
         const remove = button('×', () => {
-          window.showConfirmDialog(t('quickCreate.deleteTemplate'), model.name || '', async () => {
+          window.showConfirmDialog(t('quickCreate.deleteTemplate'), esc(model.name || ''), async () => {
             if (!isCurrentPicker()) return;
             const deleted = await window._deleteTemplate?.(model._id);
             if (!isCurrentPicker()) return;
