@@ -10427,7 +10427,7 @@ window._renderCreateTournamentHeader = function() {
         window._discardCreateTournament();
       }
     },
-    middleHtml: '<h1 class="qc-title">' + (creatingTemplate ? _t('quickCreate.createTemplate') : editId ? _t('create.editTournament') : _t('create.newTournament')) + '</h1>',
+    middleHtml: '<h1 class="qc-title">' + (creatingTemplate ? _t('quickCreate.createTemplate') : editId ? _t('create.editTournament') : _t('quickCreate.newFormTitle')) + '</h1>',
     rightHtml: actionsHtml
   });
 

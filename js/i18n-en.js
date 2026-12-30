@@ -646,6 +646,7 @@ window._translations['en'] = {
   'quickCreate.templateSyncError': 'The template change could not be synced.',
   'quickCreate.discardTitle': 'Discard changes?',
   'quickCreate.discardMessage': 'Changes to this form will be discarded.',
+  'quickCreate.newFormTitle': 'New tournament',
   'quickCreate.templates': "Templates",
   'quickCreate.createTemplate': "Create template",
   'quickCreate.rankingDetail': "Points standings",

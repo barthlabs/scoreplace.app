@@ -57,6 +57,15 @@
       }],
       ['Formato e fases', 'fase1-box', () => {
         const cfg = typeof app._f2GetConfig === 'function' && app._f2GetConfig();
+        if (cfg?.eliminatoria?.openReiRainha && cfg.classifAtiva === false) {
+          const opening = cfg.eliminatoria;
+          const sizes = new Set((opening.formationCategoryRules || []).map(rule =>
+            rule.groupFormation?.mode === 'size' ? rule.groupFormation.value : null));
+          const cuts = new Set((opening.formationQualificationCategoryRules || []).map(rule => rule.perGroup));
+          const size = sizes.size === 0 ? 4 : sizes.size === 1 ? [...sizes][0] : null;
+          const cut = cuts.size === 0 ? opening.reiRainhaCut || 2 : cuts.size === 1 ? [...cuts][0] : null;
+          if (size && cut) return 'Rei/Rainha · grupos de ' + size + ' · avançam ' + cut + ' · duplas fixas';
+        }
         return cfg && app.FORMAT2?.summary ? app.FORMAT2.summary(cfg) : 'Configuração da fase';
       }],
       ['Pontuação', 'gsm-section', () => {

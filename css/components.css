@@ -5025,3 +5025,26 @@ body.sp-ds-navigation .back-hdr-ham {
   background: var(--bg-card);
 }
 .qc-template-actions { display: flex; gap: 0.35rem; align-items: center; }
+
+#view-container > .modal > #create-tournament-header-host {
+  min-height: var(--backheader-h, 0px);
+}
+
+@media (max-width: 600px) {
+  #create-tournament-header-host .qc-title {
+    font-size: clamp(0.8rem, 3.4vw, 1rem);
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  #create-tournament-header-host .create-hdr-actions {
+    gap: 0.25rem;
+  }
+
+  #create-tournament-header-host .create-hdr-actions .btn {
+    padding: 0.35rem 0.5rem;
+    min-height: 40px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+}

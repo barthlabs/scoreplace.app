@@ -648,6 +648,7 @@ window._translations['pt'] = {
   'quickCreate.templateSyncError': 'Não foi possível sincronizar a alteração do template.',
   'quickCreate.discardTitle': 'Descartar alterações?',
   'quickCreate.discardMessage': 'As alterações desta ficha serão descartadas.',
+  'quickCreate.newFormTitle': 'Novo torneio',
   'quickCreate.templates': "Templates",
   'quickCreate.createTemplate': "Criar template",
   'quickCreate.rankingDetail': "Classificação por pontos",
