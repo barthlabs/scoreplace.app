@@ -5,8 +5,8 @@ const vm = require('node:vm');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'js/store.js'), 'utf8');
-const blocks = source.slice(source.indexOf('window._templateCache = null;'), source.indexOf('// v2.7.37: é ESTE participante'))
-  + source.slice(source.indexOf('window._saveTemplate ='), source.indexOf('window._applyTemplate ='));
+const blocks = source.slice(source.indexOf('// ─── Tournament Templates (Firestore + localStorage fallback)'),
+  source.indexOf('// ─── Crown helper'));
 const layout = require('../js/tv-layout-core');
 const visibility = require('../js/domain/tv-result-visibility');
 const server = require('../functions/own-library-core');

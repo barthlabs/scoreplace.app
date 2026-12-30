@@ -15672,153 +15672,6 @@ window.AppStore = {
   }
 };
 
-// ─── Tournament Templates (Firestore + localStorage fallback) ─────────────
-window._templateCache = null;
-window._templateCacheUid = null;
-window._templatesLocalPendingUid = null;
-let confirmedTemplates = { uid: null, entries: [] };
-let templateEpoch = 0;
-
-window._resetTemplateCache = function() {
-  templateEpoch++;
-  templateLoads.clear();
-  window._templateCache = null;
-  window._templateCacheUid = null;
-  window._templatesLocalPendingUid = null;
-  confirmedTemplates = { uid: null, entries: [] };
-};
-
-function templateCurrent(uid) {
-  return !!uid && window.AppStore?.currentUser?.uid === uid;
-}
-function templateStorageKey(uid) {
-  return 'scoreplace_templates_uid_' + uid;
-}
-function templateStorageValue(key) {
-  try { return key ? localStorage.getItem(key) : null; }
-  catch (error) { return null; }
-}
-function templateLocalItems(key, raw = templateStorageValue(key)) {
-  try {
-    const entries = JSON.parse(raw || '[]');
-    return Array.isArray(entries) ? entries.filter(item => item && typeof item === 'object') : [];
-  } catch (error) {
-    return [];
-  }
-}
-function templateFingerprint(template) {
-  const { _id, createdAt, ownerUid, ...content } = template;
-  try {
-    if (content.tvLayout != null && window.ScoreplaceTvLayout) {
-      content.tvLayout = window.ScoreplaceTvLayout.normalize(content.tvLayout);
-    }
-    if (Object.hasOwn(content, 'tvResultVisibility') && window.ScoreplaceTvResultVisibility) {
-      content.tvResultVisibility = window.ScoreplaceTvResultVisibility.normalize(content.tvResultVisibility);
-    }
-  } catch (error) {
-    // A recusa do servidor mantém um modelo legado recuperável neste dispositivo.
-    return 'local:' + JSON.stringify(template);
-  }
-  const ordered = value => Array.isArray(value) ? value.map(ordered) :
-    value && typeof value === 'object'
-      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, ordered(value[key])]))
-      : value;
-  return JSON.stringify(ordered(content));
-}
-function missingTemplates(remote, local) {
-  const counts = new Map();
-  for (const item of remote) {
-    const key = templateFingerprint(item);
-    counts.set(key, (counts.get(key) || 0) + 1);
-  }
-  return local.filter(item => {
-    const key = templateFingerprint(item);
-    const count = counts.get(key) || 0;
-    if (!count) return true;
-    counts.set(key, count - 1);
-    return false;
-  });
-}
-function mergeTemplates(remote, local) {
-  return [...remote, ...missingTemplates(remote, local)];
-}
-window._getTemplates = function() {
-  return templateCurrent(window._templateCacheUid) ? window._templateCache || [] : [];
-};
-
-const templateLoads = new Map();
-window._loadTemplates = function() {
-  const user = window.AppStore?.currentUser;
-  const uid = user?.uid;
-  if (!uid) return Promise.resolve([]);
-  if (templateLoads.has(uid)) return templateLoads.get(uid);
-  const epoch = templateEpoch;
-  const current = () => templateCurrent(uid) && templateEpoch === epoch;
-  const fetchTemplates = async () => {
-    if (!current()) return [];
-    const legacyKey = user.email ? 'scoreplace_templates_' + user.email : '';
-    const localKey = templateStorageKey(uid);
-    const legacyRaw = templateStorageValue(legacyKey);
-    const localRaw = templateStorageValue(localKey);
-    const legacy = templateLocalItems(legacyKey, legacyRaw);
-    const ownLegacy = legacy.filter(item => !item.ownerUid || item.ownerUid === uid);
-    const local = mergeTemplates(templateLocalItems(localKey, localRaw), ownLegacy);
-    let remote = confirmedTemplates.uid === uid ? confirmedTemplates.entries : [];
-    let pending = local.length > 0;
-    try {
-      remote = await window.FirestoreDB.getTemplates(uid, { strict: true });
-      if (!current()) return [];
-      confirmedTemplates = { uid, entries: remote };
-      // Sem trava entre abas, os modelos locais continuam disponíveis e não são migrados.
-      if (!locks && local.length) throw new Error('Migração local aguardando acesso exclusivo');
-      if (local.some(item => (item.tvLayout != null && !window.ScoreplaceTvLayout)
-        || (Object.hasOwn(item, 'tvResultVisibility') && !window.ScoreplaceTvResultVisibility))) {
-        throw new Error('Normalização de templates indisponível');
-      }
-      for (const template of missingTemplates(remote, local)) {
-        if (!current()) return [];
-        const { _id, ...data } = template;
-        let id;
-        try {
-          id = await window.FirestoreDB.saveTemplate(uid, data);
-        } catch (error) {
-          window._warn('[Templates] Resposta de sincronização indisponível:', error);
-        }
-        if (!current()) return [];
-        if (!id) break;
-        remote = [...remote, { ...data, _id: id, ownerUid: uid }];
-        confirmedTemplates = { uid, entries: remote };
-      }
-      if (local.length && current()) {
-        remote = await window.FirestoreDB.getTemplates(uid, { strict: true });
-        if (!current()) return [];
-        confirmedTemplates = { uid, entries: remote };
-        if (current() && missingTemplates(remote, local).length === 0) {
-          const uidUnchanged = templateStorageValue(localKey) === localRaw;
-          const legacyUnchanged = templateStorageValue(legacyKey) === legacyRaw;
-          if (legacyKey && legacyUnchanged && ownLegacy.length === legacy.length) localStorage.removeItem(legacyKey);
-          if (uidUnchanged) localStorage.removeItem(localKey);
-          pending = !uidUnchanged || !legacyUnchanged;
-        }
-      }
-    } catch (error) {
-      window._warn('[Templates] Usando modelos disponíveis localmente:', error);
-    }
-    if (!current()) return [];
-    window._templateCacheUid = uid;
-    window._templatesLocalPendingUid = pending ? uid : null;
-    window._templateCache = mergeTemplates(remote, local);
-    return window._templateCache;
-  };
-  const locks = globalThis.navigator?.locks;
-  const pending = locks ? locks.request(templateStorageKey(uid), fetchTemplates) : fetchTemplates();
-  const load = pending.finally(() => {
-    if (templateLoads.get(uid) === load) templateLoads.delete(uid);
-  });
-  templateLoads.set(uid, load);
-  return load;
-};
-
 // v2.7.37: é ESTE participante um organizador (criador ou co-host ATIVO)? Aceita o
 // objeto participante (checa UID e slots p1/p2 de duplas). Usado pra ESTRELA + fixar
 // no topo da lista de Inscritos (organizadores no topo, como os VIPs).
@@ -15872,73 +15725,222 @@ window._isOrgPlayer = function (t, playerName, pObj) {
   return false;
 };
 
-window._saveTemplate = async function(template) {
-  var u = window.AppStore && window.AppStore.currentUser;
-  if (!u || !u.uid) return 'error';
-  const epoch = templateEpoch;
-  const current = () => templateCurrent(u.uid) && templateEpoch === epoch;
-  if (window._templateCacheUid !== u.uid) await window._loadTemplates();
-  if (!current() || window._templateCacheUid !== u.uid) return 'error';
-  if (confirmedTemplates.uid !== u.uid && u.plan !== 'pro') return 'error';
-  const templates = window._getTemplates();
-  if (u.plan !== 'pro' && templates.length >= 10) return 'limit';
-  template.createdAt = new Date().toISOString();
-  let result = 'ok';
-  try {
-    const id = await window.FirestoreDB.saveTemplate(u.uid, template);
-    if (!current() || window._templateCacheUid !== u.uid) return 'error';
-    if (!id) throw new Error('Template não gravado');
-    template._id = id;
-    if (confirmedTemplates.uid === u.uid) confirmedTemplates.entries = [template, ...confirmedTemplates.entries];
-  } catch (error) {
-    if (!current() || window._templateCacheUid !== u.uid) return 'error';
-    const key = templateStorageKey(u.uid);
-    template._id = 'tpl_' + Date.now();
+// ─── Tournament Templates (Firestore + localStorage fallback) ─────────────
+(function () {
+  window._templateCache = null;
+  window._templateCacheUid = null;
+  window._templatesLocalPendingUid = null;
+  let confirmedTemplates = { uid: null, entries: [] };
+  let templateEpoch = 0;
+
+  window._resetTemplateCache = function() {
+    templateEpoch++;
+    templateLoads.clear();
+    window._templateCache = null;
+    window._templateCacheUid = null;
+    window._templatesLocalPendingUid = null;
+    confirmedTemplates = { uid: null, entries: [] };
+  };
+
+  function templateCurrent(uid) {
+    return !!uid && window.AppStore?.currentUser?.uid === uid;
+  }
+  function templateStorageKey(uid) {
+    return 'scoreplace_templates_uid_' + uid;
+  }
+  function templateStorageValue(key) {
+    try { return key ? localStorage.getItem(key) : null; }
+    catch (error) { return null; }
+  }
+  function templateLocalItems(key, raw = templateStorageValue(key)) {
     try {
-      localStorage.setItem(key, JSON.stringify([template, ...templateLocalItems(key)]));
-      window._templatesLocalPendingUid = u.uid;
-      result = 'local';
-    } catch (storageError) {
-      return 'error';
+      const entries = JSON.parse(raw || '[]');
+      return Array.isArray(entries) ? entries.filter(item => item && typeof item === 'object') : [];
+    } catch (error) {
+      return [];
     }
   }
-  window._templateCache.unshift(template);
-  return result;
-};
-
-window._deleteTemplate = async function(templateId) {
-  const user = window.AppStore?.currentUser;
-  if (!user?.uid || !templateId) return false;
-  const uid = user.uid;
-  const keys = [templateStorageKey(uid), user.email && 'scoreplace_templates_' + user.email].filter(Boolean);
-  try {
-    const matches = keys.map(key => ({ key, items: templateLocalItems(key) }))
-      .filter(({ items }) => items.some(template => template._id === templateId && (!template.ownerUid || template.ownerUid === uid)));
-    if (matches.length) {
-      for (const { key, items } of matches) {
-        localStorage.setItem(key, JSON.stringify(items.filter(template => template._id !== templateId || (template.ownerUid && template.ownerUid !== uid))));
+  function templateFingerprint(template) {
+    const { _id, createdAt, ownerUid, ...content } = template;
+    try {
+      if (content.tvLayout != null && window.ScoreplaceTvLayout) {
+        content.tvLayout = window.ScoreplaceTvLayout.normalize(content.tvLayout);
       }
-    } else if (!String(templateId).startsWith('tpl_')) {
-      await window.FirestoreDB.deleteTemplate(uid, templateId, { strict: true });
+      if (Object.hasOwn(content, 'tvResultVisibility') && window.ScoreplaceTvResultVisibility) {
+        content.tvResultVisibility = window.ScoreplaceTvResultVisibility.normalize(content.tvResultVisibility);
+      }
+    } catch (error) {
+      // A recusa do servidor mantém um modelo legado recuperável neste dispositivo.
+      return 'local:' + JSON.stringify(template);
     }
-  } catch (error) {
-    window._warn('[Templates] Falha ao excluir:', error);
-    return false;
+    const ordered = value => Array.isArray(value) ? value.map(ordered) :
+      value && typeof value === 'object'
+        ? Object.fromEntries(Object.keys(value).sort().map(key => [key, ordered(value[key])]))
+        : value;
+    return JSON.stringify(ordered(content));
   }
-  if (!templateCurrent(uid)) return false;
-  if (window._templateCacheUid === uid) {
-    window._templateCache = window._getTemplates().filter(template => template._id !== templateId);
-    if (confirmedTemplates.uid === uid) {
-      confirmedTemplates.entries = confirmedTemplates.entries.filter(template => template._id !== templateId);
+  function missingTemplates(remote, local) {
+    const counts = new Map();
+    for (const item of remote) {
+      const key = templateFingerprint(item);
+      counts.set(key, (counts.get(key) || 0) + 1);
     }
+    return local.filter(item => {
+      const key = templateFingerprint(item);
+      const count = counts.get(key) || 0;
+      if (!count) return true;
+      counts.set(key, count - 1);
+      return false;
+    });
   }
-  return true;
-};
+  function mergeTemplates(remote, local) {
+    return [...remote, ...missingTemplates(remote, local)];
+  }
+  window._getTemplates = function() {
+    return templateCurrent(window._templateCacheUid) ? window._templateCache || [] : [];
+  };
 
-window._applyTemplate = function(index) {
-  var templates = window._getTemplates();
-  return (index >= 0 && index < templates.length) ? templates[index] : null;
-};
+  const templateLoads = new Map();
+  window._loadTemplates = function() {
+    const user = window.AppStore?.currentUser;
+    const uid = user?.uid;
+    if (!uid) return Promise.resolve([]);
+    if (templateLoads.has(uid)) return templateLoads.get(uid);
+    const epoch = templateEpoch;
+    const current = () => templateCurrent(uid) && templateEpoch === epoch;
+    const fetchTemplates = async () => {
+      if (!current()) return [];
+      const legacyKey = user.email ? 'scoreplace_templates_' + user.email : '';
+      const localKey = templateStorageKey(uid);
+      const legacyRaw = templateStorageValue(legacyKey);
+      const localRaw = templateStorageValue(localKey);
+      const legacy = templateLocalItems(legacyKey, legacyRaw);
+      const ownLegacy = legacy.filter(item => !item.ownerUid || item.ownerUid === uid);
+      const local = mergeTemplates(templateLocalItems(localKey, localRaw), ownLegacy);
+      let remote = confirmedTemplates.uid === uid ? confirmedTemplates.entries : [];
+      let pending = local.length > 0;
+      try {
+        remote = await window.FirestoreDB.getTemplates(uid, { strict: true });
+        if (!current()) return [];
+        confirmedTemplates = { uid, entries: remote };
+        // Sem trava entre abas, os modelos locais continuam disponíveis e não são migrados.
+        if (!locks && local.length) throw new Error('Migração local aguardando acesso exclusivo');
+        if (local.some(item => (item.tvLayout != null && !window.ScoreplaceTvLayout)
+          || (Object.hasOwn(item, 'tvResultVisibility') && !window.ScoreplaceTvResultVisibility))) {
+          throw new Error('Normalização de templates indisponível');
+        }
+        for (const template of missingTemplates(remote, local)) {
+          if (!current()) return [];
+          const { _id, ...data } = template;
+          let id;
+          try {
+            id = await window.FirestoreDB.saveTemplate(uid, data);
+          } catch (error) {
+            window._warn('[Templates] Resposta de sincronização indisponível:', error);
+          }
+          if (!current()) return [];
+          if (!id) break;
+          remote = [...remote, { ...data, _id: id, ownerUid: uid }];
+          confirmedTemplates = { uid, entries: remote };
+        }
+        if (local.length && current()) {
+          remote = await window.FirestoreDB.getTemplates(uid, { strict: true });
+          if (!current()) return [];
+          confirmedTemplates = { uid, entries: remote };
+          if (current() && missingTemplates(remote, local).length === 0) {
+            const uidUnchanged = templateStorageValue(localKey) === localRaw;
+            const legacyUnchanged = templateStorageValue(legacyKey) === legacyRaw;
+            if (legacyKey && legacyUnchanged && ownLegacy.length === legacy.length) localStorage.removeItem(legacyKey);
+            if (uidUnchanged) localStorage.removeItem(localKey);
+            pending = !uidUnchanged || !legacyUnchanged;
+          }
+        }
+      } catch (error) {
+        window._warn('[Templates] Usando modelos disponíveis localmente:', error);
+      }
+      if (!current()) return [];
+      window._templateCacheUid = uid;
+      window._templatesLocalPendingUid = pending ? uid : null;
+      window._templateCache = mergeTemplates(remote, local);
+      return window._templateCache;
+    };
+    const locks = globalThis.navigator?.locks;
+    const pending = locks ? locks.request(templateStorageKey(uid), fetchTemplates) : fetchTemplates();
+    const load = pending.finally(() => {
+      if (templateLoads.get(uid) === load) templateLoads.delete(uid);
+    });
+    templateLoads.set(uid, load);
+    return load;
+  };
+
+  window._saveTemplate = async function(template) {
+    var u = window.AppStore && window.AppStore.currentUser;
+    if (!u || !u.uid) return 'error';
+    const epoch = templateEpoch;
+    const current = () => templateCurrent(u.uid) && templateEpoch === epoch;
+    if (window._templateCacheUid !== u.uid) await window._loadTemplates();
+    if (!current() || window._templateCacheUid !== u.uid) return 'error';
+    if (confirmedTemplates.uid !== u.uid && u.plan !== 'pro') return 'error';
+    const templates = window._getTemplates();
+    if (u.plan !== 'pro' && templates.length >= 10) return 'limit';
+    template.createdAt = new Date().toISOString();
+    let result = 'ok';
+    try {
+      const id = await window.FirestoreDB.saveTemplate(u.uid, template);
+      if (!current() || window._templateCacheUid !== u.uid) return 'error';
+      if (!id) throw new Error('Template não gravado');
+      template._id = id;
+      if (confirmedTemplates.uid === u.uid) confirmedTemplates.entries = [template, ...confirmedTemplates.entries];
+    } catch (error) {
+      if (!current() || window._templateCacheUid !== u.uid) return 'error';
+      const key = templateStorageKey(u.uid);
+      template._id = 'tpl_' + Date.now();
+      try {
+        localStorage.setItem(key, JSON.stringify([template, ...templateLocalItems(key)]));
+        window._templatesLocalPendingUid = u.uid;
+        result = 'local';
+      } catch (storageError) {
+        return 'error';
+      }
+    }
+    window._templateCache.unshift(template);
+    return result;
+  };
+
+  window._deleteTemplate = async function(templateId) {
+    const user = window.AppStore?.currentUser;
+    if (!user?.uid || !templateId) return false;
+    const uid = user.uid;
+    const keys = [templateStorageKey(uid), user.email && 'scoreplace_templates_' + user.email].filter(Boolean);
+    try {
+      const matches = keys.map(key => ({ key, items: templateLocalItems(key) }))
+        .filter(({ items }) => items.some(template => template._id === templateId && (!template.ownerUid || template.ownerUid === uid)));
+      if (matches.length) {
+        for (const { key, items } of matches) {
+          localStorage.setItem(key, JSON.stringify(items.filter(template => template._id !== templateId || (template.ownerUid && template.ownerUid !== uid))));
+        }
+      } else if (!String(templateId).startsWith('tpl_')) {
+        await window.FirestoreDB.deleteTemplate(uid, templateId, { strict: true });
+      }
+    } catch (error) {
+      window._warn('[Templates] Falha ao excluir:', error);
+      return false;
+    }
+    if (!templateCurrent(uid)) return false;
+    if (window._templateCacheUid === uid) {
+      window._templateCache = window._getTemplates().filter(template => template._id !== templateId);
+      if (confirmedTemplates.uid === uid) {
+        confirmedTemplates.entries = confirmedTemplates.entries.filter(template => template._id !== templateId);
+      }
+    }
+    return true;
+  };
+
+  window._applyTemplate = function(index) {
+    var templates = window._getTemplates();
+    return (index >= 0 && index < templates.length) ? templates[index] : null;
+  };
+})();
 
 // ─── Crown helper: adds crown SVG next to organizer names ──────────────────
 window._CROWN_MINI = '<svg width="14" height="14" viewBox="0 0 24 24" fill="rgba(251,191,36,0.85)" style="flex-shrink:0;vertical-align:middle;margin-left:2px;"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';

@@ -1452,8 +1452,11 @@ window.renderQuickCreatePage = function (container, templatesOnly = false) {
     <div id="sp-quick-create" class="qc-content">
       <label class="qc-sport">
         <span>${t('quickCreate.sport')}</span>
-        <select id="quick-create-sport" class="form-control">${sports.map(sport =>
-          '<option value="' + esc(sport) + '">' + esc(sport) + '</option>').join('')}</select>
+        <select id="quick-create-sport" class="form-control">${(window.SPORT_LIST || ['Beach Tennis']).map(function (sport) {
+          var icon = typeof window._sportIcon === 'function' ? String(window._sportIcon(sport) || '').trim() : '';
+          if (!icon || icon.includes('<')) icon = '🎾';
+          return '<option value="' + window._safeHtml(sport) + '">' + window._safeHtml(icon + ' ' + sport) + '</option>';
+        }).join('')}</select>
       </label>
       ${templatesOnly ? `
         <div id="qc-template-area" class="qc-preset-list"></div>
@@ -1782,6 +1785,7 @@ window.renderQuickCreatePage = function (container, templatesOnly = false) {
     }
   };
 
+  // Porta única de criação: preenche a ficha e usa a navegação canônica.
   function preferredVenue() {
     const locations = new Map();
     for (const tournament of window.AppStore?.getMyOrganized?.() || []) {
