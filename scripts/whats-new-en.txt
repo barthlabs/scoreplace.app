@@ -1,5 +1,3 @@
-Home brings together Casual Matches, Tournaments and Presence in podium colors. Your latest valid match shows the players, score and time when available. Presence can show your preferred venue and its logo.
+Create tournaments with sport-specific presets, browse your templates on a dedicated screen, and edit each section from the tournament overview. In the 32-player knockout preset, adjust the King/Queen qualifying groups and how many players advance to the fixed-doubles bracket.
 
-The tournament schedule shows how long each group has a court and flags conflicts before you save. Organizers can close a completed bracket and open the final report, with podium finishers for each category when standings are available.
-
-Score notifications show players and points by set. A player can only occupy one spot in a casual match.
+When editing a tournament, the overview shows which phase formats are locked.

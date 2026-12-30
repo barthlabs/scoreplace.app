@@ -1,5 +1,3 @@
-O Início reúne Partida casual, Torneios e Presença nas cores do pódio. A última partida válida mostra os atletas, o placar e o horário quando disponível. Presença pode mostrar seu local preferido e o logo do clube.
+Crie torneios com presets por modalidade, use seus templates em uma tela própria e edite cada assunto pela visão geral da ficha. Na Eliminatória 32, ajuste os grupos da classificatória Rei/Rainha e quantos avançam para a chave em duplas fixas.
 
-Nos torneios, a grade mostra quanto tempo cada grupo ocupa a quadra e avisa sobre conflitos antes de salvar. A organização pode encerrar a chave concluída e abrir o Relatório final, com os pódios de cada categoria quando houver classificação.
-
-As notificações de placar mostram os atletas e os pontos por set. A escalação de uma partida casual impede que um atleta ocupe duas vagas.
+Ao editar um torneio, a ficha indica quais fases têm o formato protegido.

@@ -1,3 +1,4 @@
+// 3.1.0 — Criação e edição de torneios com presets por modalidade, templates em página própria e visão geral da ficha. A Eliminatória 32 permite ajustar a classificatória Rei/Rainha e o avanço para a chave em duplas fixas.
 // 3.0.5 — A visão geral do torneio informa quando a estrutura das fases está protegida e se a eliminatória futura ainda pode ser ajustada. Ao abrir um template e voltar sem editar, a ficha retorna direto à lista.
 // 3.0.4 — A ficha de torneio explica a abertura Rei/Rainha em grupos e o avanço para a chave em duplas fixas quando esse formato está ativo.
 // 3.0.3 — A preparação da Partida Casual ganha espaço entre as barras. O placar ajusta os nomes e centraliza o número de games em retrato e paisagem. Em Meus torneios, o card inteiro abre os detalhes, e os controles internos mantêm suas ações.
@@ -2214,6 +2215,11 @@ window._RELEASE_NOTES_HTML = (function () {
     // quem está com a 2.0.4 no iPhone lê um torneio que o banco não guarda mais desse jeito.
     // Mesma lição da 1.7.35: quando o formato do dado muda, a ida à loja É o conserto.
     // Os itens abaixo são consolidados por tema, como manda a convenção do arquivo.
+    '<div style="margin-bottom:1rem;padding:14px 16px;">' +
+      '<div style="font-weight:800;margin-bottom:8px;">v3.1 — Criação e edição de torneios</div>' +
+      '<p>Escolha presets da modalidade, ajuste quais aparecem na lista ou abra seus templates na página própria. A ficha reúne identificação, participação, formato, pontuação e agenda em uma visão geral.</p>' +
+      '<p>Na Eliminatória 32, ajuste quantas pessoas ficam em cada grupo Rei/Rainha e quantas avançam para a chave em duplas fixas. Ao editar, o cartão Formato e fases indica quais estruturas estão protegidas.</p>' +
+    '</div>' +
     '<div style="margin-bottom:1rem;padding:14px 16px;">' +
       '<div style="font-weight:800;margin-bottom:8px;">v3.0 — ScorePlace 2027</div>' +
       '<p>Em Criar novo torneio, o cabeçalho do ScorePlace e o botão Voltar ficam visíveis. Em Meus presets, você pode ocultar e restaurar modelos neste dispositivo. Personalizado aparece por último e abre um formulário novo com a modalidade selecionada.</p>' +
