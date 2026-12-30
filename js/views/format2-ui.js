@@ -1982,6 +1982,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         : ''));
 
     var e = cfg.eliminatoria;
+    var opensWithReiRainha = e.ativa && e.openReiRainha && !cfg.classifAtiva;
     var eb = '';
     // v1.3.99: slot do FORM (DATAS + INSCRIÇÕES durante a fase) da fase INICIAL na eliminação
     // DIRETA. Fica FORA do wrapper de trava (igual às datas da classificatória) → editável no
@@ -1997,7 +1998,10 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       if (!cfg.classifAtiva) {
         // v4.4.33: ELIMINAÇÃO DIRETA (sem classificatória) — todos os inscritos entram no bracket
         // por sorteio. A disputa e a formação das duplas moram AQUI (o início da eliminatória).
-        eb += '<div style="font-size:0.74rem;color:var(--sp-c-fbbf24,#fbbf24);background:rgba(251,191,36,0.08);border-radius:8px;padding:8px 10px;margin-bottom:12px;">Sem classificatória anterior — os inscritos entram '+(e.openReiRainha?'na rodada 1 da eliminatória.':'direto na chave eliminatória.')+'</div>';
+        eb += '<div style="font-size:0.74rem;color:var(--sp-c-fbbf24,#fbbf24);background:rgba(251,191,36,0.08);border-radius:8px;padding:8px 10px;margin-bottom:12px;">' +
+          (opensWithReiRainha
+            ? 'Os inscritos jogam a abertura Rei/Rainha em grupos. Os classificados formam duplas fixas para a chave.'
+            : 'Sem classificatória anterior — os inscritos entram direto na chave eliminatória.') + '</div>';
       } else {
         // COM classificatória: escopo (2+ grupos) + Nº de classificados + resumo.
         var effectiveGroups = _effectiveGroupCount(cfg, _groupInfo(cfg));
@@ -2301,16 +2305,17 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var _titleUnit = cfg.teamCompetition && cfg.teamCompetition.enabled
       ? (cfg.teamCompetition.classificationUnit === 'pair' ? 'dupla' : 'time')
       : (cfg._scoreBy === 'individual' ? 'atleta' : 'dupla');
-    var _outcome = !cfg.classifAtiva
-      ? 'Saída escolhida: entrada direta na eliminatória.'
-      : (e.ativa ? 'Saída escolhida: a classificatória seleciona participantes para a eliminatória.'
-        : 'Saída escolhida: classificação final de ' + _titleUnit + ', sem eliminatória.');
+    var _outcome = opensWithReiRainha
+      ? 'Saída escolhida: abertura Rei/Rainha em grupos, seguida de eliminatória em duplas fixas.'
+      : (!cfg.classifAtiva ? 'Saída escolhida: entrada direta na eliminatória.'
+        : e.ativa ? 'Saída escolhida: a classificatória seleciona participantes para a eliminatória.'
+          : 'Saída escolhida: classificação final de ' + _titleUnit + ', sem eliminatória.');
     var eliminationStep = _phaseBlock('3. 🏆 Fase Eliminatória', '#fbbf24', e.ativa ? elimInner : '',
       _hdrRight(_elimLocked,
         _toggleRight('Ativa', e.ativa, 'window._f2Elim(this.checked)',
           _elimLocked || (e.ativa && !!cfg.rotationCategoryRules && _hasDrawnGames()))));
     var review = _phaseBlock('4. Revisão das decisões', '#818cf8',
-      '<p style="font-size:.85rem;color:var(--text-main);">' + _safe(_outcome) + '</p>' + structureSummary +
+      '<p style="font-size:.85rem;color:var(--text-main);">' + _safe(_outcome) + '</p>' + (opensWithReiRainha ? '' : structureSummary) +
       (cfg.classifAtiva && !e.ativa
         ? '<p style="font-size:.78rem;color:var(--text-muted);">As colocações saem da tabela. Não há partida de disputa de 3º e 4º lugar.</p>'
         : '') +
