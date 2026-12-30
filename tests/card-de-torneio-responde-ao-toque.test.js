@@ -61,6 +61,10 @@ ok(/onclick="window\._openTournamentCard\(event/.test(tournaments),
    'o card da LISTA de torneios abre pela porta única');
 ok(/_openTournamentCard\(event, tournamentId\)/.test(dashboard),
    'o `_dashCardClick` da dashboard delega pra mesma porta (não tem cópia da regra)');
+const cardDashboard = (dashboard.match(/const renderTournamentCard = [\s\S]*?\n\s+<div class="card mb-3[^\n]*/) || [''])[0]
+  .split('\n').pop();
+ok(/data-tournament-id="[^"]+" onclick="window\._dashCardClick\(event, this\.dataset\.tournamentId\)"/.test(cardDashboard),
+   'a raiz do card de Meus torneios abre os detalhes ao clicar fora do título');
 
 // ── 3. O SINAL VEM ANTES DA NAVEGAÇÃO ────────────────────────────────────────
 // 1.9.75: o miolo (aviso + navegação adiada) saiu da _openTournamentCard pra
@@ -100,6 +104,8 @@ ok(/data-liga-toggle-tid/.test(corpoPorta),
    'a porta preserva a guarda do toggle da Liga');
 ok(/button, input, label, select, textarea/.test(corpoPorta),
    'a porta preserva a guarda de botão/campo dentro do card');
+ok(/summary, \[role="button"\]/.test(corpoPorta),
+   'a porta protege o resumo expansível e os botões personalizados');
 
 // ── 5. REALCE DE TOQUE EM CSS (o único que responde sem JS) ──────────────────
 const cssSemComentario = componentsCss.replace(/\/\*[\s\S]*?\*\//g, '');

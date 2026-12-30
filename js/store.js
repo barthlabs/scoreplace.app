@@ -10029,7 +10029,7 @@ window._openTournamentCard = function (event, tournamentId) {
   // a defesa em profundidade que o `_dashCardClick` já fazia — agora vale pra todos.
   if (target && target.closest) {
     if (target.closest('[data-liga-toggle-tid]')) return;
-    if (target.closest('button, input, label, select, textarea, a[href], [data-no-card-nav]')) return;
+    if (target.closest('button, input, label, select, textarea, a[href], summary, [role="button"], [data-no-card-nav]')) return;
   }
   window._navTorneioComAviso(tournamentId, event);
 };
