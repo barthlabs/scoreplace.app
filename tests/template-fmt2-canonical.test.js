@@ -337,7 +337,7 @@ async function integration() {
   assert.strictEqual(invalidNotices,1,'modelo inválido explica a recusa');
 }
 
-// Atalhos dos modelos aparecem logo após o nome e reutilizam a ação de aplicar.
+// A ficha preserva os atalhos de fábrica. Modelos da conta ficam no seletor de templates.
 const nameField = create.indexOf('id="tourn-name"');
 const shortcutHost = create.indexOf('id="tournament-template-shortcuts"');
 const testModeRow = create.indexOf('id="tourn-test-mode-row"');
@@ -346,6 +346,7 @@ assert(nameField >= 0 && nameField < shortcutHost && shortcutHost < testModeRow 
   'atalhos ficam imediatamente abaixo do nome');
 const host = { style: {}, innerHTML: '' };
 const shortcutWindow = {
+  FORMAT2: { defaultConfig: () => ({ disputa: 'dupla' }) },
   _templateCache: [{ name: 'Super 8' }, { name: '<Outro>' }],
   _t: key => key,
   _getTemplates() { return this._templateCache; },
@@ -358,9 +359,9 @@ vm.runInNewContext(functionBlock(create, 'window._renderTemplateShortcuts = func
 });
 shortcutWindow._renderTemplateShortcuts();
 assert.strictEqual(host.style.display, 'flex');
-assert(host.innerHTML.includes('_applyTemplateInCreate(0)') && host.innerHTML.includes('_applyTemplateInCreate(1)'),
-  'cada botão aplica seu modelo existente');
-assert(host.innerHTML.includes('&lt;Outro&gt;'), 'nomes dos modelos são escapados');
+assert(host.innerHTML.includes('_applySuper8Template'), 'atalhos reaproveitam a fábrica de Super 8');
+assert(!host.innerHTML.includes('_applyTemplateInCreate') && !host.innerHTML.includes('Outro'),
+  'ficha não replica a biblioteca de modelos como atalhos');
 
 const selectionForm = { attributes:{}, reset(){}, setAttribute(k,v){this.attributes[k]=v;},
   removeAttribute(k){delete this.attributes[k];}, getAttribute(k){return this.attributes[k] || null;},
