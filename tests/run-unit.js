@@ -2715,6 +2715,7 @@ const EXCLUSIVAS = new Set(MEXEM_NO_REPO.concat(PRENDEM_PORTA, [
   'tests/inscritos-em-fatias.test.js',
   // Geometria/ação em Chromium: passaram isoladas e oscilaram sob o pool paralelo.
   'tests/ancora-entrada-jogo.test.js',
+  'tests/bracket-detail-tab-order.test.js',
   'tests/organizer-distribution-grid.test.js',
   'tests/custom-scoring-options-browser.test.js'
 ]));
