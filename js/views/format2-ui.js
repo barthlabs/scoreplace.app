@@ -3231,6 +3231,15 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   };
   // Config atual (pro save do form). null se não montado em modo form.
   window._f2GetConfig = function () { return (S && S.mode === 'form') ? window.FORMAT2.normalize(S.cfg, S.sport,category=>_sliderPopulation(category,false)) : null; };
+  window._f2GetStructureProtection = function (tournamentId) {
+    if (!tournamentId || !S?.t || S.mode !== 'form' || String(S.t.id) !== String(tournamentId)) return null;
+    var locks = _faseLockState(S);
+    return {
+      protected: locks.p0Drawn || locks.elimLocked,
+      futureEliminationEditable: locks.classifLocked && S.cfg.eliminatoria.ativa && !locks.elimLocked,
+      bothPhasesProtected: locks.classifLocked && locks.elimLocked
+    };
+  };
   window._f2CrossoversContext = function () {
     if (!S || S.mode !== 'form' || !S.t) return null;
     return {t:S.t, cfg:S.cfg, locked:_hasDrawnGames()};

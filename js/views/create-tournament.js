@@ -10342,6 +10342,9 @@ window.renderCreateTournamentPage = function (container, editId) {
   // TODO torneio (criar OU editar, navegação OU refresh) mostra o mesmo configurador
   // e nunca o construtor de fases antigo (que fica só escondido). Idempotente por editId.
   if (typeof window._f2MountInEditForm === 'function') { try { window._f2MountInEditForm(); } catch (e) {} }
+  // Os controles de pontuação entram no snapshot inicial usado pelo botão Voltar.
+  if (typeof window._gsmInitPresets === 'function') window._gsmInitPresets();
+  else if (typeof window._updateGSMSummaryFromHidden === 'function') window._updateGSMSummaryFromHidden();
   const formSnapshot = document.getElementById('form-create-tournament');
   if (formSnapshot && formSnapshot._backBaseline === undefined) {
     formSnapshot._backBaseline = window._tournamentEditorSnapshot?.();
@@ -10359,8 +10362,6 @@ window.renderCreateTournamentPage = function (container, editId) {
   // Re-rodar setup async que depende de DOM visível (places, venue map, GSM)
   setTimeout(function () {
     if (typeof window._f2MountInEditForm === 'function') { try { window._f2MountInEditForm(); } catch (e) {} }
-    if (typeof window._gsmInitPresets === 'function') window._gsmInitPresets();
-    else if (typeof window._updateGSMSummaryFromHidden === 'function') window._updateGSMSummaryFromHidden();
     if (typeof window._renderTemplateShortcuts === 'function') window._renderTemplateShortcuts();
     if (typeof window._initPlacesAutocomplete === 'function') window._initPlacesAutocomplete();
     if (typeof window._autoShowVenueMap === 'function') window._autoShowVenueMap();

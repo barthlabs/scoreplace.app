@@ -82,6 +82,15 @@
           tv ? 'TV alterada' : 'Apresentação da TV'].join(' · ');
       }]
     ];
+    const formatProtection = () => {
+      const protection = app._f2GetStructureProtection?.(value('edit-tournament-id'));
+      if (!protection?.protected) return '';
+      if (protection.futureEliminationEditable)
+        return 'Formato protegido. A eliminatória futura ainda pode ser ajustada.';
+      if (protection.bothPhasesProtected)
+        return 'Formato protegido. As duas fases já foram geradas.';
+      return 'Formato protegido. A fase já foi gerada.';
+    };
     const panel = doc.createElement('section');
     panel.className = 'sp-form-overview';
     panel.dataset.formOverview = '';
@@ -142,7 +151,9 @@
       }
       grid.hidden = !!selected;
       heading.textContent = selected ? (items.find(item => item[1] === selected)?.[0] || 'Configuração') : 'Visão geral';
-      note.textContent = selected ? 'Edite este assunto. As alterações permanecem na ficha.' : 'Valores atuais da ficha. Alterações são aplicadas ao salvar.';
+      const guidance = selected === 'fase1-box' ? formatProtection() : '';
+      note.textContent = guidance || (selected ? 'Edite este assunto. As alterações permanecem na ficha.' :
+        'Valores atuais da ficha. Alterações são aplicadas ao salvar.');
       back.hidden = !selected && !all;
       showAll.setAttribute('aria-pressed', String(all));
       showAll.textContent = all ? 'Voltar à versão simplificada' : 'Outras configurações';
@@ -176,7 +187,10 @@
       const summary = doc.createElement('span');
       const state = doc.createElement('small');
       state.hidden = true;
-      button.append(title, summary, state);
+      const guidance = target === 'fase1-box' ? doc.createElement('small') : null;
+      button.append(title, summary);
+      if (guidance) button.append(guidance);
+      button.append(state);
       button.addEventListener('click', () => {
         const el = field(target);
         if (!el) return;
@@ -187,7 +201,7 @@
         panel.scrollIntoView({ block: 'start' });
       });
       grid.append(button);
-      return { summary, state, read, target, button, baseline: null };
+      return { summary, state, guidance, read, target, button, baseline: null };
     });
     const refresh = () => {
       for (const row of rows) {
@@ -197,6 +211,11 @@
         if (row.summary.textContent !== label) row.summary.textContent = label;
         row.state.hidden = row.baseline === null || row.baseline === label;
         row.state.textContent = row.state.hidden ? '' : 'Ao abrir · ' + row.baseline;
+        if (row.guidance) {
+          const protection = formatProtection();
+          row.guidance.hidden = !protection;
+          row.guidance.textContent = protection;
+        }
       }
       applyView();
     };
