@@ -53,7 +53,8 @@ function runGate(options = {}) {
   if (options.version) files.set('version.txt', options.version);
   if (options.main) {
     files.set('.backend-requerido-main.json', JSON.stringify(options.main));
-    files.set('functions/index.js', options.main.functions.map(name => 'exports.' + name + ' = 1;').join('\n'));
+    const mainExports = [options.main, ...(options.main.requiredReceipts || [])].flatMap(block => block.functions);
+    files.set('functions/index.js', mainExports.map(name => 'exports.' + name + ' = 1;').join('\n'));
   }
   if (options.mainReceipt) files.set('.backend-publicado-main-funcoes.json', JSON.stringify(options.mainReceipt));
   if (!options.noDelta) {
@@ -94,11 +95,12 @@ function runGate(options = {}) {
     vm.runInNewContext(cliSource, {
       require:load, module:fixtureModule, __dirname:path.join(root, 'scripts'),
       console:{ log:message => output.push(message), error:message => output.push(message) },
-      process:{ argv:[], exit(code) { status = code; throw exitSignal; } },
+      process:{ argv:options.argv || [], set exitCode(code) { status = code; }, exit(code) { status = code; throw exitSignal; } },
     });
   } catch (error) {
     if (error !== exitSignal) throw error;
   }
+  if (options.argv && status === undefined) status = 0;
   assert.notEqual(status, undefined);
   return { status, diagnostic:output.join('\n') };
 }
@@ -227,27 +229,45 @@ console.log('✓ Carimbo integral, recibos direcionados cumulativos e dry-run do
 // O recibo principal confirma a árvore implantada por nome e não usa o carimbo autodraw.
 const mainRequired = JSON.parse(fs.readFileSync(path.join(root, '.backend-requerido-main.json'), 'utf8'));
 assert.deepStrictEqual(mainRequired.functions, [
+  'editCanonicalTournamentSlot',
+]);
+assert.deepStrictEqual(mainRequired.requiredReceipts.map(block => block.functions), [[
   'casualLinkOperation', 'casualSeriesOperation',
   'reconcileOwnTrophies', 'backfillAllUserTrophies', 'scheduledTrophyCheck',
-  'confirmEmailMerge', 'mergePhoneAccount', 'desfazerFusao',
-  'syncDiscoveryFeed',
-]);
+  'confirmEmailMerge', 'mergePhoneAccount', 'desfazerFusao', 'syncDiscoveryFeed',
+]]);
 
 const mainManifest = { ...mainRequired, backendTree:backendCommit };
-const mainReceipt = { schema:1, entries:Object.fromEntries(mainManifest.functions.map(name =>
-  [name, { backendTree:backendCommit, result:'success', mode:'only', deployedAt:'2026-12-28T00:00:00Z' }]
-)) };
-const mainOptions = { version:'3.0.0', main:mainManifest, mainReceipt };
+const mainReceipt = { schema:1, entries:Object.fromEntries(
+  [{...mainManifest, backendCommit}, ...mainManifest.requiredReceipts].flatMap(block =>
+    block.functions.map(name => [name, {
+      backendTree:block.backendCommit, result:'success', mode:'only', deployedAt:'2026-12-28T00:00:00Z'
+    }])
+  )
+) };
+const mainOptions = { version:'3.1.4', main:mainManifest, mainReceipt };
 rejects({ ...mainOptions, mainReceipt:null }, /PRINCIPAL: funções sem recibo confirmado/);
 rejects({ ...mainOptions, mainTree:historical }, /PRINCIPAL: árvore functions/);
 rejects({ ...mainOptions, mainDirty:true }, /PRINCIPAL: functions\/ contém alterações locais/);
-const readerEntries = { ...mainReceipt.entries };
-for (const name of ['confirmEmailMerge', 'mergePhoneAccount', 'desfazerFusao']) {
-  readerEntries[name] = { ...readerEntries[name], backendTree:historical };
-}
-rejects({ ...mainOptions, mainReceipt:{ ...mainReceipt, entries:readerEntries } },
-  /PRINCIPAL: funções sem recibo confirmado: confirmEmailMerge, mergePhoneAccount, desfazerFusao/);
+const currentEntries = { ...mainReceipt.entries,
+  editCanonicalTournamentSlot:{ ...mainReceipt.entries.editCanonicalTournamentSlot, backendTree:historical }
+};
+rejects({ ...mainOptions, mainReceipt:{ ...mainReceipt, entries:currentEntries } },
+  /PRINCIPAL: funções sem recibo confirmado: editCanonicalTournamentSlot/);
+const incompleteHistory = { ...mainReceipt.entries };
+delete incompleteHistory.confirmEmailMerge;
+rejects({ ...mainOptions, mainReceipt:{ ...mainReceipt, entries:incompleteHistory } },
+  /PRINCIPAL: requiredReceipts.*funções sem recibo confirmado: confirmEmailMerge/);
+rejects({ ...mainOptions, main:{ ...mainManifest, requiredReceipts:[] } },
+  /PRINCIPAL: schema do manifesto delta inválido/);
+const legacyMain = { schema:1, backendTree:backendCommit, functions:mainManifest.functions };
+assert.equal(runGate({ ...mainOptions, main:legacyMain }).status, 0);
 assert.equal(runGate(mainOptions).status, 0);
+const prepareMain = name => runGate({ ...mainOptions,
+  argv:['node','check-backend-publicado.js','--preparar-main','functions:' + name]
+});
+assert.deepStrictEqual(prepareMain('confirmEmailMerge'),{ status:0, diagnostic:'' });
+assert.deepStrictEqual(prepareMain('editCanonicalTournamentSlot'),{ status:0, diagnostic:backendCommit });
 for (const version of ['3.0.0', '3.0.1', '10.0.0']) {
   rejects({ version }, /PRINCIPAL: manifesto principal obrigatório/);
 }

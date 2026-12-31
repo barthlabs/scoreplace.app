@@ -54,7 +54,10 @@ function mainManifest() {
   }
   const manifest = readJson(mainManifestPath);
   const exported = autodrawExports(fs.readFileSync(path.join(RAIZ, 'functions/index.js'), 'utf8'));
-  const delta = { schema:manifest?.schema, backendCommit:manifest?.backendTree, functions:manifest?.functions };
+  const delta = {
+    schema:manifest?.schema, backendCommit:manifest?.backendTree,
+    functions:manifest?.functions, requiredReceipts:manifest?.requiredReceipts,
+  };
   if (!validDeltaManifest(delta, exported)) throw new Error('manifesto principal inválido');
   return { delta, exported };
 }
@@ -78,9 +81,12 @@ function checkMainPublication() {
     ? Object.fromEntries(Object.entries(receipt.entries).map(([name, entry]) => [
       name, { ...entry, backendCommit:entry?.backendTree },
     ])) : {};
-  const verified = checkTargetedPublication(delta, { schema:1, entries }, tree, exported);
+  const normalizedReceipt = { schema:1, entries };
+  const verified = checkTargetedPublication(delta, normalizedReceipt, tree, exported);
   if (!verified.ok) throw new Error(verified.reason);
-  console.log('✓ principal direcionado — VERIFICADAS: ' + verified.verified.join(', '));
+  const previous = checkRequiredReceipts(delta, normalizedReceipt, exported);
+  if (!previous.ok) throw new Error(previous.reason);
+  console.log('✓ principal direcionado — VERIFICADAS: ' + [...verified.verified, ...previous.verified].join(', '));
 }
 
 function selectedMainTargets(delta, exported, raw) {
@@ -88,6 +94,8 @@ function selectedMainTargets(delta, exported, raw) {
   if (new Set(names).size !== names.length || names.some(name => !exported.has(name))) {
     throw new Error('lote principal contém função inexistente ou repetida');
   }
+  // Ao publicar uma função histórica, mova seu requisito para a árvore atual:
+  // o recibo mais recente substitui o anterior para aquele nome.
   return names.filter(name => delta.functions.includes(name));
 }
 

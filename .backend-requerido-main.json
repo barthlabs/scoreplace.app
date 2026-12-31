@@ -1,15 +1,23 @@
 {
   "schema": 1,
-  "backendTree": "a442409c96c2e5d2ca8119f0d1c3e2f109b17379",
+  "backendTree": "97eb872773b6c9db34fffff980acf3726b30fd8f",
   "functions": [
-    "casualLinkOperation",
-    "casualSeriesOperation",
-    "reconcileOwnTrophies",
-    "backfillAllUserTrophies",
-    "scheduledTrophyCheck",
-    "confirmEmailMerge",
-    "mergePhoneAccount",
-    "desfazerFusao",
-    "syncDiscoveryFeed"
+    "editCanonicalTournamentSlot"
+  ],
+  "requiredReceipts": [
+    {
+      "backendCommit": "a442409c96c2e5d2ca8119f0d1c3e2f109b17379",
+      "functions": [
+        "casualLinkOperation",
+        "casualSeriesOperation",
+        "reconcileOwnTrophies",
+        "backfillAllUserTrophies",
+        "scheduledTrophyCheck",
+        "confirmEmailMerge",
+        "mergePhoneAccount",
+        "desfazerFusao",
+        "syncDiscoveryFeed"
+      ]
+    }
   ]
 }
