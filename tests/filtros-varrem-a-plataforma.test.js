@@ -51,6 +51,8 @@ const codCont = fatia('  const _todosCount =', 'const _encerradosPillCount');
 ok(!!codPools, 'os dois pools (_poolPlataforma / _poolVisivel) existem no dashboard.js');
 ok(!!codCont, 'os contadores dos pills (_todosCount / _abertosCount / _encerradosPillCount) existem');
 
+const helpers = src.slice(src.indexOf('function _dashboardTimestamp('), src.indexOf('function renderDashboard('));
+const _finished = new Function('window', helpers + 'return _dashboardTournamentIsFinished;')({});
 if (codPools && codCont) {
   // base espelhando a produção medida em 16/ago: 11 abertos, 3 encerrados, 2 ativos.
   const mk = (id, st, oculto) => ({ id, status: st, _oculto: !!oculto });
@@ -177,7 +179,7 @@ if (codPools && codCont) {
 (function () {
   ok(/curFilter === 'abertos'\) filtered = _poolVisivel\.filter\(_isOpenEnrollment\)/.test(src),
     'a lista de "abertos" usa o pool SEM ocultos (eles vão pra seção)');
-  ok(/filtered = _poolVisivel\.filter\(t => t && t\.status === 'finished'\)/.test(src),
+  ok(/filtered = _poolVisivel\.filter\(t => _finished\(t\)\)/.test(src),
     'a lista de "encerrados" usa o pool SEM ocultos');
   ok(/_poolVisivel\.forEach\(t => \{ if \(t && !seen\.has\(t\.id\)\)/.test(src),
     'a lista de "todos" completa com o pool SEM ocultos');
@@ -224,7 +226,7 @@ if (codPools && codCont) {
   ok(!/_finishedSubSection/.test(dash), 'a variável da segunda seção sumiu junto (nada de decoy)');
 
   // 3. Encerrados recentes também entram na lista de encerrados.
-  ok(/return t && t.status === 'finished';/.test(dash), 'todos os encerrados entram na lista própria');
+  ok(/return _finished\(t\);/.test(dash), 'todos os encerrados entram na lista própria');
 
   // 4. comportamento: roda a regra REAL extraída do arquivo
   const ini = dash.indexOf('  let _encerradosExtraidos = [];');
@@ -416,8 +418,8 @@ if (codPools && codCont) {
     '"Seus últimos resultados" (agrupado) passa o id');
   ok(/u\.tName, u\.color, '', true, u\.tId/.test(dash),
     '"Seus últimos resultados" (avulso) passa o id');
-  ok(/_grupoHeadHtml\(bloco\.name, '', '#fbbf24', 'data-nov-tournament-head="1"'/.test(dash) &&
-     /_first\.tId,\s*\(_first\.m && _first\.m\.id\)/.test(dash),
+  ok(/_grupoHeadHtml\(it\.tName \|\| 'Torneio', '', '#fbbf24', 'data-nov-tournament-head="1"'/.test(dash) &&
+     /it\.tId,\s*it\.m\.id \|\| null/.test(dash),
     '"Novidades nos seus torneios" passa o id e o jogo do bloco');
 })();
 

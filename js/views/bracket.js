@@ -13281,7 +13281,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
     const date = _matchCardDateTime(_tournamentNews.at, t);
     const phase = window._safeHtml(_tournamentNews.phase || '');
     if (!_showHeaderPending) {
-      _headerHtml = '<div class="sp-mc-head"><span class="sp-bracket-match-number">' +
+      _headerHtml = '<div class="sp-mc-head"><span class="sp-bracket-match-number sp-tournament-news-number">' +
         window._safeHtml(matchLabel) + '</span>' + readyBadge + '</div>';
     }
     _resultFooter = '<div class="sp-tournament-news-footer">' +

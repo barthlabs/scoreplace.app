@@ -8,7 +8,7 @@ assert.match(source, /!dashboardPresentation && _presenceIdentityResolved && \(s
   'dashboard não renderiza ponto de presença; contexto operacional mantém o indicador');
 assert.match(source, /!dashboardPresentation && canCheckIn && t && t\.id && _presenceIdentityResolved/,
   'dashboard não renderiza botão de ação de presença');
-assert.match(source, /_presencaImporta, _dashboardPresentation\)/,
+assert.match(source, /_presencaImporta, _dashboardPresentation, _tournamentNews\)/,
   'renderMatchCard propaga o contexto da dashboard aos avatares dos dois lados');
 const start = source.indexOf('if (!window._bracketPresenceClickInstalled');
 const end = source.indexOf('/* ── LINHA DE TEMPO DO JOGO', start);

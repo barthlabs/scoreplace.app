@@ -3636,7 +3636,7 @@ function renderDashboard(container) {
       }
 
       const expiresAt = Math.min(..._novList.map(it => it.at)) + 3 * 86400000;
-      _novHtml += '<div data-nov-expires="' + expiresAt + '" id="novidades-section" data-nov-collapsed="' + (_novCollapsed ? '1' : '0') + '" style="position:relative;scroll-margin-top:var(--scroll-anchor,120px);background:rgba(251,191,36,0.05);border:1px solid rgba(251,191,36,0.18);border-radius:12px;padding:8px 10px;margin-bottom:0.75rem;">';
+      _novHtml += '<div id="novidades-section" data-nov-expires="' + expiresAt + '" data-nov-collapsed="' + (_novCollapsed ? '1' : '0') + '" style="position:relative;scroll-margin-top:var(--scroll-anchor,120px);background:rgba(251,191,36,0.05);border:1px solid rgba(251,191,36,0.18);border-radius:12px;padding:8px 10px;margin-bottom:0.75rem;">';
       // ⚠️ v1.8.78: o corte do colapso deixou de ser `[data-nov-card]:nth-child(n+2)` e
       // passou a ser "tudo que vem DEPOIS do primeiro card" — mesmo `~` que "Seus últimos
       // resultados" já usa. Com os cabeçalhos de grupo dentro da grade, contar por

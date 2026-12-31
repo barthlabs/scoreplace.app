@@ -12,7 +12,8 @@ const storeCode='({'+source.slice(start,end).replace(/[\s,]*$/,'')+',\n'+source.
 const dash=fs.readFileSync(path.join(root,'js/views/dashboard.js'),'utf8');
 const ds=dash.indexOf('  var _dashResultTournaments = [];\n  try {');
 const de=dash.indexOf('\n  /* ⛔ `organizadosCount`',ds);
-const dashCode=dash.slice(ds,de);
+const helpers = dash.slice(dash.indexOf('function _dashboardTimestamp('), dash.indexOf('function renderDashboard('));
+const dashCode=helpers + dash.slice(ds,de);
 const drain=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
 function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};}
 (async()=>{
