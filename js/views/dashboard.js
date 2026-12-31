@@ -914,9 +914,12 @@ function _dashboardTimestamp(v) {
 
 function _dashboardTournamentIsFinished(t, now = Date.now()) {
   if (!t) return false;
-  const finished = _dashboardTimestamp(t.finishedAt);
-  if (t.status === 'finished' || (finished > 0 && finished <= now)) return true;
+  if (t.status === 'finished') return true;
   const end = _dashboardTimestamp(t.endDate);
+  // Reabrir preserva finishedAt, mas cadastra datas novas e muda o status.
+  if (end > now) return false;
+  const finished = _dashboardTimestamp(t.finishedAt);
+  if (finished > 0 && finished <= now && t.status !== 'in_progress' && t.status !== 'open') return true;
   const due = _dashboardTimestamp(t.autoCloseDueAt);
   return Number.isSafeInteger(t.matchesTotal) && t.matchesTotal > 0 &&
     Number.isSafeInteger(t.matchesDone) && t.matchesDone >= t.matchesTotal &&

@@ -414,6 +414,9 @@ ok(W._dashboardTournamentIsFinished(T4, HOJE) &&
    !W._dashboardTournamentIsFinished({...T4, matchesDone:3, progressPct:100}, HOJE) &&
    !W._dashboardTournamentIsFinished({...T4, autoCloseDueAt:HOJE + 60000}, HOJE),
    'C9b. legado concluído exige contagem real, término e prazo decorridos');
+ok(!W._dashboardTournamentIsFinished({
+  ...T4, status:'in_progress', finishedAt:HOJE - 86400000, endDate:HOJE + 86400000
+}, HOJE), 'C9d. reabertura com nova data futura invalida a conclusão anterior');
 T4.rounds[0].matches.forEach(m => { m.resultAt = HOJE - 4 * 86400000; });
 ok(secaoNovidades(render([T4])).length === 0, 'C9c. sem jogos nos últimos três dias, a seção some');
 // ═══════════════════════════════════════════════════════════════════════════
