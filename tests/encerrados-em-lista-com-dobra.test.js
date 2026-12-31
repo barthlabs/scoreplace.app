@@ -31,7 +31,7 @@ ok(i > 0, 'achei a seção de encerrados');
 const sec = dash.slice(i, dash.indexOf('// ── v1.8.93', i));
 
 console.log('\n① O controle é a dobra canônica, não um <summary>');
-ok(/window\._spDobra\('dash-encerrados'/.test(sec),
+ok(/window\._spDobra\('dash-encerrados-recentes'/.test(sec),
    '⛔ usa window._spDobra — a mesma pílula "ver mais/ver menos" das outras seções');
 /* ⚠️ procura o HTML EMITIDO (a string entre aspas), não a palavra solta: as notas
  * acima explicam o que foi trocado e citam `<details>`/`<summary>` no texto. Regex que
@@ -39,14 +39,14 @@ ok(/window\._spDobra\('dash-encerrados'/.test(sec),
 ok(!/'<summary/.test(sec) && !/"<summary/.test(sec), '⛔ o <summary> apagado saiu do HTML');
 ok(!/'<details/.test(sec) && !/"<details/.test(sec), '   (e o <details> junto)');
 ok(!/_dashDetailsAttr\(/.test(sec), '   e o atributo do <details> não é mais montado aqui');
-ok(/_spDobraAberta\('dash-encerrados'/.test(sec),
+ok(/_spDobraAberta\('dash-encerrados-recentes'/.test(sec),
    'e o estado lembrado vem da memória DA DOBRA, não da do <details> — duas memórias pra ' +
    'mesma seção brigariam');
 
 console.log('\n② O conteúdo é LISTA, não card');
-ok(/_buildCompactList\(myFinished\)/.test(sec) && /_buildCompactList\(otherFinished\)/.test(sec),
-   '⛔ os dois grupos (seus / dos outros) saem em linha compacta');
-ok(!/_renderTGroup\(myFinished\)/.test(sec) && !/_renderTGroup\(otherFinished\)/.test(sec),
+ok(sec.includes('_buildCompactList(finishedList.slice(0, 10))'),
+   'o arquivo segue uma única lista compacta em ordem cronológica');
+ok(!/_renderTGroup\(/.test(sec),
    '⛔ e não pelo _renderTGroup, que seguiria o toggle global e voltaria a card');
 
 console.log('\n③ ⛔ O CORPO CONTINUA PREGUIÇOSO (os 437 KB da v1.8.94)');

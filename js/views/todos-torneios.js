@@ -113,7 +113,7 @@
   // lá) — pro resumo ele dizia "não sorteado" pra todo mundo, e toda a fila viraria balde 0.
   var ABERTAS = 0, FECHADAS = 1, ENCERRADO = 2;
   function _balde(t) {
-    if (String(t.status || '') === 'finished') return ENCERRADO;
+    if (String(t.status || '') === 'finished' || window._dashboardTournamentIsFinished?.(t)) return ENCERRADO;
     var st = (typeof window._enrollmentOpenState === 'function')
       ? window._enrollmentOpenState(t) : null;
     if (st) return st.open ? ABERTAS : FECHADAS;
@@ -256,7 +256,7 @@
       ? window._renderBackHeader({ href: '#dashboard' }) : '';
     var barra = (typeof window._inscritosFilterBar === 'function')
       ? window._inscritosFilterBar({
-          stateKey: CHAVE, mode: 'tournaments', sticky: true, progressive: true,
+          stateKey: CHAVE, mode: 'tournaments', sticky: true, fullBleed: true, orderTitle: 'Ordem cronológica',
           sort: 'order-desc',
           searchId: 'todos-torn-search', sortId: 'todos-torn-sort',
           genderId: 'todos-torn-gender', sportId: 'todos-torn-sport',
@@ -271,6 +271,7 @@
           barra +
           '<div id="todos-torn-lista">' + miolo + '</div>' +
         '</div>';
+      window._fitInscritosBarToViewport?.();
     }
     pinta('<div style="text-align:center;padding:2.5rem 1rem;color:var(--text-muted);font-size:0.9rem;">Carregando os torneios da plataforma…</div>', '');
     _buscar().then(function () {

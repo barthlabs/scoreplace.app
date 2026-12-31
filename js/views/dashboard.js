@@ -845,7 +845,7 @@ function _spHomeRender(container) {
       .filter(function (t) { if (!t || seen.has(String(t.id))) return false; seen.add(String(t.id)); return true; })
       .forEach(function (t) { tours.push(t); });
     tours.sort(function (a,b) {
-      var rank = function (t) { return t.status === 'finished' ? 2 : t.status === 'active' || t.tournamentStarted ? 0 : 1; };
+      var rank = function (t) { return _dashboardTournamentIsFinished(t) ? 2 : t.status === 'active' || t.tournamentStarted ? 0 : 1; };
       return rank(a) - rank(b) || (Date.parse(b.startDate) || 0) - (Date.parse(a.startDate) || 0);
     });
     var tour = tours[0], status = tour && (tour.status === 'finished' ? 'finished' : tour.status === 'active' || tour.tournamentStarted ? 'inProgress' : 'scheduled');
@@ -894,6 +894,52 @@ function _spHomeRender(container) {
     _spHomeAttachCasual(container, user.uid);
     if (window.__dashLiveUnsub) { window.__dashLiveUnsub(); window.__dashLiveUnsub = null; }
 }
+function _dashboardTimestamp(v) {
+  if (v == null || v === '') return 0;
+  if (v instanceof Date) return isNaN(v.getTime()) ? 0 : v.getTime();
+  if (typeof v === 'object') {
+    try { if (typeof v.toMillis === 'function') return _dashboardTimestamp(v.toMillis()); } catch (_e1) {}
+    try { if (typeof v.toDate === 'function') return _dashboardTimestamp(v.toDate()); } catch (_e2) {}
+    var _sec = v.seconds != null ? v.seconds : v._seconds;
+    if (_sec != null && !isNaN(Number(_sec))) {
+      var _nano = v.nanoseconds != null ? v.nanoseconds : (v._nanoseconds != null ? v._nanoseconds : 0);
+      return Math.round(Number(_sec) * 1000 + Number(_nano || 0) / 1000000);
+    }
+  }
+  var n = Number(v);
+  if ((isNaN(n) || !n) && typeof v === 'string') n = Date.parse(v);
+  if (!n || !Number.isFinite(n) || n <= 0) return 0;
+  return n < 1e12 ? Math.round(n * 1000) : Math.round(n);
+}
+
+function _dashboardTournamentIsFinished(t, now = Date.now()) {
+  if (!t) return false;
+  const finished = _dashboardTimestamp(t.finishedAt);
+  if (t.status === 'finished' || (finished > 0 && finished <= now)) return true;
+  const end = _dashboardTimestamp(t.endDate);
+  const due = _dashboardTimestamp(t.autoCloseDueAt);
+  return Number.isSafeInteger(t.matchesTotal) && t.matchesTotal > 0 &&
+    Number.isSafeInteger(t.matchesDone) && t.matchesDone >= t.matchesTotal &&
+    end > 0 && end <= now && (!t.autoCloseDueAt || (due > 0 && due <= now));
+}
+
+window._dashboardTournamentIsFinished = _dashboardTournamentIsFinished;
+
+function _dashboardOrderTournamentNews(entries) {
+  const newest = (a, b) => b.at - a.at || b.roundNum - a.roundNum || b.gameSeq - a.gameSeq;
+  const tournaments = new Map();
+  entries.slice().sort(newest).forEach(entry => {
+    if (!tournaments.has(entry.tId)) tournaments.set(entry.tId, []);
+    tournaments.get(entry.tId).push(entry);
+  });
+  return Array.from(tournaments.values()).flatMap(games => {
+    const final = games.find(game => game.milestone === 'final');
+    if (!final) return games;
+    const third = games.find(game => game.milestone === 'third' && game.category === final.category);
+    return [final, ...(third ? [third] : []), ...games.filter(game => game !== final && game !== third)];
+  });
+}
+
 function renderDashboard(container) {
   var _hubRoute = (window.location.hash || '').split(/[/?]/)[0] === '#meus-torneios';
   if (!_hubRoute) return _spHomeRender(container);
@@ -954,7 +1000,11 @@ function renderDashboard(container) {
   // por torneio, preserva o teto pequeno e cada coleção só é hidratada uma vez por sessão.
   var _dashResultTournaments = [];
   try {
-    _dashResultTournaments = _dashMyTournaments.filter(function (t) { return t.tournamentStarted || t.status === 'active'; })
+    _dashResultTournaments = _dashMyTournaments.filter(function (t) {
+      if (!_dashboardTournamentIsFinished(t)) return t.tournamentStarted || t.status === 'active';
+      const end = _dashboardTimestamp(t.finishedAt) || _dashboardTimestamp(t.endDate);
+      return !end || end > Date.now() - 3 * 86400000;
+    })
       .filter(function (t) { return !window._isSandboxRef || !window._isSandboxRef(t.id, t.name); })
       .sort(function (a, b) {
         function stamp(t) {
@@ -969,8 +1019,7 @@ function renderDashboard(container) {
     _dashResultTournaments.forEach(function (t) {
         if (t._resultsHydrated || t._resultsHydrating || !window.AppStore || typeof window.AppStore.hydrateMatchResults !== 'function') return;
         t._resultsHydrating = true;
-        // L8.P5: a dashboard pede a JANELA RECENTE, não a coleção inteira. "Novidades" só
-        // aceita torneio em andamento e mostra poucos cards; "Seus últimos resultados" usa 10.
+        // A dashboard pede apenas a janela recente de resultados.
         // ⛔ E quem grava a marca é `hydrateMatchResults` — carimbar aqui rebaixaria o escopo
         // pra `true` (e ainda no objeto `t` CAPTURADO, que um snapshot concorrente pode ter
         // substituído; lá dentro o torneio é relido antes de marcar).
@@ -992,7 +1041,10 @@ function renderDashboard(container) {
   // Torneios com data aparecem antes dos sem datas.
   // v1.8.67: torneios EM ANDAMENTO com endDate ordenam por endDate (término);
   // demais ordenam por startDate (início) → usuário vê "o que termina mais cedo" primeiro.
+  const dashboardNow = Date.now();
+  const _finished = t => _dashboardTournamentIsFinished(t, dashboardNow);
   const _isInProgress = t => {
+    if (_finished(t)) return false;
     var hasDraw = (Array.isArray(t.matches) && t.matches.length > 0) ||
                   (Array.isArray(t.rounds) && t.rounds.length > 0) ||
                   (Array.isArray(t.groups) && t.groups.length > 0);
@@ -1002,7 +1054,7 @@ function renderDashboard(container) {
   // sorteio = rodadas em andamento. Usado pra colocar os em andamento no topo,
   // acima dos que ainda não começaram (mesmo que já tenham sorteio).
   const _isRunning = t => {
-    if (!t || t.status === 'finished') return false;
+    if (!t || _finished(t)) return false;
     if (t.tournamentStarted || t.status === 'in_progress' || t.status === 'started' || t.status === 'active') return true;
     var hasDraw = (Array.isArray(t.matches) && t.matches.length > 0) ||
                   (Array.isArray(t.rounds) && t.rounds.length > 0) ||
@@ -1014,7 +1066,7 @@ function renderDashboard(container) {
     // v2.3.23: torneios ENCERRADOS sempre por último — abaixo de tudo, inclusive
     // dos em andamento que não acontecem nesta semana. Sem isso, o endDate no
     // passado fazia o finished vazar pro meio do sort cronológico.
-    const finA = a.status === 'finished', finB = b.status === 'finished';
+    const finA = _finished(a), finB = _finished(b);
     if (finA && !finB) return 1;
     if (!finA && finB) return -1;
     // v2.1.52: torneios EFETIVAMENTE em andamento (iniciados) sempre no topo,
@@ -1023,8 +1075,8 @@ function renderDashboard(container) {
     if (runA && !runB) return -1;
     if (!runA && runB) return 1;
     // v1.8.87: entre os não-iniciados, os com sorteio feito vêm antes
-    const inA = _isInProgress(a) && a.status !== 'finished';
-    const inB = _isInProgress(b) && b.status !== 'finished';
+    const inA = _isInProgress(a);
+    const inB = _isInProgress(b);
     if (inA && !inB) return -1;
     if (!inA && inB) return 1;
 
@@ -1050,12 +1102,10 @@ function renderDashboard(container) {
   // (fallback endDate/startDate); demais → startDate (fallback registrationLimit/endDate).
   const _recencyMs = t => {
     if (!t) return 0;
-    var val = (t.status === 'finished')
+    var val = (_finished(t))
       ? (t.finishedAt || t.endDate || t.startDate)
       : (t.startDate || t.registrationLimit || t.endDate);
-    if (val == null || val === '') return 0;
-    var ms = (typeof val === 'number') ? val : new Date(val).getTime();
-    return isNaN(ms) ? 0 : ms;
+    return _dashboardTimestamp(val);
   };
   const sortByRecency = (a, b) => _recencyMs(b) - _recencyMs(a);
 
@@ -1149,7 +1199,7 @@ function renderDashboard(container) {
     // nada é escrito, o torneio continua inteiro pro organizador. Encerrar quem nunca jogou
     // seria pior: viraria um "finished" de pódio vazio. Ver store._isTorneioParadoSemJogo.
     if (window._isTorneioParadoSemJogo && window._isTorneioParadoSemJogo(t)) return null;
-    if (t.status === 'finished') return 'finished';
+    if (_finished(t)) return 'finished';
     const hasDraw = t.hasDraw === true || (Array.isArray(t.matches) && t.matches.length > 0) ||
                     (Array.isArray(t.rounds) && t.rounds.length > 0) ||
                     (Array.isArray(t.groups) && t.groups.length > 0);
@@ -1242,7 +1292,7 @@ function renderDashboard(container) {
     window._requestExpiredLeagueSeasonClose(t);
 
     // Inscrições fecham após sorteio (status 'active'), exceto Liga com inscrições abertas na temporada
-    const isFinished = t.status === 'finished';
+    const isFinished = _finished(t);
     const sorteioRealizado = (Array.isArray(t.matches) && t.matches.length > 0) || (Array.isArray(t.rounds) && t.rounds.length > 0) || (Array.isArray(t.groups) && t.groups.length > 0);
     // v1.8.40: regra canônica (waitlist-core._enrollmentOpenState — a mesma do servidor).
     // A cópia daqui exigia sorteioRealizado no ligaAberta: Liga aberta pré-sorteio com
@@ -1765,7 +1815,7 @@ function renderDashboard(container) {
 
   // Grupo 3: encerrados visíveis (públicos ou com participação) que não estão em meus
   const encerradosVisiveis = visible.filter(t => {
-    if (t.status !== 'finished') return false;
+    if (!_finished(t)) return false;
     return !seenIds.has(t.id);
   }).sort(sortByDate);
 
@@ -2023,6 +2073,7 @@ function renderDashboard(container) {
     var typed = !nonSearchChanged && !!q.trim() && q !== prev.search;
     window._dashCanonLast = { gender: g, sport: sp, sort: so, search: q };
     window._dashGender = g;
+    if (so !== prev.sort) window._dashSortEscolhida = true;
     window._dashSort = so;
     _persistDashSport(sp === 'all' ? '' : sp);   // barra usa 'all'; dashboard usa '' p/ todas
     window._dashSearch = q;
@@ -2276,29 +2327,15 @@ function renderDashboard(container) {
     var noResult = [];       // match sem resultado, torneio ativo, sou participante
     var upcoming = [];       // próximas partidas (sem resultado, resultEntry = organizer)
     var recentConfirmed = []; // últimas partidas com resultado confirmado
-    var othersResults = [];  // 📣 Novidades: jogos de OUTRAS pessoas, já com resultado
+    var othersResults = [];
+    const newsNow = Date.now();
+    const oldestNews = newsNow - 3 * 24 * 60 * 60 * 1000;
 
     // Carimbo → milissegundos. Os jogos antigos trazem número em segundos ou ms, os
     // subdocs de resultado trazem ISO e snapshots do Firestore podem trazer Timestamp.
     // Uma conversão só por Number() põe todo ISO/Timestamp em zero e deixa a ordem cair
     // no nº do jogo — exatamente como uma novidade velha ficava acima da recém-lançada.
-    function _tsMs(v) {
-      if (v == null || v === '') return 0;
-      if (v instanceof Date) return isNaN(v.getTime()) ? 0 : v.getTime();
-      if (typeof v === 'object') {
-        try { if (typeof v.toMillis === 'function') return _tsMs(v.toMillis()); } catch (_e1) {}
-        try { if (typeof v.toDate === 'function') return _tsMs(v.toDate()); } catch (_e2) {}
-        var _sec = v.seconds != null ? v.seconds : v._seconds;
-        if (_sec != null && !isNaN(Number(_sec))) {
-          var _nano = v.nanoseconds != null ? v.nanoseconds : (v._nanoseconds != null ? v._nanoseconds : 0);
-          return Math.round(Number(_sec) * 1000 + Number(_nano || 0) / 1000000);
-        }
-      }
-      var n = Number(v);
-      if ((isNaN(n) || !n) && typeof v === 'string') n = Date.parse(v);
-      if (!n || isNaN(n) || n <= 0) return 0;
-      return n < 1e12 ? Math.round(n * 1000) : Math.round(n);
-    }
+    const _tsMs = _dashboardTimestamp;
 
     // v1.8.78: separa "R1 Grupo S • Jogo 1" em { group:'R1 Grupo S', jogo:'Jogo 1' }.
     // ⚠️ FONTE ÚNICA: nasceu dentro do `if (recentConfirmed.length)` de "Seus últimos
@@ -2570,69 +2607,45 @@ function renderDashboard(container) {
         }
         var _subLine = [_formatLabel, _phaseLabel].filter(Boolean).join(' · ');
 
-        if (!inP1 && !inP2) {
-          // ── 📣 Novidades no seu torneio ──────────────────────────────────────
-          // Jogo de OUTRAS pessoas, num torneio em que EU estou inscrito. Só entra
-          // quem JÁ TEM RESULTADO: `m.winner` é o que separa "jogado" de "marcado"
-          // (jogo sorteado nasce sem winner). Sem placar não aparece — regra do dono.
-          // ⚠️ SÓ TORNEIO EM ANDAMENTO. Regra do dono (13/ago): "torneios encerrados não
-          // devem popular nada aqui". "Novidades" é o que está ACONTECENDO agora — jogo de
-          // torneio terminado não é novidade, e sem este filtro um torneio antigo com
-          // dezenas de jogos afogaria o que está em curso (a ordenação é por data do
-          // lançamento, e torneio velho sem carimbo cai no desempate por rodada).
-          // Encerrado = `finished`, inclusive o encerrado automaticamente por abandono.
-          var _tEncerrado = (t.status === 'finished') || !!t.autoClosed;
-          // Um placar parcial também é uma novidade: o J122 tinha os dois sets já
-          // gravados no `results/{matchId}`, mas sem STB/vencedor e por isso sumia do
-          // feed. Resultado parcial não é final — o card continua sem vencedor — porém
-          // o lançamento precisa ser visível e entrar pela hora da última atualização.
-          var _placarLancado = m.scoreP1 != null || m.scoreP2 != null || (Array.isArray(m.sets) && m.sets.length);
-          var _confirmado = !!m.winner && _placarLancado;
-          var _parcial = !_confirmado && _placarLancado;
-          // ⚠️ v1.8.67: LANÇAMENTO PENDENTE TAMBÉM É NOVIDADE. Exigir `m.winner` fazia a
-          // seção ignorar justamente o que ACABOU de acontecer: placar lançado por um
-          // jogador só ganha `winner` quando o outro lado confirma, o que pode levar horas.
-          // MEDIDO (14/ago, 15h): os ÚNICOS lançamentos do dia na base inteira eram os 3
-          // jogos do R1 Grupo T do Confra, lançados pela Elide às 12:43, 14:58 e 15:00 —
-          // todos em `pendingResult`. Por isso o topo da lista mostrava um jogo de "há 18h"
-          // e o dono via "novidade de ontem" com o torneio andando hoje.
-          // Entra SEM mentir: o card é o mesmo da chave, que já desenha o estado pendente
-          // (tag PENDENTE âmbar + "⏳ Aguardando aprovação" + "proposto por X") — ninguém
-          // lê como placar final. O carimbo da ordenação é o `proposedAt`, que É a hora do
-          // lançamento. Em disputa também entra: contestação é novidade do torneio.
-          var _pnd = (!m.winner && m.pendingResult) ? m.pendingResult : null;
-          var _pendente = !!_pnd && (_pnd.scoreP1 != null || (Array.isArray(_pnd.sets) && _pnd.sets.length) || !!_pnd.winner);
-          if (!_tEncerrado && (_confirmado || _parcial || _pendente)) {
-            othersResults.push({
-              tId: t.id, tName: t.name || '', tRef: t, m: m, pendente: _pendente,
-              // MEDIDO em produção: `resultAt` é o carimbo do lançamento (7 de 8 jogos
-              // do "Duplas Mistas" o têm), mas torneio antigo (BT Corpus Christi) não
-              // tem carimbo NENHUM — daí a cadeia + o desempate por rodada/nº do jogo,
-              // a mesma régua que "Meus Últimos Resultados" já usa.
-              /* ⛔ `resultAt` PRIMEIRO — `updatedAt` É DO DOCUMENTO, NÃO DO JOGO.
-               * MEDIDO na base do Confra (12/set/2026): os 213 espelhos de `results` estão
-               * TODOS com `updatedAt = 11:51:32.898Z`, de um re-sync do servidor que reescreveu
-               * a coleção inteira. Esse carimbo entra no jogo pelo overlay e faz um resultado de
-               * 01/set parecer recém-lançado. Foi isso que encheu "Novidades" de R1 antiga e
-               * empurrou a R2 (lançada às 03:18) pra fora da janela dos 3 cards visíveis.
-               * A hora de um RESULTADO é quando ele foi lançado: `resultAt`. O `updatedAt` só
-               * responde quando não há `resultAt` (jogo antigo, W.O. sem carimbo). */
-              at: _pendente
-                ? (_tsMs(_pnd.proposedAt) || _tsMs(_pnd.updatedAt) || _tsMs(m.updatedAt) || 0)
-                : (_tsMs(m.resultAt) || _tsMs(m.completedAt) || _tsMs(m.updatedAt) || _tsMs(m.createdAt) || 0),
-              roundNum: (m.round != null && !isNaN(Number(m.round))) ? Number(m.round) : 0,
-              gameSeq: (m._gameNum != null) ? Number(m._gameNum)
-                : (function(){ var g = String(m.label || '').match(/Jogo\s*(\d+)/i); return g ? Number(g[1]) : 0; })(),
-              subLine: _subLine,
-              // v1.8.78: o rótulo da FASE separado do formato. O agrupamento por
-              // (grupo + torneio) das Novidades precisa de "R1 Grupo S • Jogo 1" puro —
-              // `subLine` vem com o formato colado na frente ("Pontos Corridos · …") e
-              // agrupar por ela juntaria grupos diferentes do mesmo formato.
-              phaseLabel: _phaseLabel
-            });
-          }
-          return;
+        const confirmed = !!(m.winner || m.wo);
+        const result = confirmed || m.scoreP1 != null || m.scoreP2 != null || (Array.isArray(m.sets) && m.sets.length);
+        const proposed = !confirmed && m.pendingResult;
+        const pending = !!(proposed && (proposed.scoreP1 != null || proposed.scoreP2 != null ||
+          (Array.isArray(proposed.sets) && proposed.sets.length) || proposed.winner));
+        const playedAt = pending
+          ? _tsMs(proposed.proposedAt)
+          : (_tsMs(m.playedAt) || _tsMs(m.completedAt) || _tsMs(m.resultAt));
+        const roundLabel = _canonicalElimLabel || m.roundLabel || m.label || '';
+        const finalRound = /^(?:grande\s+)?final(?:$|\s|[·•])/i.test(roundLabel);
+        const thirdPlace = !!(t.thirdPlaceMatch && String(t.thirdPlaceMatch.id) === String(m.id)) ||
+          /(?:3[º°o]\s*lugar|terceiro lugar|3[º°o].*4[º°o])/i.test(roundLabel);
+        const elimination = !!(_canonicalElimLabel || (_matchPhaseDash && _matchPhaseDash.kind === 'elimination') ||
+          m.bracket || finalRound || thirdPlace);
+        const groupInLabel = String(m.groupName || _phaseLabel).match(/\bGrupo\s+([\p{L}\d]+)/iu)?.[0];
+        const groupNumber = Number(m.groupNumber);
+        const group = groupInLabel || (groupNumber > 0 ? 'Grupo ' + groupNumber : '');
+        const roundInLabel = roundLabel.match(/\b(?:Rodada\s+|R)(\d+)\b/i);
+        const roundNumber = roundInLabel ? Number(roundInLabel[1]) :
+          (m.round != null && window._matchRoundDisplayNum ? window._matchRoundDisplayNum(t, m) : 0);
+        const legacySeries = /^match-rr-r\d+-/.test(String(m.id || '')) && roundLabel.match(/\bJogo\s+([1-3])\b/i);
+        const legacyNumber = !group && roundLabel.match(/^Jogo\s+(\d+)$/i);
+        const closed = _dashboardTournamentIsFinished(t, newsNow);
+        const milestone = closed && confirmed && elimination && (thirdPlace ? 'third' : finalRound ? 'final' : '');
+        if ((result || pending) && playedAt > oldestNews && playedAt <= newsNow &&
+            (!(inP1 || inP2) || milestone) && !m.isBye && !m.isSitOut) {
+          othersResults.push({
+            tId: t.id, tName: t.name || '', tRef: t, m: m, pendente: pending, at: playedAt, milestone,
+            category: String(m.categoryId || m.category || m.skillCategory || ''),
+            phase: elimination ? 'Eliminatória' : 'Classificatória',
+            roundLabel: _canonicalElimLabel || ((finalRound || thirdPlace) ? roundLabel : (roundNumber ? 'Rodada ' + roundNumber : '')),
+            groupLabel: _isConcentratedTeamSchedule ? '' : group,
+            series: legacySeries ? ' (' + legacySeries[1] + '/3)' : '',
+            matches: matchSources, own: inP1 || inP2,
+            roundNum: roundNumber,
+            gameSeq: Number(m.officialGameNumber || m.scheduledGameNumber || m._gameNum || (legacyNumber && legacyNumber[1])) || 0
+          });
         }
+        if (!inP1 && !inP2) return;
 
         var matchInfo = {
           tId: t.id, tName: t.name || '', sport: t.sport || '', m: m,
@@ -2677,7 +2690,7 @@ function renderDashboard(container) {
               pendingForMe.push(Object.assign({ inP1: inP1 }, matchInfo));
             }
           }
-        } else if (t.status !== 'finished') {
+        } else if (!closed) {
           var re = t.resultEntry || 'organizer';
           var canLaunch = (re === 'players' || re === 'all' || (Array.isArray(re) && re.indexOf('players') !== -1));
           if (canLaunch) {
@@ -2720,7 +2733,7 @@ function renderDashboard(container) {
       });
     }
     recentConfirmed.concat(othersResults).forEach(function(item) {
-      _hydrateDashboardRoundLabels(participacoes.find(function(t) { return t.id === item.tId; }));
+      _hydrateDashboardRoundLabels(item.tRef || participacoes.find(function(t) { return t.id === item.tId; }));
     });
 
     // ⚠️ `othersResults` entra na conta: quem se inscreveu e AINDA NÃO JOGOU não tem
@@ -3592,24 +3605,13 @@ function renderDashboard(container) {
     }
     // v3.1.24: Próximos Jogos (não colapsável) PRIMEIRO, depois Meus Últimos Resultados (colapsável).
     // ── 📣 NOVIDADES NO SEU TORNEIO ──────────────────────────────────────────
-    // Os últimos jogos JÁ JOGADOS dos torneios em que o usuário está inscrito, mas
-    // de OUTRAS pessoas (os dele já têm as duas seções vizinhas). Ordem cronológica
-    // INVERSA do lançamento do resultado — o mais recente no topo. Vem COLAPSADA com
-    // apenas o jogo mais recente visível; abrindo, aparecem os anteriores.
     var _novHtml = '';
+    window._novExtraPend = '';
+    window._novTotalCards = 0;
     if (othersResults.length > 0) {
-      // mais recente primeiro. Sem carimbo (torneio antigo — MEDIDO: o BT Corpus
-      // Christi não tem nenhum), desempata por rodada e nº do jogo, a mesma régua de
-      // "Meus Últimos Resultados". Sem isso a ordem vira a de inserção e a seção
-      // mentiria dizendo "mais recente".
-      othersResults.sort(function(a, b) {
-        if (b.at !== a.at) return b.at - a.at;
-        if (b.roundNum !== a.roundNum) return b.roundNum - a.roundNum;
-        return b.gameSeq - a.gameSeq;
-      });
       var _NOV_MAX = 15;
       var _novTotal = othersResults.length;
-      var _novList = othersResults.slice(0, _NOV_MAX);
+      var _novList = _dashboardOrderTournamentNews(othersResults).slice(0, _NOV_MAX);
 
       var _novCollapsed = true;
       try {
@@ -3617,93 +3619,21 @@ function renderDashboard(container) {
         if (_nvPref === '0') _novCollapsed = false;
       } catch (e) {}
 
-      // "há X" — só quando existe carimbo de verdade; inventar tempo é pior que omitir.
-      function _agoLabel(ms) {
-        if (!ms) return '';
-        var d = Date.now() - ms;
-        if (d < 0) return '';
-        var min = Math.floor(d / 60000);
-        if (min < 1) return 'agora há pouco';
-        if (min < 60) return 'há ' + min + 'min';
-        var h = Math.floor(min / 60);
-        if (h < 24) return 'há ' + h + 'h';
-        var dias = Math.floor(h / 24);
-        return dias === 1 ? 'ontem' : 'há ' + dias + ' dias';
-      }
-
-      // ⚠️ O CARD É O DA CHAVE — window.renderMatchCard, o MESMO renderizador do bracket
-      // (foto de cada pessoa, os dois blocos de dupla, o "vs" no meio, vencedor em verde e
-      // o subplacar do tie-break). Reclamação do dono (13/ago) sobre a 1ª versão: eu tinha
-      // escrito um card PRÓPRIO (nome + placar em duas linhas), criando um TERCEIRO visual
-      // pra a mesma coisa. `canEnterResult=false` deixa em leitura: medido, sai com ZERO
-      // botão e ZERO input — é jogo de outra pessoa, não há o que lançar aqui.
-      // Acima do card fica só o contexto que a chave não tem: de QUAL torneio é e QUANDO
-      // o resultado saiu (esta seção cruza torneios; a chave é sempre de um só).
-      /* ⛔ GRUPO DE UM JOGO NÃO GASTA A LINHA INTEIRA (2.1.36).
-       * Relato do dono: "a quantidade de jogos mostrada numa linha tem que seguir o que
-       * aparece na sessão últimos resultados. nessa largura cabem 2 (que está mostrando
-       * nos últimos resultados) mas aqui está mostrando apenas 1 com um monte de espaço".
-       *
-       * MEDIDO rodando a régua REAL (`_spPreviewLen`) com o caso dele: com UM jogo por
-       * grupo os `kinds` viram [full, card, full, card] e, em 2 colunas, ela revela **1
-       * card** — o laço para no cabeçalho seguinte (`else if (cards > 0) break`), porque
-       * cabeçalho de linha inteira não divide fileira com card. Com 3 jogos NUM grupo a
-       * mesma régua revela 2 em 2 colunas: ou seja, a régua está certa; quem estraga a
-       * linha é o cabeçalho avulso.
-       *
-       * ⭐ E A SOLUÇÃO JÁ ESTAVA ESCRITA NA SEÇÃO IRMÃ. "Seus últimos resultados" tem dois
-       * ramos, e o comentário do segundo diz exatamente isto: "Singleton — sendo avulso, o
-       * rótulo não se repete em ninguém e um cabeçalho de linha inteira deixaria o resto da
-       * linha vazio" — e ali o cabeçalho vai INLINE, dentro do card. As Novidades emitiam o
-       * de linha cheia SEMPRE. Agora as duas seções seguem a MESMA régua, que é o que o
-       * dono pediu. [[feedback_unify_dual_entry_points]] */
-      function _novCard(it, cabecalhoInline) {
-        var _quando = _agoLabel(it.at);
-        // v1.8.78: o contexto "de qual torneio/grupo" saiu daqui e virou o cabeçalho
-        // compartilhado de duas linhas, mostrado UMA vez por (grupo + torneio). Aqui
-        // sobra só o "quando", que muda de card pra card.
-        // ⚠️ MEDIDO no navegador: pôr o "Jogo N" aqui imprimia o número DUAS VEZES,
-        // uma coladinha na outra — o próprio card da chave já abre com "JOGO N" (é o
-        // `_gameNum` da fonte única). Fica só o carimbo de tempo, que o card não tem.
-        // v1.8.67: `{readOnly:true}` — `canEnterResult=false` sozinho NÃO calava os botões
-        // de pendência/disputa/W.O., que têm gate próprio por PAPEL: como organizador, o
-        // dono via "✏️ Editar" num card fora da chave, e o clique cai num caminho que
-        // procura ids que só existem lá.
-        // 1.9.109: `dashConsensus` reabre a linha de Confirmar/Contestar/Editar do jogo
-        // PENDENTE — pedido do dono: quem podia aprovar tinha que ir ao torneio, e
-        // "alguns não entendem isso". Quem vê o quê é a régua de papel do próprio card
-        // (adversário / organizador / proponente / em disputa); pra quem não pode agir,
-        // nada muda. O resto do card segue em somente-leitura.
+      function _novCard(it) {
         var _final = !!(it.m && !it.pendente && (it.m.winner || it.m.wo));
         var _phase = _final ? _dashboardResultPhase(it.tRef, it.m, it.tRef ? _elabFaseLabel(it.tRef, it.m) : '') : '';
-        var _hasDate = _final && typeof window._matchCardResultTimestamp === 'function' &&
-          !!window._matchCardResultTimestamp(it.m);
-        var _card = (typeof window.renderMatchCard === 'function')
-          ? window.renderMatchCard(it.m, false, it.tId, (it.m && it.m._gameNum != null) ? it.m._gameNum : null, false, null,
-              { readOnly: true, dashConsensus: true, dashboardPresentation:true, resultSummary:_final, resultPhase:_phase })
-          : '';
-        if (_hasDate) _quando = '';
-        return '<div data-nov-card="1"' + _spCard() + ' style="min-width:0;">' +
-          (cabecalhoInline || '') +
-          (_quando
-            ? '<div data-nov-quando="1" style="display:flex;justify-content:flex-end;margin-bottom:5px;padding:0 2px;">' +
-                '<span style="font-size:0.64rem;color:var(--sp-c-64748b,#64748b);font-weight:600;">' + _sf(_quando) + '</span>' +
-              '</div>'
-            : '') + _card +
-        '</div>';
+        var _card = typeof window.renderMatchCard === 'function'
+          ? window.renderMatchCard(it.m, false, it.tId, it.gameSeq || null, false, null, {
+            readOnly: true, dashConsensus: true, dashboardPresentation:true, resultSummary:_final, resultPhase:_phase,
+            idScope: it.own ? 'news' : undefined,
+            tournamentNews: { phase: it.phase, round: it.roundLabel, group: it.groupLabel,
+              at: it.at, matches: it.matches, series: it.series }
+          }) : '';
+        return '<div data-nov-card="1"' + _spCard() + ' style="min-width:0;">' + _card + '</div>';
       }
 
-      // ⚠️ v1.8.67: A MESMA GRADE de "Seus últimos resultados" — ordem do dono: "se cabe 1
-      // jogo na largura da tela é 1 jogo, se cabem 3 são 3". Antes cada card ocupava uma
-      // linha inteira (empilhados num `margin-bottom`), então em tela larga sobrava metade
-      // da tela vazia enquanto a seção vizinha, com o MESMO conteúdo, usava 3 colunas.
-      // `auto-fit` + `minmax(280px,1fr)` é a régua canônica do app.
-      // ⚠️ O colapso passou a ser por ATRIBUTO na seção, não por um `<div>` separado com
-      // os "anteriores": um wrapper no meio QUEBRA a grade (os cards de dentro dele
-      // formariam outra grade, e o primeiro card ficaria sozinho numa linha própria).
-      // Com `data-nov-collapsed`, os cards são todos irmãos na MESMA grade e o estado
-      // fechado apenas esconde do 2º em diante — a grade reflui sozinha.
-      _novHtml += '<div id="novidades-section" data-nov-collapsed="' + (_novCollapsed ? '1' : '0') + '" style="position:relative;scroll-margin-top:var(--scroll-anchor,120px);background:rgba(251,191,36,0.05);border:1px solid rgba(251,191,36,0.18);border-radius:14px;padding:14px 16px;margin-bottom:1rem;">';
+      const expiresAt = Math.min(..._novList.map(it => it.at)) + 3 * 86400000;
+      _novHtml += '<div data-nov-expires="' + expiresAt + '" id="novidades-section" data-nov-collapsed="' + (_novCollapsed ? '1' : '0') + '" style="position:relative;scroll-margin-top:var(--scroll-anchor,120px);background:rgba(251,191,36,0.05);border:1px solid rgba(251,191,36,0.18);border-radius:12px;padding:8px 10px;margin-bottom:0.75rem;">';
       // ⚠️ v1.8.78: o corte do colapso deixou de ser `[data-nov-card]:nth-child(n+2)` e
       // passou a ser "tudo que vem DEPOIS do primeiro card" — mesmo `~` que "Seus últimos
       // resultados" já usa. Com os cabeçalhos de grupo dentro da grade, contar por
@@ -3810,82 +3740,21 @@ function renderDashboard(container) {
       // `auto-fit` elimina trilhas vazias logo no primeiro paint: com uma só
       // novidade, o card ocupa toda a largura útil mesmo se o sincronizador
       // ainda não tiver executado. A prévia mede esse mesmo piso de 280px.
-      _novHtml += '<div id="novidades-grid" data-sp-preview-min="280" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:start;margin-top:12px;">';
-      // A leitura agora é por TORNEIO, não por um feed que mistura tudo. Quando a pessoa
-      // participa de mais de um evento, "Rodada 3" de um não pode aparecer ao lado de
-      // "Rodada 1" de outro como se fossem partes da mesma competição. Os torneios seguem
-      // ordenados pela sua novidade mais recente; dentro de cada um, as rodadas recentes
-      // ficam juntas. O nome do torneio aparece uma vez por bloco e a rodada organiza os
-      // cards daquele bloco. [[dashboard_news_grouped_by_tournament]]
-      // ── ⭐ O ESCONDIDO NEM NASCE (2.0.82) ──────────────────────────────────
-      // Ordem do dono: _"tem o mostrar mais nos 2. poderia não carregar tudo antes
-      // que alguém clicasse no mostrar mais."_ E ele está certo: recolhida, esta
-      // seção montava os 15 resultados e deixava 14 em `display:none` esperando um
-      // clique que quase nunca vem. MEDIDO na tela dele (1 torneio): a seção sozinha
-      // era 639 dos 921 elementos do documento — 69% da tela inicial, invisível.
-      // Agora o extra vira TEXTO guardado em memória e só entra no DOM ao abrir.
-      // ⛔ O texto guardado é o MESMO que era gerado antes — nada muda na tela
-      // depois de expandir; o que muda é QUANDO ele passa a existir.
+      _novHtml += '<div id="novidades-grid" data-sp-preview-min="280" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px;align-items:start;margin-top:6px;">';
       var _novVis = '', _novExt = '';
-      // v2.1.1: quantos cards NASCEM na prévia fechada. Era 1 — e por isso Novidades
-      // mostrava UM card mesmo numa tela que cabia três, enquanto "Seus últimos
-      // resultados" enchia a linha. Ordem do dono: _"novidades deve se comportar como
-      // ultimos resultados. tem espaço pra 1 coluna, mostra 1; tem espaço pra 2
-      // colunas, mostra 2; tem espaco pra 3 mostra os 3."_
-      // ⚠️ Quem DECIDE quantos aparecem continua sendo o `_spFitGrid` em tempo de
-      // execução (ele mede a grade e tira o `data-sp-extra` de quem cabe) — aqui só
-      // garantimos que existam candidatos no DOM pra ele revelar. Sem isto a régua
-      // media 1 card e devolvia 1, por mais larga que fosse a tela.
-      // ⛔ NÃO virar "renderiza tudo": a otimização 2.0.82 (o escondido nem nasce) é o
-      // que tirou 639 dos 921 elementos da tela inicial. O teto cobre a linha mais
-      // larga que a grade `minmax(280px,1fr)` alcança e para aí — o resto segue
-      // guardado em `window._novExtraPend` e só entra no DOM ao expandir.
       var _NOV_PREVIEW_MAX = 4;
-      var _guarda = function (html) {
-        // `_spCards` é incrementado DENTRO de _spCard/_spFull enquanto o pedaço é
-        // gerado: o pedaço é dos escondidos quando o teto da prévia já foi atingido.
-        if (_novAntes >= _NOV_PREVIEW_MAX) _novExt += html; else _novVis += html;
-      };
-      var _novAntes = 0;
-      var _novTorneios = [];
-      var _novPorTorneio = Object.create(null);
+      var previousTournament = null;
       _novList.forEach(function(it) {
-        var _tid = String(it.tId || it.tName || 'sem-torneio');
-        var _bloco = _novPorTorneio[_tid];
-        if (!_bloco) {
-          _bloco = { id:_tid, name:it.tName || 'Torneio', items:[], rounds:[], byRound:Object.create(null) };
-          _novPorTorneio[_tid] = _bloco;
-          _novTorneios.push(_bloco);
+        const inPreview = _spCards < _NOV_PREVIEW_MAX;
+        let html = '';
+        if (previousTournament !== it.tId) {
+          html += _grupoHeadHtml(it.tName || 'Torneio', '', '#fbbf24', 'data-nov-tournament-head="1"' +
+            (_spCards > 0 ? ' data-sp-extra="1"' : ''), false, it.tId, it.m.id || null, it.m);
+          previousTournament = it.tId;
         }
-        _bloco.items.push(it);
-        var _fp = _splitFase(it.phaseLabel || it.subLine || '');
-        var _roundName = _fp.group || 'Resultados recentes';
-        var _round = _bloco.byRound[_roundName];
-        if (!_round) {
-          _round = { name:_roundName, items:[] };
-          _bloco.byRound[_roundName] = _round;
-          _bloco.rounds.push(_round);
-        }
-        _round.items.push(it);
-      });
-      _novTorneios.forEach(function(bloco) {
-        var _first = bloco.items[0];
-        // Cabeçalho e primeiro card do torneio nascem juntos. Depois do primeiro card,
-        // os próximos blocos recebem `data-sp-extra`, portanto não sobra título órfão
-        // quando a seção está recolhida.
-        _novAntes = _spCards;
-        _guarda(_grupoHeadHtml(bloco.name, '', '#fbbf24', 'data-nov-tournament-head="1"' +
-          (_spCards > 0 ? ' data-sp-extra="1"' : ''), false, _first.tId,
-          (_first.m && _first.m.id) || null, _first.m || null));
-        bloco.rounds.forEach(function(round) {
-          _novAntes = _spCards;
-          _guarda(_grupoHeadHtml(round.name, '', '#fbbf24', 'data-nov-round-head="1"' +
-            (_spCards > 0 ? ' data-sp-extra="1"' : ''), false, '', null, null));
-          round.items.forEach(function(it) {
-            _novAntes = _spCards;
-            _guarda(_novCard(it, ''));
-          });
-        });
+        html += _novCard(it);
+        if (inPreview) _novVis += html;
+        else _novExt += html;
       });
       _novHtml += _novVis;
       // ⚠️ Só guarda pra depois quando a seção NASCE recolhida. Aberta, tudo entra
@@ -3924,7 +3793,7 @@ function renderDashboard(container) {
   // v3.0.91: estado da barra canônica de torneios.
   const curGender = window._dashGender || 'all';
   const curSort = window._dashSort || 'order-desc';
-  const _isDefaultSort = (curSort === 'order-desc');
+  const _isDefaultSort = (curSort === 'order-desc' && !window._dashSortEscolhida);
   // Curadoria (faixas Em andamento/Aguardando/Favoritos + seções extras de descoberta)
   // só quando NÃO há filtro secundário ativo (modalidade/local/formato/gênero) E o sort
   // está no padrão cronológico. Sort/gênero explícitos → grade plana ordenada/filtrada.
@@ -3991,14 +3860,14 @@ function renderDashboard(container) {
    * que o dono mandou tirar. A RÉGUA (`_ehDoMeuCirculo`) continua viva e é ela que define a
    * lista PADRÃO logo abaixo — o que morreu foi a contagem, não o critério. */
   const _abertosCount = _poolPlataforma.filter(_isOpenEnrollment).length;
-  const _encerradosPillCount = _poolPlataforma.filter(t => t && t.status === 'finished').length;
+  const _encerradosPillCount = _poolPlataforma.filter(t => _finished(t)).length;
 
   // Favorites count
   const favIds = typeof window._getFavorites === 'function' ? window._getFavorites() : [];
   const favoritosCount = allUnique.filter(t => favIds.indexOf(String(t.id)) !== -1).length;
 
   // Count finished tournaments
-  const encerradosCount = allUnique.filter(t => t.status === 'finished').length;
+  const encerradosCount = allUnique.filter(t => _finished(t)).length;
 
   // Apply main filter
   let filtered = [];
@@ -4016,7 +3885,7 @@ function renderDashboard(container) {
     filtered.sort(sortByRecency); // Favoritos: mais recente primeiro
   } else if (curFilter === 'encerrados') {
     // v1.8.89: encerrados da plataforma inteira, de outros organizadores e ocultos.
-    filtered = _poolVisivel.filter(t => t && t.status === 'finished');
+    filtered = _poolVisivel.filter(t => _finished(t));
     filtered.sort(sortByRecency); // Encerrados: mais recente primeiro
   } else {
     // v1.8.89: TODOS = a plataforma inteira. Os próprios do usuário vêm primeiro
@@ -4053,10 +3922,11 @@ function renderDashboard(container) {
   if (curFormat) filtered = filtered.filter(t => t.format === curFormat);
   // v3.0.91: filtro de gênero (categorias do torneio) + ordenação explícita da barra.
   if (curGender && curGender !== 'all') filtered = filtered.filter(t => _tournGenderMatch(t, curGender));
-  if (!_isDefaultSort) {
+  if (!_isDefaultSort && curFilter !== 'encerrados') {
     if (curSort === 'name-asc') filtered.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR'));
     else if (curSort === 'name-desc') filtered.sort((a, b) => String(b.name || '').localeCompare(String(a.name || ''), 'pt-BR'));
     else if (curSort === 'order-asc') filtered.sort((a, b) => _dashDateKey(a) - _dashDateKey(b));
+    else if (curSort === 'order-desc') filtered.sort((a, b) => _dashDateKey(b) - _dashDateKey(a));
   }
 
   // v2.1.54: torneios EM ANDAMENTO (seus + públicos de descoberta) saem das suas
@@ -4126,7 +3996,7 @@ function renderDashboard(container) {
              (Array.isArray(t.groups) && t.groups.length > 0);
     };
     const _awaitList = filtered.filter(function(t) {
-      if (t.status === 'finished' || t.status === 'closed') return false;
+      if (_finished(t) || t.status === 'closed') return false;
       if (_isRunning(t)) return false;
       if (!_hasDraw2(t)) return false;
       var started = !!(t.tournamentStarted || t.status === 'in_progress' || t.status === 'active' || t.status === 'started');
@@ -4152,10 +4022,10 @@ function renderDashboard(container) {
     const _favIds = (typeof window._getFavorites === 'function') ? window._getFavorites() : [];
     if (_favIds && _favIds.length) {
       const _favSet = new Set(_favIds.map(String));
-      const _favList = filtered.filter(function(t) { return _favSet.has(String(t.id)) && t.status !== 'finished'; });
+      const _favList = filtered.filter(function(t) { return _favSet.has(String(t.id)) && !_finished(t); });
       if (_favList.length) {
         _favList.sort(sortByRecency); // faixa Favoritos: mais recente primeiro
-        filtered = filtered.filter(function(t) { return !(_favSet.has(String(t.id)) && t.status !== 'finished'); });
+        filtered = filtered.filter(function(t) { return !(_favSet.has(String(t.id)) && !_finished(t)); });
         favoritesBandHtml =
           '<div style="margin-bottom:1.25rem;">' +
             '<div style="font-weight:800;font-size:0.95rem;color:var(--sp-c-fb7185,#fb7185);margin-bottom:0.6rem;border-left:3px solid #fb7185;padding-left:10px;">❤️ Favoritos <span style="font-weight:500;color:var(--text-muted);font-size:0.78rem;">(' + _favList.length + ')</span></div>' +
@@ -4182,7 +4052,7 @@ function renderDashboard(container) {
   let _encerradosExtraidos = [];
   if (curFilter !== 'encerrados') {
     _encerradosExtraidos = filtered.filter(function (t) {
-      return t && t.status === 'finished';
+      return _finished(t);
     });
     if (_encerradosExtraidos.length) {
       var _encSet = new Set(_encerradosExtraidos.map(function (t) { return String(t.id); }));
@@ -4209,61 +4079,18 @@ function renderDashboard(container) {
   (function () {
     const finishedList = _encerradosExtraidos;
     if (finishedList.length > 0) {
-      // Separate: user's finished tournaments first, then others
-      // v1.8.94: TUDO o que monta card fica dentro do fechamento — o custo só é
-      // pago se o bloco abrir. Antes o `finishedCards` já vinha pronto e o adiamento
-      // teria economizado só a inserção, que é a parte barata.
-      var _abertoEnc = (typeof window._spDobraAberta === 'function')
-        ? window._spDobraAberta('dash-encerrados', true)
-        : _dashDetailsAberto('scoreplace_dash_finished_open', true);
+      var _abertoEnc = typeof window._spDobraAberta === 'function'
+        ? window._spDobraAberta('dash-encerrados-recentes', false) : false;
       var _montaEnc = function () {
-      var _cu = window.AppStore.currentUser;
-        var visibleFinished = finishedList.slice(0, 10);
-        var myFinished = visibleFinished.filter(function(t) {
-          if (!_cu) return false;
-          if (_cu.uid && t.creatorUid && t.creatorUid === _cu.uid) return true;
-          // ⛔ e-mail não identifica organizador (cânone do dono) — só o uid, acima.
-          // v3.0.x (Parte 10 uid sweep): inscrição via helper canônico uid-first + slot-aware
-          // (p1Uid/p2Uid). Antes checava só p.uid top-level → o p2 de uma dupla (uid em p2Uid,
-          // displayName = só o nome do p1) caía em "outros encerrados" em vez de "seus".
-          if (typeof window._isUserEnrolledInTournament === 'function') return window._isUserEnrolledInTournament(_cu, t);
-          return false;
-        });
-        var otherFinished = visibleFinished.filter(function(t) { return myFinished.indexOf(t) === -1; });
-        /* ⭐ 2.1.45 — ENCERRADO SAI EM LISTA, SEMPRE. Ordem do dono: _"a seção de torneios
-         * encerrados poderia listar em modo lista e usar o ver mais/ver menos, para não ser
-         * essa linha que poucos notam"_.
-         * ⛔ Aqui a lista NÃO segue o toggle global (`_dashView`) como o `_renderTGroup`
-         * faz: torneio encerrado é consulta — a pessoa quer ACHAR um, não folheá-lo. Card
-         * grande pra quem já acabou gasta a tela inteira com o que não vai mais acontecer.
-         * Reusa `_buildCompactList`, a mesma linha do modo Lista do resto da dashboard. */
-        var finishedCards = '';
-        if (myFinished.length > 0) {
-          finishedCards += '<div style="font-size:0.78rem;font-weight:700;color:var(--text-bright);margin-bottom:8px;opacity:0.85;">🏆 ' + _t('dashboard.yourFinished', {count: myFinished.length}) + '</div>';
-          finishedCards += '<div style="margin-bottom:1rem;">' + _buildCompactList(myFinished) + '</div>';
-        }
-        if (otherFinished.length > 0) {
-          if (myFinished.length > 0) finishedCards += '<div style="font-size:0.72rem;font-weight:600;color:var(--text-muted);margin-bottom:8px;opacity:0.7;">' + _t('dashboard.otherFinished', {count: otherFinished.length}) + '</div>';
-          finishedCards += _buildCompactList(otherFinished);
-        }
+        var finishedCards = _buildCompactList(finishedList.slice(0, 10));
         if (finishedList.length > 10) finishedCards += '<button type="button" class="btn" onclick="window._applyDashFilter(\'encerrados\')">Ver todos os encerrados</button>';
         return finishedCards;
       };
-      /* ⛔ A LINHA QUE POUCOS NOTAM ERA UM `<summary>` — texto apagado, sem affordance
-       * nenhuma além do triangulinho do navegador. Passa a usar a dobra CANÔNICA
-       * (`window._spDobra`), a mesma pílula "ver mais / ver menos" que o dono aprovou nas
-       * outras seções: _"adotar o mostrar mais/menos... padronizar isso que ficou legal"_.
-       * ⭐ E o corpo continua PREGUIÇOSO: `_dashLazyBody` devolve um slot vazio quando a
-       * seção está fechada, e a dobra o hidrata no primeiro abrir (window._spDobraHidratar).
-       * Sem isso, trocar o <details> desfaria os 437 KB que a v1.8.94 tirou do DOM.
-       * ⚠️ A chave da dobra é OUTRA (`dash-encerrados`), não a do <details> — a memória
-       * do `_spDobra` vive em `scoreplace_dobra_*`. Reaproveitar o nome antigo faria as
-       * duas memórias brigarem pela mesma seção. */
       var _rotuloEnc = '<span style="font-weight:700;font-size:0.9rem;color:var(--text-muted);">' +
         _t('dashboard.finishedSection', {count: finishedList.length}) + '</span>';
       var _corpoEnc = '<div style="margin-top:0.75rem;">' + _dashLazyBody('enc', _abertoEnc, _montaEnc) + '</div>';
       finishedSectionHtml = '<div style="margin-top:1.25rem;">' +
-        window._spDobra('dash-encerrados', _rotuloEnc, _corpoEnc, _abertoEnc, 'padding:8px 0;user-select:none;') +
+        window._spDobra('dash-encerrados-recentes', _rotuloEnc, _corpoEnc, _abertoEnc, 'padding:8px 0;user-select:none;') +
         '</div>';
     }
   })();
@@ -4376,7 +4203,7 @@ function renderDashboard(container) {
       // estiver setado pelo botão Iniciar Torneio. Antes:
       //   isFinished = status finished OR closed (errado — closed != finished)
       //   hasDraw → "Em Andamento" (errado — só após Iniciar Torneio)
-      var isFinished = t.status === 'finished';
+      var isFinished = _finished(t);
       var isClosed = t.status === 'closed';
       var tournamentStarted = !!(t.tournamentStarted || t.status === 'in_progress');
       // v1.6.2-beta: hasDraw must be per-item — was referencing outer scope's
@@ -4729,8 +4556,8 @@ function renderDashboard(container) {
   window._dashCanonLast = { sort: curSort, gender: curGender, sport: _dashBarSport, search: window._dashSearch || '' };
   const _dashFilterBar = (typeof window._inscritosFilterBar === 'function')
     ? window._inscritosFilterBar({
-        stateKey: 'dashTourn', mode: 'tournaments', sticky: true, fullBleed: true, progressive: true,
-        sportList: _dashSportList, sort: 'order-desc',
+        stateKey: 'dashTourn', mode: 'tournaments', sticky: true, fullBleed: true,
+        sportList: _dashSportList, sort: 'order-desc', orderTitle: 'Ordem cronológica',
         searchId: 'dash-search-input', sortId: 'dash-sort', genderId: 'dash-gender', sportId: 'dash-sport',
         onChange: 'window._dashApplyCanonical()'
       })
@@ -4993,6 +4820,14 @@ function renderDashboard(container) {
      * altera a rolagem. */
     requestAnimationFrame(function () { try { window._spSyncCollapsePreview(); } catch (e) {} });
   } catch (_ePrev) {}
+  clearTimeout(window._dashNewsExpiryTimer);
+  const newsSection = container.querySelector?.('[data-nov-expires]');
+  if (newsSection) {
+    const remaining = Number(newsSection.dataset.novExpires) - Date.now();
+    window._dashNewsExpiryTimer = setTimeout(() => {
+      if (newsSection.isConnected) window._dashPedirRepintura?.('novidades-expiradas');
+    }, Math.max(0, remaining));
+  }
   // CÂNONE fit-name-to-box: ajusta a fonte dos nomes ao box fixo (saudação etc.).
   if (typeof window._fitNames === 'function') { try { window._fitNames(container); } catch (e) {} }
   // v2.8.46: re-aplica a busca in-place após qualquer re-render (ex.: trocar

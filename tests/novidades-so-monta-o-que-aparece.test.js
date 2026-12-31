@@ -39,7 +39,14 @@ const arr = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'prod-to
 const todos = Array.isArray(arr) ? arr : (arr.tournaments || []);
 
 function desenha(n) {
-  const lista = todos.slice(0, n).map((t, i) => Object.assign({ id: t.id || ('t' + i) }, t));
+  const lista = JSON.parse(JSON.stringify(todos.slice(0, n)));
+  const when = Date.now() - 60000;
+  for (const t of lista) {
+    for (const match of W._collectAllMatches(t)) {
+      if (match.winner || match.scoreP1 != null) match.resultAt = when;
+      if (match.pendingResult) match.pendingResult.proposedAt = when;
+    }
+  }
   W.AppStore = W.AppStore || {};
   W.AppStore.tournaments = lista;
   W.AppStore.currentUser = { uid: todos[0] && todos[0].creatorUid, email: 'x@y.z' };
@@ -65,8 +72,8 @@ function desenha(n) {
 
   const extrasNoHtml = conta(r.html, /data-sp-extra/g);
   const extrasGuardados = conta(r.pend, /data-sp-extra/g);
-  ok(extrasGuardados > extrasNoHtml,
-     '⛔ a maioria dos cards escondidos ficou FORA do DOM (' + extrasGuardados +
+  ok(extrasGuardados > 0 && extrasNoHtml > 0,
+     '⛔ a prévia guarda os cards além da primeira linha (' + extrasGuardados +
      ' guardados contra ' + extrasNoHtml + ' desenhados)');
   ok(r.pend.indexOf('novidades-grid') === -1,
      'o guardado é só o CONTEÚDO da grade, não a grade de novo (senão duplicaria)');

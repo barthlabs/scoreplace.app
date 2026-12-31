@@ -155,12 +155,12 @@ html.sp-android .topbar {
       padding-right: calc(clamp(0.75rem, 2vw, 2rem) + env(safe-area-inset-right, 0px)) !important;
     }
   }
-  html:not(.sp-native) .main-content {
+  html:not(.sp-native) body:not(.sp-ds-navigation) .main-content {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
-/* respiro no rodapé pra o conteúdo não sumir sob o indicador de home (iPhone sem botão) */
-html.sp-native .main-content {
+/* Com navegação visível, o espaçamento no #view-container já inclui o inset. */
+html.sp-native body:not(.sp-ds-navigation) .main-content {
   padding-bottom: calc(env(safe-area-inset-bottom, 0px));
 }
 /* v4.3.20: modal de login (e outros full-screen) no app NATIVO encavalava o
@@ -221,6 +221,12 @@ html.sp-native .modal-overlay.active .modal-header {
   .sp-header-brand { gap: 4px; }
   .sp-header-symbol { width: 40px; }
   .sp-header-wordmark { width: 122px; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  body.sp-ds-navigation .topbar { min-height: 44px; padding-bottom: 2px !important; }
+  body.sp-ds-navigation .sp-header-symbol { width: 28px; }
+  body.sp-ds-navigation .sp-header-wordmark { width: clamp(126px, 22vw, 180px); }
 }
 
 .view-container {

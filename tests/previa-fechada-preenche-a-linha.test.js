@@ -175,7 +175,7 @@ ok(contar(NOV + MR, 'display:none !important') >= 3,
   const roundHeads = NOV.split('data-nov-round-head="1"').slice(1);
   const cards = NOV.split('data-nov-card="1"').slice(1);
   ok(tournamentHeads.length === 1, 'B3 — o torneio tem um único cabeçalho de contexto — vi ' + tournamentHeads.length);
-  ok(roundHeads.length >= 1, 'B3b — as rodadas do torneio têm cabeçalhos próprios — vi ' + roundHeads.length);
+  ok(roundHeads.length === 0 && NOV.includes('Rodada 1'), 'B3b — a rodada aparece no cartão');
   ok(NOV.indexOf('data-nov-tournament-head="1"') < NOV.indexOf('data-nov-card="1"'),
     'B4 — o contexto do torneio vem antes do primeiro cartão');
   ok(cards.slice(1).every(function (c) { return c.slice(0, 30).indexOf('data-sp-extra') !== -1; }),

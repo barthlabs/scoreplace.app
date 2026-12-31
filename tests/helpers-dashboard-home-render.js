@@ -19,7 +19,7 @@ function renderHome(name = 'Rodrigo', casualMatch, lang = 'pt', tournaments = []
   const window = { CasualStatsCore, _lang:lang, _safeHtml:escape, _firstNameOnly:n => n, AppStore:{
     currentUser:{uid:'test',displayName:name}, getMyParticipations:() => tournaments, getMyOrganized:() => []
   }};
-  new Function('window','container','_t','localStorage',source.slice(logoStart,logoEnd) + source.slice(start,end) + '\n}\n_spHomeRender(container);')(
+  new Function('window','container','_t','localStorage',source.slice(logoStart,logoEnd) + source.slice(source.indexOf('function _dashboardTimestamp('), source.indexOf('function renderDashboard(')) + source.slice(start,end) + '\n}\n_spHomeRender(container);')(
     window, container, (key, values) => (translations[lang][key] || key).replace(/\{(\w+)\}/g, (token, field) => values?.[field] ?? token),
     {getItem: () => casualMatch ? JSON.stringify([casualMatch].flat().map(casualFixture)) : null});
   return container.innerHTML;

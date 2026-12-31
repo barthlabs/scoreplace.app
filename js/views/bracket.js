@@ -11358,7 +11358,7 @@ function _matchManualSlotId(t, displayName, partnerNames) {
   return found.size === 1 ? Array.from(found)[0] : '';
 }
 
-function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividualCheckIn, canCheckIn, dashboardPresentation) {
+function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividualCheckIn, canCheckIn, dashboardPresentation, tournamentNews) {
   /* ⭐ O 💬 DE CADA PESSOA NOS JOGOS SEM AGENDA DEFINIDA.
    * Ordem do dono (02/set/2026): _"precisa me devolver os balõezinhos em todos os jogos
    * para que as pessoas se encontrem pelo whats"_ e _"para os participantes do grupo (e
@@ -11385,6 +11385,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
   // v4.5.71: uidHint (uid do slot, via _slotUids) → resolução homonym-safe; sem uid
   // (guest) cai no nome. Antes o card principal chamava sem hint → dependia do
   // match-by-name (homônimo-inseguro).
+  const storedNames = tournamentNews && typeof teamName === 'string' ? teamName.split(' / ') : [];
   if (t && typeof window._resolveSideLive === 'function') teamName = window._resolveSideLive(t, teamName, uidHint);
   // SENTINELAS antes de tudo: TBD/BYE são ESTADO do slot, não gente — nenhum uid
   // muda isso.
@@ -11591,12 +11592,12 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
     // A caixa começa com duas linhas para o motor testar a quebra e, depois do fit,
     // volta para uma linha se o nome couber. A decisão é a mesma em chave e dashboard.
     const _boxNome = `--sp-box-h:${_geo.twoLineBoxH}rem`;
-    const _boxNomeAttrs = ` data-sp-card-name-box data-sp-one-line-h="${_geo.oneLineBoxH}rem" data-sp-two-line-h="${_geo.twoLineBoxH}rem"`;
+    const _boxNomeAttrs = tournamentNews ? '' : ` data-sp-card-name-box data-sp-one-line-h="${_geo.oneLineBoxH}rem" data-sp-two-line-h="${_geo.twoLineBoxH}rem"`;
     if (_isPendingSlot) {
       html += `<div style="display:flex;align-items:center;gap:5px;overflow:hidden;flex-wrap:wrap;">` +
         _presenceDot +
         `<img alt="" ${photoSrc ? `src="${photoSrc}"` : ''}${_avatarUid} ${onerror} data-player-name="${window._safeHtml(_identityDisplayName)}" class="sp-av sp-av-p" style="--sp-av:${size}">` +
-        `<div class="sp-mc-box sp-mc-mobile-grow"${_boxNomeAttrs} style="${_boxNome}"><span class="sp-name-fit sp-mc-pending-nm" data-maxrem="${_nomeMaxRem}" data-minrem="${_nomeMinRem}" data-two-line-maxrem="${_geo.twoLineMaxRem}" data-mobile-maxrem="${_geo.mobileMaxRem}" data-mobile-minpx="${_geo.mobileMinPx}" data-mobile-two-line-maxrem="${_geo.mobileTwoLineMaxRem}" style="font-weight:700;color:var(--sp-c-fbbf24,#fbbf24);">${window._safeHtml(dispName)}</span></div>` +
+        `<div class="sp-mc-box sp-mc-mobile-grow"${_boxNomeAttrs} style="${_boxNome}"><span class="${tournamentNews ? '' : 'sp-name-fit '}sp-mc-pending-nm" data-maxrem="${_nomeMaxRem}" data-minrem="${_nomeMinRem}" data-two-line-maxrem="${_geo.twoLineMaxRem}" data-mobile-maxrem="${_geo.mobileMaxRem}" data-mobile-minpx="${_geo.mobileMinPx}" data-mobile-two-line-maxrem="${_geo.mobileTwoLineMaxRem}" style="font-weight:700;color:var(--sp-c-fbbf24,#fbbf24);">${window._safeHtml(dispName)}</span></div>` +
         `<span style="font-size:0.52rem;font-weight:800;color:var(--sp-c-fbbf24,#fbbf24);background:rgba(251,191,36,0.15);border:1px solid rgba(251,191,36,0.4);padding:1px 5px;border-radius:5px;letter-spacing:0.3px;text-transform:uppercase;white-space:nowrap;flex-shrink:0;">aguardando resposta</span>` +
       `</div>`;
       return _timeHtml
@@ -11614,14 +11615,22 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
           window._isOrgName(name, window._currentBracketTournament)) ? (' ' + (window._CROWN_MINI || '')) : '')
       : (typeof window._nameWithCrown === 'function' && window._currentBracketTournament
           ? window._nameWithCrown(_identityDisplayName, window._currentBracketTournament) : window._safeHtml(_identityDisplayName));
-    const _nameActionContents = _canEditAthlete
+    const storedName = String(storedNames[memberIndex] || '').trim();
+    const partnerHasName = members.some((member, index) =>
+      index !== memberIndex && String(member.nome || '').trim().toLowerCase() === storedName.toLowerCase());
+    const fallbackName = tournamentNews && _slotUid && !_identityDisplayName
+      ? '<span data-uid-name="' + window._safeHtml(_slotUid) + '">' +
+        window._safeHtml(storedNames.length === members.length && !partnerHasName && !/^[.…]+$/.test(storedName) && storedName
+          ? storedName : 'Nome indisponível') + '</span>'
+      : '';
+    const _nameActionContents = fallbackName || (_canEditAthlete
       ? '<button type="button" class="sp-athlete-name-edit" aria-label="Editar '+window._safeHtml(_editIdentityName || 'atleta')+'"'+_editAthleteAttrs+'>' +
         (_slotUid ? '<span data-uid-name="'+window._safeHtml(_slotUid)+'">'+window._safeHtml(_identityDisplayName)+'</span>' +
           ((name && typeof window._isOrgName === 'function' && window._currentBracketTournament &&
             window._isOrgName(name, window._currentBracketTournament)) ? (' ' + (window._CROWN_MINI || '')) : '')
           : (typeof window._nameWithCrown === 'function' && window._currentBracketTournament
               ? window._nameWithCrown(_identityDisplayName, window._currentBracketTournament) : window._safeHtml(name))) + '</button>'
-      : (_manualNameUnresolved ? window._safeHtml(name) : _nameContents);
+      : (_manualNameUnresolved ? window._safeHtml(name) : _nameContents));
     const _contactIcon = typeof window._contactPersonIconHtml === 'function' &&
       !(window._isConcentratedTournament && window._isConcentratedTournament(t))
       ? window._contactPersonIconHtml(t, _slotUid, _contactIdentityDisplayName, { sameGroup: _souDoJogo, dentroDaCaixa: true }) : '';
@@ -11647,7 +11656,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
       /* A faixa interna delimita somente o nome dentro do conteúdo que o auto-fit mede.
        * O 💬 continua irmão dela dentro de .sp-name-fit: assim o toque no nome abre a
        * ficha, o toque no 💬 abre contato, e os dois seguem cabendo na mesma caixa. */
-      `<div class="sp-mc-box sp-mc-mobile-grow"${_boxNomeAttrs} style="${_boxNome}"><span class="sp-name-fit sp-mc-nm" data-maxrem="${_nomeMaxRem}" data-minrem="${_nomeMinRem}" data-two-line-maxrem="${_geo.twoLineMaxRem}" data-mobile-maxrem="${_geo.mobileMaxRem}" data-mobile-minpx="${_geo.mobileMinPx}" data-mobile-two-line-maxrem="${_geo.mobileTwoLineMaxRem}"><span class="sp-person-name-content"${_swapAttrs}>${_nameActionContents}</span>` +
+      `<div class="sp-mc-box sp-mc-mobile-grow"${_boxNomeAttrs} style="${_boxNome}"><span class="${tournamentNews ? '' : 'sp-name-fit '}sp-mc-nm" data-maxrem="${_nomeMaxRem}" data-minrem="${_nomeMinRem}" data-two-line-maxrem="${_geo.twoLineMaxRem}" data-mobile-maxrem="${_geo.mobileMaxRem}" data-mobile-minpx="${_geo.mobileMinPx}" data-mobile-two-line-maxrem="${_geo.mobileTwoLineMaxRem}"><span class="sp-person-name-content"${_swapAttrs}>${_nameActionContents}</span>` +
       /* ⭐ DENTRO DA CAIXA **E DENTRO DA MEDIÇÃO**. Ordem do dono (02/set/2026): _"os
        * balõezinhos devem ficar junto do nome de cada atleta e não colado no placar"_ — o que
        * o trouxe pra dentro da caixa. E relato dele em 12/set/2026, olhando a tela inicial:
@@ -12121,6 +12130,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   // A dashboard compartilha a geometria do card, mas não apresenta estados
   // operacionais de chamada, presença, conflito de quadra ou disputa em cores.
   var _dashboardPresentation = !!(opts && opts.dashboardPresentation);
+  var _tournamentNews = opts && opts.tournamentNews;
   // ── 1.9.109 · O CONSENSO SAI DA CHAVE E VAI PRA DASHBOARD ────────────────────
   // Pedido do dono (21/ago/2026, com o print de "📣 Novidades no seu torneio"):
   // _"aqui nas novidades não temos os botões para os participantes aprovarem/
@@ -12706,7 +12716,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
 
   const p1Row = `
     <div class="sp-mc-team-row" style="${rowStyle(p1IsWinner, 'p1')}">
-      <div style="flex:1;overflow:hidden;min-width:0;">${_teamAvatarHtml(m.p1AguardaMelhor ? 'TBD' : m.p1, pendingSub, t, (window._slotUidsPositional ? window._slotUidsPositional(m, 'p1', t) : (m.p1Uid || m.team1Uids)), m, 'p1', showIndividualCheckIn, _canCheckInFromBracket && !_readOnly && _presencaImporta, _dashboardPresentation)}</div>
+      <div style="flex:1;overflow:hidden;min-width:0;">${_teamAvatarHtml(m.p1AguardaMelhor ? 'TBD' : m.p1, pendingSub, t, (window._slotUidsPositional ? window._slotUidsPositional(m, 'p1', t) : (m.p1Uid || m.team1Uids)), m, 'p1', showIndividualCheckIn, _canCheckInFromBracket && !_readOnly && _presencaImporta, _dashboardPresentation, _tournamentNews)}</div>
       ${_p1PromotedBadge}${_p1RepBadge}${_p1ByeBadge}
       <div id="score-p1-${m.id}" class="sp-mc-sc">
         ${_multiSet ? _setGridHtml(1) : (showInputs ? p1Score : (p1ScoreVal || ''))}
@@ -12715,7 +12725,7 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
 
   const p2Row = `
     <div class="sp-mc-team-row" style="${rowStyle(p2IsWinner, 'p2')}">
-      <div style="flex:1;overflow:hidden;min-width:0;">${_teamAvatarHtml(m.p2AguardaMelhor ? 'TBD' : m.p2, pendingSub, t, (window._slotUidsPositional ? window._slotUidsPositional(m, 'p2', t) : (m.p2Uid || m.team2Uids)), m, 'p2', showIndividualCheckIn, _canCheckInFromBracket && !_readOnly && _presencaImporta, _dashboardPresentation)}</div>
+      <div style="flex:1;overflow:hidden;min-width:0;">${_teamAvatarHtml(m.p2AguardaMelhor ? 'TBD' : m.p2, pendingSub, t, (window._slotUidsPositional ? window._slotUidsPositional(m, 'p2', t) : (m.p2Uid || m.team2Uids)), m, 'p2', showIndividualCheckIn, _canCheckInFromBracket && !_readOnly && _presencaImporta, _dashboardPresentation, _tournamentNews)}</div>
       ${_p2PromotedBadge}${_p2RepBadge}${_p2ByeBadge}
       <div id="score-p2-${m.id}" class="sp-mc-sc">
         ${_multiSet ? _setGridHtml(2) : (showInputs ? p2Score : (p2ScoreVal || ''))}
@@ -12800,17 +12810,26 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
     : '');
 
   var _seriesSuffix = '';
+  var _newsGroup = _tournamentNews && _tournamentNews.group;
   if (!(opts && opts.eightRound) && m.isMonarch && m.id && t && typeof window._collectAllMatches === 'function') {
-    var _seriesGroup = _bracketOperationsGroup(t, m, window._collectAllMatches(t));
+    var _seriesGroup = _bracketOperationsGroup(t, m, (_tournamentNews && _tournamentNews.matches) || window._collectAllMatches(t));
+    if (_tournamentNews && !_newsGroup && _seriesGroup) _newsGroup = _seriesGroup.name;
     var _seriesIndex = _seriesGroup && _seriesGroup.matches.findIndex(function (game) { return String(game.id) === String(m.id); });
     if (_seriesGroup && _seriesIndex >= 0) _seriesSuffix = ' (' + (_seriesIndex + 1) + '/3)';
   }
   const officialDisplayNumber = Number(m.officialGameNumber);
-  const matchLabel = (Number.isSafeInteger(officialDisplayNumber) && officialDisplayNumber > 0
+  let matchLabel = (Number.isSafeInteger(officialDisplayNumber) && officialDisplayNumber > 0
     ? _t('bracket.matchNum', {n: officialDisplayNumber})
     : matchNum ? _t('bracket.matchNum', {n: matchNum}) : (opts && opts.resultSummary ? 'Jogo' : (m.label || _t('bracket.matchLabel')))) + _seriesSuffix +
     (opts && Number.isInteger(opts.eightRound) && opts.eightRound >= 1 && opts.eightRound <= 7
       ? ' (' + opts.eightRound + '/7)' : '');
+  if (_tournamentNews) {
+    const number = [m.officialGameNumber, m.scheduledGameNumber, matchNum, m._gameNum]
+      .map(Number).find(n => Number.isSafeInteger(n) && n > 0);
+    const label = number ? _t('bracket.matchNum', {n: number}) : _t('bracket.matchLabel');
+    matchLabel = [label + (_seriesSuffix || _tournamentNews.series || ''), _newsGroup, _tournamentNews.round]
+      .filter(Boolean).join(' · ');
+  }
   var _phaseAgendaLabel = '';
   if (t && Array.isArray(t.phases) && t.phases.length > 1) {
     var _phaseAgendaIndex = Number(m.phaseIndex) || 0;
@@ -13258,6 +13277,20 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
       </div>`;
   }
 
+  if (_tournamentNews) {
+    const date = _matchCardDateTime(_tournamentNews.at, t);
+    const phase = window._safeHtml(_tournamentNews.phase || '');
+    if (!_showHeaderPending) {
+      _headerHtml = '<div class="sp-mc-head"><span class="sp-bracket-match-number">' +
+        window._safeHtml(matchLabel) + '</span>' + readyBadge + '</div>';
+    }
+    _resultFooter = '<div class="sp-tournament-news-footer">' +
+      '<div><strong>' + phase + '</strong>' +
+      (date ? '<span>' + window._safeHtml(date) + '</span>' : '') + '</div>' +
+      (!_showHeaderPending ? '<div id="header-btns-' + window._safeHtml(String(m.id)) +
+        '" class="btn-row sp-mc-acts">' + _headerActions + '</div>' : '') + '</div>';
+  }
+
   // v4.3.17/v4.4.98: borda ESQUERDA do card inteiro com a cor da LINHA — mesma paleta
   // canônica das chaves. Regra do dono: SEMPRE que a eliminatória tem mais de uma linha
   // paralela, cada box de jogo ganha a cor da sua linha. (a) Ouro/Prata/… do construtor
@@ -13365,13 +13398,13 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
   var _operationalPresence = _isConcentratedEvent && !isDecided && !isByeMatch
     ? (matchReady ? 'complete' : (matchPartial ? 'partial' : 'none')) : '';
   var _matchHtml = `
-    <div id="card-${m.id}" class="sp-match-card" data-match-player-id="${window._safeHtml(String(m.id))}" data-match-player-busy="${_dashboardPresentation ? '0' : (_playerInAnotherCourt ? '1' : '0')}" data-match-courts-full="${_dashboardPresentation ? '0' : (_cardCourtsFull ? '1' : '0')}" data-players="${_searchNames}" data-team-names="${window._safeHtml(_searchTeamNames)}" data-player-uids="${_searchUids}" data-bracket-tab-category="${window._safeHtml(_tabCategory)}" data-bracket-tab-gender="${_tabGender}" data-bracket-tab-source="${_tabSource}" data-bracket-tab-round="${m.round != null ? window._safeHtml(String(m.round)) : ''}" data-bracket-phase-label="${window._safeHtml(_phaseAgendaLabel)}" data-bracket-scheduled-at="${_scheduledMs || ''}" data-bracket-result-at="${_playedMs || ''}" data-bracket-complete="${isDecided || m.wo ? '1' : '0'}" data-bracket-pending-match="${_isPendingMatch ? '1' : '0'}" data-bracket-court="${window._safeHtml(String(m.court || ''))}" data-bracket-upcoming="${_isConcentratedEvent && matchReady ? '1' : '0'}" data-bracket-presence="${_operationalPresence}" data-my-match="${_isMyMatch ? '1' : '0'}" data-my-pending="${_isMyMatch && !isDecided && !isByeMatch ? '1' : '0'}" data-scheduled-game-number="${_plannedGameNumber > 0 ? _plannedGameNumber : ''}" data-official-call-order="${Number.isSafeInteger(officialDisplayNumber) && officialDisplayNumber > 0 ? officialDisplayNumber : ''}" data-match-num="${matchNum != null ? matchNum : ''}" style="scroll-margin-top:var(--scroll-anchor,120px);background:${window._spCor(_isMyMatch ? 'rgba(99,102,241,0.06)' : 'var(--bg-card)', 'background')};border:${_cardBorderStyle};${_courtActive ? '' : _lineLeftBorder}border-radius:12px;padding:14px;${_cardMax}box-shadow:${_isMyMatch ? '0 0 20px rgba(99,102,241,0.25),0 0 8px rgba(99,102,241,0.12),0 4px 12px rgba(0,0,0,0.15)' : _dashboardPresentation ? '0 4px 12px rgba(0,0,0,0.15)' : hasPending && _pr && _pr.disputed ? '0 0 14px rgba(239,68,68,0.2),0 4px 12px rgba(0,0,0,0.15)' : hasPending ? '0 0 14px rgba(251,191,36,0.18),0 4px 12px rgba(0,0,0,0.15)' : matchReady ? '0 0 16px rgba(16,185,129,0.15),0 4px 12px rgba(0,0,0,0.15)' : matchPartial ? '0 0 10px rgba(245,158,11,0.1),0 4px 12px rgba(0,0,0,0.15)' : '0 4px 12px rgba(0,0,0,0.15)'};">
+    <div id="card-${m.id}" class="sp-match-card"${_tournamentNews ? ' data-tournament-news="1"' : ''} data-match-player-id="${window._safeHtml(String(m.id))}" data-match-player-busy="${_dashboardPresentation ? '0' : (_playerInAnotherCourt ? '1' : '0')}" data-match-courts-full="${_dashboardPresentation ? '0' : (_cardCourtsFull ? '1' : '0')}" data-players="${_searchNames}" data-team-names="${window._safeHtml(_searchTeamNames)}" data-player-uids="${_searchUids}" data-bracket-tab-category="${window._safeHtml(_tabCategory)}" data-bracket-tab-gender="${_tabGender}" data-bracket-tab-source="${_tabSource}" data-bracket-tab-round="${m.round != null ? window._safeHtml(String(m.round)) : ''}" data-bracket-phase-label="${window._safeHtml(_phaseAgendaLabel)}" data-bracket-scheduled-at="${_scheduledMs || ''}" data-bracket-result-at="${_playedMs || ''}" data-bracket-complete="${isDecided || m.wo ? '1' : '0'}" data-bracket-pending-match="${_isPendingMatch ? '1' : '0'}" data-bracket-court="${window._safeHtml(String(m.court || ''))}" data-bracket-upcoming="${_isConcentratedEvent && matchReady ? '1' : '0'}" data-bracket-presence="${_operationalPresence}" data-my-match="${_isMyMatch ? '1' : '0'}" data-my-pending="${_isMyMatch && !isDecided && !isByeMatch ? '1' : '0'}" data-scheduled-game-number="${_plannedGameNumber > 0 ? _plannedGameNumber : ''}" data-official-call-order="${Number.isSafeInteger(officialDisplayNumber) && officialDisplayNumber > 0 ? officialDisplayNumber : ''}" data-match-num="${matchNum != null ? matchNum : ''}" style="scroll-margin-top:var(--scroll-anchor,120px);background:${window._spCor(_isMyMatch ? 'rgba(99,102,241,0.06)' : 'var(--bg-card)', 'background')};border:${_cardBorderStyle};${_courtActive ? '' : _lineLeftBorder}border-radius:12px;padding:14px;${_cardMax}box-shadow:${_isMyMatch ? '0 0 20px rgba(99,102,241,0.25),0 0 8px rgba(99,102,241,0.12),0 4px 12px rgba(0,0,0,0.15)' : _dashboardPresentation ? '0 4px 12px rgba(0,0,0,0.15)' : hasPending && _pr && _pr.disputed ? '0 0 14px rgba(239,68,68,0.2),0 4px 12px rgba(0,0,0,0.15)' : hasPending ? '0 0 14px rgba(251,191,36,0.18),0 4px 12px rgba(0,0,0,0.15)' : matchReady ? '0 0 16px rgba(16,185,129,0.15),0 4px 12px rgba(0,0,0,0.15)' : matchPartial ? '0 0 10px rgba(245,158,11,0.1),0 4px 12px rgba(0,0,0,0.15)' : '0 4px 12px rgba(0,0,0,0.15)'};">
       ${_headerHtml}
       ${_pendingBtnsRow}
       ${pendingBanner}
       ${_setHeadHtml}
       ${p1Row}
-      ${vsRow}
+      ${_tournamentNews ? '' : vsRow}
       ${p2Row}
       ${!isDecided && !isByeMatch && !hasTBD ? '<div class="sp-match-live-status" data-sp-live-score="' + window._safeHtml(String(m.id)) + '" hidden></div>' : ''}
       ${_tbHintHtml}

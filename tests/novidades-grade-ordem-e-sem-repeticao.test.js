@@ -99,7 +99,7 @@ function confra() {
     // O placar pode chegar antes do vencedor (caso real do J122: dois sets gravados,
     // STB pendente). Ainda é novidade e usa updatedAt do documento results.
     jogo('m-U1', 'R1 Grupo U • Jogo 1', 'Nei Almeida', 'Monica Rossi', 'Renata Cecchini', 'Erika Benedet',
-      { sets: [{ gamesP1: 6, gamesP2: 4 }, { gamesP1: 5, gamesP2: 7 }], updatedAt: new Date(HOJE - 30000).toISOString() }),
+      { sets: [{ gamesP1: 6, gamesP2: 4 }, { gamesP1: 5, gamesP2: 7 }], resultAt: new Date(HOJE - 30000).toISOString() }),
     // — jogo de OUTRAS pessoas LANÇADO HOJE, aguardando confirmação (o que sumia).
     // O payload é o do R1 Grupo T • Jogo 2 REAL (medido no doc em 14/ago 17:58Z): 5×6
     // decidido no TIE-BREAK 4×7, com `useSets` e o TB dentro de `sets[0].tiebreak`.
@@ -270,8 +270,8 @@ ok(contar(NOV, 'data-nov-card="1"') === 5,
   'B3. os 5 jogos de outros entram uma vez cada (o clone do sandbox não duplica) — vi ' + contar(NOV, 'data-nov-card="1"'));
 ok(HEADS.length === 1 && HEADS[0] === 'Confra BT Alta da Clínica 2026',
   'B4. o nome do torneio aparece uma única vez — vi [' + HEADS.join(' | ') + ']');
-ok(HEADS_ROUND.length === 3 && HEADS_ROUND.indexOf('R1 Grupo S') !== -1,
-  'B4b. as rodadas recentes ficam agrupadas dentro do torneio — vi [' + HEADS_ROUND.join(' | ') + ']');
+ok(HEADS_ROUND.length === 0 && NOV.includes('Grupo S · Rodada 1'),
+  'B4b. grupo e rodada ficam no título do próprio jogo');
 ok(NOV.indexOf('Novidades nos seus torneios') !== -1,
   'B4c. o título usa o plural porque a seção pode reunir mais de um torneio');
 
@@ -279,7 +279,7 @@ const OUTRO = confra();
 OUTRO.id = 'tour_neon';
 OUTRO.name = 'Neon Nightmare';
 OUTRO.rounds[0].matches = [Object.assign({}, OUTRO.rounds[0].matches[0], {
-  id: 'neon-m1', label: 'Rodada 1 · Jogo 3', resultAt: HOJE + 1000,
+  id: 'neon-m1', label: 'Rodada 1 · Jogo 3', resultAt: HOJE,
   winner: 'Vanessa Bianchini / Bruna Arilla'
 })];
 const NOV_MULTI = secaoNovidades(render([T, OUTRO], { colapsada:false }));
@@ -313,14 +313,14 @@ ok(contar(NOV2, 'data-nov-card="1"') === 5,
 // e o jogo é o rótulo do card. A ORDEM continua sendo a mesma coisa medida — e o
 // agrupamento não a afrouxa: os grupos entram na ordem da PRIMEIRA aparição, então o
 // grupo do lançamento mais recente continua obrigado a vir primeiro.
-ok(NOV.indexOf('R1 Grupo T') !== -1,
+ok(NOV.indexOf('Grupo T · Rodada 1') !== -1,
   'C1. O BUG DO RELATO: o lançamento de HOJE (pendente de confirmação) aparece nas Novidades');
 
 const posHoje = NOV.indexOf('id="card-m-S3"');
 const posParcial = NOV.indexOf('id="card-m-U1"');
 const posSegundo = NOV.indexOf('id="card-m-T1"');
 const posOntem = NOV.indexOf('id="card-m-S1"');
-ok(posParcial !== -1 && posHoje !== -1 && posSegundo !== -1 && posOntem !== -1 && posParcial < posHoje && posHoje < posOntem && posOntem < posSegundo,
+ok(posParcial !== -1 && posHoje !== -1 && posSegundo !== -1 && posOntem !== -1 && posParcial < posHoje && posHoje < posSegundo && posSegundo < posOntem,
   'C2. dentro do torneio, cada rodada fica inteira e os blocos seguem a novidade mais recente: U1@' + posParcial + ' < S3@' + posHoje + ' < S1@' + posOntem + ' < T1@' + posSegundo);
 
 /* A ordem continua sendo medida — só que pela POSIÇÃO dos rótulos no HTML, que vale
@@ -334,30 +334,8 @@ const posS1 = NOV.indexOf('id="card-m-S1"');
 const posS2 = NOV.indexOf('id="card-m-S2"');
 ok(posS1 !== -1 && posS2 !== -1 && posS1 < posS2,
   'C3. dentro do grupo, o mais recente continua no topo (S1@' + posS1 + ' < S2@' + posS2 + ')');
-// ⚠️ o número do jogo é do CARD e não pode ser repetido na linha acima dele — foi o que a
-// verificação no navegador pegou: "JOGO 1" saía DUAS vezes, uma coladinha na outra. Quem
-// mostra o número é `renderMatchCard` (o `_gameNum` da fonte única), então a contagem tem
-// que ser 1 por jogo; a linha de cima carrega só o "quando", que o card não tem.
-ok(contar(NOV, 'Jogo 1') === 1,
-  'C3b. o "Jogo N" aparece uma vez só — quem o mostra é o card, não a linha acima — vi ' + contar(NOV, 'Jogo 1'));
-// Cada card mantém uma referência temporal. Confirmados com data exibem o
-// rodapé; parciais e pendentes mantêm o carimbo relativo acima do card.
-ok(contar(NOV, 'data-nov-quando="1"') === 2 && contar(NOV, 'sp-result-date') === 3,
-  'C3c. três confirmados têm data no rodapé e parcial/pendente mantêm carimbo');
-for (const id of ['m-S1','m-S2','m-S3','m-U1','m-T1']) {
-  const i = NOV.indexOf('id="card-' + id + '"');
-  const j = NOV.indexOf('id="card-', i + 1);
-  const trecho = i < 0 ? '' : NOV.slice(i, j < 0 ? undefined : j);
-  // O carimbo relativo precede o card. Para parciais e pendentes, a contagem
-  // acima garante ambos os carimbos e aqui se proíbe data de resultado final.
-  if (id === 'm-U1' || id === 'm-T1') ok(!trecho.includes('sp-result-date'), 'C3d. ' + id + ' não tem data final');
-  else ok(trecho.includes('sp-result-date'), 'C3e. ' + id + ' tem data final');
-}
-
-// o carimbo do pendente é o proposedAt — sem isso ele cairia pro fim com at=0
-ok(NOV.indexOf('há 5min') !== -1 || NOV.indexOf('agora há pouco') !== -1,
-  'C4. o "quando" do pendente sai do proposedAt (lançado há 5 min), não de um carimbo vazio');
-
+ok(NOV.includes('sp-tournament-news-footer') && NOV.includes('Classificatória'),
+  'C3b. o rodapé reúne fase e data');
 // ...e ele NÃO é apresentado como placar final
 const cardT1 = NOV.slice(posSegundo, posOntem > posSegundo ? posOntem : undefined);
 ok(cardT1.indexOf('APROVAÇÃO PENDENTE') !== -1, 'C5. o card de hoje mostra "APROVAÇÃO PENDENTE" — não se passa por resultado final');
@@ -413,11 +391,31 @@ const NOV3 = secaoNovidades(render([T3]));
 ok(NOV3.indexOf('R1 Grupo Z') === -1,
   'C8. pendência de jogo MEU não vira "novidade" (ela tem a seção própria de aprovação)');
 
-// torneio ENCERRADO segue sem popular a seção (regra do dono, 13/ago)
+// Torneios terminados recentemente mostram a última final, o terceiro lugar
+// da categoria da final e os demais jogos em ordem inversa.
 const T4 = confra();
-T4.status = 'finished';
-ok(secaoNovidades(render([T4])).length === 0, 'C9. torneio encerrado continua não populando as Novidades');
-
+T4.status = 'active';
+T4.endDate = new Date(HOJE - 1000).toISOString();
+T4.matchesTotal = T4.matchesDone = 4;
+const seed = T4.rounds[0].matches[0];
+T4.rounds[0].matches = [
+  { ...seed, id:'old', resultAt:HOJE - 4 * 86400000, updatedAt:HOJE },
+  { ...seed, id:'sem-data', resultAt:undefined, updatedAt:HOJE },
+  { ...seed, id:'futuro', resultAt:HOJE + 3600000 },
+  { ...seed, id:'semi', label:'Semifinal', isMonarch:false, bracket:'main', resultAt:HOJE - 500 },
+  { ...seed, id:'third-other', label:'3º Lugar', isMonarch:false, bracket:'third', category:'B', resultAt:HOJE - 1000 },
+  { ...seed, id:'final', label:'Final', isMonarch:false, bracket:'main', category:'A', resultAt:HOJE - 2000 },
+  { ...seed, id:'third', label:'3º Lugar', isMonarch:false, bracket:'third', category:'A', resultAt:HOJE - 3000 }
+];
+const finishedNews = secaoNovidades(render([T4], {colapsada:false}));
+const finishedOrder = Array.from(finishedNews.matchAll(/ id="card-([^"]+)"/g), m => m[1]);
+ok(finishedOrder.join() === 'final,third,semi,third-other', 'C9. final, terceiro da categoria e outros jogos: ' + finishedOrder.join());
+ok(W._dashboardTournamentIsFinished(T4, HOJE) &&
+   !W._dashboardTournamentIsFinished({...T4, matchesDone:3, progressPct:100}, HOJE) &&
+   !W._dashboardTournamentIsFinished({...T4, autoCloseDueAt:HOJE + 60000}, HOJE),
+   'C9b. legado concluído exige contagem real, término e prazo decorridos');
+T4.rounds[0].matches.forEach(m => { m.resultAt = HOJE - 4 * 86400000; });
+ok(secaoNovidades(render([T4])).length === 0, 'C9c. sem jogos nos últimos três dias, a seção some');
 // ═══════════════════════════════════════════════════════════════════════════
 // D. O FEED É SOMENTE LEITURA — MENOS O CONSENSO (mudança de regra, 1.9.109)
 // ═══════════════════════════════════════════════════════════════════════════

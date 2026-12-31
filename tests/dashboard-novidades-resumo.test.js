@@ -3,12 +3,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const src = fs.readFileSync('js/views/dashboard.js', 'utf8');
-const start = src.indexOf('function _novCard(it, cabecalhoInline)');
-const end = src.indexOf('\n      // ⚠️ v1.8.67: A MESMA GRADE', start);
+const start = src.indexOf('function _novCard(it)');
+const end = src.indexOf('\n      const expiresAt', start);
 assert.ok(start >= 0 && end > start);
 let opts, phaseTournament;
 const context = {
-  _agoLabel: () => 'há 1 dia', _spCard: () => '', _sf: String,
+  _spCard: () => '',
   _elabFaseLabel: () => 'Grupo A',
   _dashboardResultPhase: (t) => { phaseTournament = t; return 'Classificatória'; },
   window: {
@@ -18,15 +18,18 @@ const context = {
 };
 const card = vm.runInNewContext('(' + src.slice(start, end).trim() + ')', context);
 const tournament = { id:'T' };
-function check(m, pendente, final, relative) {
-  const html = card({ m, pendente, tId:'T', tRef:tournament, at:1 }, '');
+function check(m, pendente, final) {
+  card({ m, pendente, tId:'T', tRef:tournament, at:123, phase:'Classificatória', roundLabel:'Rodada 1', groupLabel:'Grupo 2' });
   assert.equal(opts.resultSummary, final);
-  assert.equal(html.includes('há 1 dia'), relative);
+  assert.equal(opts.tournamentNews.at, 123);
+  assert.equal(opts.tournamentNews.phase, 'Classificatória');
+  assert.equal(opts.tournamentNews.round, 'Rodada 1');
+  assert.equal(opts.tournamentNews.group, 'Grupo 2');
   if (final) assert.equal(phaseTournament, tournament);
 }
-check({ winner:'A', resultAt:123 }, false, true, false);
-check({ winner:'A' }, false, true, true);
-check({ wo:true, resultAt:123 }, false, true, false);
-check({ scoreP1:3 }, false, false, true);
-check({ pendingResult:{} }, true, false, true);
+check({ winner:'A', resultAt:123 }, false, true);
+check({ winner:'A' }, false, true);
+check({ wo:true, resultAt:123 }, false, true);
+check({ scoreP1:3 }, false, false);
+check({ pendingResult:{} }, true, false);
 console.log('✓ novidades distinguem resultados, W.O., parciais e pendentes');

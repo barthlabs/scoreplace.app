@@ -120,11 +120,10 @@ console.log('✅ ' + ok + ' asserções — o jogo que só existe no espelho che
   must(/resultAt/.test(campos), '⑤ e o `resultAt` — a hora do lançamento — continua vindo');
 
   const DASH2 = fs.readFileSync(path.join(root, 'js/views/dashboard.js'), 'utf8');
-  // ⛔ só o ramo do resultado CONFIRMADO: o do pendente tem carimbo próprio (`proposedAt`)
-  const _iConf = DASH2.indexOf('                : (_tsMs(');
-  const confirmado = DASH2.slice(_iConf, DASH2.indexOf('\n', _iConf));
-  must(confirmado.indexOf('m.resultAt') < confirmado.indexOf('m.updatedAt'),
-    '⑤ ⭐ e quem ordena as Novidades é `resultAt` ANTES de `updatedAt` (' + confirmado.trim().slice(0, 60) + '…)');
+  const _iConf = DASH2.indexOf('const playedAt = pending');
+  const confirmado = DASH2.slice(_iConf, DASH2.indexOf(';', _iConf));
+  must(confirmado.includes('m.resultAt') && !confirmado.includes('m.updatedAt'),
+    '⑤ atualização de documento não renova a data de um jogo');
 }
 
 /* ── ⑥ O DETECTOR DE ESCRITA EM MASSA ────────────────────────────────────────

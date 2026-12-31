@@ -208,7 +208,7 @@
       ? window._renderBackHeader({ href: '#explore' }) : '';
     var barra = (typeof window._inscritosFilterBar === 'function')
       ? window._inscritosFilterBar({
-          stateKey: CHAVE, sticky: true, sort: 'order-desc', progressive: true,
+          stateKey: CHAVE, sticky: true, sort: 'order-desc', fullBleed: true,
           searchId: 'todas-pessoas-search', sortId: 'todas-pessoas-sort',
           genderId: 'todas-pessoas-gender', skillId: 'todas-pessoas-skill',
           onChange: 'window._todasPessoasAplicarFiltro()'
@@ -222,6 +222,7 @@
           barra +
           '<div id="todas-pessoas-lista">' + miolo + '</div>' +
         '</div>';
+      window._fitInscritosBarToViewport?.();
     }
     pinta('<div style="text-align:center;padding:2.5rem 1rem;color:var(--text-muted);font-size:0.9rem;">Carregando as pessoas…</div>', '');
     _buscar().then(function () {

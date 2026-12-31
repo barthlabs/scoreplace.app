@@ -20,6 +20,7 @@ const indicatorEnd = main.indexOf('// === Liga auto-draw poller ===', indicatorS
 assert.ok(indicatorStart >= 0 && indicatorEnd > indicatorStart);
 const connectivityIndicator = main.slice(indicatorStart, indicatorEnd);
 const baseCss = fs.readFileSync(require.resolve('../css/style.css'), 'utf8');
+const layoutCss = fs.readFileSync(require.resolve('../css/layout.css'), 'utf8');
 const palette = fs.readFileSync(require.resolve('../css/paleta.css'), 'utf8');
 const logo = fs.readFileSync(require.resolve('../icons/logo-podium.svg'), 'utf8');
 const podiumColors = [...logo.matchAll(/<rect x="(\d+)"[^>]* fill="(#[\da-f]{6})"/gi)]
@@ -156,11 +157,63 @@ async function checkPodium(page) {
   console.log(`✓ pódio azul a ${page.viewportSize().width}px: seções ${worst.toFixed(2)}:1, placar ${Math.min(...scoreContrast.text.map(color=>contrast(color,scoreContrast.background))).toFixed(2)}:1, verde/vermelho das chaves`);
 }
 
+async function checkCompactLandscape(browser) {
+  const { renderHome } = require('./helpers-dashboard-home-render');
+  const players = [
+    { name:'Alexandre Ribeiro de Albuquerque', team:1, uid:'test' },
+    { name:'Bia Marques de Castro', team:1 },
+    { name:'Cristina Teixeira da Fonseca', team:2 },
+    { name:'Daniela Queiroz de Almeida', team:2 }
+  ];
+  const home = renderHome('Alexandre', { players, winnerTeam:1, scoreSummary:'6 × 4' }, 'pt',
+    [{ id:'cup', name:'Ranking Social de Beach Tennis', status:'active', venue:'Clube de Beach Tennis' }]);
+  const topbar = html.match(/<header class="topbar"[\s\S]*?<\/header>/)[0];
+  for (const [width, height] of [[568, 320], [667, 375], [852, 320], [852, 393], [932, 430]]) {
+    const page = await browser.newPage({viewport:{width,height}});
+    try {
+      await page.setContent('<!doctype html><html class="sp-native sp-ios"><style>' +
+        baseCss + palette + layoutCss + css + responsive + '</style>' +
+        '<body class="sp-ds-navigation" style="--ds-nav-safe-bottom:20px">' +
+        topbar + '<main class="main-content"><div class="view-container" id="view-container">' +
+        home + '</div></main>' + nav.replace(/\shidden\b/, '') + '</body></html>');
+      const bounds = await page.evaluate(() => {
+        const headerHeight = document.querySelector('.topbar').getBoundingClientRect().height;
+        document.querySelector('.main-content').style.paddingTop = headerHeight + 'px';
+        const nav = document.getElementById('sp-design-nav');
+        const rect = nav.getBoundingClientRect();
+        return {
+          background: getComputedStyle(nav).backgroundImage,
+          height: rect.height,
+          top: rect.top,
+          cards: [...document.querySelectorAll('.sp-home-section')].map(card => card.getBoundingClientRect().bottom),
+          firstCardAction: (() => {
+            const card = document.querySelector('.sp-home-casual').getBoundingClientRect();
+            return document.elementFromPoint(card.left + card.width / 2, card.bottom - 6)
+              ?.closest('.sp-home-card-action')?.textContent;
+          })(),
+          targets: [...nav.querySelectorAll('a')].map(item => item.getBoundingClientRect().height)
+        };
+      });
+      assert.match(bounds.background, /transparent 6px|rgba\(0, 0, 0, 0\) 6px/);
+      assert.equal(bounds.height, 64);
+      assert.ok(bounds.targets.every(height => height >= 44));
+      assert.equal(bounds.firstCardAction, 'Partida casual');
+      assert.equal(bounds.cards.length, 3);
+      const firstRow = width >= 768 && height >= 360 ? bounds.cards : bounds.cards.slice(0, 2);
+      assert.ok(firstRow.every(bottom => bottom < bounds.top),
+        'a primeira fileira fica inteira acima da barra em ' + width + '×' + height + ': ' + JSON.stringify(bounds));
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({headless:true});
   try {
-    for (const width of [320, 390, 430, 768, 1280, 1440]) {
-      const page = await browser.newPage({viewport:{width,height:800}});
+    await checkCompactLandscape(browser);
+    for (const [width, height] of [[320, 800], [390, 800], [430, 932], [768, 800], [932, 430], [1280, 800], [1440, 800]]) {
+      const page = await browser.newPage({viewport:{width,height}});
       await page.setContent('<header class="topbar"><button class="hamburger-btn">Menu</button><a id="header-notif-bell">Avisos</a><nav class="topbar-menu">Menu</nav></header><button class="back-hdr-ham">Menu interno</button><main id="view-container"><div class="sp-dashboard-entry"><button data-ds-action="blue"><span class="sp-ds-action-icon"></span><span>Partida</span></button></div><div class="sp-ds-tournament-zone">Torneio</div><div class="sp-moveer-finals-card">MOVEER</div></main>' + nav);
       await page.addStyleTag({content:css});
       await page.addStyleTag({content:responsive});
@@ -204,7 +257,7 @@ async function checkPodium(page) {
       });
       assert.equal(footer.bottom, footer.viewport);
       assert.ok(footer.clearance >= 0, 'a última ação da Ajuda precisa ficar acima do menu');
-      assert.equal(footer.height, width < 768 ? 56 : 64);
+      assert.equal(footer.height, 44);
       const navFit = await page.locator('.sp-ds-nav-item').evaluateAll(items => items.map(item => ({
         width:item.clientWidth, height:item.clientHeight,
         labelWidth:item.querySelector('span').getBoundingClientRect().width
@@ -213,6 +266,24 @@ async function checkPodium(page) {
         ['#dashboard', '#explore', '#notifications', '#help', '#profile']);
       assert.equal(navFit.length, 5);
       assert.ok(navFit.every(item => item.width >= 44 && item.height >= 44 && item.labelWidth <= item.width));
+
+      if (width === 430 || width === 932) {
+        await page.evaluate(() => {
+          const overlay = document.createElement('div');
+          overlay.id = 'casual-match-overlay';
+          overlay.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;';
+          overlay.append(document.getElementById('sp-design-nav'));
+          document.body.append(overlay);
+        });
+        const casualNav = await page.locator('#sp-design-nav').boundingBox();
+        assert.equal(casualNav.height, 44);
+        assert.equal(casualNav.y + casualNav.height, height);
+        await page.evaluate(() => {
+          const overlay = document.getElementById('casual-match-overlay');
+          document.body.append(document.getElementById('sp-design-nav'));
+          overlay.remove();
+        });
+      }
 
       if (width === 390) await page.clock.install();
       await page.addScriptTag({content:connectivityIndicator});
@@ -292,7 +363,12 @@ async function checkPodium(page) {
       }));
       assert.ok(boxes.every(b => b.width > 70 && b.height >= 60), 'seções legíveis');
       assert.ok(boxes[0].x < boxes[1].x && boxes[0].y === boxes[1].y, 'duas colunas');
-      assert.ok(boxes[2].y > boxes[0].y && boxes[2].width > boxes[0].width, 'presença em largura total');
+      if (width >= 560 && height <= 500 && width > height) {
+        assert.ok(boxes[2].x > boxes[1].x && boxes[2].y === boxes[0].y, 'presença ao lado dos demais cartões em paisagem');
+        assert.ok(boxes.every(b => b.y + b.height <= height - footer.height), 'os três cartões cabem acima do menu');
+      } else {
+        assert.ok(boxes[2].y > boxes[0].y && boxes[2].width > boxes[0].width, 'presença em largura total');
+      }
       assert.equal(await page.locator('.sp-home-hero .hamburger-btn, .sp-home-hero #header-notif-bell').count(), 0);
       const invite = page.getByRole('link', {name:'Convidar', exact:true});
       assert.equal(await invite.getAttribute('href'), '#invite');

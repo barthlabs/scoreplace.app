@@ -9202,7 +9202,7 @@ window._fbInner = function (key) {
             '</div></div></details></div>';
     }
     return hidden
-        + '<div style="display:flex;flex-wrap:nowrap;align-items:center;gap:6px;">'
+        + '<div class="sp-filter-row" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">'
         + (key === 'chaves' && (window._bracketBarTournament || window._currentBracketTournament) &&
           typeof window._souOrganizador === 'function' &&
           window._souOrganizador(window._bracketBarTournament || window._currentBracketTournament)
@@ -9242,7 +9242,7 @@ window._inscritosFilterBar = function (opts) {
         // folga: a barra cobre qualquer rounding antialiased acima dos controles.
         wrapStyle = ' style="position:sticky;top:calc(var(--topbar-h,60px) + var(--hamburger-dd-h,0px) + var(--backheader-h,0px) - 1px);z-index:30;background:var(--bg-darker,#111114);' +
             'margin-left:0;margin-right:0;' +
-            'margin-bottom:6px;padding:9px 10px 7px;box-sizing:border-box;"';
+            'margin-bottom:6px;padding:9px max(10px,env(safe-area-inset-right)) 7px max(10px,env(safe-area-inset-left));box-sizing:border-box;"';
     }
     var instanceAttrs = opts.instanceId ? ' data-bracket-bar-tid="' + (window._safeHtml || String)(opts.tournamentId || '') + '" data-bracket-bar-instance="' + (window._safeHtml || String)(opts.instanceId) + '"' : '';
     if (opts.fullBleed) instanceAttrs += ' data-full-bleed="1"';
@@ -9252,7 +9252,7 @@ window._inscritosFilterBar = function (opts) {
 // A ficha está dentro de um card com padding. Mede o espaço real até as bordas
 // do documento para a barra alcançar toda a largura, inclusive sob o zoom do body.
 window._fitInscritosBarToViewport = function () {
-    document.querySelectorAll('#fbwrap-explorePeople[data-full-bleed="1"], #fbwrap-inscritos[data-full-bleed="1"], #fbwrap-dashTourn[data-full-bleed="1"], #fbwrap-chaves[data-full-bleed="1"]').forEach(function (bar) {
+    document.querySelectorAll('[data-full-bleed="1"][id^="fbwrap-"]').forEach(function (bar) {
         if (bar.id === 'fbwrap-chaves' && bar.closest('#inline-bracket-container')) {
             bar.style.width = '100%';
             bar.style.marginLeft = '0';
@@ -12996,7 +12996,9 @@ window.AppStore = {
     // quando o torneio dividido ainda não trouxe `matches`.
     // O espelho pode ser a única fonte do jogo na dashboard. Os IDs e os
     // objetos de dupla preservam posições manuais e cadastradas intercaladas.
-    ['team1Obj', 'team2Obj', 'team1SlotIds', 'team2SlotIds', 'team1', 'team2'].forEach(function (k) {
+    ['team1Obj', 'team2Obj', 'team1SlotIds', 'team2SlotIds', 'team1', 'team2',
+      'officialGameNumber', 'scheduledGameNumber', '_gameNum', 'groupName', 'groupNumber', 'monarchGroup',
+      'isMonarch', 'category', 'categoryId', 'bracket', 'phaseIndex', 'round', 'playedAt', 'completedAt'].forEach(function (k) {
       if (res[k] != null) m[k] = res[k];
     });
     ['team1Uids', 'team2Uids'].forEach(function (k) {
@@ -13008,7 +13010,7 @@ window.AppStore = {
       m.label = String(res.roundLabel);
       // "R2 Grupo X • Jogo 7" → rodada 2: é o desempate quando dois resultados têm o mesmo
       // carimbo (e, sem jogo na estrutura, é a única fonte de rodada que existe).
-      var _r = /^R(\d+)/.exec(String(res.roundLabel));
+      var _r = /^(?:Rodada\s+|R)(\d+)\b/i.exec(String(res.roundLabel));
       if (_r && m.round == null) m.round = Number(_r[1]);
     }
     if (Array.isArray(res.playerUids)) m._playerUids = res.playerUids.slice();

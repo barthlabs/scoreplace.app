@@ -3280,7 +3280,7 @@ function renderParticipants(container, tournamentId) {
   // cards de inscrito; nunca recriar o bloco de opções localmente. Default A-Z (mais
   // fácil de achar na chamada). Já inclui o slot "Nenhum inscrito encontrado".
   const _filterBarCtrls = (typeof window._inscritosBar === 'function')
-    ? window._inscritosBar(t, parts.length > 1)
+    ? window._inscritosBar(t, parts.length > 1, { fullBleed: true })
     : '';
 
   // 1ª FATIA: só o que a pessoa vê agora. O resto entra por `_pintarInscritosEmFatias`
@@ -3330,6 +3330,7 @@ function renderParticipants(container, tournamentId) {
     ${standbyPanelHtml}
     <aside data-roster-provenance role="status" style="font-size:.76rem;margin:8px 0;color:var(--text-muted);">Conferindo histórico do elenco…</aside>
   `;
+  window._fitInscritosBarToViewport?.();
   if (window.ScoreplaceRosterProvenance) {
     var _rosterNotice = container.querySelector('[data-roster-provenance]');
     window.ScoreplaceRosterProvenance.load(t.id, true).then(function(events) {

@@ -1,3 +1,4 @@
+// 3.1.1 — Novidades dos torneios por três dias, com a final e a disputa de terceiro lugar em destaque. Jogos mostram número, grupo, rodada e fase. Encerrados ficam recolhidos e ordenados do mais recente ao mais antigo. Busca e ordenação aparecem juntas. No celular deitado, o menu compacto libera espaço para os cartões iniciais.
 // 3.1.0 — Criação e edição de torneios com presets por modalidade, templates em página própria e visão geral da ficha. A Eliminatória 32 permite ajustar a classificatória Rei/Rainha e o avanço para a chave em duplas fixas.
 // 3.0.5 — A visão geral do torneio informa quando a estrutura das fases está protegida e se a eliminatória futura ainda pode ser ajustada. Ao abrir um template e voltar sem editar, a ficha retorna direto à lista.
 // 3.0.4 — A ficha de torneio explica a abertura Rei/Rainha em grupos e o avanço para a chave em duplas fixas quando esse formato está ativo.

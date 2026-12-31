@@ -141,6 +141,7 @@ console.log('\n§1 O NÚMERO DO CARTÃO');
 }
 
 /* ══ §2/§3 · as seções, rodando o _buildMyResultsHtml REAL ════════════════════ */
+require('./render-harness').installDashboardNextHelpers(W, SRC);
 function extraiBuildMyResults(src) {
   const i = src.indexOf('function _buildMyResultsHtml() {');
   if (i < 0) throw new Error('_buildMyResultsHtml não encontrada em dashboard.js');
