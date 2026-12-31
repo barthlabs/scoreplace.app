@@ -1,3 +1,41 @@
+window._syncDesignProfileBadge = function (user = window.AppStore?.currentUser) {
+  const badge = document.querySelector('[data-ds-profile-avatar]');
+  if (!badge) return;
+
+  const name = user && (user.displayName || window._friendlyUserName?.(user));
+  const initial = String(name || '').match(/\p{L}/u)?.[0]?.toLocaleUpperCase('pt-BR');
+  badge.firstElementChild.textContent = initial || '?';
+
+  let photo = '';
+  const source = typeof user?.photoURL === 'string' ? user.photoURL.trim() : '';
+  if (/^data:image\/(?:avif|gif|jpeg|png|webp);base64,/i.test(source)) {
+    photo = source;
+  } else if (source) {
+    try {
+      const url = new URL(source);
+      const isGenerated = /(?:^|\.)dicebear\.com$/i.test(url.hostname) ||
+        (user.hasGooglePhotoReal === false && /(?:^|\.)googleusercontent\.com$/i.test(url.hostname));
+      if (url.protocol === 'https:' && !url.username && !url.password && !isGenerated) photo = url.href;
+    } catch (_) { /* A inicial cobre fotos sem uma URL válida. */ }
+  }
+
+  const uid = user?.uid || '';
+  const previous = badge.querySelector('img');
+  if (!photo || badge.dataset.uid !== uid || previous?.getAttribute('src') !== photo) {
+    previous?.remove();
+    if (photo) {
+      const image = document.createElement('img');
+      image.alt = '';
+      image.hidden = true;
+      image.addEventListener('load', () => { image.hidden = false; }, { once: true });
+      image.addEventListener('error', () => { image.hidden = true; }, { once: true });
+      image.src = photo;
+      badge.append(image);
+    }
+  }
+  badge.dataset.uid = uid;
+};
+
 // Navegação principal conforme design-system-scoreplace/NAVIGATION.md.
 window._syncDesignNavigation = function () {
   var nav = document.getElementById('sp-design-nav');
@@ -6,6 +44,7 @@ window._syncDesignNavigation = function () {
   var signedIn = !!(window.AppStore && window.AppStore.currentUser);
   nav.hidden = !signedIn;
   document.body.classList.toggle('sp-ds-navigation', signedIn);
+  window._syncDesignProfileBadge();
   var section = ['explore','tournaments','todos-torneios','todas-pessoas','venues','my-venues','place'].indexOf(view) >= 0 ? 'explore' :
     view === 'help' ? 'help' : view === 'notifications' ? 'notifications' : view === 'profile' ? 'profile' : (view === 'dashboard' || view === 'meus-torneios') ? 'dashboard' : '';
   nav.querySelectorAll('[data-ds-route]').forEach(function (link) {
@@ -15,6 +54,25 @@ window._syncDesignNavigation = function () {
   if (signedIn && typeof window._closeHamburger === 'function' &&
       document.body.classList.contains('hamburger-open')) window._closeHamburger();
 };
+// O Início volta a mostrar a primeira fileira depois que o celular gira.
+(() => {
+  const portrait = window.matchMedia?.('(orientation: portrait)');
+  portrait?.addEventListener?.('change', () => {
+    const home = document.querySelector('#view-container > .sp-home-hero');
+    const mobile = document.documentElement.matches('.sp-native, .sp-ios-pwa') ||
+      window.matchMedia('(pointer: coarse)').matches;
+    if (!home || !mobile) return;
+    requestAnimationFrame(() => {
+      const route = (window.location.hash || '#dashboard').split(/[/?]/)[0];
+      if (!home.isConnected || !['#', '#dashboard'].includes(route) ||
+          window.visualViewport?.scale > 1.01 ||
+          document.querySelector('#casual-match-overlay, #live-scoring-overlay')) return;
+      window._reflowChrome?.();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+  });
+})();
+
 window._openTournamentRouteId = function (hash) {
   var parts = String(hash || '').replace(/^#/, '').split(/[/?]/);
   return ['tournament', 'tournaments', 'bracket', 'participants', 'rules', 'analise', 'categorias'].includes(parts[0])

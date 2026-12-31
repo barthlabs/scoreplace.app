@@ -177,14 +177,19 @@ async function checkCompactLandscape(browser) {
         topbar + '<main class="main-content"><div class="view-container" id="view-container">' +
         home + '</div></main>' + nav.replace(/\shidden\b/, '') + '</body></html>');
       const bounds = await page.evaluate(() => {
-        const headerHeight = document.querySelector('.topbar').getBoundingClientRect().height;
-        document.querySelector('.main-content').style.paddingTop = headerHeight + 'px';
+        const header = document.querySelector('.topbar').getBoundingClientRect();
+        const logo = document.querySelector('.sp-header-symbol').getBoundingClientRect();
+        document.querySelector('.main-content').style.paddingTop = header.height + 'px';
         const nav = document.getElementById('sp-design-nav');
         const rect = nav.getBoundingClientRect();
         return {
           background: getComputedStyle(nav).backgroundImage,
           height: rect.height,
           top: rect.top,
+          headerHeight: header.height,
+          logoLeft: logo.left,
+          logoClearance: header.bottom - logo.bottom,
+          firstCardLeft: document.querySelector('.sp-home-casual').getBoundingClientRect().left,
           cards: [...document.querySelectorAll('.sp-home-section')].map(card => card.getBoundingClientRect().bottom),
           firstCardAction: (() => {
             const card = document.querySelector('.sp-home-casual').getBoundingClientRect();
@@ -198,6 +203,10 @@ async function checkCompactLandscape(browser) {
       assert.equal(bounds.height, 64);
       assert.ok(bounds.targets.every(height => height >= 44));
       assert.equal(bounds.firstCardAction, 'Partida casual');
+      assert.ok(Math.abs(bounds.logoLeft - bounds.firstCardLeft) <= 1,
+        'logo e cartão alinhados em ' + width + '×' + height + ': ' + JSON.stringify(bounds));
+      assert.ok(bounds.logoClearance >= 5, 'logo tem folga inferior');
+      if (height >= 360) assert.ok(bounds.headerHeight >= 45);
       assert.equal(bounds.cards.length, 3);
       const firstRow = width >= 768 && height >= 360 ? bounds.cards : bounds.cards.slice(0, 2);
       assert.ok(firstRow.every(bottom => bottom < bounds.top),
@@ -208,10 +217,128 @@ async function checkCompactLandscape(browser) {
   }
 }
 
+async function checkProfileBadgeAndPortrait(browser) {
+  const page = await browser.newPage({viewport:{width:390,height:800}});
+  try {
+    await page.setContent('<style>' + baseCss + layoutCss + css + responsive + '</style>' +
+      '<body style="--ds-nav-safe-bottom:34px">' + nav + '</body>');
+    await page.addScriptTag({content:sync});
+    const profile = page.getByRole('link', {name:'Perfil', exact:true});
+    const badge = page.locator('[data-ds-profile-avatar]');
+    await page.evaluate(() => {
+      window.AppStore = {currentUser:{uid:'a',displayName:'Érica'}};
+      window._syncDesignNavigation();
+    });
+    assert.equal(await badge.textContent(), 'É');
+    assert.equal(await badge.locator('img').count(), 0);
+    const geometry = await profile.evaluate(link => {
+      const bar = link.closest('nav');
+      return {
+        bottom:bar.getBoundingClientRect().bottom,
+        height:bar.getBoundingClientRect().height,
+        background:getComputedStyle(bar).backgroundImage,
+        target:link.getBoundingClientRect().height,
+        gestureSpace:innerHeight - link.getBoundingClientRect().bottom,
+        padding:getComputedStyle(link).paddingTop
+      };
+    });
+    assert.equal(geometry.bottom,800);
+    assert.equal(geometry.height,78);
+    assert.match(geometry.background,/transparent 10px|rgba\(0, 0, 0, 0\) 10px/);
+    assert.equal(geometry.target,44);
+    assert.equal(geometry.gestureSpace,34);
+    assert.equal(geometry.padding,'10px');
+
+    await page.evaluate(() => {
+      window.AppStore.currentUser.photoURL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+      window._syncDesignNavigation();
+    });
+    const photo = badge.locator('img');
+    await photo.waitFor({state:'visible'});
+    assert.equal(await photo.getAttribute('alt'),'');
+    await page.evaluate(() => {
+      const oldPhoto = document.querySelector('[data-ds-profile-avatar] img');
+      window.AppStore.currentUser = {uid:'b',displayName:'Bia',photoURL:oldPhoto.src};
+      window._syncDesignNavigation();
+      if (oldPhoto.isConnected) throw new Error('foto antiga permanece conectada');
+      oldPhoto.dispatchEvent(new Event('error'));
+    });
+    await photo.waitFor({state:'visible'});
+    assert.equal(await badge.textContent(),'B');
+    await photo.dispatchEvent('error');
+    assert.equal(await photo.isVisible(),false);
+    await page.evaluate(() => {
+      window.AppStore.currentUser = {uid:'c',displayName:'Clara',photoURL:'javascript:0'};
+      window._syncDesignNavigation();
+    });
+    assert.equal(await badge.textContent(),'C');
+    assert.equal(await photo.count(),0);
+    await page.evaluate(() => { window.AppStore.currentUser = null; window._syncDesignNavigation(); });
+    assert.equal(await page.locator('#sp-design-nav').isVisible(),false);
+    assert.equal(await photo.count(),0);
+    assert.equal(await badge.textContent(),'?');
+    console.log('✓ retrato com margem de gestos e avatar do perfil isolado por conta');
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkHomeAfterRotation(browser) {
+  const page = await browser.newPage({viewport:{width:852,height:393}, hasTouch:true});
+  const { renderHome } = require('./helpers-dashboard-home-render');
+  const home = renderHome('Ana');
+  const topbar = html.match(/<header class="topbar"[\s\S]*?<\/header>/)[0];
+  try {
+    await page.setContent('<!doctype html><html class="sp-native sp-ios"><style>' +
+      baseCss + palette + layoutCss + css + responsive + 'html{scroll-behavior:smooth;}</style>' +
+      '<body class="sp-ds-navigation" style="--ds-nav-safe-bottom:20px">' + topbar +
+      '<main class="main-content"><div class="view-container" id="view-container">' + home +
+      '<div style="height:110vh"></div></div></main>' + nav.replace(/\shidden\b/,'') + '</body></html>');
+    await page.evaluate(() => {
+      window._reflowChrome = () => {
+        const header = document.querySelector('.topbar').getBoundingClientRect();
+        document.querySelector('.main-content').style.paddingTop = header.height + 'px';
+      };
+      window._reflowChrome();
+    });
+    await page.addScriptTag({content:sync});
+    const setScroll = () => page.evaluate(() => window.scrollTo({top:84,behavior:'instant'}));
+
+    for (const [width,height] of [[390,800],[852,393]]) {
+      await setScroll();
+      assert.equal(await page.evaluate(() => scrollY),84);
+      await page.setViewportSize({width,height});
+      await page.waitForFunction(() => scrollY === 0);
+      const cardsClear = await page.evaluate(() => {
+        const header = document.querySelector('.topbar').getBoundingClientRect();
+        const nav = document.getElementById('sp-design-nav').getBoundingClientRect();
+        return [...document.querySelectorAll('.sp-home-section')].slice(0,2)
+          .every(card => card.getBoundingClientRect().top >= header.bottom &&
+            card.getBoundingClientRect().bottom <= nav.top);
+      });
+      assert.ok(cardsClear,'Partida Casual e Torneios cabem depois de girar');
+    }
+
+    await setScroll();
+    await page.setViewportSize({width:900,height:420});
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await page.evaluate(() => scrollY),84);
+    await page.evaluate(() => { location.hash = 'profile'; });
+    await page.setViewportSize({width:390,height:800});
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await page.evaluate(() => scrollY),84);
+    console.log('✓ rotação restaura o Início sem interferir em redimensionamento ou outras rotas');
+  } finally {
+    await page.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({headless:true});
   try {
     await checkCompactLandscape(browser);
+    await checkProfileBadgeAndPortrait(browser);
+    await checkHomeAfterRotation(browser);
     for (const [width, height] of [[320, 800], [390, 800], [430, 932], [768, 800], [932, 430], [1280, 800], [1440, 800]]) {
       const page = await browser.newPage({viewport:{width,height}});
       await page.setContent('<header class="topbar"><button class="hamburger-btn">Menu</button><a id="header-notif-bell">Avisos</a><nav class="topbar-menu">Menu</nav></header><button class="back-hdr-ham">Menu interno</button><main id="view-container"><div class="sp-dashboard-entry"><button data-ds-action="blue"><span class="sp-ds-action-icon"></span><span>Partida</span></button></div><div class="sp-ds-tournament-zone">Torneio</div><div class="sp-moveer-finals-card">MOVEER</div></main>' + nav);
@@ -260,7 +387,7 @@ async function checkCompactLandscape(browser) {
       assert.equal(footer.height, 44);
       const navFit = await page.locator('.sp-ds-nav-item').evaluateAll(items => items.map(item => ({
         width:item.clientWidth, height:item.clientHeight,
-        labelWidth:item.querySelector('span').getBoundingClientRect().width
+        labelWidth:item.querySelector('span:not([aria-hidden])').getBoundingClientRect().width
       })));
       assert.deepEqual(await page.locator('.sp-ds-nav-item').evaluateAll(items => items.map(item => item.hash)),
         ['#dashboard', '#explore', '#notifications', '#help', '#profile']);

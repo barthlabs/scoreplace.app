@@ -593,6 +593,9 @@ window._updateTopbarForUser = function(user) {
     var preferCU = cu && user.uid && cu.uid === user.uid;
     var effectiveName = preferCU && cu.displayName ? cu.displayName : user.displayName;
     var effectivePhoto = preferCU && cu.photoURL ? cu.photoURL : user.photoURL;
+    if (preferCU) {
+      window._syncDesignProfileBadge?.({ ...cu, displayName: effectiveName, photoURL: effectivePhoto });
+    }
 
     // v1.9.55: nome resolvido pelo helper canônico window._friendlyUserName —
     // MESMA fonte de verdade que a saudação do dashboard. Antes a topbar e a
@@ -9746,6 +9749,7 @@ window._askDuplicateAccount = function () {
       // transação. Sem este corte, um nome rejeitado pelo servidor ainda podia
       // vazar para Firebase Auth ou caminhos legados de apresentação.
       if (saveError) return;
+      window._syncDesignProfileBadge?.();
       if (payload.availabilityBySport) window._profileAvailabilityDirty = false;
       // A leitura pública pode estar em voo com a versão anterior do perfil.
       // A porta central repõe nome/foto pelo UID após qualquer leitura antiga.
