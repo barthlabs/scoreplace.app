@@ -21,10 +21,11 @@ let autoId = 0;
 let tournament, ownerProfile = null, isAdmin = true;
 const context = {
   _drawCheckpoint: require('../functions-autodraw/tournament-draw-checkpoint.js'),
+  _contingency:require('../functions-autodraw/tournament-contingency-session'),
   exports: {}, onCall: (...args) => args.at(-1), HttpsError,
   db: {
     collection: collection => ({ doc: id => { const path = collection + '/' + id; const ref = {
-      path, collection: child => ({ doc: childId => ({ path: path + '/' + child + '/' + (childId || 'auto-' + (++autoId)) }) })
+      path, id, parent:{id:collection}, collection: child => ({ doc: childId => ({ path: path + '/' + child + '/' + (childId || 'auto-' + (++autoId)) }) })
     }; paths.push(ref.path); return ref; } }),
     runTransaction: async fn => { let wrote = false; return fn({ get: async ref => {
       if (wrote) throw new Error('Firestore transaction read after write');
@@ -34,7 +35,7 @@ const context = {
       : ref.path.includes('/courtState/') ? { exists: courtStates.has(ref.path), data: () => courtStates.get(ref.path) }
       : ref.path.includes('/courtReleases/') ? { exists: releases.has(ref.path), data: () => releases.get(ref.path) }
       : ref.path.includes('/operationReceipts/') ? { exists: receipts.has(ref.path), data: () => receipts.get(ref.path) }
-      : { exists: true, ref }; },
+      : { exists: !ref.path.startsWith('offlineTournamentLocks/'), ref }; },
       set: (ref, data) => { wrote = true; courtStates.set(ref.path, { ...(courtStates.get(ref.path) || {}), ...data }); },
       update: (ref, ...values) => { wrote = true; const data = { ...(courtStates.get(ref.path) || {}) };
         for (let i = 0; i < values.length; i += 2) { const field = values[i], value = values[i + 1];
@@ -112,7 +113,7 @@ const game = (id, court, scheduledAt = '2026-10-22T21:00:00.000Z') => ({ id, cou
   const savesBeforeEarlyCall = saved.length;
   await callable(request('tour_test', 'j1', 'Quadra 4', true));
   assert.equal(saved.length, savesBeforeEarlyCall + 1, 'organizador pode chamar antes da data prevista durante os testes');
-  assert.equal(paths.at(-1), 'tournaments/tour_test');
+  assert.deepEqual(paths.slice(-2), ['tournaments/tour_test','offlineTournamentLocks/tour_test']);
   const concentratedPlan = require('./fixtures/camis-interleaved-plan.js');
   tournament.scheduleWindow = { interleavedPlan: concentratedPlan };
   tournament.matches[0] = { ...game('j1', 'Quadra 4'), category:'Fem Diamante', phaseIndex:0 };

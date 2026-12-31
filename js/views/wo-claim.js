@@ -682,6 +682,16 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   // Ação administrativa direta: o servidor relê o jogo e executa o mesmo motor
   // transacional. Não há mutação otimista de chave, lista de espera ou placar no cliente.
   function _orgWoServer(tId, payload, onDone, loadingMsg, onError) {
+    const contingency = window.ScoreplaceContingencyUI;
+    if (contingency?.armed(String(tId))) {
+      return contingency.wo(String(tId),payload).then(saved => {
+        if (!saved?.persisted) return null;
+        window._woCloseOverlay();
+        showNotification(_t('contingency.localSaved'), '', 'info');
+        window._rerenderBracket?.(String(tId));
+        return saved;
+      });
+    }
     if (!window.FirestoreDB || typeof window.FirestoreDB._callFn !== 'function') {
       if (typeof showNotification === 'function') showNotification('⚠️ Não salvou', 'A conexão com o servidor não está disponível.', 'error');
       return Promise.resolve(null);

@@ -167,12 +167,22 @@ async function runAbandonSweep(db, nowMs) {
 
     if (r.acao === "encerrar") {
       try {
-        await doc.ref.update({
-          status: "finished",
-          autoClosed: true,                       // encerrado SEM fechar a classificação
-          autoClosedAt: new Date(nowMs).toISOString(),
-          autoCloseReason: r.motivo || "",
+        var closed = await db.runTransaction(async (tx) => {
+          const fresh = await tx.get(doc.ref);
+          if (!fresh.exists || fresh.get('status') === 'finished') return false;
+          if (!(await tx.get(db.collection('offlineTournamentLocks').doc(doc.id))).exists &&
+              fresh.updateTime.isEqual(doc.updateTime)) {
+            tx.update(doc.ref, {
+              status: "finished",
+              autoClosed: true,
+              autoClosedAt: new Date(nowMs).toISOString(),
+              autoCloseReason: r.motivo || "",
+            });
+            return true;
+          }
+          return false;
         });
+        if (!closed) continue;
         encerrados++;
       } catch (e) { console.error("[abandono] encerrar", doc.id, e && e.message); continue; }
       notifs += await _notificar(db, donos, doc.id, t, "tournament_auto_closed",

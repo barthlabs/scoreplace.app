@@ -103,6 +103,8 @@ const EMULADOR_MANUAL = {
     'npm run test:emu:autodraw',
   'functions-autodraw/test-tv-content-density-emu.js':
     'npm run test:emu:autodraw',
+  'functions-autodraw/test-tournament-contingency-emu.js':
+    'npm run test:emu:autodraw',
   'functions/test-canonical-registration-query-emu.js':
     'firebase emulators:exec --only firestore --config firebase.emulator.json --project demo-scoreplace "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node functions/test-canonical-registration-query-emu.js"',
   'functions/test-reminders-emulator.js':

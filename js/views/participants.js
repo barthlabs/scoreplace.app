@@ -723,6 +723,11 @@ window._applyCheckInToggle = function (tId, playerName, uid, manualId) {
   var key = typeof window._idMapKey === 'function' ? window._idMapKey(t, who) : null;
   var targetKey = key ? (key.key || key.name || '') : '';
   var legacyKey = key && key.uid && key.name && key.name !== key.uid ? key.name : '';
+  var contingency = window.ScoreplaceContingencyUI;
+  if (contingency?.localActive(String(tId))) {
+    if (!targetKey) return;
+    return contingency.presence(String(tId),targetKey,legacyKey,wantPresent ? 'present' : 'clear',who);
+  }
   var save;
   if (hasAbsences && window.FirestoreDB && typeof window.FirestoreDB._callFn === 'function') {
     save = window.FirestoreDB._callFn('setTournamentPresenceWithWOSubstitution', {
@@ -1216,6 +1221,12 @@ if (typeof document !== 'undefined' && document.addEventListener && !window._cam
 window._startTournament = function (tId) {
   const t = window._findTournamentById(tId);
   if (!t) return;
+  const contingency = window.ScoreplaceContingencyUI;
+  if (contingency?.armed(String(tId))) {
+    return contingency.lifecycle(String(tId),'start').then(saved => {
+      if (saved?.persisted === 'local') showNotification(_t('contingency.localSaved'),'', 'info');
+    });
+  }
   if (typeof window._callCF !== 'function') {
     const message = 'Não foi possível iniciar o torneio com segurança. Atualize o aplicativo e tente novamente.';
     if (typeof window._error === 'function') window._error('startTournament: Cloud Function indisponível');

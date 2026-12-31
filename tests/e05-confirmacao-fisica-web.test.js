@@ -5,7 +5,8 @@ const path = require('path');
 const vm = require('vm');
 const R = require('./recorte.js');
 const source = fs.readFileSync(path.join(__dirname, '../js/store.js'), 'utf8');
-const method = R.ateOFim(source, source.indexOf('  async commitResultTx(tournamentId, matchId, payload, logMessage) {'));
+const method = R.ateOFim(source, source.indexOf('  async commitResultTx(tournamentId, matchId, payload, logMessage) {')) + ',\n' + R.ateOFim(source,
+  source.indexOf('  async _commitResultOnline(tournamentId, matchId, payload, logMessage) {'));
 const apply = R.ateOFim(source, source.indexOf('  _applyPhysicalResultOnMatch: function'));
 
 function harness({ physical, reply, initial, status = 'active', route = '#tournaments/t' }) {

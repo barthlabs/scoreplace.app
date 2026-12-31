@@ -11972,6 +11972,8 @@ window._rehydrateEntryNames = function (t, resolve) {
 
 window._findTournamentById = function (tId) {
   if (tId == null) return null;
+  const contingency = window.ScoreplaceContingencyUI;
+  if (contingency?.localActive(String(tId))) return contingency.projection(String(tId));
   var s = String(tId);
   var A = window.AppStore;
   if (!A) return null;
@@ -12115,6 +12117,7 @@ window._ensureTournamentLoaded = function (tId, cb, forceFresh) {
   // histórico desta função; chamadas antigas continuam sem busca forçada.
   forceFresh = arguments.length > 2 && arguments[2] === true;
   var local = window._findTournamentById(tId);
+  if (local && window.ScoreplaceContingencyUI?.localActive(String(tId))) { cb(local); return; }
   // ⭐ 2.0.90 — RESUMO NÃO SERVE PRA ABRIR. A lista passou a receber o documento
   // LEVE (`_resumo: true`, ~11 KB no Confra contra 236 KB), que tem o que o
   // CARTÃO mostra e não tem jogos, inscritos nem histórico. Quem chega aqui quer o
@@ -12538,6 +12541,12 @@ window.AppStore = {
   // do chamador é só pro estado imediato; a persistência do histórico é aqui (senão
   // a entrada some, já que o save é re-aplicado no fresco, não no doc local inteiro).
   async commitResultTx(tournamentId, matchId, payload, logMessage) {
+    const contingency = window.ScoreplaceContingencyUI;
+    if (contingency) return contingency.submit(String(tournamentId), String(matchId), payload, logMessage);
+    return this._commitResultOnline(tournamentId, matchId, payload, logMessage);
+  },
+
+  async _commitResultOnline(tournamentId, matchId, payload, logMessage) {
     // v1.7: PRIMEIRO tenta a CF `applyMatchResult`, que valida no SERVIDOR quem pode
     // lançar (resultEntry por fase, lado do jogador por uid, fase da negociação) e aplica
     // com a MESMA _applyResultToTournament sobre o doc fresco.
@@ -13908,6 +13917,7 @@ window.AppStore = {
         data = window.FirestoreDB._mergePlaceholderReservationsIntoRoster(data);
       }
       self._installOpenTournament(sub, data);
+      window.ScoreplaceContingencyUI?.open(id,data);
       var fingerprint = data.canonicalRegistrationMigration?.fingerprint || '';
       if (first || sub.rosterFingerprint !== fingerprint) {
         sub.rosterFingerprint = fingerprint;

@@ -2496,6 +2496,7 @@ if (window.AppStore && window.AppStore._loadFromCache) {
 
 // Inicia o Roteador SPA
 // Firebase onAuthStateChanged will handle auto-login and real-time data from Firestore
+window._startTournamentContingencyUI?.();
 initRouter(true);
 
 window._log("scoreplace.app v" + (window.SCOREPLACE_VERSION || '?') + " Inicializado com Sucesso");

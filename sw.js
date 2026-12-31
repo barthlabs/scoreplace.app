@@ -149,6 +149,7 @@ var STATIC_ASSETS = [
   '/js/views/tournament-date-card.js',
   '/js/domain/match-day.js',
   '/js/domain/monarch-series-group.js',
+  '/js/domain/monarch-court-series.js',
   '/js/views/tournaments-utils.js',
   '/js/views/weather.js',
   '/js/views/tournaments-sharing.js',
@@ -166,6 +167,11 @@ var STATIC_ASSETS = [
   '/js/domain/match-timing.js',
   '/js/domain/court-occupancy.js',
   '/js/views/tv-live.js',
+  '/js/domain/tournament-contingency-db.js',
+  '/js/domain/tournament-contingency-sync.js',
+  '/js/domain/tournament-contingency-web.js',
+  '/js/views/tournament-contingency-protocol.js',
+  '/js/views/tournament-contingency-ui.js',
   '/js/domain/tv-result-visibility.js',
   '/js/views/phases-engine.js',
   '/js/views/team-formation.js',
@@ -226,6 +232,17 @@ var NO_CACHE_PATTERNS = [
   'maps.googleapis.com',
   'openweathermap.org'
 ];
+
+function _firebaseShellScript(url) {
+  return url.origin === 'https://www.gstatic.com' && !url.search &&
+    /^\/firebasejs\/\d+\.\d+\.\d+\/firebase-(?:app|auth|firestore|app-check|messaging|functions|analytics)-compat\.js$/.test(url.pathname);
+}
+
+function _firebaseShellUrls(html) {
+  var sources = Array.from(html.matchAll(/src\s*=\s*"(https:\/\/www\.gstatic\.com\/firebasejs\/[^"]+)"/g));
+  return sources.map(function(item) { return item[1]; })
+    .filter(function(url) { return _firebaseShellScript(new URL(url)); });
+}
 
 // Listen for skip waiting message from the page
 self.addEventListener('message', function(event) {
@@ -288,7 +305,7 @@ self.addEventListener('install', function(event) {
           return r.ok ? r.text() : '';
         }).then(function(html) {
           if (!html) return;
-          return _cacheEmSerie(cache, _versionedShellUrls(html));
+          return _cacheEmSerie(cache, _versionedShellUrls(html).concat(_firebaseShellUrls(html)));
         }).catch(function() {});
       });
     }).then(function() {
@@ -555,7 +572,7 @@ self.addEventListener('fetch', function(event) {
   var scriptUrl = event.request.destination === 'script' ? new URL(url) : null;
   var localFirebaseAdapter = scriptUrl && scriptUrl.origin === self.location.origin &&
     scriptUrl.pathname === '/js/firebase-db.js';
-  if (!localFirebaseAdapter) {
+  if (!localFirebaseAdapter && !(scriptUrl && _firebaseShellScript(scriptUrl))) {
     for (var i = 0; i < NO_CACHE_PATTERNS.length; i++) {
       if (url.indexOf(NO_CACHE_PATTERNS[i]) !== -1) return;
     }

@@ -25,7 +25,7 @@ async function drain(){for(let i=0;i<12;i++)await Promise.resolve();}
  fresh.resolve({m:{scoreP1:8}});assert.equal(await newRead,true);
  stale.resolve({m:{scoreP1:1}});assert.equal(await oldRead,false,'leitura antiga não pode voltar sobre o placar confirmado');
  assert.equal(store.tournaments[0].matches[0].scoreP1,8);
- const text=fs.readFileSync(path.join(root,'js/views/bracket.js'),'utf8');const start=text.indexOf("  if (t && t._resultsHydrated !== 'completa'");const end=text.indexOf('\n  /* ⛔ PORTÃO',start);const code=text.slice(start,end);assert(start>=0&&end>start);
+ const text=fs.readFileSync(path.join(root,'js/views/bracket.js'),'utf8');const start=text.indexOf("  if (t && !window.ScoreplaceContingencyUI?.localActive(String(tId)) && t._resultsHydrated !== 'completa'");const end=text.indexOf('\n  /* ⛔ PORTÃO',start);const code=text.slice(start,end);assert(start>=0&&end>start);
  /* ⛔ A PORTA DE ROTA ENTRA NO CONTEXTO, e é a REAL (extraída de bracket-model.js), não um stub: o
  * bloco da hidratação passou a decidir por ela em 26/set/2026 (o placar não aparecia sem refresh quando
  * se lançava pelo detalhe do torneio). Stub aqui faria este teste medir uma regra que não existe. */

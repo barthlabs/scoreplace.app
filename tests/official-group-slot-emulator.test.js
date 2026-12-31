@@ -79,9 +79,31 @@ async function driver(){
   const homonym=(await homonymRef.get()).data();
   const replaceReserved={operation:'fillReservation',tournamentId:reservedRef.id,manualParticipantId:'reserve-02',
     categoryId:'__uncategorized__',expectedName:'Jogador 02',newName:'Kelly',targetUid:''};
-  const attempts=await Promise.allSettled([call('editCanonicalTournamentSlot',replaceReserved),
-    call('editCanonicalTournamentSlot',replaceReserved)]);
-  assert.equal(attempts.filter(result=>result.status==='fulfilled' && result.value.ok).length,1, JSON.stringify(attempts));
+  const { randomUUID } = require('node:crypto');
+  const session = require('../functions/tournament-contingency-session');
+  const sessionId=randomUUID(),deviceId=randomUUID(),sessionProof='7'.repeat(64);
+  const offlineLock=db.doc('offlineTournamentLocks/'+reservedRef.id);
+  const ownerLock=db.doc('offlineOrganizerLocks/official-org');
+  await db.doc('_meta/tournamentContingency').set({enabled:true});
+  await offlineLock.set({ schema:1, tournamentId:reservedRef.id, ownerUid:'official-org',
+    sessionId, deviceId, cursor:0, handoffUntil:null, proofHash:session.digest(sessionProof) });
+  await ownerLock.set({schema:1,tournamentId:reservedRef.id,sessionId});
+  const offline = (fields,seq) => ({
+    tournamentId:reservedRef.id,sessionProof,
+    contingencyEnvelope:{schemaVersion:1,sessionId,deviceId,seq,operationId:randomUUID(),
+      type:'roster-slot',matchId:'manual:'+fields.manualParticipantId,
+      precondition:{uid:null,manualParticipantId:fields.manualParticipantId,categoryId:fields.categoryId,
+        expectedName:fields.expectedName},
+      payload:{operation:'fillReservation',newName:fields.newName,targetUid:fields.targetUid,provisionalId:'manual:local_'+seq}}
+  });
+  await assert.rejects(call('editCanonicalTournamentSlot',replaceReserved),
+    error=>error.code==='functions/failed-precondition' && error.details?.reason==='device-reserved');
+  const offlineManual=offline(replaceReserved,1);
+  const attempts=await Promise.all([call('editCanonicalTournamentSlot',offlineManual),
+    call('editCanonicalTournamentSlot',offlineManual)]);
+  assert.equal(attempts.filter(result=>result.replayed).length,1);
+  for (const result of attempts) assert.deepEqual(result.slotMapping,{from:'manual:local_1',to:'manual:reserve-02'});
+  assert.equal((await offlineLock.get()).data().cursor,1);
   const manualRoster=await call('getCanonicalTournamentRoster',{tournamentId:reservedRef.id});
   assert.equal(manualRoster.registrationCount,1);
   assert.equal(manualRoster.participants[0].displayName || manualRoster.participants[0].name,'Kelly');
@@ -92,10 +114,17 @@ async function driver(){
   const accountPayload={...replaceReserved,manualParticipantId:'reserve-03',
     categoryId:'fem-a',expectedName:'Jogador 03',newName:'',targetUid:'official-new'};
   await reservedGameRef.update({'jogo.startedAt':'now'});
-  await assert.rejects(call('editCanonicalTournamentSlot',accountPayload), /jogo com atividade/);
+  const offlineAccount=offline(accountPayload,2);
+  await assert.rejects(call('editCanonicalTournamentSlot',offlineAccount), /jogo com atividade/);
   assert.equal((await reservedRef.collection('registrations').get()).size,1);
   await reservedGameRef.update({'jogo.startedAt':admin.firestore.FieldValue.delete()});
-  const account=await call('editCanonicalTournamentSlot',accountPayload);
+  const account=await call('editCanonicalTournamentSlot',offlineAccount);
+  assert.deepEqual(account.slotMapping,{from:'manual:local_2',to:'uid:official-new'});
+  assert.equal((await offlineLock.get()).data().cursor,2);
+  assert.equal((await call('editCanonicalTournamentSlot',offlineAccount)).replayed,true);
+  await offlineLock.delete();
+  await ownerLock.delete();
+  await db.doc('_meta/tournamentContingency').delete();
   assert.equal(account.ok,true);
   const fullRoster=await call('getCanonicalTournamentRoster',{tournamentId:reservedRef.id});
   assert.equal(fullRoster.registrationCount,2);

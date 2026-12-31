@@ -21,7 +21,7 @@ assert(assignment, 'fallback real do handler encontrado');
 assert(handler.indexOf(assignment[0]) < handler.indexOf('db.runTransaction'),
   'UUID é fixado antes do retry transacional');
 assert.match(handler, /_advanceDet\.validaOperationId\(compatOperationId\)/);
-const resolve = new Function('requestedOperationId', 'randomUUID',
+const resolve = new Function('requestedOperationId', 'randomUUID', 'offline',
   assignment[0] + '\nreturn compatOperationId;');
 const generated = resolve(undefined, randomUUID);
 assert.equal(advance.validaOperationId(generated), generated,
@@ -30,6 +30,9 @@ const supplied = randomUUID();
 assert.equal(resolve(supplied, () => { throw Error('não deveria gerar'); }), supplied);
 assert.throws(() => advance.validaOperationId(resolve('inválido', randomUUID)), /operationId/,
   'campo presente inválido continua recusado');
+const queued = randomUUID();
+assert.equal(resolve(undefined, () => { throw Error('não deveria gerar'); }, {envelope:{operationId:queued}}), queued,
+  'a fase enfileirada mantém seu identificador no replay');
 const engine = fs.readFileSync(path.join(__dirname, '../js/views/phases-engine.js'), 'utf8');
 assert.match(engine, /if \(!interleavedCategory && \(t\._phaseMaterialized \|\| 0\) >= nextIdx\) return \{ ok: false, error: 'already-materialized' \}/,
   'cliente antigo continua sem materializar duas vezes a fase global');

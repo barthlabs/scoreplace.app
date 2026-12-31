@@ -28,7 +28,7 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
 const { onDocumentCreated, onDocumentWritten, onDocumentDeleted } = require("firebase-functions/v2/firestore");
 const { defineSecret } = require("firebase-functions/params");
-const { FieldValue: _ResultFenceFieldValue } = require('firebase-admin/firestore');
+const { FieldValue: _ResultFenceFieldValue, FieldPath: _PresenceFieldPath } = require('firebase-admin/firestore');
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const _operationReceipt = require("./operation-receipt-core");
@@ -226,6 +226,7 @@ const _amizadeSvc = require("./amizade-service");
 const _amizadeLock = require("./amizade-lock");
 const _amizadeFase = require("./amizade-fase");
 const _amizadeVida = require("./amizade-lifecycle");
+const _contingency = require("./tournament-contingency-session");
 // Os 4 campos de cache social: quem os escreve é SÓ o amizade-lifecycle (e o backfill).
 const _AMIZADE_CACHE_CAMPOS = new Set(["friends", "friendRequestsSent", "friendRequestsReceived", "friendRequestsSentAt"]);
 const _nameUnique = require("./name-unique-core");
@@ -4354,7 +4355,11 @@ exports.setTournamentPresence = onCall(
   async (request) => {
     const callerUid = request.auth && request.auth.uid;
     if (!callerUid) throw new HttpsError("unauthenticated", "login necessário");
-    const data = request.data || {};
+    const input = request.data || {};
+    const offline = _contingency.parseCommand(input,'presence',HttpsError);
+    const data = offline ? { action:offline.envelope.payload.action, legacyKey:offline.envelope.payload.legacyKey,
+      targetKey:offline.envelope.precondition.targetKey,
+      tournamentId:_contingency.idOrThrow(input.tournamentId,HttpsError),sandbox:false } : input;
     if (data.probe === true) return _operationProbeReply();
     const tournamentId = String(data.tournamentId || "").trim();
     const sandbox = data.sandbox === true;
@@ -4387,7 +4392,7 @@ exports.setTournamentPresence = onCall(
     else if (legacyKey && !_partesPerm.idDeDocumentoValido(legacyKey)) {
       throw new HttpsError("invalid-argument", "identidade legada inválida");
     }
-    const receipt = data.operationId == null ? null : (() => {
+    const receipt = offline || data.operationId == null ? null : (() => {
       try { return _operationReceipt.prepare({ operationId: data.operationId, actorUid: callerUid,
         parentPath: ref.path, kind: "presence", target: targetKey, action,
         payload: { legacyKey, sandbox } }); }
@@ -4431,8 +4436,8 @@ exports.setTournamentPresence = onCall(
     // Todo torneio novo usa as partes canônicas; `_semPesados` de documento antigo só
     // acrescenta mapa que já está externo. Ignorá-lo faria presença cair de volta no pai.
     const fora = Array.from(new Set(_tSplitFn.partesDe(t).concat(Array.isArray(t._semPesados) ? t._semPesados : [])));
-    const FieldPath = admin.firestore.FieldPath;
-    const FieldValue = admin.firestore.FieldValue;
+    const FieldPath = _PresenceFieldPath;
+    const FieldValue = _ResultFenceFieldValue;
     const paresDoDoc = [];
     changes.forEach((op) => {
       if (fora.indexOf(op.parte) === -1) {
@@ -4442,8 +4447,28 @@ exports.setTournamentPresence = onCall(
     paresDoDoc.push(new FieldPath("updatedAt"), new Date().toISOString());
     const response = { ok: true, action, targetKey, updatedAt: now };
     return db.runTransaction(async (tx) => {
+      const freshSnap = await tx.get(ref);
+      if (!freshSnap.exists) throw new HttpsError('not-found','Torneio não existe.');
+      const fresh = freshSnap.data();
+      const organized = _isTournamentOrgCaller(fresh,callerUid);
+      if (!sandbox && !organized && !(targetKey===callerUid && fresh.memberUids?.includes(callerUid) && !legacyKey)) {
+        throw new HttpsError('permission-denied','A permissão de presença mudou.');
+      }
+      const operation = await _contingency.beginMutation(tx,db,ref,fresh,callerUid,offline,HttpsError,input.contingencyOnline);
+      if (operation?.replay) return operation.replay;
+      if (offline) {
+        const currentParts = new Set(_tSplitFn.partesDe(fresh).concat(fresh._semPesados || []));
+        if (fora.some(key=>!currentParts.has(key)) || currentParts.size!==fora.length) {
+          throw new HttpsError('aborted','O armazenamento da presença mudou.',{reason:'roster-conflict'});
+        }
+        const read = async key => currentParts.has(key)
+          ? (await tx.get(ref.collection(_tSplitFn.colecaoDaParte(key)).doc(targetKey))).data()?.item
+          : fresh[key]?.[targetKey];
+        const values = await Promise.all(['absent','checkedIn','checkedInConfirmed'].map(read));
+        _contingency.assertPresence(_contingency.presenceState(...values),targetKey,offline.envelope,HttpsError);
+      }
       const protocol = await tx.get(ref.collection('operationControl').doc('_protocol'));
-      if (protocol.exists && protocol.data().protocolVersion === 2 && !receipt) {
+      if (!offline && protocol.exists && protocol.data().protocolVersion === 2 && !receipt) {
         throw new HttpsError('failed-precondition', 'Atualize o aplicativo antes de operar este torneio.');
       }
       if (receiptRef) {
@@ -4461,7 +4486,7 @@ exports.setTournamentPresence = onCall(
       });
       tx.update.apply(tx, [ref].concat(paresDoDoc));
       if (receiptRef) tx.create(receiptRef, _operationReceipt.document(receipt, response, now));
-      return response;
+      return operation ? operation.commit({...response,seq:offline.envelope.seq}) : response;
     });
   }
 );
@@ -5123,8 +5148,17 @@ exports.editCanonicalTournamentSlot = onCall(
   async (request) => {
     const callerUid = request.auth && request.auth.uid;
     if (!callerUid) throw new HttpsError('unauthenticated', 'login necessário');
-    const data = request.data || {};
+    const input = request.data || {};
+    const offline = _contingency.parseCommand(input,'roster-slot',HttpsError);
+    const data = offline ? {
+      ...offline.envelope.payload, ...offline.envelope.precondition,
+      tournamentId:_contingency.idOrThrow(input.tournamentId,HttpsError), sandbox:false
+    } : input;
     const fillReservation = data.operation === 'fillReservation';
+    const provisionalId = offline ? String(data.provisionalId || '') : '';
+    if (offline && !/^manual:[A-Za-z0-9_-]{1,128}$/.test(provisionalId)) {
+      throw new HttpsError('invalid-argument','Identificador provisório da vaga inválido.');
+    }
     if (data.operation !== 'replace' && !fillReservation) {
       throw new HttpsError('invalid-argument', 'escolha explicitamente trocar a pessoa; para corrigir o nome de uma inscrição manual, use o lápis na tela Inscritos');
     }
@@ -5156,6 +5190,11 @@ exports.editCanonicalTournamentSlot = onCall(
       } else if (raw.isSandbox === true || !_isTournamentOrgCaller(raw, callerUid)) {
         throw new HttpsError('permission-denied', 'somente a organização pode editar vagas');
       }
+      const operation = await _contingency.beginMutation(tx,db,ref,raw,callerUid,offline,HttpsError,input.contingencyOnline);
+      if (operation?.replay) return operation.replay;
+      const withReceipt = (reply, target) => operation ? operation.commit({ ...reply, seq:offline.envelope.seq,
+        slotMapping:{ from:provisionalId, to:target.uid ? 'uid:' + target.uid : 'manual:' + target.manualParticipantId }
+      }) : reply;
       const slotRoot=snap.data() || {};
       const state = await _manualClaimReadState(tx, ref, raw);
       if (state.hasPublishedDraw) {
@@ -5219,7 +5258,7 @@ exports.editCanonicalTournamentSlot = onCall(
         _writeCanonicalRosterChanges(tx, ref, raw, checked.registrations, fill.changes, patch, logicalId);
         if (published) published.writes.forEach(item => tx.set(item.ref, item.after));
         recordRosterHistory(categoryId, fill.newName);
-        return { ok: true };
+        return withReceipt({ ok:true },change.to);
       }
       let edit;
       try { edit = _editCanonicalSlot.plan(logicalId, checked.registrations, identity, categoryId, expectedName, destinationName, null, targetUid, data.pointsPolicy); }
@@ -5251,9 +5290,11 @@ exports.editCanonicalTournamentSlot = onCall(
       const mirrorCol = ref.collection(_tSplitFn.colecaoDaParte('participants'));
       const mirrorSnap = await tx.get(mirrorCol);
       const mirrorDocuments = mirrorSnap.docs.map((doc) => ({ ref: doc.ref, data: doc.data() || {} }));
-      if(universalSlot || !mirrorDocuments.some(doc=>_slotHasIdentity(_editCanonicalSlot.legacyItem(doc.data), identity)))
-        return _applyUniversalParticipantSlot(tx,ref,slotRoot,state,checked,edit,mirrorDocuments,
-        {callerUid,logicalId,sandbox,categoryId,expectedName,pointsPolicy:data.pointsPolicy,recordRosterHistory,replaceOfficialGroupSlot:true});
+      if (universalSlot || !mirrorDocuments.some(doc => _slotHasIdentity(_editCanonicalSlot.legacyItem(doc.data), identity))) {
+        const result = await _applyUniversalParticipantSlot(tx,ref,slotRoot,state,checked,edit,mirrorDocuments,
+          {callerUid,logicalId,sandbox,categoryId,expectedName,pointsPolicy:data.pointsPolicy,recordRosterHistory,replaceOfficialGroupSlot:true});
+        return withReceipt(result,edit.newIdentity);
+      }
       let match;
       try { match = _editCanonicalSlot.findLegacyMirror(mirrorDocuments, edit); }
       catch (error) { throw new HttpsError('failed-precondition', error.message); }
@@ -5328,8 +5369,8 @@ exports.editCanonicalTournamentSlot = onCall(
       if (draft) tx.update(state.privateDrawRef, { draft, updatedAt: _FV.serverTimestamp() });
       const category = String((raw.categoryDefinitions || []).find(item => item.id === categoryId)?.label || categoryId);
       recordRosterHistory(category);
-      return { ok: true, participantsCount: next.participants.length, replacedAccount: !!uid,
-        liveMatchIds: published ? published.liveMatchIds : [] };
+      return withReceipt({ ok: true, participantsCount: next.participants.length, replacedAccount: !!uid,
+        liveMatchIds: published ? published.liveMatchIds : [] },edit.newIdentity);
     });
   }
 );
@@ -7796,6 +7837,13 @@ async function _anonymizeCanonicalRegistrations(db, uid) {
  * subcoleções e projeções. Um cliente atrasado também não pode recriar o id: a rota de
  * `create` do cliente está FECHADA (`allow create: if false`) — torneio nasce na Function.
  */
+async function _assertTournamentDeletable(tx, db, tournamentId) {
+  const lock = await tx.get(db.collection("offlineTournamentLocks").doc(tournamentId));
+  if (lock.exists) {
+    throw new HttpsError("failed-precondition", "Este torneio está protegido pelo Modo Quadra.");
+  }
+}
+
 exports.deleteTournament = onCall(
   { region: "us-central1", memory: "256MiB", timeoutSeconds: 60, cors: APP_ORIGINS },
   async (request) => {
@@ -7806,7 +7854,16 @@ exports.deleteTournament = onCall(
 
     const db = admin.firestore();
     const ref = db.collection("tournaments").doc(tournamentId);
-    const snap = await ref.get();
+    const deleted = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return false;
+      if (!_isTournamentOrgCaller(snap.data(), callerUid)) {
+        throw new HttpsError("permission-denied", "só o organizador pode apagar o torneio");
+      }
+      await _assertTournamentDeletable(tx, db, tournamentId);
+      tx.delete(ref);
+      return true;
+    });
 
     /* ⛔ APAGAR UM SANDBOX NÃO APAGAVA NADA — silenciosamente.
      * O sandbox mora em `sandboxes/{id}`, não em `tournaments/{id}`. Esta porta só olhava
@@ -7818,7 +7875,7 @@ exports.deleteTournament = onCall(
      * Sandbox nenhum dispara esse gatilho — por isso a varredura é feita AQUI mesmo.
      * ⛔ A autorização é a do SANDBOX, não a do torneio: quem apaga é o DONO do sandbox
      * (`sandboxOwnerUid`), que é quem o criou para testar. */
-    if (!snap.exists) {
+    if (!deleted) {
       const sbRef = db.collection("sandboxes").doc(tournamentId);
       const sbSnap = await sbRef.get();
       if (!sbSnap.exists) return { deleted: false, alreadyMissing: true };
@@ -7848,10 +7905,6 @@ exports.deleteTournament = onCall(
       return { deleted: true, alreadyMissing: false, sandbox: true };
     }
 
-    if (!_isTournamentOrgCaller(snap.data(), callerUid)) {
-      throw new HttpsError("permission-denied", "só o organizador pode apagar o torneio");
-    }
-    await ref.delete();
     console.log(`[deleteTournament] ${tournamentId} apagado por ${callerUid}`);
     return { deleted: true, alreadyMissing: false };
   }
@@ -11696,6 +11749,7 @@ exports.deleteAccount = onCall(
     try {
       _posseDel = await _amizadeLock.adquirir(db, [uid], "deleting");
     } catch (e) {
+      if (e && e.contingency) throw new HttpsError("failed-precondition", e.message);
       if (e && e.migracao) throw new HttpsError("unavailable", e.message);
       if (e && e.lifecycle) throw new HttpsError("aborted", e.message);
       throw e;
@@ -11736,10 +11790,15 @@ exports.deleteAccount = onCall(
     // pros inscritos) e ter jogo pendente (o grupo ficaria sem adversário). Quem só
     // organiza não tem jogo — por isso são medidas em separado, senão a mensagem
     // mandaria dar W.O. num jogo inexistente.
+    const organizados = new Map();
+    const pertenceAoUid = (t) => t.creatorUid === uid || t.organizerUid === uid;
     {
       const vistos = new Map();
-      const add = (d) => vistos.set(d.id, Object.assign({ id: d.id }, d.data()));
-      // organizados: as MESMAS 3 consultas que o passo (1) usa pra apagar
+      const add = (d) => {
+        const tournament = Object.assign({}, d.data(), { id: d.id });
+        vistos.set(d.id, tournament);
+        if (pertenceAoUid(tournament)) organizados.set(d.id, d.ref);
+      };
       for (const q of [
         db.collection("tournaments").where("creatorUid", "==", uid),
         db.collection("tournaments").where("organizerUid", "==", uid),
@@ -11763,6 +11822,14 @@ exports.deleteAccount = onCall(
             "Não consegui conferir se você organiza algum torneio agora. Tente de novo em instantes.");
         }
       }
+      const lockRefs = Array.from(organizados.keys(), (id) => db.collection("offlineTournamentLocks").doc(id));
+      // Conferir todos antes de apagar a primeira raiz, inclusive torneios solo.
+      for (let i = 0; i < lockRefs.length; i += 100) {
+        const locks = await db.getAll(...lockRefs.slice(i, i + 100));
+        if (locks.some((lock) => lock.exists)) {
+          throw new HttpsError("failed-precondition", "Sua conta organiza um torneio protegido pelo Modo Quadra.");
+        }
+      }
       const todos = Array.from(vistos.values());
       const organizando = _delGuard.torneiosQueOrganiza(todos, uid, email);
       const comJogo = _delGuard.torneiosQueBloqueiam(todos.filter((t) => _delGuard.temJogoPendente(t, uid)), uid);
@@ -11773,30 +11840,16 @@ exports.deleteAccount = onCall(
       }
     }
 
-    // 1) Torneios que ela ORGANIZA → apagados (o dono sai, o torneio vai junto).
-    const organizados = new Map();
-    for (const q of [
-      db.collection("tournaments").where("creatorUid", "==", uid),
-      db.collection("tournaments").where("organizerUid", "==", uid),
-      // ⛔ idem: `organizerEmail` saiu daqui. uid é a identidade.
-    ]) {
-      /* ⛔ Mesma regra da guarda acima, um passo adiante: se a consulta falha, estes torneios
-       * não entram na limpeza e a exclusão "termina" deixando dado do dono para trás. Aqui não
-       * interrompe (a guarda já passou e o perfil vai virar tombstone de qualquer forma), mas
-       * o fato fica no log e no RETORNO — silêncio é que não pode. */
-      try { (await q.get()).docs.forEach((d) => organizados.set(d.id, d.ref)); } catch (e) {
-        out.tournamentsQueryFailed = true;
-        console.error("[deleteAccount] consulta de torneios organizados falhou:", (e && e.message) || e);
-      }
-    }
-    /* ⛔ CONTADOR SÓ CONTA O QUE FOI APAGADO — o mesmo defeito das notificações (L16.P1):
-     * `.catch(() => {})` engolia a falha e o `++` acontecia assim mesmo. */
-    for (const [, ref] of organizados) {
-      try { await ref.delete(); out.tournamentsDeleted++; }
-      catch (e) {
-        out.tournamentsDeleteFailed = (out.tournamentsDeleteFailed || 0) + 1;
-        console.error("[deleteAccount] falha ao apagar torneio " + ref.id + ":", (e && e.message) || e);
-      }
+    // 1) Torneios próprios que passaram pela pré-verificação.
+    for (const [id, ref] of organizados) {
+      const deleted = await db.runTransaction(async (tx) => {
+        const current = await tx.get(ref);
+        if (!current.exists || !pertenceAoUid(current.data())) return false;
+        await _assertTournamentDeletable(tx, db, id);
+        tx.delete(ref);
+        return true;
+      });
+      if (deleted) out.tournamentsDeleted++;
     }
 
     // 2) Torneios em que ela PARTICIPA — o cânone acha o uid onde ele estiver.

@@ -3456,7 +3456,9 @@ function renderTournaments(container, tournamentId = null) {
     // moved to tournaments-enrollment.js in v0.4.2). See git history if needed.
 
     if (tournamentId) {
-        visible = visible.filter(t => t.id && t.id.toString() === tournamentId.toString());
+        const contingency = window.ScoreplaceContingencyUI;
+        const local = contingency?.localActive(String(tournamentId)) && contingency.projection(String(tournamentId));
+        visible = local ? [local] : visible.filter(t => t.id && t.id.toString() === tournamentId.toString());
         // If tournament not found in visible list, try loading it directly from Firestore
         if (visible.length === 0 && window.FirestoreDB && window.FirestoreDB.db) {
             container.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Carregando torneio...</div>';

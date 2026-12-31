@@ -24,7 +24,8 @@ function ok(value, message) {
 const source = fs.readFileSync(path.join(ROOT, 'js/store.js'), 'utf8');
 const start = source.indexOf('  async commitResultTx(tournamentId, matchId, payload, logMessage) {');
 ok(start >= 0, 'commitResultTx existe');
-const method = R.ateOFim(source, start);
+const method = R.ateOFim(source, start) + ',\n' + R.ateOFim(source,
+  source.indexOf('  async _commitResultOnline(tournamentId, matchId, payload, logMessage) {'));
 const apply = R.ateOFim(source, source.indexOf('  _applyPhysicalResultOnMatch: function'));
 ok(method.indexOf('loadPhysicalMatchResult') >= 0, 'a confirmação usa o jogo físico');
 

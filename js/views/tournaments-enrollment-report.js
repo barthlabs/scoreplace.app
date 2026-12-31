@@ -1410,6 +1410,22 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       var editRoute=window.location.hash;
       try {
         var targetUid=target(value);hideOptions();clearTimeout(timer);++searchId;
+        var contingency=window.ScoreplaceContingencyUI;
+        if (contingency?.armed(String(t.id))) {
+          var local=contingency.projection(String(t.id));
+          var reserved=(local.placeholderReservations || []).some(function(item) {
+            return item.manualParticipantId===row.manualId && item.isPlaceholder===true;
+          });
+          var locallySaved=await contingency.roster(String(t.id),{
+            uid:row.uid,manualParticipantId:row.manualId,categoryId:row.categoryId || '__uncategorized__',
+            expectedName:row.name,displayName:value,targetUid:targetUid,isReservation:reserved
+          });
+          if (locallySaved?.persisted !== 'local') return;
+          dialog.remove();
+          showNotification(_t('contingency.localSaved'),'', 'info');
+          window._softRefreshView?.();
+          return;
+        }
         if(targetUid) {
           var db=window.FirestoreDB?.db;
           if(!db) throw new Error(text('athleteEditor.checkFailed','Não foi possível verificar a conta. Tente novamente.'));

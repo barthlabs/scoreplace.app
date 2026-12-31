@@ -129,6 +129,13 @@ async function adquirir(db, uids, estado, opts) {
           ' (op anterior ' + (d.operationId || '?') + ' de ' + (d.acquiredAt || '?') + ')');
       }
     }
+    const organizerLocks = await Promise.all(lista.map((uid) =>
+      tx.get(db.collection('offlineOrganizerLocks').doc(uid))));
+    if (organizerLocks.some((lock) => lock.exists)) {
+      const error = new Error('Há um torneio protegido pelo Modo Quadra. Conclua a sincronização antes de alterar a conta.');
+      error.contingency = true;
+      throw error;
+    }
     // 2) só então grava todos, com o MESMO operationId
     const agora = new Date(agoraMs).toISOString();
     const expira = new Date(agoraMs + leaseMs).toISOString();

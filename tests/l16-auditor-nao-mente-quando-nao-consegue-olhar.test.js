@@ -74,29 +74,26 @@ console.log('\n✅ auditor não mente quando não consegue olhar — ' + ok + ' 
  * conseguiu conferir. A mesma confusão entre "não achei" e "não consegui olhar", agora com a
  * resposta errada sendo a destrutiva. */
 (function () {
-  const iniG = F.indexOf('// organizados: as MESMAS 3 consultas que o passo (1) usa pra apagar');
+  const iniG = F.indexOf('const organizados = new Map();', F.indexOf('exports.deleteAccount'));
   assert.ok(iniG > 0, 'âncora: a guarda das 3 consultas');
   const guarda = semComentario(F.slice(iniG, F.indexOf('const todos = Array.from(vistos.values());', iniG)));
   must(!/catch \(e\) \{\s*\}/.test(guarda),
     '③ ⛔ a guarda não tem mais catch vazio — era ela que deixava apagar sem conferir');
   must(/throw new HttpsError\("unavailable"/.test(guarda),
     '③ falha de leitura INTERROMPE a exclusão: não conferiu, não apaga');
-  must(/Tente de novo em instantes/.test(F.slice(iniG, iniG + 1800)),
+  must(/Tente de novo em instantes/.test(guarda),
     '③ e a pessoa recebe um recado acionável, não um erro cru');
   must(/console\.error\("\[deleteAccount\] guarda:/.test(guarda),
     '③ com o motivo real no log do servidor');
 
-  const iniT = F.indexOf('// 1) Torneios que ela ORGANIZA');
-  assert.ok(iniT > 0, 'âncora: o passo 1 da exclusão');
-  const passo1 = semComentario(F.slice(iniT, iniT + 1700));
-  must(!/await ref\.delete\(\)\.catch\(\(\) => \{\}\); out\.tournamentsDeleted\+\+/.test(passo1),
-    '③ ⛔ o contador que somava com o delete engolido não existe mais');
-  must(/await ref\.delete\(\); out\.tournamentsDeleted\+\+;/.test(passo1),
-    '③ só conta torneio que REALMENTE foi apagado');
-  must(/out\.tournamentsDeleteFailed = \(out\.tournamentsDeleteFailed \|\| 0\) \+ 1;/.test(passo1),
-    '③ e a falha de exclusão é contada à parte, no retorno');
-  must(/out\.tournamentsQueryFailed = true;/.test(passo1),
-    '③ consulta que falhou no passo 1 também vira sinal no retorno');
+  const iniT = F.indexOf('// 1) Torneios próprios que passaram pela pré-verificação.');
+  const passo1 = semComentario(F.slice(iniT, F.indexOf('// 2) Torneios em que ela PARTICIPA', iniT)));
+  must(passo1.includes('await db.runTransaction') && passo1.includes('if (deleted) out.tournamentsDeleted++'),
+    '③ só conta torneio que realmente foi apagado');
+  must(passo1.includes('await _assertTournamentDeletable') && !passo1.includes('catch'),
+    '③ falha de exclusão interrompe a operação antes de apagar o login');
+  must(guarda.includes('db.getAll') && guarda.includes('offlineTournamentLocks'),
+    '③ confere as travas de todo o lote antes de apagar a primeira raiz');
 })();
 
 console.log('✅ (+ L16.P3) guarda da exclusão falha FECHADA — total ' + ok + ' verificações');

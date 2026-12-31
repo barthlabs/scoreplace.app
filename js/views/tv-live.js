@@ -160,10 +160,13 @@
   }
   function livePointScore(t, match, occupancy) {
     var live = String(t && t.id || '') === liveScoreTournamentId ? liveScores.get(String(match && match.id || '')) : null;
+    var local = window.ScoreplaceContingencyUI?.localActive(String(t?.id)) && match
+      ? window.ScoreplaceContingencyUI.liveState(String(t.id),String(match.id)) : null;
     var state = live && live.status === 'live' && live.kind === 'tournament' &&
       String(live.tournamentId) === String(t && t.id || '') && String(live.matchId) === String(match && match.id || '') &&
       Number(live.lastActivityAt) > 0 && Date.now() - Number(live.lastActivityAt) < 60000 &&
       live.state && !live.state.isFinished && !(occupancy && occupancy.isFinished(match)) ? live.state : null;
+    if (local && !local.isFinished && !(occupancy && occupancy.isFinished(match))) state = local;
     if (!state) return null;
     var scoring = typeof window._effectiveScoring === 'function' ? window._effectiveScoring(t, match) : (match.scoring || t.scoring || {});
     var format = typeof window._formatGamePoint === 'function' ? window._formatGamePoint : function (value) { return String(value); };
@@ -646,7 +649,8 @@
     // O torneio completo pode continuar em memória enquanto a mesa grava uma
     // chamada numa parte externa. A janela acompanha a mesma subcoleção canônica
     // que loadTournamentById lê; cada jogo recém-gravado substitui só seu retrato.
-    if (String(t.id) === liveMatchTournamentId && liveMatches.size) {
+    if (!window.ScoreplaceContingencyUI?.localActive(String(t.id)) &&
+        String(t.id) === liveMatchTournamentId && liveMatches.size) {
       matches = matches.map(function (m) {
         var live = m && liveMatches.get(String(m.id));
         return live ? Object.assign({}, m, live, { _gameNum: live._gameNum || m._gameNum }) : m;
@@ -1597,6 +1601,7 @@
           return !groupVariant || moveerCompletedCategories.has(String(section.category || ''));
         }) : [],
       matchChoices: matchChoices, selectedMatches: selectedMatches, lineChoices: lineChoices, lineStandings: lineStandings,
+      contingencyLabel: window.ScoreplaceContingencyUI?.tvLabel(String(t.id)) || '',
       brackets: bracketSections(t, matches), moveerEvent:String(t.id) === MOVEER_FINALS_ID,
       moveerOnAir:groupVariant, groupVariant:groupVariant, groupQuartetOnAir:groupQuartetOnAir,
       moveerRows:moveerRows, moveerAt:moveerAt, operationalDay:groupVariant ? operationalDay : '',
@@ -1980,6 +1985,7 @@
     var frame = '<div class="tv-theme' + (snapshot.logoShape === 'circle' ? ' tv-logo-circle' : '') + (snapshot.moveerEvent ? ' tv-moveer-theme' : '') + (snapshot.groupVariant ? ' tv-group-variant' : '') + (snapshot.groupQuartetOnAir ? ' tv-quartet-variant' : '') + (canonicalQuartet ? ' tv-quartet-preset' : '') + densityClasses +
       '" style="--tv-logo-radius:' + logoRadius + ';--tv-primary:' + esc(theme.primary) + ';--tv-secondary:' + esc(theme.secondary) +
       ';--tv-title:' + esc(theme.title) + ';background:' + esc(theme.background) + '">';
+    if (snapshot.contingencyLabel) frame += '<div role="status" style="position:fixed;top:8px;right:8px;z-index:20;padding:.4rem .7rem;background:#493100;color:#fff;border-radius:.25rem;font-size:1rem">' + esc(snapshot.contingencyLabel) + '</div>';
     if (snapshot.tvLayout) return frame + customBodyHtml(snapshot) + '</div>';
     return frame + '<header class="tv-header">' + (snapshot.moveerEvent ? '' : (snapshot.logo ? '<img src="' + esc(snapshot.logo) + '" alt="">' : '')) + '<h1>' + esc(snapshot.name) + '</h1><time id="tv-now"></time></header>' +
       '<main class="tv-board"><div class="tv-left"><section class="tv-courts" style="--tv-court-rows:' + Math.ceil(snapshot.courts.length / 2) + '">' + (snapshot.tournamentComplete && !snapshot.groupVariant ? finalBoardHtml(snapshot) : courtsHtml(snapshot.courts,undefined,snapshot.groupVariant,snapshot.moveerAt,snapshot)) + '</section>' + nextGameHtml(snapshot.nextGames || snapshot.nextGame, snapshot.waitingForTie, snapshot.tournamentComplete, snapshot.groupVariant) + '</div>' +
@@ -2524,7 +2530,7 @@
       'node.className="tv-phase-"+state.phase;node.title=clock.title(state.phase);node.textContent=state.phase==="game"?(node.hasAttribute("data-tv-court-clock")?"":"Jogo ")+clock.elapsed(state.phaseStart,now):clock.text(state,now);});' +
       'var current=document.getElementById("tv-now");if(current)current.textContent=new Date(now).toLocaleTimeString("pt-BR");' +
       'signal("scoreplace-tv-heartbeat");' +
-      'var warning=document.getElementById("tv-connection");if(warning)warning.hidden=!!window.__tvLastSync&&now-window.__tvLastSync<10000;' +
+      'var warning=document.getElementById("tv-connection");if(warning){var control=window.opener||(window.parent!==window&&window.parent);if(!control||control.closed){warning.textContent="Sem sinal do aparelho de controle";warning.hidden=false;}else warning.hidden=!!window.__tvLastSync&&now-window.__tvLastSync<10000;}' +
       '}' +
       'window.addEventListener("pagehide",function(){signal("scoreplace-tv-gone");});timer=setInterval(tick,1000);tick();})();</script>';
   }

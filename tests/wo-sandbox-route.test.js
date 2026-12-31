@@ -24,7 +24,7 @@ async function scenario({ id, flag, uid = 'owner', valid = true, preview = false
       collections.push(name);
       return { doc(docId) {
         const path = `${name}/${docId}`;
-        return { path, collection() { throw Error('subcoleção de notificação indevida'); },
+        return { path, id:docId, parent:{id:name}, collection() { throw Error('subcoleção de notificação indevida'); },
           async get() { reads.push(path); const data = dataByPath.get(path); return { exists:!!data, data:() => data }; } };
       } };
     },
@@ -37,7 +37,7 @@ async function scenario({ id, flag, uid = 'owner', valid = true, preview = false
   };
   class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } }
   const context = {
-    exports:{}, db, HttpsError, onCall:fn => fn, Date, String, Array, Set, Object,
+    exports:{}, db, _contingency:require('../functions-autodraw/tournament-contingency-session'), HttpsError, onCall:fn => fn, Date, String, Array, Set, Object,
     _isTournamentAdmin:(t,u) => t && (t.creatorUid === u || (t.adminUids || []).includes(u)),
     _drawFail:(code,message) => new HttpsError(code,message),
     _preloadDrawNames:async()=>{}, _leTorneio:async(tx,ref) => { const snap = await tx.get(ref); return snap.exists ? structuredClone(snap.data()) : null; },

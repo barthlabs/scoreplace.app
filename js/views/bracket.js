@@ -1534,6 +1534,11 @@ window._bracketGeneralStepGame = function (button, direction) {
 // completo; abas, busca e dia visível não podem fazer um jogo sumir daqui.
 window._bracketCourtReleaseCache = window._bracketCourtReleaseCache || {};
 window._bracketCourtReleased = function (tId) {
+  var contingency = window.ScoreplaceContingencyUI;
+  if (contingency?.localActive(String(tId))) {
+    var local = contingency.projection(String(tId))?._offlineCourt?.released;
+    if (local) return local;
+  }
   return (window._bracketCourtReleaseCache[String(tId)] || {}).released || {};
 };
 window._bracketMonarchEndWholeBlock = function (entry, matchId) {
@@ -1884,7 +1889,7 @@ window._bracketOperationsSimulate = async function (tId, categoryFilter) {
       route: window.location.hash || '', at: Date.now(), fromOperations: true };
     var saved = await window.AppStore.commitResultTx(String(tId), String(m.id), payload,
       'Resultado simulado na quadra: jogo ' + String(m._gameNum || m.scheduledGameNumber || m.id));
-    if (!saved) break;
+    if (saved !== true) break;
     // A callable só pode avançar a série depois de confirmar o placar deste
     // jogo. Uma resposta positiva sem resultado visível não vira "simulado".
     var after = window._findTournamentById(String(tId));
@@ -6615,7 +6620,7 @@ function renderBracket(container, tournamentId, isInline) {
   // uma janela recente, e pintar a chave sobre leitura truncada é o "0-0" de volta.
   // ⛔ A marca é gravada dentro de `hydrateMatchResults`, no torneio relido: carimbar aqui
   // rebaixaria 'completa' pra `true` e a guarda acima voltaria a disparar a cada abertura.
-  if (t && t._resultsHydrated !== 'completa' && !t._resultsHydrating && window.AppStore && typeof window.AppStore.hydrateMatchResults === 'function') {
+  if (t && !window.ScoreplaceContingencyUI?.localActive(String(tId)) && t._resultsHydrated !== 'completa' && !t._resultsHydrating && window.AppStore && typeof window.AppStore.hydrateMatchResults === 'function') {
     t._resultsHydrating = true;
     Promise.resolve().then(function () { return window.AppStore.hydrateMatchResults(t.id); }).then(function (ok) {
       /* ⛔⛔ ESTA GUARDA NOMEAVA SÓ `#bracket`, E A CHAVE APARECE EM DUAS ROTAS. Quem lançava placar
@@ -7620,6 +7625,8 @@ window._renderReadyMatchesBanner = function _renderReadyMatchesBanner(t, opts) {
 window._assignMatchCourt = function(tId, matchId, court) {
   court = String(court || '').trim();
   tId = String(tId);
+  var contingency = window.ScoreplaceContingencyUI;
+  if (contingency?.localActive(tId)) return contingency.court(tId,String(matchId),{writer:'assign',court});
   if (typeof window._callCF !== 'function') {
     if (typeof showNotification === 'function') showNotification('Quadra não salva', 'Atualize o aplicativo e tente novamente.', 'error');
     return Promise.reject(new Error('Cloud Function indisponível'));
@@ -7755,6 +7762,12 @@ window._endMatchOnCourt = function (tId, matchId, button, endWholeBlock) {
   if (typeof window._callCF !== 'function') return Promise.reject(new Error('Serviço indisponível.'));
   if (button) button.disabled = true;
   if (button) button.setAttribute('aria-busy', 'true');
+  var contingency = window.ScoreplaceContingencyUI;
+  if (contingency?.localActive(String(tId))) {
+    return Promise.resolve(blockMode ? false : contingency.court(String(tId),String(matchId),{writer:'end',action:'release'}))
+      .then(function (saved) { if (!saved) throw new Error('Operação indisponível no Modo Quadra.'); return saved; })
+      .finally(function () { if (button && button.isConnected) { button.disabled = false; button.removeAttribute('aria-busy'); } });
+  }
   return window._callCF('endMatchOnCourt', {
     tournamentId: String(tId), matchId: String(matchId), sandbox: String(tId).startsWith('sb_'),
     action: 'release', monarchEndWholeBlock:blockMode, operationId: _courtOperationId()
@@ -8071,6 +8084,14 @@ window._confirmMatchCourtCall = function(button, tId, matchId, dayConfirmed) {
     if (current && window.ScoreplaceGroupAlternation && window.ScoreplaceGroupAlternation.enabled(current)) {
       var fastCheck = _fast8MatchCheck(current,candidate,all,court);
       if (!fastCheck.ok) throw new Error(fastCheck.message);
+    }
+    var contingency = window.ScoreplaceContingencyUI;
+    if (contingency?.localActive(tId)) {
+      return contingency.court(tId,String(matchId),{writer:'assign',court,confirmCall:true}).then(function (saved) {
+        if (!saved) return { data:{ok:false} };
+        var match = window._findMatch(contingency.projection(tId),String(matchId));
+        return { data:{ok:true,courtCalledAt:match?.courtCalledAt} };
+      });
     }
     return window._callCF('assignMatchCourt', { tournamentId: tId, sandbox: tId.startsWith('sb_'), matchId: String(matchId), court: court, confirmCall: true }, 'Entre na sua conta para chamar o jogo.');
   })

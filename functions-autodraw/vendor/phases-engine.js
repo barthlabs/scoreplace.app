@@ -4124,6 +4124,10 @@
 
   // Wrapper de UI: avança a fase do torneio tId (organizador).
   function advanceMultiPhase(tId, acceptedPendingMatchIds) {
+    var contingency = window.ScoreplaceContingencyUI;
+    if (contingency?.localActive(String(tId))) {
+      return contingency.advance(String(tId));
+    }
     var AppStore = window.AppStore;
     var t = AppStore && AppStore.tournaments ? AppStore.tournaments.find(function (x) { return String(x.id) === String(tId); }) : null;
     if (!t) return;

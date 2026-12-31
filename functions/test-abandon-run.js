@@ -10,10 +10,18 @@ const match = (id, jogo) => ({ id, data: () => ({ _chave: id, _loc: { tipo: 'mat
 const dated = [match('a', { scoreP1: 0, scoreP2: 0, resultAt: 1782654280 }),
   match('b', { scoreP1: 2, scoreP2: 1, resultAt: '2026-06-28T14:00:00Z' })];
 
-function fake(t, games, fail) {
-  const calls = [], writes = [];
-  const rootDoc = { id: 'fixture', data: () => t, ref: { update: async (v) => writes.push(v) } };
-  const db = { collection(name) {
+function fake(t, games, fail, protectedOffline = false) {
+  const calls = [], writes = [], lockRef = {};
+  const updateTime = { isEqual: other => other === updateTime };
+  const rootDoc = { id: 'fixture', exists: true, updateTime, data: () => t, get: key => t[key],
+    ref: { update: async (v) => writes.push(v) } };
+  const db = {
+    runTransaction: fn => fn({
+      get: async ref => ref === rootDoc.ref ? rootDoc : { exists: protectedOffline },
+      update: (ref, patch) => { assert.strictEqual(ref, rootDoc.ref); writes.push(patch); }
+    }),
+    collection(name) {
+    if (name === 'offlineTournamentLocks') return { doc: () => lockRef };
     calls.push(name);
     if (name !== 'tournaments') throw new Error('unexpected collection: ' + name);
     return { get: async () => ({ docs: [rootDoc], size: 1 }), doc() {
@@ -144,6 +152,11 @@ function fake(t, games, fail) {
   assert.strictEqual(closed.encerrados, 1, 'placares físicos datados alimentam a decisão');
   assert.strictEqual(f.writes[0].status, 'finished');
   assert(!f.calls.includes('results'));
+
+  f = fake(base, dated, false, true);
+  const protectedSweep = await runAbandonSweep(f.db, Date.parse('2026-11-01T12:00:00Z'));
+  assert.equal(protectedSweep.encerrados, 0);
+  assert.deepEqual(f.writes, []);
 
   f = fake(noGames, []);
   const empty = await runAbandonSweep(f.db, Date.parse('2026-11-01T12:00:00Z'));

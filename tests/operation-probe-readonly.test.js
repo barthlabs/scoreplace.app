@@ -33,7 +33,7 @@ function store() {
   return { calls, db, snap };
 }
 function baseContext(db) {
-  const context = { exports: {}, onCall: (...args) => args.at(-1), HttpsError, db,
+  const context = { exports: {}, _contingency:require('../functions-autodraw/tournament-contingency-session'), onCall: (...args) => args.at(-1), HttpsError, db,
     process: { env: { SP_OPERATION_REGION: 'us-east1', K_REVISION: 'test-revision', SP_SOURCE_DIGEST: 'test-digest' } },
     String, Array, Date, console };
   probeReply(context);

@@ -76,7 +76,7 @@ function novaStore(respostas) {
     assert(/hydrateMatchResults\(t\.id, \{ limit: 40 \}\)/.test(dashCode), 'a dashboard pede a janela recente');
     assert(!/_resultsHydrated\s*=/.test(dashCode), '⛔ a dashboard NÃO carimba a marca');
     const br = fs.readFileSync(path.join(root, 'js/views/bracket.js'), 'utf8');
-    const bs = br.indexOf("  if (t && t._resultsHydrated !== 'completa'"), be = br.indexOf('\n  /* ⛔ PORTÃO', bs);
+    const bs = br.indexOf("  if (t && !window.ScoreplaceContingencyUI?.localActive(String(tId)) && t._resultsHydrated !== 'completa'"), be = br.indexOf('\n  /* ⛔ PORTÃO', bs);
     const brCode = br.slice(bs, be);
     assert(bs >= 0 && be > bs);
     assert(/hydrateMatchResults\(t\.id\)/.test(brCode), 'a chave pede a coleção inteira');

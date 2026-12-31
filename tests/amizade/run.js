@@ -274,6 +274,32 @@ const FECHADA = 'uidFECHADA0000000000000000005'; // acceptFriendRequests: false
   await db.collection('userLifecycle').doc(F1).delete();
   await db.collection('tournaments').doc(TDONO).delete();
 
+  // Proteção de duas raízes solo, que poderiam passar pelo guard de participantes.
+  const offlineOwner = 'uidQuadra0000000000000000006';
+  const soloA = db.doc('tournaments/quadra_solo_a');
+  const soloB = db.doc('tournaments/quadra_solo_b');
+  const tournamentLock = db.doc('offlineTournamentLocks/quadra_solo_b');
+  const organizerLock = db.doc('offlineOrganizerLocks/' + offlineOwner);
+  await admin.auth().createUser({ uid: offlineOwner });
+  await db.doc('users/' + offlineOwner).set({ displayName: 'Organização Quadra' });
+  await soloA.set({ name: 'Solo A', creatorUid: offlineOwner });
+  await soloB.set({ name: 'Solo B', creatorUid: offlineOwner });
+  await tournamentLock.set({ tournamentId: soloB.id, ownerUid: offlineOwner, schema: 1 });
+  await organizerLock.set({ tournamentId: soloB.id, schema: 1 });
+  r = await chamar('deleteTournament', offlineOwner, { tournamentId: soloB.id });
+  ok(r.erro === 'FAILED_PRECONDITION' && (await soloB.get()).exists, 'Modo Quadra: callable não apaga torneio protegido');
+  r = await chamar('deleteAccount', offlineOwner, {});
+  ok(r.erro === 'FAILED_PRECONDITION', 'Modo Quadra: trava do titular impede iniciar a exclusão da conta');
+  await organizerLock.delete();
+  r = await chamar('deleteAccount', offlineOwner, {});
+  ok(r.erro === 'FAILED_PRECONDITION', 'Modo Quadra: trava da raiz é conferida antes de limpar a conta');
+  ok((await soloA.get()).exists && (await soloB.get()).exists, 'Modo Quadra: nenhuma raiz do lote foi apagada');
+  ok((await admin.auth().getUser(offlineOwner)).uid === offlineOwner, 'Modo Quadra: login continua ativo');
+  await tournamentLock.delete();
+  await soloA.delete();
+  await soloB.delete();
+
+
   // desligar reabre, também na hora
   await db.doc('_meta/amizadeMigration').set({ maintenance: false }, { merge: true });
   r = await chamar('cancelFriendRequest', F1, { toUid: F2 });

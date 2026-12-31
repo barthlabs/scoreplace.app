@@ -29,7 +29,6 @@ const { chromium } = require('@playwright/test');
     page.on('pageerror', error => page.__errors.push(error.message));
     await page.goto(origin);
     await page.evaluate(() => {
-      window.ScoreplaceMatchDay = { matchDay(){}, timestamp(){}, localDay(){}, eventZone(){} };
       window._currentBracketTournament = { id:'synthetic', name:'Torneio sintético' };
       window._findTournamentById = () => window._currentBracketTournament;
       window._collectAllMatches = () => [];
@@ -45,6 +44,9 @@ const { chromium } = require('@playwright/test');
         return opened;
       };
     });
+    for (const path of ['match-day','match-timing','court-occupancy','next-match','tv-result-visibility']) {
+      await page.addScriptTag({ path:'js/domain/' + path + '.js' });
+    }
     await page.addScriptTag({ path:'js/views/tv-live.js' });
     const cdp = await context.newCDPSession(page);
     const { targetInfo } = await cdp.send('Target.getTargetInfo');
@@ -77,6 +79,17 @@ const { chromium } = require('@playwright/test');
     assert.equal(await tv.locator('#tv-monitor-picker').count(), 0, 'seletor sai do painel final');
     assert.equal(await page.evaluate(() => !!document.fullscreenElement), true, 'controle permanece cheio');
     assert.deepEqual(page.__errors, []);
+    await context.setOffline(true);
+    await page.evaluate(() => {
+      window._warn = (_message,error) => { window.__tvRefreshError = error.message; };
+      window.ScoreplaceContingencyUI = {localActive:()=>true, liveState:()=>null, tvLabel:()=> 'Modo Quadra · atualização local'};
+      window._currentBracketTournament = {id:'synthetic',name:'Chave atualizada neste aparelho'};
+      window._tvLiveRefresh();
+    });
+    await tv.locator('#tv-root [role=status]').filter({hasText:'Modo Quadra · atualização local'}).waitFor({timeout:5000}).catch(async error => {
+      throw new Error((await page.evaluate(() => window.__tvRefreshError)) || error.message);
+    });
+    assert.match(await tv.locator('#tv-root').innerHTML(), /Chave atualizada neste aparelho/);
     await context.close();
 
     const granted = await browser.newContext({ viewport:null });

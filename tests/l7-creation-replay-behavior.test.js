@@ -34,6 +34,17 @@ const read=async(tx,ref,id)=>{const snap=await tx.get(ref);if(!snap.exists)retur
 const summaryCore=require('../functions-autodraw/tournament-summary-core');
 function creator(db,time=clock,helpers=()=>summaryCore.helpersDe(win),gates={}){return makeCreateTournament({db,HttpsError,FieldValue:{serverTimestamp:()=> 'server-time'},...config,...gates,validatePolicy:require('../functions-autodraw/elimination-policy-config-core').validateAndCanonicalizeExplicitPolicy,validateIntent:require('../functions-autodraw/format-intent-validation-core').validateNewFormatIntent,compile:(c,x)=>win.FORMAT2.compileToPhases(c,x),boundary,readTournament:read,summaryCore,summaryHelpers:helpers,now:()=>time});}
 (async()=>{
+ await test('Modo Quadra bloqueia nova criação sem revogar recibos de criação anteriores', async () => {
+   const db = fakeDB(), fn = creator(db);
+   assert.equal((await fn({auth,data:payload})).changed, true);
+   db.docs.set('offlineOrganizerLocks/owner', { tournamentId: payload.tournamentId, schema: 1 });
+   assert.equal((await fn({auth,data:payload})).changed, false);
+   const writesBefore = db.writes;
+   await assert.rejects(fn({auth,data:{...payload,tournamentId:'tour_'+clock+'_'+'b'.repeat(32)}}),
+     {code:'failed-precondition'});
+   assert.equal(db.writes, writesBefore);
+ });
+
  await test('criação preserva torneio não listado e recusa visibilidades incompatíveis', async () => {
   const variants = [
    { isPublic:false, membersOnly:false, organizerOnly:false },

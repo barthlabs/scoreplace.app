@@ -401,7 +401,7 @@ ok(/FASES_CONGELADAS = \['not_started', 'frozen', 'backfilled'\]/.test(faseS2),
 const _iDel3 = idx.indexOf('exports.deleteAccount = onCall');
 const corpoDel3 = idx.slice(_iDel3, idx.indexOf('\nexports.', _iDel3 + 10));
 const _oFase = corpoDel3.indexOf('exigirLiberado'), _oLock = corpoDel3.indexOf('adquirir(db, [uid]');
-const _oGuard = corpoDel3.indexOf('mensagemBloqueio'), _oEscrita = corpoDel3.indexOf('ref.delete()');
+const _oGuard = corpoDel3.indexOf('mensagemBloqueio'), _oEscrita = corpoDel3.indexOf('tx.delete(ref)');
 ok(_oFase > 0 && _oLock > _oFase && _oGuard > _oLock && _oEscrita > _oGuard,
   '⛔ deleteAccount: fase → lock → guard(só leitura) → PRIMEIRA escrita');
 ok(/finalizarPeloFato\(db, _posseDel\)/.test(corpoDel3),

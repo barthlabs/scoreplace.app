@@ -47,6 +47,10 @@ const _manualRegistrationNameKey = require('./vendor/manual-name-key-core.js').n
 const _tournamentBilling = require('./vendor/tournament-billing-core.js');
 const _billingSnapshots = new WeakMap();
 const _editorDraftReads = new WeakMap();
+const _offlineOrganizerReads = new WeakMap();
+const _offlineLocks = require('./offline-organizer-locks');
+const _contingency = require('./tournament-contingency-session');
+const _contingencyPackage = require('./tournament-contingency-package');
 const _tournamentFeeStripeKey = defineSecret('STRIPE_SECRET_KEY');
 const _matchTiming = require('./vendor/match-timing.js');
 const _courtOccupancy = require('./vendor/court-occupancy.js');
@@ -1114,6 +1118,10 @@ function _antesDoMotor(t) {
   return JSON.parse(JSON.stringify(t));
 }
 
+function _tournamentOrganizerUids(tournament) {
+  return [tournament.creatorUid, tournament.organizerUid].filter(Boolean);
+}
+
 async function _leTorneio(tx, ref, tId, readCounter = null, projectLateCandidates = false) {
   // O SDK pode reutilizar o objeto da transação num retry. Uma leitura nova
   // nunca herda prova da tentativa anterior.
@@ -1127,6 +1135,13 @@ async function _leTorneio(tx, ref, tId, readCounter = null, projectLateCandidate
     const reads = _editorDraftReads.get(tx) || new Map();
     reads.set(ref.path, Object.prototype.hasOwnProperty.call(t, 'editorDraftV1') ? t.editorDraftV1 : null);
     _editorDraftReads.set(tx, reads);
+    if (ref.parent.id === 'tournaments') {
+      const uids = _tournamentOrganizerUids(t);
+      const locks = await _offlineLocks.readOrganizerLocks(tx, db, uids);
+      const byPath = _offlineOrganizerReads.get(tx) || new Map();
+      byPath.set(ref.path, locks);
+      _offlineOrganizerReads.set(tx, byPath);
+    }
   }
   // ⭐ UM CAMINHO SÓ (ver montarDoBanco no split-core). O que é daqui: ler coleção DENTRO
   // da transação — e transação exige todas as leituras antes de qualquer escrita, que é
@@ -1694,6 +1709,11 @@ function _gravaTorneio(tx, ref, tDepois, tAntes, ctx) {
     _tournamentBilling.assertCanDraw(tAntes, tDepois, snapshot && snapshot.fingerprint,
       snapshot && snapshot.unreviewedProofCount, snapshot && snapshot.unsettledPaymentCount,
       snapshot && snapshot.participantCount, ctx?.preDrawRehearsalWaiver === true);
+  }
+  if (ref.parent.id === 'tournaments' && !ctx?.scoreWrite && _tournamentBilling.structuralGeneration(tAntes, tDepois)) {
+    const locks = _offlineOrganizerReads.get(tx)?.get(ref.path);
+    if (!locks) throw new HttpsError('internal', 'Leitura das travas da organização ausente.');
+    _offlineLocks.assertOrganizerCanOperate(locks, ref.id, HttpsError);
   }
   /* ⭐ 2.2 — ESTA PORTA PASSOU A DELEGAR AO PLANEJADOR ÚNICO (`write-plan.js`).
    * Ordem do revisor externo: a checagem de limite e o executor têm de consumir EXATAMENTE
@@ -3494,11 +3514,12 @@ exports.splitLatePair = onCall(async (request) => {
  * legítima ("o outro time já lançou"), não falha de infra.
  */
 async function _aplicaPlacarNaTransacao(db, tId, matchId, payload, ator, logMessage, sandbox, operationId,
-  enforceClientProtocol = false, clientOperationId = operationId) {
+  enforceClientProtocol = false, clientOperationId = operationId, offline = null, onlinePermit = null) {
   const ref = db.collection(sandbox ? 'sandboxes' : 'tournaments').doc(tId);
   const receipt = operationId == null ? null : _operationReceipt.prepare({ operationId,
-    actorUid: ator.uid, parentPath: ref.path, kind: 'score', target: matchId,
-    action: String((payload && payload.action) || ''), payload: { payload, logMessage: String(logMessage || '') } });
+    actorUid: ator.uid, parentPath: ref.path, kind: offline ? 'offline-score' : 'score', target: matchId,
+    action: String((payload && payload.action) || ''),
+    payload: offline ? offline.envelope : { payload, logMessage: String(logMessage || '') } });
   const receiptRef = receipt ? ref.collection('operationReceipts').doc(receipt.id) : null;
   // Recibo independente do documento do torneio. O id nasce fora do callback porque a
   // transação pode repetir; assim uma repetição não cria dois fatos de auditoria.
@@ -3535,8 +3556,17 @@ async function _aplicaPlacarNaTransacao(db, tId, matchId, payload, ator, logMess
         (sandbox && !_isTournamentAdmin(t, ator.uid))) {
       return { ok: false, reason: 'permission-denied' };
     }
+    let offlineSession = null;
+    if (offline) {
+      offlineSession = await _contingency.authorizeReplay(tx, db, tId, t, ator.uid,
+        offline.envelope, offline.proofHash, HttpsError);
+    } else if (!sandbox) {
+      await _contingency.authorizeOnlineMutation(tx,db,ref,t,ator.uid,onlinePermit,HttpsError);
+    }
     if (receiptRef) {
       const existing = await tx.get(receiptRef);
+      if (offline && _contingency.classifyReplay(offlineSession.cursor, offline.envelope,
+          existing.data(), receipt, HttpsError) === 'replay') return _operationReceipt.replay(existing.data());
       if (existing.exists) {
         if (!_operationReceipt.matches(existing.data(), receipt)) throw _drawFail('failed-precondition', 'operationId já pertence a outra ação.', { tId, matchId });
         return _operationReceipt.replay(existing.data());
@@ -3556,6 +3586,15 @@ async function _aplicaPlacarNaTransacao(db, tId, matchId, payload, ator, logMess
     _hidrataGrupos(t, 'aplicaPlacarNaTransacao', tId);
     const _courtSourceBefore = typeof drawWindow._findMatch === 'function'
       ? drawWindow._findMatch(t, matchId) : null;
+    if (offline) {
+      const lineup = drawWindow._woMatchLineup(_courtSourceBefore);
+      const current = _contingency.protocol.projectPrecondition(_courtSourceBefore, lineup);
+      if (!current || t.status === 'finished' ||
+          JSON.stringify(current) !== JSON.stringify(offline.envelope.precondition)) {
+        throw new HttpsError('aborted', 'O jogo mudou. Confira o placar salvo antes de sincronizar.',
+          { reason:'match-conflict', matchId });
+      }
+    }
     if (t.phaseBracketPlanVersion !== 1 && t.scheduleWindow && t.scheduleWindow.interleavedPlan && _courtSourceBefore &&
         Number(_courtSourceBefore.phaseIndex || 0) === 0 &&
         t.phaseCategoryMaterialized && t.phaseCategoryMaterialized[String(_courtSourceBefore.category || '')]) {
@@ -3723,8 +3762,17 @@ async function _aplicaPlacarNaTransacao(db, tId, matchId, payload, ator, logMess
       // próprios, com id do recibo para não colidir com o próximo resultado.
       tx.set(ref.collection('notificationOutbox').doc(auditRef.id), _transitionNotif);
     }
-    if (receiptRef) tx.create(receiptRef, _operationReceipt.document(receipt,
-      { ok: true, outcome: res.outcome, courtAdvance: _courtAdvance }, Date.parse(_agoraIsoTx)));
+    if (receiptRef) {
+      const response = { ok: true, outcome: res.outcome, courtAdvance: _courtAdvance };
+      const document = _operationReceipt.document(receipt, response, Date.parse(_agoraIsoTx));
+      if (offline) {
+        const { sessionId, deviceId, seq, operationId } = offline.envelope;
+        document.contingency = { sessionId, deviceId, seq, operationId };
+        delete document.expireAt;
+        tx.update(offlineSession.ref, { cursor:seq });
+      }
+      tx.create(receiptRef, document);
+    }
     return { ok: true, outcome: res.outcome, tournament: b.clean, matchResult: _matchResult,
       courtAdvance: _courtAdvance };
   });
@@ -4355,7 +4403,12 @@ exports.manageWOClaim = onCall(async request => {
 // a CF relê o torneio, revalida a organização e roda o motor vendored na transação.
 exports.applyTournamentWO = onCall(async (request) => {
   const uid = request.auth && request.auth.uid;
-  const data = request.data || {};
+  const input = request.data || {};
+  const offline = _contingency.parseCommand(input,'match-wo',HttpsError);
+  const data = offline ? {
+    tournamentId:_contingency.idOrThrow(input.tournamentId,HttpsError),
+    matchId:offline.envelope.matchId, matchDecision:offline.envelope.payload.matchDecision
+  } : input;
   const tId = String(data.tournamentId || '').trim();
   const absentName = String(data.absentName || '').trim();
   const requestedUid = String(data.absentUid || '').trim();
@@ -4405,6 +4458,8 @@ exports.applyTournamentWO = onCall(async (request) => {
     const t = await _leTorneio(tx, ref, tId);
     if (!t) throw new HttpsError('not-found', 'Torneio não encontrado.');
     if (!_isTournamentAdmin(t, uid)) throw _drawFail('permission-denied', 'Sem permissão (doc fresco).', { tId, uid });
+    const operation = await _contingency.beginMutation(tx,db,ref,t,uid,offline,HttpsError,input.contingencyOnline);
+    if (operation?.replay) return operation.replay;
     _enrichParticipantsFromProfiles(t);
 
     // A intenção sempre aponta para um jogo fresco. Isso impede que um clique antigo
@@ -4443,9 +4498,19 @@ exports.applyTournamentWO = onCall(async (request) => {
         throw _drawFail('failed-precondition', 'Este jogo não está mais disponível para W.O.', { tId, matchId });
       }
       const lineup = drawWindow._woMatchLineup(selectedMatch);
+      if (offline) {
+        const decision = offline.envelope.payload.matchDecision;
+        const identity = decision.member === null ? null : lineup?.[decision.side]?.[decision.member]?.identity;
+        const before = _contingency.protocol.projectPrecondition(selectedMatch,lineup);
+        if (identity !== decision.memberIdentity || !before ||
+            JSON.stringify(before) !== JSON.stringify(offline.envelope.precondition)) {
+          throw new HttpsError('aborted','A escalação ou o placar mudou antes da sincronização.',
+            { reason:'match-conflict', matchId });
+        }
+      }
       const sides = lineup?.map(side => side.map(member => member.identity));
       if (!lineup || selectedMatch.p1 === selectedMatch.p2 ||
-          Number(t.rosterRev || 0) !== matchDecision.rosterRev ||
+          (!offline && Number(t.rosterRev || 0) !== matchDecision.rosterRev) ||
           JSON.stringify(sides) !== JSON.stringify(matchDecision.lineup)) {
         throw _drawFail('failed-precondition', 'A escalação mudou ou está indefinida. Atualize a chave e confira o jogo.', { tId, matchId });
       }
@@ -4627,6 +4692,7 @@ exports.applyTournamentWO = onCall(async (request) => {
     coletar(t).forEach((m) => { if (m && m.id != null && changedIds.includes(String(m.id))) byId[String(m.id)] = m; });
     const matchUpdates = changedIds.map((id) => byId[id]).filter(Boolean)
       .map((m) => JSON.parse(JSON.stringify(m)));
+    if (operation) return operation.commit({ ok:true, seq:offline.envelope.seq, outcome:result.outcome, matchId });
     return { ok: true, result, tournament: boundary.clean, matchUpdates };
   });
 });
@@ -4676,7 +4742,16 @@ exports.setTournamentPresenceWithWOSubstitution = onCall(async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
   if (request.data && request.data.probe === true) return _operationProbeReply();
-  const data = request.data || {};
+  const input = request.data || {};
+  const offline = _contingency.parseCommand(input,'presence',HttpsError);
+  const payload = offline?.envelope.payload;
+  if (offline && (payload.writer !== 'wo' || (!payload.targetUid && !payload.targetManualId))) {
+    throw new HttpsError('invalid-argument','Identifique a inscrição para registrar a presença no Modo Quadra.');
+  }
+  const data = offline ? {
+    tournamentId:_contingency.idOrThrow(input.tournamentId,HttpsError),
+    targetUid:payload.targetUid, targetManualId:payload.targetManualId, action:payload.action
+  } : input;
   const tId = String(data.tournamentId || '').trim();
   const targetUid = String(data.targetUid || '').trim();
   const targetName = String(data.targetName || '').trim();
@@ -4708,7 +4783,9 @@ exports.setTournamentPresenceWithWOSubstitution = onCall(async (request) => {
     const t = await _leTorneio(tx, ref, tId);
     if (!t) throw new HttpsError('not-found', 'Torneio não encontrado.');
     if (!_isTournamentAdmin(t, uid)) throw _drawFail('permission-denied', 'Sem permissão (doc fresco).', { tId, uid });
-    await _operationProtocolGuard(tx, ref, data.operationId);
+    if (!offline) await _operationProtocolGuard(tx, ref, data.operationId);
+    const operation = await _contingency.beginMutation(tx,db,ref,t,uid,offline,HttpsError,input.contingencyOnline);
+    if (operation?.replay) return operation.replay;
     if (receiptRef) {
       const existing = await tx.get(receiptRef);
       if (existing.exists) {
@@ -4746,6 +4823,11 @@ exports.setTournamentPresenceWithWOSubstitution = onCall(async (request) => {
       throw _drawFail('failed-precondition', 'Use Reverter para reativar este suplente.', { tId, uid, targetUid: resolvedUid });
     }
 
+    if (offline) {
+      const has = map => drawWindow._idMapHas(t,map || {},who);
+      const state = _contingency.presenceState(has(t.absent),has(t.checkedIn),has(t.checkedInConfirmed));
+      _contingency.assertPresence(state,drawWindow._idMapKey(t,who).key,offline.envelope,HttpsError);
+    }
     const before = _antesDoMotor(t);
     const result = setPresenceWithWOSubstitutionFn(t, { uid: resolvedUid, manualParticipantId: targetManualId, name: canonicalName, action, at: Date.now() });
     if (!result || !result.ok) return { ok: false, result: result || { reason: 'error' } };
@@ -4753,6 +4835,7 @@ exports.setTournamentPresenceWithWOSubstitution = onCall(async (request) => {
     const boundary = _gravaTorneio(tx, ref, t, before, { agoraIso });
     // O motor pode devolver detalhes de suplência com nomes e campos opcionais.
     // O recibo só guarda o desfecho mínimo; no replay B2 relê o torneio canônico.
+    if (operation) return operation.commit({ok:true,seq:offline.envelope.seq});
     if (receiptRef) tx.create(receiptRef, _operationReceipt.document(receipt,
       { ok: true, result: { ok: true, action: String(result.action || action),
         substitutions: { ok: !!(result.substitutions && result.substitutions.ok),
@@ -5047,6 +5130,85 @@ function _scoreAuditPayload(payload) {
   };
 }
 
+async function _buildContingencyPackage(tx, ref, t) {
+  if (!t || t.status === 'finished' || t.pendingDraw || t.isSandbox || t.testModeEnabled === true ||
+      _rehearsal.locked(t) || !t.canonicalRegistrationMigration?.fingerprint) {
+    throw new HttpsError('failed-precondition', 'Abra uma chave publicada e com elenco confirmado.');
+  }
+  const billing = _billingSnapshots.get(tx)?.get(ref.path);
+  try {
+    _tournamentBilling.assertCanPublishPendingDraw('publish', t, billing?.fingerprint,
+      billing?.unreviewedProofCount, billing?.unsettledPaymentCount, billing?.participantCount);
+  } catch (error) {
+    throw new HttpsError('failed-precondition', error.message);
+  }
+  _hidrataGrupos(t, 'modoQuadra', ref.id);
+  const matches = drawWindow._collectAllMatches(t);
+  if (!matches.some(match => _contingency.protocol.projectPrecondition(match, drawWindow._woMatchLineup(match)))) {
+    throw new HttpsError('failed-precondition', 'Não há jogo com escalação confirmada para baixar.');
+  }
+  const courtState = (await tx.get(ref.collection('courtState').doc('main'))).data();
+  try { return _contingencyPackage.build(t,courtState); }
+  catch (error) {
+    if (error.code !== 'package-too-large') throw error;
+    throw new HttpsError('resource-exhausted', error.message, { reason:error.code });
+  }
+}
+
+exports.getTournamentContingencyPackage = onCall(async request => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
+  const tId = _contingency.idOrThrow(request.data?.tournamentId, HttpsError);
+  const ref = db.collection('tournaments').doc(tId);
+  return db.runTransaction(async tx => {
+    await _contingency.requireEnabled(tx, db, HttpsError);
+    const root = (await tx.get(ref)).data();
+    if (root?.creatorUid !== uid || (root.organizerUid && root.organizerUid !== uid)) {
+      throw new HttpsError('permission-denied', 'Só o titular baixa a chave para o Modo Quadra.');
+    }
+    const tournament = await _leTorneio(tx, ref, tId);
+    const pack = await _buildContingencyPackage(tx, ref, tournament);
+    return { ...pack, schemaVersion:1, ownerUid:uid, tournamentId:tId, generatedAt:new Date().toISOString() };
+  });
+});
+
+
+exports.prepareTournamentContingency = onCall(_contingency.makePrepare({
+  db, HttpsError, readTournament: _leTorneio,
+  proveBase: async (tx, ref, _root, tournament) =>
+    (await _buildContingencyPackage(tx, ref, tournament)).baseVersion
+}));
+
+exports.recoverTournamentContingency = onCall(_contingency.makeRecovery({
+  db, HttpsError, administratorUid: _rehearsal.OWNER_UID
+}));
+
+exports.replayTournamentOfflineScore = onCall(async request => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
+  const data = request.data || {};
+  const tId = _contingency.idOrThrow(data.tournamentId, HttpsError);
+  const proofHash = _contingency.secretDigest(data.sessionProof, HttpsError);
+  let envelope;
+  try {
+    envelope = _contingency.protocol.parseEnvelope(data.envelope);
+    if (envelope.type !== 'score') throw Object.assign(new Error('Operação incompatível'),{code:'operation-unsupported'});
+  }
+  catch (error) {
+    throw new HttpsError('invalid-argument', 'Operação local inválida.', { reason:error.code });
+  }
+  const pre = await db.collection('tournaments').doc(tId).get();
+  if (pre.data()?.creatorUid !== uid) throw new HttpsError('permission-denied', 'Só a organização pode sincronizar.');
+  await _preloadDrawNames(pre.data());
+  const liveIdentity = await _loadLiveNames(new Set([uid]));
+  const result = await _aplicaPlacarNaTransacao(db, tId, envelope.matchId, envelope.payload, {
+    uid, name:liveIdentity.nameByUid?.[uid] || '', liveNames:liveIdentity.nameByUid || {}
+  }, 'Placar do Modo Quadra', false, envelope.operationId, false, envelope.operationId, { envelope, proofHash });
+  if (!result.ok) throw new HttpsError('failed-precondition', 'O placar precisa de conferência antes da sincronização.',
+    { reason:result.reason });
+  return { ok:true, seq:envelope.seq, outcome:result.outcome, replayed:result.replayed === true };
+});
+
 exports.applyMatchResult = onCall(async (request) => {
   const uid = request.auth && request.auth.uid;
   const email = request.auth && request.auth.token && request.auth.token.email;
@@ -5100,7 +5262,7 @@ exports.applyMatchResult = onCall(async (request) => {
     // MESMO miolo que a fila usa — ver _aplicaPlacarNaTransacao.
     out = await _aplicaPlacarNaTransacao(db, tId, matchId, payload, {
       uid, email, name: callerName, liveNames: liveIdentity.nameByUid || {}
-    }, logMessage, sandbox, operationId, true);
+    }, logMessage, sandbox, operationId, true, operationId, null, request.data?.contingencyOnline);
     if (!out.ok && out.reason === 'permission-denied') {
       throw _drawFail('permission-denied', 'Sem permissão (doc fresco).', { tId, matchId, uid });
     }
@@ -5520,6 +5682,17 @@ exports.assignMatchCourt = onCall({ invoker: 'public' }, async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
   if (request.data && request.data.probe === true) return _operationProbeReply();
+  const input = request.data || {};
+  const offline = _contingency.parseCommand(input,'court',HttpsError);
+  if (offline) {
+    const payload = offline.envelope.payload;
+    if (payload.writer !== 'assign' || !(!payload.swapWithMatchId && !payload.clockAction)) {
+      throw new HttpsError('invalid-argument','Operação de quadra inválida para o Modo Quadra.');
+    }
+    request = { ...request, data: { court:payload.court, confirmCall:payload.confirmCall,
+      action:payload.action, tournamentId:_contingency.idOrThrow(input.tournamentId,HttpsError),
+      matchId:offline.envelope.matchId } };
+  }
   const tId = String((request.data && request.data.tournamentId) || '').trim();
   const matchId = String((request.data && request.data.matchId) || '').trim();
   const court = String((request.data && request.data.court) || '').trim().slice(0, 120);
@@ -5552,7 +5725,9 @@ exports.assignMatchCourt = onCall({ invoker: 'public' }, async (request) => {
       if (sandbox) await _assertSandboxDrawOwner(tx, await tx.get(ref), uid);
       const t = await _leTorneio(tx, ref, tId);
       if (!t) throw new HttpsError('not-found', 'Torneio não encontrado.');
-      await _operationProtocolGuard(tx, ref, request.data && request.data.operationId);
+      if (!offline) await _operationProtocolGuard(tx, ref, request.data && request.data.operationId);
+      const operation = await _contingency.beginMutation(tx,db,ref,t,uid,offline,HttpsError,input.contingencyOnline);
+      if (operation?.replay) return operation.replay;
       const referee = ScoreplaceRefereeRoster.sanitizeAll(t.arbitros).some(e => e.uid === uid && e.status === 'confirmed');
       if (!_isTournamentAdmin(t, uid) && !referee) throw _drawFail('permission-denied', 'Só a organização ou árbitro confirmado define a quadra.', { tId, matchId, uid });
       if (receiptRef) {
@@ -5563,6 +5738,7 @@ exports.assignMatchCourt = onCall({ invoker: 'public' }, async (request) => {
         }
       }
       const commitReply = (reply) => {
+        if (operation && reply?.ok) return operation.commit({ ok:true, seq:offline.envelope.seq });
         if (receiptRef && reply && reply.ok) tx.create(receiptRef, _operationReceipt.document(receipt,
           Object.fromEntries(Object.entries(reply).filter(([key]) => key !== 'tournament')), Date.parse(agoraIso)));
         return reply;
@@ -5572,6 +5748,7 @@ exports.assignMatchCourt = onCall({ invoker: 'public' }, async (request) => {
       const released = courtState.released && typeof courtState.released === 'object' ? courtState.released : {};
       if (released[matchId]) throw _drawFail('failed-precondition', 'Este jogo já saiu da quadra e aguarda placar.', { tId, matchId });
       const m = drawWindow._findMatch(t, matchId);
+      if (offline && m) _contingency.assertCourt(m,drawWindow._woMatchLineup(m),released[matchId],offline.envelope,HttpsError);
       if (!m) return { ok: false, reason: 'match-not-found' };
       if (clockAction) {
         // FF/REW controlam apenas o cronômetro operacional, inclusive durante
@@ -5839,6 +6016,17 @@ exports.endMatchOnCourt = onCall({ invoker: 'public' }, async (request) => {
   if (request.data && request.data.probe === true) return Object.assign(_operationProbeReply(), {
     centralSourceDigest: _courtCapabilityDigest.digestFor(__dirname)
   });
+  const input = request.data || {};
+  const offline = _contingency.parseCommand(input,'court',HttpsError);
+  if (offline) {
+    const payload = offline.envelope.payload;
+    if (payload.writer !== 'end' || !(['release', 'restore', 'cancel-call'].includes(payload.action) && !payload.monarchEndWholeBlock)) {
+      throw new HttpsError('invalid-argument','Operação de quadra inválida para o Modo Quadra.');
+    }
+    request = { ...request, data: { court:payload.court, confirmCall:payload.confirmCall,
+      action:payload.action, tournamentId:_contingency.idOrThrow(input.tournamentId,HttpsError),
+      matchId:offline.envelope.matchId } };
+  }
   const tId = String((request.data && request.data.tournamentId) || '').trim();
   const matchId = String((request.data && request.data.matchId) || '').trim();
   const sandbox = request.data && request.data.sandbox === true;
@@ -5846,7 +6034,7 @@ exports.endMatchOnCourt = onCall({ invoker: 'public' }, async (request) => {
   const action = String((request.data && request.data.action) || 'release');
   if (!['release', 'restore', 'cancel-call', 'postpone', 'series-mode'].includes(action)) throw new HttpsError('invalid-argument', 'Ação inválida.');
   if (!matchId) throw new HttpsError('invalid-argument', 'Jogo inválido.');
-  if (!(request.data && request.data.operationId)) {
+  if (!offline && !(request.data && request.data.operationId)) {
     throw new HttpsError('invalid-argument', 'Identificador da operação obrigatório.');
   }
   if ((action === 'postpone' || action === 'series-mode') && (!Number.isInteger(request.data.expectedRevision) || request.data.expectedRevision < 0)) {
@@ -5874,7 +6062,9 @@ exports.endMatchOnCourt = onCall({ invoker: 'public' }, async (request) => {
     if (sandbox) await _assertSandboxDrawOwner(tx, await tx.get(ref), uid);
     const t = await _leTorneio(tx, ref, tId);
     if (!t) throw new HttpsError('not-found', 'Torneio não encontrado.');
-    await _operationProtocolGuard(tx, ref, request.data && request.data.operationId);
+    if (!offline) await _operationProtocolGuard(tx, ref, request.data && request.data.operationId);
+    const operation = await _contingency.beginMutation(tx,db,ref,t,uid,offline,HttpsError,input.contingencyOnline);
+    if (operation?.replay) return operation.replay;
     const receiptSnap = receiptRef ? await tx.get(receiptRef) : null;
     const stateSnap = await tx.get(stateRef);
     const state = stateSnap.exists ? stateSnap.data() || {} : {};
@@ -5884,6 +6074,7 @@ exports.endMatchOnCourt = onCall({ invoker: 'public' }, async (request) => {
     const monarchModeRevisions = state.monarchEndWholeBlockRevisionByMatch && typeof state.monarchEndWholeBlockRevisionByMatch === 'object'
       ? state.monarchEndWholeBlockRevisionByMatch : {};
     const m = drawWindow._findMatch(t, matchId);
+    if (offline && m) _contingency.assertCourt(m,drawWindow._woMatchLineup(m),released[matchId],offline.envelope,HttpsError);
     const all = drawWindow._collectAllMatches(t);
     if (!m || !Array.isArray(all)) throw new HttpsError('failed-precondition', 'Jogo não encontrado na chave completa.');
     const legacyModeEnabled = state.monarchEndWholeBlock === true;
@@ -5913,6 +6104,7 @@ exports.endMatchOnCourt = onCall({ invoker: 'public' }, async (request) => {
     if (!admin && !referee) throw new HttpsError('permission-denied', 'Só a organização ou árbitro confirmado pode liberar a quadra.');
     if (action === 'series-mode' && !admin) throw new HttpsError('permission-denied', 'Só a organização pode alterar o encerramento em bloco.');
     const commitReply = (reply) => {
+      if (operation && reply?.ok) return operation.commit({ ok:true, seq:offline.envelope.seq });
       if (receiptRef) tx.create(receiptRef, _operationReceipt.document(receipt, reply, Date.parse(agoraIso)));
       return reply;
     };
@@ -8090,12 +8282,21 @@ exports.updateTournamentConfiguration = onCall({ timeoutSeconds:540, memory:'512
 });
 
 // ─── Ciclo presencial: comandos estreitos, nunca mutadores da tela ───────────
+function _assertContingencyPhase(t,envelope) {
+  const before = envelope.precondition;
+  if (envelope.matchId !== t.id || String(t.status || 'open') !== before.status ||
+      Number(t.currentPhaseIndex || 0) !== before.phaseIndex) {
+    throw new HttpsError('aborted','A fase do torneio mudou no servidor.',{reason:'phase-conflict'});
+  }
+}
+
 exports.startTournament = onCall(async (request) => {
   const uid = request.auth && request.auth.uid;
   const data = request.data || {};
   const tId = String(data.tournamentId || '').trim();
   const sandbox = tId.startsWith('sb_');
   if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
+  const offline = _contingency.parseCommand(data,'start',HttpsError);
   if (!tId || (data.sandbox !== undefined && data.sandbox !== sandbox) || (sandbox && data.sandbox !== true)) {
     throw new HttpsError('invalid-argument', 'Torneio inválido.');
   }
@@ -8106,8 +8307,17 @@ exports.startTournament = onCall(async (request) => {
     const t = await _leTorneio(tx, ref, tId);
     if (!t) throw new HttpsError('not-found', 'Torneio não encontrado.');
     if (!sandbox && !_isTournamentAdmin(t, uid)) throw _drawFail('permission-denied', 'Só a organização inicia o torneio.', { tId, uid });
+    const operation = await _contingency.beginMutation(tx,db,ref,t,uid,offline,HttpsError);
+    if (operation?.replay) return operation.replay;
     if (t.status === 'finished') throw _drawFail('failed-precondition', 'O torneio já foi encerrado.', { tId, uid });
-    if (t.tournamentStarted && t.status === 'in_progress') return { ok:true, changed:false };
+    if (offline) _assertContingencyPhase(t,offline.envelope);
+    if (t.tournamentStarted && t.status === 'in_progress') {
+      return operation ? operation.commit({ok:true,changed:false,seq:offline.envelope.seq}) : {ok:true,changed:false};
+    }
+    if (!sandbox && !_tournamentOrganizerUids(t).includes(uid)) {
+      const locks = await _offlineLocks.readOrganizerLocks(tx, db, [uid]);
+      _offlineLocks.assertOrganizerCanOperate(locks, tId, HttpsError);
+    }
     const antes = _antesDoMotor(t);
     if (!t.tournamentStarted) t.tournamentStarted = agora.getTime();
     // `startDate` já é uma data civil do torneio; não pode ganhar o fuso UTC do
@@ -8115,7 +8325,8 @@ exports.startTournament = onCall(async (request) => {
     if (!t.startDate) t.startDate = startLocal;
     t.status = 'in_progress';
     const b = _gravaTorneio(tx, ref, t, antes, { agoraIso });
-    return { ok:true, changed:true, tournament:b.clean };
+    return operation ? operation.commit({ok:true,changed:true,seq:offline.envelope.seq}) :
+      { ok:true, changed:true, tournament:b.clean };
   });
 });
 
@@ -8676,6 +8887,11 @@ function _materializeInterleavedReadyCategories(t, tId, nowIso) {
 // preflight CORS; a operação continua exigindo Auth e organizador logo abaixo.
 exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) => {
   const uid = request.auth && request.auth.uid;
+  const input = request.data || {};
+  const offline = _contingency.parseCommand(input,'phase-advance',HttpsError);
+  if (offline) request = { ...request, data: {
+    tournamentId:_contingency.idOrThrow(input.tournamentId,HttpsError)
+  } };
   const tId = String((request.data && request.data.tournamentId) || '').trim();
   const phaseChoices = Array.isArray(request.data && request.data.phaseChoices) ? request.data.phaseChoices : [];
   const requestedOperationId = request.data && request.data.operationId;
@@ -8692,7 +8908,7 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
   // Apps nativos já publicados não enviam operationId nesta porta. A semente
   // de compatibilidade nasce uma vez por chamada, fora da transação, para
   // continuar idêntica se o Firestore repetir o callback.
-  const compatOperationId = requestedOperationId == null ? randomUUID() : requestedOperationId;
+  const compatOperationId = offline?.envelope.operationId || (requestedOperationId == null ? randomUUID() : requestedOperationId);
   const requestedTieAction = request.data && request.data.tieAction;
   const phaseDecision = request.data && request.data.phaseDecision;
   let advanceReceipt = null, advanceReceiptRef = null;
@@ -8721,6 +8937,9 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
     const t = await _leTorneio(tx, ref, tId);
     if (!t) throw new HttpsError('not-found', 'Torneio não encontrado.');
     if (!_isTournamentAdmin(t, uid)) throw _drawFail('permission-denied', 'Só a organização avança a fase.', { tId, uid });
+    const operation = await _contingency.beginMutation(tx,db,ref,t,uid,offline,HttpsError,input.contingencyOnline);
+    if (operation?.replay) return operation.replay;
+    if (offline) _assertContingencyPhase(t,offline.envelope);
     const advanceReceiptSnap = advanceReceiptRef ? await tx.get(advanceReceiptRef) : null;
     if (advanceReceiptSnap && advanceReceiptSnap.exists) {
       if (!_operationReceipt.matches(advanceReceiptSnap.data(), advanceReceipt))
@@ -8744,6 +8963,9 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
     require('./phase-advance-choice-core').apply(
       Object.assign({}, t, {phases:(t.phases || []).map(p => Object.assign({}, p))}),
       phaseChoices, phaseDecision, HttpsError);
+    if (offline && (!phaseCompleteFn(t) || offline.envelope.precondition.unresolved.length)) {
+      throw new HttpsError('aborted','A fase ainda tem partidas pendentes.',{reason:'phase-conflict'});
+    }
     const earlyTieAction = !!(request.data && request.data.tieAction && !phaseCompleteFn(t));
     const pendingDecision = earlyTieAction ? { ok: true, ignoredPendingIds: [], seedChoiceAccepted: false }
       : _phasePendingDecision.decide(t, phaseCompleteFn(t), phaseEngine,
@@ -8804,6 +9026,9 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
           action.chosenKeys.every(key => typeof key === 'string' && !!key)));
       if (!String(action.decisionId || '') || (!validDraw && !validChoice))
         throw new HttpsError('failed-precondition', 'Registre a escolha confirmada ou a ordem completa do sorteio presencial.');
+    }
+    if (offline && tieRuleEnabled && tieRule !== 'draw_order') {
+      throw new HttpsError('failed-precondition','O desempate exige validação online.');
     }
     if (tieRuleEnabled) {
       const { nextCfg, overall, pools, numberForPool, compareForPool } = _buildPhaseTieRuntime(
@@ -9074,11 +9299,13 @@ exports.advanceTournamentPhase = onCall({ invoker: 'public' }, async (request) =
       {ok:true, changed:true, phaseIndex:t.currentPhaseIndex}, Date.parse(agoraIso)));
     if (choiceReceipt) tx.create(choiceReceiptRef, _operationReceipt.document(choiceReceipt,
       {ok:true, changed:true, phaseIndex:t.currentPhaseIndex}, Date.parse(agoraIso)));
+    if (operation) operation.commit({ok:true, seq:offline.envelope.seq, phaseIndex:t.currentPhaseIndex});
     return { ok: true, changed: true, phaseIndex: t.currentPhaseIndex,
       ignoredPendingCount: ignoredPending.length, seedChoiceAccepted: seedAccepted,
       tournament: b.clean };
   });
-  if (out.ok) await _notifyAdvancedPhase(out.tournament, tId, out.phaseIndex, agoraIso);
+  if (out.ok && out.tournament) await _notifyAdvancedPhase(out.tournament, tId, out.phaseIndex, agoraIso);
+  if (offline && out.ok) return {ok:true, seq:offline.envelope.seq, phaseIndex:out.phaseIndex};
   return out;
 });
 
@@ -9192,6 +9419,15 @@ exports.resolvePendingDraw = onCall(async (request) => {
     const t=await _leTorneio(tx,ref,tId); if(!t) throw new HttpsError('not-found','Torneio não encontrado.');
     if(!_isTournamentAdmin(t,uid)) throw _drawFail('permission-denied','Só a organização altera o sorteio em revisão.',{tId,uid});
     let pd=t.pendingDraw; if(!pd) return {ok:true,changed:false};
+    if (!sandbox && action === 'publish') {
+      const locks = _offlineOrganizerReads.get(tx)?.get(ref.path);
+      if (!locks) throw new HttpsError('internal', 'Leitura das travas da organização ausente.');
+      _offlineLocks.assertOrganizerCanOperate(locks, tId, HttpsError);
+      if (!_tournamentOrganizerUids(t).includes(uid)) {
+        const locks = await _offlineLocks.readOrganizerLocks(tx, db, [uid]);
+        _offlineLocks.assertOrganizerCanOperate(locks, tId, HttpsError);
+      }
+    }
     if (action === 'publish' && pd.kind === 'initial' && hasDrawnBracket(t) && _drawCheckpoint.protectedDraw(t)) {
       throw new HttpsError('failed-precondition', 'O sorteio preservado não pode ser substituído.');
     }
@@ -9947,6 +10183,82 @@ function _resolveFinalClassificationTie(t, action, nowIso, releasedMatches) {
   }
 }
 
+function _assertContingencyBilling(tx, ref, t) {
+  const billing = _billingSnapshots.get(tx)?.get(ref.path);
+  try {
+    _tournamentBilling.assertCanPublishPendingDraw('publish',t,billing?.fingerprint,
+      billing?.unreviewedProofCount,billing?.unsettledPaymentCount,billing?.participantCount);
+  } catch (error) {
+    throw new HttpsError('failed-precondition','Há uma cobrança do torneio a regularizar antes de encerrar.',
+      {reason:'billing-pending'});
+  }
+}
+
+exports.regularizeTournamentContingency = onCall(async request => {
+  const uid = request.auth?.uid;
+  if (uid !== _rehearsal.OWNER_UID) throw new HttpsError('permission-denied','A regularização precisa da administração da plataforma.');
+  const data = request.data || {};
+  const tId = _contingency.idOrThrow(data.tournamentId,HttpsError);
+  const sessionId = String(data.sessionId || '').toLowerCase();
+  const reason = typeof data.reason === 'string' ? data.reason.trim() : '';
+  const action = data.action;
+  if (!_operationReceipt.UUID_V4_RE.test(sessionId) || !_operationReceipt.UUID_V4_RE.test(data.operationId || '') ||
+      typeof data.financialReference !== 'string' || !/^[A-Za-z0-9_-]{2,120}$/.test(data.financialReference) ||
+      !['archive-finished','close-without-title'].includes(action) || reason.length < 8 || reason.length > 500) {
+    throw new HttpsError('invalid-argument','Informe sessão, referência financeira e motivo da regularização.');
+  }
+  const ref = db.collection('tournaments').doc(tId);
+  const lock = _contingency.lockRef(db,tId);
+  const archive = db.collection('offlineTournamentArchives').doc(sessionId);
+  const prepared = _operationReceipt.prepare({ operationId:data.operationId, actorUid:uid,
+    parentPath:ref.path,kind:'offline-regularization',target:sessionId,action,
+    payload:{ reason, financialReference:data.financialReference } });
+  const receipt = ref.collection('operationReceipts').doc(prepared.id);
+  const nowIso = new Date().toISOString();
+  return db.runTransaction(async tx => {
+    const earlier = (await tx.get(receipt)).data();
+    if (earlier) {
+      if (!_operationReceipt.matches(earlier,prepared)) throw new HttpsError('failed-precondition','O recibo pertence a outra regularização.');
+      return _operationReceipt.replay(earlier);
+    }
+    const t = await _leTorneio(tx,ref,tId);
+    if (!t?.creatorUid) throw new HttpsError('not-found','Torneio não encontrado.');
+    const owner = db.collection('offlineOrganizerLocks').doc(t.creatorUid);
+    const [bound, ownerBound, archived] = await Promise.all([tx.get(lock),tx.get(owner),tx.get(archive)]);
+    if (archived.exists || bound.data()?.sessionId !== sessionId || bound.data()?.ownerUid !== t.creatorUid ||
+        ownerBound.data()?.sessionId !== sessionId || ownerBound.data()?.tournamentId !== tId ||
+        bound.data()?.handoffUntil === null) {
+      throw new HttpsError('failed-precondition','A sessão atual precisa estar congelada para regularização.');
+    }
+    _assertContingencyBilling(tx,ref,t);
+    if (action === 'archive-finished' && (t.status !== 'finished' || t.autoClosed ||
+        (t.rulesContractVersion >= 2 && !t.titleAwards?.length))) {
+      throw new HttpsError('failed-precondition','O encerramento precisa ser confirmado antes de arquivar.');
+    }
+    if (action === 'close-without-title') {
+      if (t.titleAwards?.length || (t.status === 'finished' && !t.autoClosed)) {
+        throw new HttpsError('failed-precondition','O torneio já tem um encerramento confirmado.');
+      }
+      const before = _antesDoMotor(t);
+      t.status = 'finished';
+      t.autoClosed = true;
+      t.autoCloseReason = 'contingency-audited';
+      t.autoClosedAt = nowIso;
+      _gravaTorneio(tx,ref,t,before,{agoraIso:nowIso});
+    }
+    const reply = {ok:true,sessionId,action};
+    const receiptData = _operationReceipt.document(prepared,reply);
+    delete receiptData.expireAt;
+    tx.create(receipt,receiptData);
+    tx.create(archive,{ schema:1,sessionId,tournamentId:tId,ownerUid:t.creatorUid,actorUid:uid,
+      cursor:bound.data().cursor,operationId:prepared.id,action,reason,financialReference:data.financialReference,
+      at:new Date(nowIso) });
+    tx.delete(lock);
+    tx.delete(owner);
+    return reply;
+  });
+});
+
 exports.finishTournament = onCall(async request => {
   const uid = request.auth && request.auth.uid;
   const data = request.data || {};
@@ -9959,7 +10271,9 @@ exports.finishTournament = onCall(async request => {
   if (!pre.exists) throw new HttpsError('not-found', 'Torneio não encontrado.');
   if (!_isTournamentAdmin(pre.data(), uid)) throw _drawFail('permission-denied', 'Só a organização encerra o torneio.', { tId, uid });
   await _preloadDrawNames(pre.data());
+  const offline = _contingency.parseCommand(data,'finish',HttpsError);
   const tieAction = data.tieAction || null;
+  if (offline && tieAction) throw new HttpsError('invalid-argument','Resolva o desempate pelo painel de classificação.');
   let choiceReceipt = null, choiceReceiptRef = null;
   if (tieAction && tieAction.type === 'choice') {
     try {
@@ -9975,13 +10289,34 @@ exports.finishTournament = onCall(async request => {
     const t = await _leTorneio(tx, ref, tId);
     if (!t) throw new HttpsError('not-found', 'Torneio não encontrado.');
     if (!_isTournamentAdmin(t, uid)) throw _drawFail('permission-denied', 'Só a organização encerra o torneio.', { tId, uid });
+    const operation = await _contingency.beginMutation(tx,db,ref,t,uid,offline,HttpsError);
+    if (operation?.replay) return operation.replay;
+    if (offline) {
+      _assertContingencyPhase(t,offline.envelope);
+      _assertContingencyBilling(tx,ref,t);
+      _hidrataGrupos(t,'finishContingency',tId);
+      const matches = drawWindow._collectAllMatches(t).filter(match => !match.isBye && !match.isSitOut);
+      const finalPhase = Math.max(0,(t.phases?.length || 1) - 1);
+      if (Number(t.currentPhaseIndex || 0) < finalPhase || !matches.length ||
+          matches.some(match => !_courtOccupancy.isFinished(match) || match.pendingResult)) {
+        throw new HttpsError('failed-precondition','Ainda há fases ou jogos por confirmar.',{reason:'finish-conflict'});
+      }
+    }
     const choiceReceiptSnap = choiceReceiptRef ? await tx.get(choiceReceiptRef) : null;
     if (choiceReceiptSnap && choiceReceiptSnap.exists) {
       if (!_operationReceipt.matches(choiceReceiptSnap.data(), choiceReceipt))
         throw new HttpsError('failed-precondition', 'operationId já pertence a outra ação.');
       return _operationReceipt.replay(choiceReceiptSnap.data());
     }
-    if (t.status === 'finished') return { ok: true, changed: false, tournament: t };
+    if (t.status === 'finished') {
+      if (operation) {
+        if (t.autoClosed || (t.rulesContractVersion >= 2 && !Array.isArray(t.titleAwards))) {
+          throw new HttpsError('failed-precondition','A classificação ainda precisa ser confirmada.',{reason:'finish-conflict'});
+        }
+        return operation.commit({ok:true,changed:false,seq:offline.envelope.seq},true);
+      }
+      return { ok: true, changed: false, tournament: t };
+    }
     const before = _antesDoMotor(t);
     if (t.rulesContractVersion >= 2) {
       _hidrataGrupos(t, 'finishTournament', tId);
@@ -9990,6 +10325,8 @@ exports.finishTournament = onCall(async request => {
       const courtState = courtStateSnap.exists ? courtStateSnap.data() || {} : {};
       const tieFlow = _resolveFinalClassificationTie(t, request.data && request.data.tieAction, nowIso, courtState.released);
       if (tieFlow.status !== 'ready') {
+        if (operation) throw new HttpsError('failed-precondition','Resolva o desempate antes de encerrar.',
+          {reason:'finish-conflict'});
         const saved = tieFlow.changed ? _gravaTorneio(tx, ref, t, before, { agoraIso: nowIso }) : null;
         if (tieAction && tieAction.type === 'choice' && tieFlow.changed) {
           const reply = { ok:true, reason:'tie-updated', tournament:saved && saved.clean,
@@ -10044,6 +10381,7 @@ exports.finishTournament = onCall(async request => {
         createdAt: nowIso, createdAtMs: Date.parse(nowIso), dispatchStatus: 'pending'
       }, { merge: true });
     }
+    if (operation) return operation.commit({ok:true,changed:true,seq:offline.envelope.seq},true);
     const reply = { ok: true, changed: true, tournament: b.clean };
     if (choiceReceipt) tx.create(choiceReceiptRef,
       _operationReceipt.document(choiceReceipt, { ok:true, changed:true }, Date.parse(nowIso)));

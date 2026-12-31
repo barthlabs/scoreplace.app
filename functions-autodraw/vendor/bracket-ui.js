@@ -1924,6 +1924,7 @@ window._commitSetsResult = function (tId, matchId, sets, p1Sets, p2Sets, isFixed
     // Explicita games e sets. "vence 0-2" sozinho parece 0–2 games, quando é
     // 0–2 em sets; foi exatamente o que fez o placar correto do Jogo 113 parecer
     // corrompido depois do salvamento.
+    if (ok?.persisted === 'local') showNotification(_t('contingency.localSaved'), '', 'info');
     if (ok === true) showNotification(
       _t('result.saved'),
       scoreText + ' — ' + _winnerName + ' vence por ' + p1Sets + '–' + p2Sets + ' em sets.',
@@ -2927,6 +2928,12 @@ window._saveResultInline = function (tId, matchId, sourceRoot) {
   // otimista) cria um salto e permite que o usuário veja Editar antes do commit;
   // commitResultTx faz a substituição pontual a partir do resultado canônico.
   if (_resultSavePromise) return Promise.resolve(_resultSavePromise).then(function (saved) {
+    if (saved?.persisted === 'local') {
+      window._suppressSoftRefresh = false;
+      showNotification(_t('contingency.localSaved'), '', 'info');
+      window._softRefreshView?.();
+      return saved;
+    }
     if (saved === true) {
       _afterConfirmedInlineResult();
       if (window._sound) window._sound('set');
@@ -4341,7 +4348,8 @@ window._openLiveScoringFromRoute = function(tId, matchId, force) {
         (side === 'p1' ? (m.team1Uids || [m.p1Uid]) : (m.team2Uids || [m.p2Uid]));
       uids = uids.concat(Array.isArray(slot) ? slot : [slot]);
     });
-    var preload = window._preloadUserProfiles ? window._preloadUserProfiles(uids.filter(Boolean)) : Promise.resolve();
+    var local = window.ScoreplaceContingencyUI?.localActive(String(tId));
+    var preload = !local && window._preloadUserProfiles ? window._preloadUserProfiles(uids.filter(Boolean)) : null;
     Promise.resolve(preload).catch(function() {}).then(function() {
       window._liveScoringOpeningKey = null;
       window._liveScoringOpenedKey = key;
@@ -5000,8 +5008,11 @@ window._openLiveScoring = function(tId, matchId, opts) {
   // _casualOpenPastMatch passes opts.initialLiveState (already in memory),
   // so the first _render() at the bottom of this function immediately shows
   // the finished stats screen instead of the empty scoring UI.
-  if (opts && opts.initialLiveState && opts.initialLiveState._ts) {
-    var _ils = opts.initialLiveState;
+  var localLiveState = !isCasual && !opts?.spectate && !opts?.viewOnly
+    ? window.ScoreplaceContingencyUI?.liveState(String(tId),String(matchId)) : null;
+  var initialLiveState = localLiveState || opts?.initialLiveState;
+  if (initialLiveState && initialLiveState._ts) {
+    var _ils = initialLiveState;
     if (_ils.sets && _ils.sets.length) state.sets = _ils.sets;
     if (_ils.currentGameP1 != null) state.currentGameP1 = _ils.currentGameP1;
     if (_ils.currentGameP2 != null) state.currentGameP2 = _ils.currentGameP2;
@@ -6207,8 +6218,14 @@ window._openLiveScoring = function(tId, matchId, opts) {
       action: 'live-final', s1: _liveScoreP1, s2: _liveScoreP2, useSets: false
     };
     var _liveLogMsg = 'Resultado (ao vivo): ' + m.p1 + ' vs ' + m.p2 + (_liveWinner === 'draw' ? ' — Empate' : ' — Vencedor: ' + _liveWinner);
-    window.AppStore.logAction(tId, _liveLogMsg);
+    if (!window.ScoreplaceContingencyUI?.armed(String(tId))) window.AppStore.logAction(tId, _liveLogMsg);
     return window.AppStore.commitResultTx(tId, matchId, _livePayload, _liveLogMsg).then(function(saved) {
+      if (saved?.persisted === 'local') {
+        if (!opts.keepOpen) document.getElementById('live-scoring-overlay')?.remove();
+        if (!opts.silent) showNotification(_t('contingency.localSaved'), '', 'info');
+        _rerenderBracket(tId, matchId);
+        return true;
+      }
       if (!saved) {
         _resultSaved = false;
         if (typeof window._softRefreshView === 'function') window._softRefreshView();
@@ -9408,6 +9425,17 @@ window._openLiveScoring = function(tId, matchId, opts) {
     // disparar convite pro torneio inteiro ("fulano está jogando agora"). O jogo já
     // aconteceu; anunciá-lo de novo seria avisar sobre um fato que não existe.
     if (_replay) return;
+    const contingency = window.ScoreplaceContingencyUI;
+    if (!isCasual && contingency?.armed(String(tId))) {
+      void contingency.saveLiveState(String(tId),String(matchId),_serializeState())
+        .catch(() => showNotification(_t('contingency.localError'),_t('contingency.notSaved'),'warning'));
+      if (contingency.localActive(String(tId))) {
+        clearTimeout(_lnTimer);
+        window._liveNowStopHeartbeat?.();
+        _lnPub = false;
+        return;
+      }
+    }
     if (typeof window._liveNowPublish !== 'function') return;
     if (!_lnResolveId()) return;
     // ── COMEÇA NO 1º PONTO, NÃO NA ABERTURA (1.9.37) ──────────────────────────
@@ -9459,6 +9487,7 @@ window._openLiveScoring = function(tId, matchId, opts) {
     if (typeof window._liveNowStopHeartbeat === 'function') window._liveNowStopHeartbeat();
     try { clearTimeout(_lnTimer); } catch (e) {}
     if (!_lnPub || _spectate || _replay) return;
+    if (!isCasual && window.ScoreplaceContingencyUI?.localActive(String(tId))) { _lnPub = false; return; }
     var _id = _lnResolveId(); if (!_id) return;
     var _cuLn = window.AppStore && window.AppStore.currentUser;
     var _souDono = !isCasual || !!(_cuLn && _cuLn.uid && _casualCreatedBy && _cuLn.uid === _casualCreatedBy);

@@ -10,7 +10,7 @@ const titles = require('../js/views/tournament-titles.js');
 // mesmo que o servidor mudasse.
 const source = fs.readFileSync(require.resolve('../functions-autodraw/index.js'), 'utf8');
 const start = source.indexOf('function _resolveFinalClassificationTie(');
-const end = source.indexOf('\nexports.finishTournament =', start);
+const end = source.indexOf('\nexports.regularizeTournamentContingency =', start);
 assert(start >= 0 && end > start);
 class HttpsError extends Error {
   constructor(code, message) { super(message); this.code = code; }

@@ -24,7 +24,7 @@ assert.match(score, /operationReceipts'\)\.doc\(receipt\.id\)/,
   'a transação mantém recibo por operationId');
 assert.match(score, /if \(existing\.exists\)[\s\S]*?_operationReceipt\.replay\(existing\.data\(\)\)/,
   'reentrega consulta o recibo antes de reaplicar o resultado');
-assert.match(score, /tx\.create\(receiptRef,\s*_operationReceipt\.document\(receipt,/,
+assert.match(score, /const document = _operationReceipt\.document\(receipt,[\s\S]*?tx\.create\(receiptRef,\s*document\)/,
   'recibo e efeitos do placar são gravados na mesma transação');
 
 const operationId = 'c07d44a5-34f0-4f0d-889e-f1a84770c5f1';

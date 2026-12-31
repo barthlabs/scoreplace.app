@@ -29,6 +29,14 @@ async function req(method, path, uid) {
     status:await req(method,parent+'/'+child,'owner')});
   }
  }
+ for(const child of ['offlineTournamentLocks/tour_test','offlineOrganizerLocks/owner',
+  'offlineTournamentArchives/session_test','offlineTournamentRecoveryAudit/audit_test',
+  'tournaments/tour_test/operationReceipts/offline_slot_fixture']) {
+  const setup=await req('PATCH',child,'admin');
+  if(setup!==200)throw Error('semeadura do Modo Quadra falhou: '+child+' '+setup);
+  for(const uid of ['owner','organizer','cohost','stranger']) for(const method of ['GET','PATCH','DELETE'])
+   out.push({child,method,uid,status:await req(method,child,uid)});
+ }
  console.log('__JSON__'+JSON.stringify(out));
 })().catch(e=>{console.error(e);process.exitCode=1});
 `;

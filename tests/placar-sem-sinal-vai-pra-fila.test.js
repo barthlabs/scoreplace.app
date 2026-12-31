@@ -7,8 +7,8 @@ let pass = 0, fail = 0;
 function ok(c, m) { if (c) pass++; else { fail++; console.error('  ✗', m); } }
 const store = fs.readFileSync(path.join(ROOT, 'js', 'store.js'), 'utf8');
 const cf = fs.readFileSync(path.join(ROOT, 'functions-autodraw', 'index.js'), 'utf8');
-const i = store.indexOf('async commitResultTx(');
-ok(i > 0, 'commitResultTx existe');
+const i = store.indexOf('async _commitResultOnline(');
+ok(i > 0, 'writer online existe');
 const bloco = R.ateSairDoBloco(store, i);
 ok(!/enfileirarPlacar\(/.test(bloco), 'não há fila ou escrita de placar pelo navegador');
 ok(!/commitTournamentTx\([^)]*function \(freshT\)[\s\S]{0,200}_applyResultToTournament/.test(bloco), 'o navegador não aplica resultado nem avanço');

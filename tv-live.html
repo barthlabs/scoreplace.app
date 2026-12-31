@@ -125,6 +125,13 @@
             .catch(windowed);
         } catch (error) { windowed(error); }
       });
+      if (!owner || owner.closed) {
+        document.getElementById('tv-monitor-picker').hidden = true;
+        var connection = document.getElementById('tv-connection');
+        connection.textContent = 'Sem sinal do aparelho de controle';
+        connection.hidden = false;
+        return;
+      }
       send('scoreplace-tv-ready', { capability:'picker-v1' });
       loadScreens();
     })();

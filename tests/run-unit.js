@@ -110,6 +110,12 @@ const SUITES = [
   'tests/deploy-functions-stripe-only.test.js',
   'tests/mirror-deploy-guard.test.js',
   'tests/rules-tournament-billing.test.js',
+  'tests/tournament-contingency-protocol.test.js',
+  'tests/tournament-contingency-db.test.js',
+  'tests/tournament-contingency-sync.test.js',
+  'tests/tournament-contingency-web.test.js',
+  'tests/contingency-slot-wo-contract.test.js',
+  'tests/tournament-contingency-integration.test.js',
   'tests/result-history-visibility-parity.test.js', // emulador 8134; política JS × Rules aninhadas
   'tests/result-visibility-write-plan.test.js', // E01: plano atômico, teto e prova de roster
   'tests/result-history-page-core.test.js', // paginação, filtragem e cursor opaco da 3.2.8

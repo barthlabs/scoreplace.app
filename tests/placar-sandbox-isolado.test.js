@@ -16,10 +16,11 @@ const writeContexts = [];
 const ref = (path) => ({
   path,
   id: path.split('/').at(-1),
+  parent:{id:path.split('/').at(-2)},
   collection: (name) => ({ doc: (id) => ref(path + '/' + name + '/' + (id || 'audit-id')) }),
 });
 const tx = {
-  get: async (target) => { reads.push(target.path); return { exists: true, ref: target, data: () => ({}) }; },
+  get: async (target) => { reads.push(target.path); return { exists: !target.path.startsWith('offlineTournamentLocks/'), ref: target, data: () => ({}) }; },
   set: (target) => { writes.push(target.path); },
   delete: (target) => { writes.push(target.path); },
 };
@@ -30,6 +31,8 @@ const db = {
 let activeSandbox = false;
 let activeTournament;
 const context = {
+  HttpsError:class HttpsError extends Error { constructor(code,message,details){super(message);this.code=code;this.details=details;} },
+  _contingency:require('../functions-autodraw/tournament-contingency-session'),
   db,
   _assertSandboxDrawOwner: async () => { calls.push('owner'); },
   _leTorneio: async () => activeTournament,

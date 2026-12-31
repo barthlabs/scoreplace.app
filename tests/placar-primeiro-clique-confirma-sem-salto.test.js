@@ -8,7 +8,8 @@ const R = require('./recorte.js');
 const source = fs.readFileSync(path.join(__dirname, '../js/store.js'), 'utf8');
 const start = source.indexOf('  async commitResultTx(tournamentId, matchId, payload, logMessage) {');
 assert(start >= 0);
-const method = R.ateOFim(source, start);
+const method = R.ateOFim(source, start) + ',\n' + R.ateOFim(source,
+  source.indexOf('  async _commitResultOnline(tournamentId, matchId, payload, logMessage) {'));
 const apply = R.ateOFim(source, source.indexOf('  _applyPhysicalResultOnMatch: function'));
 const match = { id: 'M1', p1: 'A', p2: 'B' };
 const tournament = { id: 'T1', status: 'active', matches: [match] };

@@ -17,12 +17,12 @@ const prepared=core.prepare({operationId:id,actorUid:'owner',parentPath:'tournam
 async function run(engineResult,existing){
  const calls=[];
  let saved=null;
- const ref={path:'tournaments/tour_test',get:async()=>({exists:true,data:()=>t}),
+ const ref={path:'tournaments/tour_test',parent:{id:'tournaments'},get:async()=>({exists:true,data:()=>t}),
   collection:()=>({doc:()=>({path:'tournaments/tour_test/operationReceipts/'+id})})};
- const db={collection:()=>({doc:()=>ref}),runTransaction:async fn=>fn({
-  get:async()=>({exists:!!existing,data:()=>existing}),create:(_ref,doc)=>{calls.push('create');saved=doc;},set:()=>calls.push('set')})};
+ const db={collection:name=>({doc:()=>name==='offlineTournamentLocks' ? {path:'offlineTournamentLocks/tour_test'} : ref}),runTransaction:async fn=>fn({
+  get:async target=>({exists:target.path.startsWith('offlineTournamentLocks/') ? false : !!existing,data:()=>existing}),create:(_ref,doc)=>{calls.push('create');saved=doc;},set:()=>calls.push('set')})};
  const ctx={exports:{},onCall:fn=>fn,HttpsError,db,_operationReceipt:core,
-  _operationProtocolGuard:async()=>{},
+  _operationProtocolGuard:async()=>{},_contingency:require('../functions-autodraw/tournament-contingency-session'),
   _isTournamentAdmin:()=>true,_preloadDrawNames:async()=>{},
   _leTorneio:async()=>JSON.parse(JSON.stringify(t)),_enrichParticipantsFromProfiles:()=>{},
   drawWindow:{_participantUids:p=>[p.uid],_memberNameByUid:()=> 'Player'},

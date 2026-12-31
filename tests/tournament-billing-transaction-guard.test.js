@@ -22,9 +22,15 @@ const reader = { get() { throw new Error('use a leitura simulada'); } };
 const snapshots = new WeakMap();
 const phaseReadProofs = new WeakMap();
 const editorDraftReads = new WeakMap();
+const offlineOrganizerReads = new WeakMap();
+const lockedOrganizers = new Map();
 const context = {
   _TX_LEITURA:reader, _billingSnapshots:snapshots, _phaseReadProofs:phaseReadProofs,
   _editorDraftReads:editorDraftReads, createHash,
+  _offlineOrganizerReads:offlineOrganizerReads,
+  _offlineLocks:require('../functions-autodraw/offline-organizer-locks'),
+  _tournamentOrganizerUids:t => [t.creatorUid, t.organizerUid].filter(Boolean),
+  db:{ collection:name => ({ doc:id => ({ path:name + '/' + id }) }) },
   HttpsError:class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } },
   _reconcileOfficialPhasePlan:() => {},
   _visibilityFence:{ read:async () => ({ exists:false }) },
@@ -50,14 +56,19 @@ Object.assign(context, {
 });
 context._tSplit.colecaoDaParte = name => name;
 const write = vm.runInNewContext(source.slice(writeStart, writeEnd) + '\n_gravaTorneio;', context);
-const ref = { path:'tournaments/test', collection:name => ({ path:'tournaments/test/' + name }) };
+const ref = { id:'test', parent:{ id:'tournaments' }, path:'tournaments/test',
+  collection:name => ({ path:'tournaments/test/' + name }) };
 const registration = { registrationId:'r1', participantKind:'account', participantUid:'u1', status:'confirmed' };
 let parent = { billingContract:{ schema:1 }, participants:[] };
 let registrations = [registration];
 function tx() {
-  return { get:async target => target === ref
-    ? { exists:true, data:() => ({ ...parent }) }
-    : { docs:registrations.map(item => ({ data:() => ({ ...item }) })) } };
+  return { get:async target => {
+    if (target === ref) return { exists:true, data:() => ({ ...parent }) };
+    if (target.path.startsWith('offlineOrganizerLocks/')) {
+      return { exists:lockedOrganizers.has(target.path), data:() => lockedOrganizers.get(target.path) };
+    }
+    return { docs:registrations.map(item => ({ data:() => ({ ...item }) })) };
+  } };
 }
 (async () => {
   await assert.rejects(read(tx(), ref, 'test'), /contrato ativo sem elenco canônico/);
@@ -101,6 +112,16 @@ function tx() {
       key + ' com quitação e snapshot fresco passa');
   }
   assert.doesNotThrow(() => write(writeTx, ref, { ...paidBefore, status:'in_progress' }, paidBefore, ctx));
+  parent = { ...parent, creatorUid:'owner' };
+  lockedOrganizers.set('offlineOrganizerLocks/owner', { tournamentId:'outro' });
+  await read(writeTx, ref, 'test');
+  assert.throws(() => write(writeTx, ref, { ...paidBefore, status:'in_progress' }, paidBefore, ctx),
+    /protegido pelo Modo Quadra/, 'pagamento aprovado não autoriza iniciar outro torneio');
+  lockedOrganizers.set('offlineOrganizerLocks/owner', { tournamentId:ref.id });
+  await read(writeTx, ref, 'test');
+  assert.doesNotThrow(() => write(writeTx, ref, { ...paidBefore, status:'in_progress' }, paidBefore, ctx));
+  lockedOrganizers.clear();
+  await read(writeTx, ref, 'test');
   const privateRehearsal = { ...paidBefore, billingSettlement:null, testModeEnabled:true,
     isPublic:false, organizerOnly:true, notificationsMuted:true,
     rehearsal:{ state:'active', mode:'preDraw' } };

@@ -18,6 +18,9 @@ const driver = `
 const assert=require('node:assert/strict');
 const admin=require(${JSON.stringify(path.join(ROOT, 'functions/node_modules/firebase-admin'))});
 const core=require(${JSON.stringify(path.join(ROOT, 'functions/operation-receipt-core'))});
+const _contingency=require(${JSON.stringify(path.join(ROOT, 'functions/tournament-contingency-session'))});
+const firestore=require(require('node:module').createRequire(${JSON.stringify(path.join(ROOT,'functions/index.js'))}).resolve('firebase-admin/firestore'));
+const _PresenceFieldPath=firestore.FieldPath, _ResultFenceFieldValue=firestore.FieldValue;
 admin.initializeApp({projectId:${JSON.stringify(PROJECT)}});
 const db=admin.firestore();
 const id1='387638c7-0f33-45eb-a217-1314bfe68d73';
@@ -76,7 +79,7 @@ const prepared=(ref,id,kind,payload)=>core.prepare({operationId:id,actorUid:'act
  const handlerContext={exports:{},onCall:(_options,fn)=>fn,admin,
   APP_ORIGINS:[],HttpsError:class HttpsError extends Error{constructor(code,message){super(message);this.code=code;}},
   _partesPerm:{idDeDocumentoValido:()=>true},_isTournamentOrgCaller:()=>true,
-  _tSplitFn:{partesDe:()=>[],colecaoDaParte:name=>name},_operationReceipt:core};
+  _tSplitFn:{partesDe:()=>[],colecaoDaParte:name=>name},_operationReceipt:core,_contingency,_PresenceFieldPath,_ResultFenceFieldValue};
  // A callback async deve nascer no mesmo realm do Admin SDK: Firestore confere
  // instanceof Promise antes do commit da transação.
  new Function('context', 'with (context) { '+${JSON.stringify(presenceHandler)}+' }')(handlerContext);

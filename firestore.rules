@@ -391,7 +391,39 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /offlineOrganizerLocks/{document=**} {
+      allow read, write: if false;
+    }
+    match /offlineTournamentLocks/{document=**} {
+      allow read, write: if false;
+    }
+    match /offlineTournamentArchives/{document=**} {
+      allow read, write: if false;
+    }
+    match /offlineTournamentRecoveryAudit/{document=**} {
+      allow read, write: if false;
+    }
+
     match /tournaments/{tournamentId} {
+      function contingencySensitiveUpdateAllowed() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        let owner = resource.data.get('creatorUid', resource.data.get('organizerUid', ''));
+        let status = request.resource.data.get('status', '');
+        let ownerChanged = changed.hasAny(['creatorUid', 'organizerUid', 'organizerId']);
+        let starting = changed.hasAny(['tournamentStarted'])
+          || (changed.hasAny(['status']) && status in ['started', 'active', 'in_progress']);
+        return (!ownerChanged
+            || !exists(/databases/$(database)/documents/offlineTournamentLocks/$(tournamentId)))
+          && (!starting
+            || ((owner == '' || contingencyCanStartAs(owner))
+              && (owner == request.auth.uid || contingencyCanStartAs(request.auth.uid))));
+      }
+
+      function contingencyCanStartAs(uid) {
+        let lock = /databases/$(database)/documents/offlineOrganizerLocks/$(uid);
+        return !exists(lock) || get(lock).data.tournamentId == tournamentId;
+      }
+
       // Relatório agregado acessível exclusivamente pela callable autorizada.
       match /finalReports/{documentId} {
         allow read, write: if false;
@@ -671,6 +703,7 @@ service cloud.firestore {
       }
       function ehResetOk() {
         return !dividido()
+          && !exists(/databases/$(database)/documents/offlineTournamentLocks/$(tournamentId))
           && d1().get('currentPhaseIndex', 0) == 0
           && d1().get('_phaseMaterialized', 0) == 0
           && nuloOuAusente('currentStage')
@@ -807,6 +840,7 @@ service cloud.firestore {
           'officialGroupsByCategory', 'camisOfficialGroups', 'officialGroupNamesByCategory'])
         && rehearsalClientUnlocked()
         && rehearsalPrivacyIntact()
+        && contingencySensitiveUpdateAllowed()
         && (
           isTournamentAdmin(resource.data)
           // v1.8.62: admin por uid (organizador phone-only sem email)
@@ -856,6 +890,7 @@ service cloud.firestore {
           || request.auth.uid == 'B17n7JCXYOfqahlcLZ0fKxGGyUu1')
         && (isTournamentAdmin(resource.data) || isTournamentAdminByUid(resource.data))
         && rehearsalClientUnlocked()
+        && !exists(/databases/$(database)/documents/offlineTournamentLocks/$(tournamentId))
         && !dividido();
 
       // ─── COFRE DO SORTEIO INICIAL ─────────────────────────────────────────

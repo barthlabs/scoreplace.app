@@ -132,6 +132,7 @@ function bancoDeMentira(tid, doc, subs) {
 
   const refSub = (col, id) => ({ _sub: col, _id: String(id) });
   const tRef = {
+    id:tid, parent:{id:'tournaments'},
     _raiz: true,
     get: async () => ({ exists: true, data: () => clone(b.doc) }),
     collection: (nome) => ({ doc: (id) => refSub(nome, id) }),

@@ -464,7 +464,7 @@ function liveSeatsFixture(players, options = {}) {
     ${anchor}
     ${between('  function _timesDoRoster()', '  // NOME NO PLACAR')}
     ${between('  var _casualSeatBook = new Map();', '  // ⚠️ O RÓTULO DO LADO')}
-    ${between('  if (opts && opts.initialLiveState && opts.initialLiveState._ts) {', '  // Som: apito de árbitro')}
+    ${between('  var localLiveState = !isCasual', '  // Som: apito de árbitro')}
     ${between('  function _liveAvatarHtml(', '  // Sport emoji for serve picker')}
     ${between('  var _lastCasualSeriesTimestamp = 0;', '  // v2.2.1-beta: histórico de jogos na sessão')}
     ${between('  function _applyRemoteState(remote)', '  // v2.2.21-beta: "Fechar agora"')}

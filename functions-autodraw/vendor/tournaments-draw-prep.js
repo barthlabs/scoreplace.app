@@ -750,7 +750,14 @@ window._createDrawPoll = function(tId, context, options, hours) {
     });
 };
 
-window._finishTournamentCF = function(tId,tieAction,operationId) { if(typeof window._callCF!=='function')return Promise.reject(new Error('Function indisponível'));var data={tournamentId:String(tId)};if(tieAction)data.tieAction=tieAction;if(operationId)data.operationId=operationId;return window._callCF('finishTournament',data,'Entre na sua conta para encerrar o torneio.').then(function(res){var d=(res&&res.data)||{};var load=d.tournament?Promise.resolve(d.tournament):d.replayed&&d.requiresRefresh&&window.FirestoreDB&&typeof window.FirestoreDB.loadTournamentById==='function'?window.FirestoreDB.loadTournamentById(String(tId)):Promise.resolve(null);return load.then(function(fresh){if(fresh){d.tournament=fresh;if(typeof window._applyCFTournament==='function')window._applyCFTournament(tId,fresh);}else if(d.replayed&&d.requiresRefresh)throw new Error('A escolha foi salva, mas não consegui reler o torneio. Atualize antes de continuar.');return d;});});};
+window._finishTournamentCF = function(tId,tieAction,operationId) {
+    const contingency = window.ScoreplaceContingencyUI;
+    if (contingency?.armed(String(tId))) {
+      if (tieAction) return Promise.resolve({changed:false});
+      return contingency.lifecycle(String(tId),'finish').then(saved =>
+        saved?.persisted === 'local' ? {changed:false,persisted:'local'} : {changed:false});
+    }
+ if(typeof window._callCF!=='function')return Promise.reject(new Error('Function indisponível'));var data={tournamentId:String(tId)};if(tieAction)data.tieAction=tieAction;if(operationId)data.operationId=operationId;return window._callCF('finishTournament',data,'Entre na sua conta para encerrar o torneio.').then(function(res){var d=(res&&res.data)||{};var load=d.tournament?Promise.resolve(d.tournament):d.replayed&&d.requiresRefresh&&window.FirestoreDB&&typeof window.FirestoreDB.loadTournamentById==='function'?window.FirestoreDB.loadTournamentById(String(tId)):Promise.resolve(null);return load.then(function(fresh){if(fresh){d.tournament=fresh;if(typeof window._applyCFTournament==='function')window._applyCFTournament(tId,fresh);}else if(d.replayed&&d.requiresRefresh)throw new Error('A escolha foi salva, mas não consegui reler o torneio. Atualize antes de continuar.');return d;});});};
 
 window._reopenEnrollmentForTarget = function(tId, target, autoClose) {
     if (typeof window._callCF !== 'function') return Promise.reject(new Error('Function indisponível'));

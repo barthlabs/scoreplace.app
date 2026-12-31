@@ -5196,3 +5196,19 @@ body.sp-ds-navigation .back-hdr-ham {
   flex-wrap: wrap;
   gap: 4px 8px;
 }
+
+.sp-contingency-status:not([hidden]) {
+  display: block;
+  padding: .35rem .8rem;
+  background: #102f46;
+  color: #fff;
+  font-size: .875rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.sp-contingency-status[data-state="offline"],
+.sp-contingency-status[data-state="conflict"] {
+  background: #493100;
+  color: #ffe29d;
+}

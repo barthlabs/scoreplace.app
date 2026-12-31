@@ -165,6 +165,8 @@ function makeCreateTournament({ db, HttpsError, FieldValue, fields, cloneConfig,
         return { ok: true, changed: false, tournament };
       }
       if (snap.exists) fail('already-exists', 'Este identificador já pertence a outro torneio.');
+      const { readOrganizerLocks, assertOrganizerCanOperate } = require('./offline-organizer-locks');
+      assertOrganizerCanOperate(await readOrganizerLocks(tx, db, [uid]), null, HttpsError);
       const t = Object.assign({}, config);
       if (templatePresetId) t.creationTemplate = { id: templatePresetId, version: 1 };
       if (sourceId) {

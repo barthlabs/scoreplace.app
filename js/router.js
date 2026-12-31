@@ -578,6 +578,7 @@ function initRouter(initialDocumentBoot) {
   var openTournament = null;
   try {
     var tournamentRouteId = window._openTournamentRouteId(hash);
+    window.ScoreplaceContingencyUI?.open(tournamentRouteId);
     if (window.AppStore) {
       if (tournamentRouteId) openTournament = window.AppStore.ouvirTorneioAberto?.(tournamentRouteId);
       else {
@@ -588,7 +589,8 @@ function initRouter(initialDocumentBoot) {
     }
   } catch (_eSolta) {}
 
-    if (openTournament && !openTournament.sandbox && view !== 'bracket' && openTournament.state !== 'ready') {
+    if (openTournament && !openTournament.sandbox && view !== 'bracket' && openTournament.state !== 'ready' &&
+        !window.ScoreplaceContingencyUI?.localActive(openTournament.id)) {
       _finalizarTrocaPrincipal();
       if (openTournament.state === 'error') {
         viewContainer.innerHTML = '<div class="card" style="padding:1.5rem;text-align:center;">' +

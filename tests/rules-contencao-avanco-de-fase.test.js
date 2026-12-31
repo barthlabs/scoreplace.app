@@ -221,6 +221,26 @@ function payloadReset(extra) {
     waitlist: [], standbyParticipants: [], monarchWaitlist: {},
   }));
   out.P3_reset_completo = await patch('p3', ORG, payloadReset(), null);
+  await fix('quadra', baseAvancado({
+    participants: [{ uid: ORG }, { uid: JOG }, { uid: FORA }],
+    memberUids: [ORG, JOG],
+    waitlist: [], standbyParticipants: [], monarchWaitlist: {},
+  }));
+  await db.doc('offlineTournamentLocks/quadra').set({ tournamentId: 'quadra', ownerUid: ORG, schema: 1 });
+  await db.doc('offlineOrganizerLocks/' + ORG).set({ tournamentId: 'quadra', schema: 1 });
+  out.quadraReset = await patch('quadra', ORG, payloadReset(), null);
+  out.quadraDelete = await apagar('quadra', ORG);
+  out.quadraDeleteLock = await fetch(base + 'offlineTournamentLocks/quadra', {
+    method: 'DELETE', headers: { Authorization: 'Bearer ' + tok(ORG) }
+  }).then(r => r.status);
+  out.quadraReadLock = await fetch(base + 'offlineOrganizerLocks/' + ORG, {
+    headers: { Authorization: 'Bearer ' + tok(ORG) }
+  }).then(r => r.status);
+  out.quadraParticipant = await patch('quadra', JOG, { checkedIn: { [JOG]: true } }, ['checkedIn']);
+  await fix('quadraOutro', baseNaoDividido({ status: 'closed' }));
+  out.quadraOtherStart = await patch('quadraOutro', ORG, { status: 'in_progress' }, ['status']);
+  await db.doc('offlineOrganizerLocks/' + ORG).delete();
+
 
   await fix('p4', baseNaoDividido({ matches: [JOGO] }));
   out.P4_placar_participante = await patch('p4', JOG, {
@@ -530,6 +550,12 @@ console.log('  medido: ' + JSON.stringify(A));
 ok(A.P1_editar_phases === 200, 'P1 organizador edita phases[].name/endDate — veio ' + A.P1_editar_phases);
 ok(A.P2_aplicar_formato === 200, 'P2 aplicar formato grava índice 0 sobre doc SEM o campo — veio ' + A.P2_aplicar_formato);
 ok(A.P3_reset_completo === 200, 'P3 reset COMPLETO em torneio não dividido — veio ' + A.P3_reset_completo);
+ok(A.quadraReset === 403, 'Quadra: reset de chave protegida recusado — ' + A.quadraReset);
+ok(A.quadraDelete === 403, 'Quadra: delete direto de torneio protegido recusado — ' + A.quadraDelete);
+ok(A.quadraDeleteLock === 403 && A.quadraReadLock === 403, 'Quadra: travas exclusivas do servidor');
+ok(A.quadraParticipant === 200, 'Quadra: presença do participante preservada — ' + A.quadraParticipant);
+ok(A.quadraOtherStart === 403, 'Quadra: início direto de outro torneio recusado — ' + A.quadraOtherStart);
+
 ok(A.P4_placar_participante === 200, 'P4 participante lança placar em não dividido — veio ' + A.P4_placar_participante);
 ok(A.P5_presenca_em_dividido === 200, 'P5 presença em torneio DIVIDIDO — veio ' + A.P5_presenca_em_dividido);
 ok(A.P6_promote_lines === 200, 'P6 phases[0]._promoteLines = 1 — veio ' + A.P6_promote_lines);

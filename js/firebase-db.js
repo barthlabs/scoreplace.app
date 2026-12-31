@@ -2188,11 +2188,25 @@ window.FirestoreDB = {
       }
     } catch (_eAC) { /* sem token: a porta pública decide, as outras não exigem */ }
     if (typeof msgs.canSend === 'function' && !msgs.canSend()) return null;
-    if (pid === 'scoreplace-app' && window.ScoreplaceOperationRouter &&
+    // A fila do Modo Quadra já possui identidade, autorização e recibo próprios.
+    // O roteador regional de operação normal criaria outra intenção ao repeti-la.
+    var replayTypes = { assignMatchCourt:'court', endMatchOnCourt:'court',
+      setTournamentPresence:'presence', setTournamentPresenceWithWOSubstitution:'presence' };
+    var contingencyReplay = !!replayTypes[name] && payload?.contingencyEnvelope?.type === replayTypes[name];
+    var onlineWriters = ['assignMatchCourt','endMatchOnCourt','applyMatchResult','applyTournamentWO',
+      'setTournamentPresence','setTournamentPresenceWithWOSubstitution','advanceTournamentPhase','editCanonicalTournamentSlot'];
+    var permit = null;
+    if (!payload?.contingencyEnvelope && !payload?.probe && payload?.tournamentId && onlineWriters.includes(name)) {
+      permit = await window.ScoreplaceContingencyUI?.onlineAuthority?.(String(payload.tournamentId));
+    }
+    if (permit) {
+      payload = { ...payload, contingencyOnline:permit, operationId:payload.operationId || crypto.randomUUID() };
+    }
+    if (!contingencyReplay && !permit && pid === 'scoreplace-app' && window.ScoreplaceOperationRouter &&
         window.ScoreplaceOperationRouter.names.indexOf(name) !== -1) {
       return window.ScoreplaceOperationRouter.call(name, payload, cab);
     }
-    if (pid === 'scoreplace-app' && ['assignMatchCourt', 'applyMatchResult', 'setTournamentPresence',
+    if (!contingencyReplay && !permit && pid === 'scoreplace-app' && ['assignMatchCourt', 'applyMatchResult', 'setTournamentPresence',
         'setTournamentPresenceWithWOSubstitution', 'endMatchOnCourt'].indexOf(name) !== -1) {
       throw Object.assign(new Error('Atualize o aplicativo para usar as operações do torneio.'), { code: 'functions/failed-precondition' });
     }
@@ -2201,7 +2215,7 @@ window.FirestoreDB = {
     if (j && j.error) {
       // Traduz o status do protocolo callable pro mesmo `code` que o SDK daria.
       var st = String(j.error.status || '').toLowerCase().replace(/_/g, '-');
-      throw Object.assign(new Error(j.error.message || msgs.falha || 'Falha'), { code: 'functions/' + (st || 'internal') });
+      throw Object.assign(new Error(j.error.message || msgs.falha || 'Falha'), { code: 'functions/' + (st || 'internal'), details:j.error.details });
     }
     if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { code: 'functions/internal' });
     return (j && j.result) || {};

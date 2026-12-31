@@ -118,7 +118,7 @@ function eq(a, b, m) { ok(a === b, m + ' — esperado ' + JSON.stringify(b) + ',
     const apagar = gatilho('deleteTournament');
     ok(/onCall/.test(apagar) && /_isTournamentOrgCaller/.test(apagar),
       'a CF exige autenticação e autoridade do organizador pelo documento fresco');
-    ok(/await ref\.delete\(\)/.test(apagar), 'a CF só responde após apagar a raiz');
+    ok(/await db\.runTransaction/.test(apagar) && /tx\.delete\(ref\)/.test(apagar), 'a CF só responde após a transação que apaga a raiz');
 
     const tela = fs.readFileSync(path.join(__dirname, '..', 'js', 'views', 'tournaments-enrollment.js'), 'utf8');
     const ui = tela.slice(tela.indexOf('window.deleteTournamentFunction'), tela.indexOf('// Liga active toggle'));
