@@ -54,6 +54,12 @@
       "deployedAt": "2026-12-29T04:28:26.433Z",
       "result": "success",
       "mode": "only"
+    },
+    "editCanonicalTournamentSlot": {
+      "backendTree": "97eb872773b6c9db34fffff980acf3726b30fd8f",
+      "deployedAt": "2026-12-31T14:27:18.766Z",
+      "result": "success",
+      "mode": "only"
     }
   }
 }

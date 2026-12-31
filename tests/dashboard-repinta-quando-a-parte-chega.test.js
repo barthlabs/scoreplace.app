@@ -309,8 +309,12 @@ const dashNum = (function () {
     const end = SRC_DASH.indexOf('\n  };', start) + '\n  }'.length;
     ok(start >= 0 && end > start, 'classificador real localizado no dashboard');
     const arrow = SRC_DASH.slice(start, end).replace(/^const _classifyDiscoveryTournament = /, '');
+    const playStart = SRC_DASH.indexOf('function _dashboardTournamentHasPlay(');
+    const playEnd = SRC_DASH.indexOf('\n}\n', playStart) + 2;
+    const hasPlay = vm.runInNewContext('(' + SRC_DASH.slice(playStart, playEnd) + ')', { window:{} });
     const classify = vm.runInNewContext('(' + arrow + ')', {
       _finished: W._dashboardTournamentIsFinished,
+      _dashboardTournamentHasPlay: hasPlay,
       window: { _isTorneioParadoSemJogo: () => false, _phaseForMatch: () => null }, Date
     });
     ok(classify({ status: 'active', matchesDone: 33, format: 'Fase de Grupos' }) === 'inProgress',

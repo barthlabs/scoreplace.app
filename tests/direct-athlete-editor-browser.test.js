@@ -10,8 +10,8 @@ const root=process.env.SP_ARTIFACT_ROOT || path.resolve(__dirname,'..');
   window.calls=[];window.notices=[];window.showNotification=(...a)=>notices.push(a);
   window.t={id:'synthetic',status:'active',canonicalRegistrationMigration:{fingerprint:'valid'}};
   window._findTournamentById=()=>t;window._souOrganizador=()=>true;
-  window.roster=[];window.fail=false;window.failProfileLookup=false;window.failAccountGet=false;window.pendingSave=false;window.releaseSave=null;window.searchProfiles=[];
-  window.FirestoreDB={loadCanonicalTournamentRoster:async()=>({participants:roster}),
+  window.roster=[];window.reservations=[];window.fail=false;window.failProfileLookup=false;window.failAccountGet=false;window.pendingSave=false;window.releaseSave=null;window.searchProfiles=[];
+  window.FirestoreDB={loadCanonicalTournamentRoster:async()=>({participants:roster,placeholderReservations:reservations}),
    db:{collection:()=>({doc:uid=>({get:async()=>{if(failAccountGet)throw Error('Falha simulada ao validar conta');return {exists:true,data:()=>({displayName:'João Silva'})}}}),
     where(){return this},limit(){return this},get:async()=>{if(failProfileLookup)throw Error('Falha simulada na consulta de perfis');return {forEach(fn){searchProfiles.forEach(p=>fn({id:p.uid,data:()=>p}))}}}})}};
   window._callCF=async(name,data)=>{calls.push({name,data});if(pendingSave)await new Promise(resolve=>{releaseSave=resolve});if(fail)throw Error('Falha simulada');return {data:{ok:true}}};
@@ -74,6 +74,27 @@ const root=process.env.SP_ARTIFACT_ROOT || path.resolve(__dirname,'..');
  await page.evaluate(()=>{roster[0].displayName='Outra edição'});count=await page.evaluate(()=>calls.length);
  await page.locator('#input-ok-btn').click();assert.match(await page.locator('#athlete-edit-error').innerText(),/mudou/);assert.equal(await page.evaluate(()=>calls.length),count);
  await page.locator('#input-cancel-btn').click();
+ // O elenco devolve Jogador 02 em reservas, separado das inscrições.
+ for (const mode of ['manual','account']) {
+  await page.evaluate(()=>{
+   roster=[];reservations=[{manualParticipantId:'player-02',name:'Jogador 02',isPlaceholder:true}];
+   searchProfiles=[{uid:'A'.repeat(28),displayName:'Kelly Barth'}];
+   window._openTournamentAthleteEditor('synthetic','','player-02','','Jogador 02');
+  });
+  await page.locator('#input-dialog-value').fill('Kelly');
+  await page.locator('.sp-athlete-account-option').waitFor();
+  if(mode==='account')await page.locator('.sp-athlete-account-option').click();
+  count=await page.evaluate(()=>calls.length);
+  await page.locator('#input-ok-btn').click();
+  await page.locator('#custom-input-dialog').waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>calls.length),count+1);
+  saved=await page.evaluate(()=>calls.at(-1));
+  assert.equal(saved.data.operation,'fillReservation');
+  assert.equal(saved.data.manualParticipantId,'player-02');
+  assert.equal(saved.data.categoryId,'__uncategorized__');
+  assert.equal(saved.data.newName,mode==='manual'?'Kelly':'');
+  assert.equal(saved.data.targetUid,mode==='account'?target:'');
+ }
  // Dois perfis com o mesmo nome nunca são associados automaticamente.
  await page.evaluate(()=>searchProfiles=[{uid:'A'.repeat(28),displayName:'Homônimo'},{uid:'C'.repeat(28),displayName:'Homônimo'}]);
  await open();await page.locator('#input-dialog-value').fill('Homônimo');await page.waitForFunction(()=>document.querySelector('#athlete-account-options').textContent.includes('mais de uma conta'));

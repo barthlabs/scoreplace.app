@@ -47,6 +47,8 @@ window._translations['pt'] = {
   "home2027.present": "pessoas presentes",
   "home2027.inProgress": "em andamento",
   "home2027.finished": "encerrado",
+  "home2027.awaitingStart": "aguardando início",
+  "home2027.noDate": "sem data definida",
   "home2027.scheduled": "agendado",
   "home2027.loading": "Carregando",
   'trophies.earnedVisible': 'conquistados',

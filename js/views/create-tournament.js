@@ -184,6 +184,27 @@ window._addSuggestedDay=function(){
   day.value=date.toISOString().slice(0,10);
   window._confirmTournamentWindowChange('endDate');window._recalcDuration?.();
 };
+window._clearTournamentDate = function (kind) {
+  var date = document.getElementById('tourn-' + kind + '-date');
+  var time = document.getElementById('tourn-' + kind + '-time');
+  if (!date || date.required || date.disabled || (!date.value && !time?.value)) return;
+  const form = date.form;
+  const before = window._tournamentEditorSnapshot?.();
+  const previous = form?._dateClearEdit;
+  const name = document.getElementById('tourn-name')?.value;
+  const onlyDates = before != null && form && name === form._backName &&
+    (before === form._backBaseline || before === previous?.snapshot);
+  date.value = '';
+  if (time) time.value = '';
+  date.dispatchEvent(new Event('input', { bubbles:true }));
+  date.dispatchEvent(new Event('change', { bubbles:true }));
+  if (form) {
+    form._dateClearEdit = onlyDates ? {
+      snapshot: window._tournamentEditorSnapshot(),
+      fields: [...new Set([...(before === previous?.snapshot ? previous.fields : []), kind])]
+    } : null;
+  }
+};
 function _estimatedGameDays(determinedOnly) {
   var start = (document.getElementById('tourn-start-date') || {}).value || '';
   var end = (document.getElementById('tourn-end-date') || {}).value || '';
@@ -1249,6 +1270,8 @@ function setupCreateTournamentModal() {
                     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:auto;">
                       <input type="date" class="form-control" id="tourn-start-date" aria-label="Data de início da fase" style="padding:5px 3px; font-size:0.68rem; flex:1 1 0; min-width:0; white-space:nowrap; box-sizing:border-box;" required oninput="window._recalcDuration(); window._checkWeather()" onchange="window._confirmTournamentWindowChange('startDate')">
                       <input type="time" class="form-control" id="tourn-start-time" aria-label="Hora de início da fase" style="padding:5px 3px; font-size:0.74rem; width:58px; flex-shrink:0; box-sizing:border-box;" oninput="window._recalcDuration(); window._checkWeather()" onchange="window._confirmTournamentWindowChange('startTime')">
+                      <button type="button" class="cancel-x-btn" hidden id="tourn-start-clear" style="display:none;--cx-size:24px"
+                        aria-label="Limpar data de início" title="Limpar data de início" onclick="window._clearTournamentDate('start')">✕</button>
                     </div>
                   </div>
                   <div style="flex:1; min-width:0; display:flex; flex-direction:column; background:var(--sp-g-255-255-255-003,rgba(255,255,255,0.03)); border:1px solid var(--sp-b-255-255-255-008,rgba(255,255,255,0.08)); border-radius:10px; padding:8px 6px;">
@@ -1256,6 +1279,8 @@ function setupCreateTournamentModal() {
                     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:auto;">
                       <input type="date" class="form-control" id="tourn-end-date" aria-label="Data de término da fase" style="padding:5px 3px; font-size:0.68rem; flex:1 1 0; min-width:0; white-space:nowrap; box-sizing:border-box;" required oninput="window._recalcDuration()" onchange="window._confirmTournamentWindowChange('endDate')">
                       <input type="time" class="form-control" id="tourn-end-time" aria-label="Hora de término da fase" style="padding:5px 3px; font-size:0.74rem; width:58px; flex-shrink:0; box-sizing:border-box;" oninput="window._recalcDuration()" onchange="window._confirmTournamentWindowChange('endTime')">
+                      <button type="button" class="cancel-x-btn" hidden id="tourn-end-clear" style="display:none;--cx-size:24px"
+                        aria-label="Limpar data de término" title="Limpar data de término" onclick="window._clearTournamentDate('end')">✕</button>
                     </div>
                   </div>
                 </div>
@@ -6565,6 +6590,12 @@ function setupCreateTournamentModal() {
     document.getElementById('tourn-start-date').value = startD;
     document.getElementById('tourn-start-time').value = startT;
     document.getElementById('tourn-end-date').value = endD;
+    ['start', 'end'].forEach(function (kind) {
+      document.getElementById('tourn-' + kind + '-date').required = false;
+      var clear = document.getElementById('tourn-' + kind + '-clear');
+      clear.hidden = false;
+      clear.style.removeProperty('display');
+    });
     document.getElementById('tourn-end-time').value = (t.endTimeEstimated === true ||
       (t.superEight === true && !Object.prototype.hasOwnProperty.call(t, 'endTimeEstimated') && endT === '23:59')) ? '' : endT;
     var scheduleLocked=typeof window._tournamentHasDraw === 'function' && window._tournamentHasDraw(t);
@@ -7674,6 +7705,38 @@ window._saveTournamentClickHandler = async function(event) {
           return;
         }
         var pendingForm = document.getElementById('form-create-tournament');
+        const dateClear = pendingForm?._dateClearEdit;
+        if (editId && dateClear && !tvDirty && !Object.keys(brandingPatch).length &&
+            !window._tournamentEditDraftState?.loadedDraft &&
+            document.getElementById('tourn-name')?.value === pendingForm._backName &&
+            dateClear.snapshot === window._tournamentEditorSnapshot()) {
+          // Salvar só as datas evita reconstruir a grade de um torneio já sorteado.
+          const patch = { id: editId };
+          const changes = [];
+          if (dateClear.fields.includes('start')) {
+            patch.startDate = '';
+            changes.push('data de início');
+          }
+          if (dateClear.fields.includes('end')) {
+            patch.endDate = '';
+            patch.endTimeEstimated = true;
+            changes.push('data de término');
+          }
+          await window.AppStore.addTournament(patch);
+          const fresh = window.AppStore.tournaments.find(item => String(item.id) === String(editId));
+          if (fresh && !fresh.organizerOnly && window._notifyTournamentParticipants) {
+            window._notifyTournamentParticipants(fresh, {
+              type: 'tournament_updated',
+              message: 'O torneio "' + fresh.name + '" foi atualizado: ' + changes.join(', ') + '.',
+              level: 'important'
+            }, fresh.creatorUid);
+          }
+          delete pendingForm._dateClearEdit;
+          showNotification(window._t('create.tournamentUpdated'), '', 'success');
+          closeModal('modal-create-tournament');
+          window.location.hash = '#tournaments/' + editId;
+          return;
+        }
         if (!editId && pendingForm && pendingForm._pendingCreation) {
           createdId = await window.AppStore.addTournament(pendingForm._pendingCreation);
           delete pendingForm._pendingCreation;
@@ -7778,14 +7841,14 @@ window._saveTournamentClickHandler = async function(event) {
         const sportClean = sportRaw.replace(/^[^\w\u00C0-\u024F]+/u, '').trim();
         const startDateRaw = document.getElementById('tourn-start-date').value || '';
         const startTimeRaw = document.getElementById('tourn-start-time').value || '';
-        const startDateVal = startTimeRaw ? startDateRaw + 'T' + startTimeRaw : startDateRaw;
+        const startDateVal = startDateRaw && startTimeRaw ? startDateRaw + 'T' + startTimeRaw : startDateRaw;
         const endDateRaw = document.getElementById('tourn-end-date').value || '';
         const endTimeRaw = document.getElementById('tourn-end-time').value || '';
         const endTimeEstimated = !endTimeRaw;
         // Sem hora de término explícita, o último dia vale até o fim do dia.
         // Assim um evento que começa às 08:00 e termina na mesma data não
         // ganha um fim implícito à meia-noite, antes do primeiro jogo.
-        const endDateVal = endTimeRaw ? endDateRaw + 'T' + endTimeRaw
+        const endDateVal = endDateRaw && endTimeRaw ? endDateRaw + 'T' + endTimeRaw
           : (endDateRaw && window._estimatedGameHoursState && window._estimatedGameHoursState.mode === 'organizer'
             ? endDateRaw + 'T23:59' : endDateRaw);
         const estimatedGameHoursRead = window._readEstimatedGameHours();
@@ -10425,6 +10488,7 @@ window._renderCreateTournamentHeader = function() {
     label: _t('btn.back') || 'Voltar',
     onClickOverride: function () {
       const form = document.getElementById('form-create-tournament');
+      if (window.ScoreplaceFormOverview?.back?.(form)) return;
       const changed = form?._backBaseline != null && (
         form._backBaseline !== window._tournamentEditorSnapshot?.() ||
         form._backName !== document.getElementById('tourn-name')?.value);

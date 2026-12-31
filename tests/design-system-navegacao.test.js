@@ -331,6 +331,11 @@ async function checkHomeAfterRotation(browser) {
       ({name,uid:i === 0 ? 'test' : 'partner-' + i,team:i < 2 ? 1 : 2})),
     scoreSummary:'3 × 6', winnerTeam:2, sport:'Beach Tennis', finishedAt:'2026-08-27T23:08:00Z'
   }, 'pt', [{id:'cup',name:'Super 8',status:'active'}]);
+  const example = { id:'cup', name:'Super 8', status:'active', startDate:'2026-12-23',
+    matches:[{scoreP1:0,scoreP2:0}] };
+  assert.match(renderHome('Ana',null,'pt',[example]), /aguardando início/);
+  assert.match(renderHome('Ana',null,'pt',[{...example,startDate:''}]), /sem data definida/);
+  assert.match(renderHome('Ana',null,'pt',[{...example,matches:[{scoreP1:6,scoreP2:3}]}]), /em andamento/);
   const topbar = html.match(/<header class="topbar"[\s\S]*?<\/header>/)[0];
   const shellCss = [...html.matchAll(/rel="stylesheet" href="(css\/[^"?]+)\?v=/g)]
     .map(match => fs.readFileSync(require.resolve('../' + match[1]), 'utf8')).join('\n');

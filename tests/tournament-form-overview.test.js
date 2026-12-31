@@ -21,16 +21,24 @@ const enrollmentSource = fs.readFileSync(require.resolve('../js/views/tournament
     await page.setContent(`<form id="form-create-tournament">
       <input id="tourn-name" value="Copa">
       <select id="select-sport"><option>Beach Tennis</option></select>
-      <input id="tourn-visibility" value="public"><div id="tournament-visibility-mode"><button>Visibilidade</button></div>
+      <input id="tourn-visibility" type="hidden" value="public"><div id="tournament-visibility-mode"><button>Visibilidade</button></div>
       <details id="registration-settings"><summary>Inscrições</summary>
       <input id="tourn-registration-source" value="scoreplace"><input id="tourn-registration-price-mode" value="single">
       <input id="tourn-registration-price" value="100">${rigorMarkup}</details>
+      <div id="cap-max-container"><input id="tourn-max-participants" value="8"></div>
       <details id="tournament-optional-categories"><summary>Categorias</summary></details>
       <div id="fase1-box"><button>Fase</button></div>
-      <div id="phase-dates-box"><input id="tourn-start-date" value="2026-12-24"></div>
+      <div id="phase-dates-box"><input id="tourn-start-date" type="date" value="2026-12-23">
+      <input id="tourn-start-time" type="time" value="17:00">
+      <input id="tourn-end-date" type="date"><input id="tourn-end-time" type="time">
+      <button type="button" onclick="_clearTournamentDate('start')">Limpar data de início</button></div>
+      <input id="tourn-court-count" value="2"><input id="tourn-court-names" value="Central, Coberta">
+      <div id="extra-example" hidden><select aria-label="Ajuste extra"><option>Ativo</option></select></div>
       <details id="tv-personalization"><summary>TV</summary></details></form>`);
     await page.addStyleTag({ path: path.resolve(__dirname, '../css/components.css') });
     await page.addScriptTag({ path: path.resolve(__dirname, '../js/views/tournament-form-overview.js') });
+    const clearDate = createSource.slice(createSource.indexOf('window._clearTournamentDate ='), createSource.indexOf('function _estimatedGameDays'));
+    await page.addScriptTag({content:clearDate});
     await page.addScriptTag({content:rigorReader + '\n' + rigorControls +
       'window.hydrateRigor = function(t) {' + hydrate + '};' +
       'window.collectRigor = function() { var tourData = {};' + collect + ';return tourData; };'});
@@ -91,10 +99,22 @@ const enrollmentSource = fs.readFileSync(require.resolve('../js/views/tournament
     await page.getByRole('button', { name: 'Voltar à visão geral' }).click();
     await page.getByRole('button', { name: /Inscrições.*Externas/ }).waitFor();
     assert.equal(await page.locator('#registration-settings').isVisible(), false);
+    assert.equal(await page.getByRole('button', { name: 'Outras configurações' }).count(), 0);
+    await page.getByRole('button', { name:/Agenda e quadras.*23\/12\/2026 às 17:00.*2 quadras.*Central/ }).click();
+    await page.getByRole('button', { name:'Limpar data de início' }).click();
+    assert.equal(await page.locator('#tourn-start-date').inputValue(), '');
+    assert.equal(await page.locator('#tourn-start-time').inputValue(), '');
+    assert.equal(await page.evaluate(() => ScoreplaceFormOverview.back(document.querySelector('form'))), true);
+    await page.getByRole('button', { name:/Agenda e quadras.*Sem data definida.*2 quadras/ }).waitFor();
+    assert.equal(await page.evaluate(() => ScoreplaceFormOverview.back(document.querySelector('form'))), false);
+    await page.evaluate(() => {
+      document.getElementById('extra-example').hidden = false;
+      ScoreplaceFormOverview.refresh(document.querySelector('form'));
+    });
     await page.getByRole('button', { name: 'Outras configurações' }).click();
     assert.equal(await page.locator('#registration-settings').isVisible(), true);
     assert.equal(await page.locator('#tourn-registration-source').inputValue(), 'external');
-    await page.getByRole('button', { name: 'Voltar à versão simplificada' }).click();
+    await page.getByRole('button', { name: 'Voltar à visão geral' }).click();
     await page.evaluate(() => ScoreplaceFormOverview.reveal(document.querySelector('form'), 'registration-settings'));
     assert.equal(await page.locator('#registration-settings').isVisible(), true, 'erro revela a seção');
     assert.equal(await page.locator('#registration-settings').evaluate(el => el.open), true);

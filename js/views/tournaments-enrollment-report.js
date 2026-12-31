@@ -1432,16 +1432,26 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         if(matches.length>1 && row.categoryId) matches=matches.filter(function(entry) {
           return String(entry.categoryId)===String(row.categoryId);
         });
-        if(matches.length!==1 || !matches[0].categoryId) throw new Error('Inscrição da vaga ausente ou ambígua. Atualize o elenco.');
-        if(!dialog.isConnected) return;
-        var entry=matches[0], side=row.uid ? (entry.p1Uid===row.uid?'p1':'p2') : (entry.p1ManualId===row.manualId?'p1':'p2');
-        var freshName=String(entry.fixedPairId ? entry[side+'Name'] || entry[side+'DisplayName'] || '' : entry.displayName || entry.name || '').trim();
-        if(freshName && freshName!==row.name) throw new Error('O atleta mudou. Atualize o elenco e abra a edição novamente.');
+        var reservation = null;
+        if (!matches.length && !row.uid && row.manualId) {
+          var reserves = (roster?.placeholderReservations || []).filter(function(entry) {
+            return entry && String(entry.manualParticipantId || '') === String(row.manualId);
+          });
+          if (reserves.length === 1 && reserves[0].isPlaceholder === true) reservation = reserves[0];
+        }
+        if (!reservation && (matches.length !== 1 || !matches[0].categoryId)) {
+          throw new Error('Inscrição da vaga ausente ou ambígua. Atualize o elenco.');
+        }
+        if (!dialog.isConnected) return;
+        var entry = reservation || matches[0];
+        var side = row.uid ? (String(entry.p1Uid || '') === String(row.uid) ? 'p1' : 'p2') :
+          (String(entry.p1ManualId || '') === String(row.manualId) ? 'p1' : 'p2');
+        var freshName = String(entry.fixedPairId ? entry[side+'Name'] || entry[side+'DisplayName'] || '' :
+          entry.displayName || entry.name || '').trim();
+        if ((reservation || freshName) && freshName !== row.name) throw new Error('O atleta mudou. Atualize o elenco e abra a edição novamente.');
         if(t.status==='finished') throw new Error('O torneio foi encerrado; não há jogos futuros para substituir.');
-        // A vaga mantém sua classificação. O organizador só informa o nome;
-        // a conta é vinculada quando o nome resolve para um perfil único.
-        var payload={operation:'replace',tournamentId:String(t.id),sandbox:t.isSandbox===true,
-          uid:row.uid || '',manualParticipantId:row.manualId || '',categoryId:entry.categoryId,
+        var payload={operation:reservation ? 'fillReservation' : 'replace',tournamentId:String(t.id),sandbox:t.isSandbox===true,
+          uid:row.uid || '',manualParticipantId:row.manualId || '',categoryId:entry.categoryId || '__uncategorized__',
           expectedName:freshName || row.name,newName:targetUid?'':value,targetUid:targetUid,pointsPolicy:'inherit'};
         var result=await window._callCF('editCanonicalTournamentSlot',payload,'Salvando atleta…');
         if((result?.data || result)?.ok!==true) throw new Error('O servidor não confirmou a edição.');

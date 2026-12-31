@@ -845,10 +845,12 @@ function _spHomeRender(container) {
       .filter(function (t) { if (!t || seen.has(String(t.id))) return false; seen.add(String(t.id)); return true; })
       .forEach(function (t) { tours.push(t); });
     tours.sort(function (a,b) {
-      var rank = function (t) { return _dashboardTournamentIsFinished(t) ? 2 : t.status === 'active' || t.tournamentStarted ? 0 : 1; };
+      var rank = function (t) { return _dashboardTournamentIsFinished(t) ? 2 : _dashboardTournamentHasPlay(t) ? 0 : 1; };
       return rank(a) - rank(b) || (Date.parse(b.startDate) || 0) - (Date.parse(a.startDate) || 0);
     });
-    var tour = tours[0], status = tour && (tour.status === 'finished' ? 'finished' : tour.status === 'active' || tour.tournamentStarted ? 'inProgress' : 'scheduled');
+    var tour = tours[0], status = tour && (_dashboardTournamentIsFinished(tour) ? 'finished' :
+      _dashboardTournamentHasPlay(tour) ? 'inProgress' : !tour.startDate ? 'noDate' :
+      (tour.hasDraw || tour.status === 'active' || Date.parse(tour.startDate) < Date.now()) ? 'awaitingStart' : 'scheduled');
     var venueName = tour && typeof tour.venue === 'string' ? tour.venue.trim() : '';
     var tourVenue = venueName ? '<div class="sp-home-venue-row"><p>' + esc(venueName) + '</p>' +
       _spHomeVenueLogoMarkup(tour.venuePlaceId) + '</div>' : '';
@@ -940,6 +942,18 @@ function _dashboardOrderTournamentNews(entries) {
     if (!final) return games;
     const third = games.find(game => game.milestone === 'third' && game.category === final.category);
     return [final, ...(third ? [third] : []), ...games.filter(game => game !== final && game !== third)];
+  });
+}
+
+function _dashboardTournamentHasPlay(t) {
+  if (Number(t.matchesDone) > 0 || (t.tournamentStarted && (t.drawManual === true || t.status === 'open'))) return true;
+  var games = typeof window._collectAllMatches === 'function' ? window._collectAllMatches(t) :
+    (Array.isArray(t.matches) ? t.matches : []);
+  return games.some(function(match) {
+    if (!match || match.isBye || match.isSitOut || (match.wo && !match.startedAt && !match.liveScored)) return false;
+    if (typeof window._matchHasRealPlay === 'function') return window._matchHasRealPlay(match);
+    return !!(match.startedAt || match.resultAt || match.liveScored || match.winner ||
+      Number(match.scoreP1) > 0 || Number(match.scoreP2) > 0);
   });
 }
 
@@ -1058,12 +1072,7 @@ function renderDashboard(container) {
   // acima dos que ainda não começaram (mesmo que já tenham sorteio).
   const _isRunning = t => {
     if (!t || _finished(t)) return false;
-    if (t.tournamentStarted || t.status === 'in_progress' || t.status === 'started' || t.status === 'active') return true;
-    var hasDraw = (Array.isArray(t.matches) && t.matches.length > 0) ||
-                  (Array.isArray(t.rounds) && t.rounds.length > 0) ||
-                  (Array.isArray(t.groups) && t.groups.length > 0);
-    if (hasDraw && window._isLigaFormat && window._isLigaFormat(t)) return true;
-    return false;
+    return _dashboardTournamentHasPlay(t);
   };
   const sortByDate = (a, b) => {
     // v2.3.23: torneios ENCERRADOS sempre por último — abaixo de tudo, inclusive
@@ -1206,21 +1215,14 @@ function renderDashboard(container) {
     const hasDraw = t.hasDraw === true || (Array.isArray(t.matches) && t.matches.length > 0) ||
                     (Array.isArray(t.rounds) && t.rounds.length > 0) ||
                     (Array.isArray(t.groups) && t.groups.length > 0);
-    // v1.3.35-beta: "inProgress" só quando o organizador clicou em
-    // Iniciar Torneio (t.tournamentStarted ou status='in_progress'). Antes,
-    // qualquer sorteio realizado já caía em "Em Andamento" — mas o tempo
-    // só conta após o user iniciar.
-    const tournamentStarted = !!(t.tournamentStarted || t.status === 'in_progress' || Number(t.matchesDone) > 0);
+    // A lista usa a atividade dos jogos para distinguir sorteio de início.
+    const tournamentStarted = _dashboardTournamentHasPlay(t);
     if (tournamentStarted) return 'inProgress';
     const currentPhase = (typeof window._phaseForMatch === 'function') ? window._phaseForMatch(t) : null;
     const isLiga = currentPhase
       ? currentPhase.kind === 'classification' && (!currentPhase.classification || currentPhase.classification.structure !== 'groups')
       : (t.format === 'Liga' || t.format === 'Ranking' || t.format === 'liga' || t.format === 'ranking');
     const ligaAcceptsEnroll = isLiga && t.ligaOpenEnrollment !== false && t.status !== 'closed';
-    // Liga após sorteio com inscrição aberta = considerar como "inProgress"
-    // (rodadas em andamento) — caso especial pra Liga, que não tem botão
-    // Iniciar Torneio explícito.
-    if (hasDraw && isLiga) return 'inProgress';
     const deadlinePassed = t.registrationLimit && new Date(t.registrationLimit) < new Date();
     if ((t.status === 'closed' || deadlinePassed || hasDraw) && !ligaAcceptsEnroll) return 'closedNoStart';
     return 'open';
@@ -1309,7 +1311,7 @@ function renderDashboard(container) {
     const isAberto = _openStD.open || lateEnrollOpen;
     // v1.3.35-beta: "Em Andamento" só com t.tournamentStarted setado pelo
     // botão Iniciar Torneio. Sorteio realizado mantém "Inscrições Encerradas".
-    const tournamentStarted = !!(t.tournamentStarted || t.status === 'in_progress');
+    const tournamentStarted = _dashboardTournamentHasPlay(t);
     const statusText = isFinished ? _t('status.finished') : (isAberto ? _t('status.open') : (tournamentStarted ? _t('status.active') : _t('status.closed')));
     const statusBg = isFinished ? 'rgba(251,191,36,0.15)' : (isAberto ? '#fbbf24' : (tournamentStarted ? 'rgba(16,185,129,0.2)' : 'rgba(0,0,0,0.3)'));
     const statusColor = isFinished ? '#fbbf24' : (isAberto ? '#78350f' : (tournamentStarted ? '#34d399' : '#fca5a5'));
@@ -4002,7 +4004,7 @@ function renderDashboard(container) {
       if (_finished(t) || t.status === 'closed') return false;
       if (_isRunning(t)) return false;
       if (!_hasDraw2(t)) return false;
-      var started = !!(t.tournamentStarted || t.status === 'in_progress' || t.status === 'active' || t.status === 'started');
+      var started = _dashboardTournamentHasPlay(t);
       return !started;
     });
     if (_awaitList.length) {
@@ -4208,7 +4210,7 @@ function renderDashboard(container) {
       //   hasDraw → "Em Andamento" (errado — só após Iniciar Torneio)
       var isFinished = _finished(t);
       var isClosed = t.status === 'closed';
-      var tournamentStarted = !!(t.tournamentStarted || t.status === 'in_progress');
+      var tournamentStarted = _dashboardTournamentHasPlay(t);
       // v1.6.2-beta: hasDraw must be per-item — was referencing outer scope's
       // hasDraw (defined inside a different forEach) causing ReferenceError on
       // iOS Safari when compact view was used. Sentry #7474466372 (count=12).

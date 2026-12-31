@@ -12,7 +12,7 @@ const root=path.resolve(__dirname,'..');
   await page.setContent('<main id="view-container"></main>');
   await page.evaluate(()=>{
    window._t=key=>key;window.escapeHtml=s=>String(s||'');window._safeHtml=escapeHtml;
-   window._renderBackHeader=o=>'<header class="sticky-back-header">'+o.rightHtml+'</header>';
+   window._renderBackHeader=o=>{window._testedEditorBack=o.onClickOverride;return '<header class="sticky-back-header"><button type="button" data-back-nav onclick="window._testedEditorBack()">Voltar</button>'+o.rightHtml+'</header>';};
    window._tourCoverSrc=()=>'';
    window.AppStore={tournaments:[],currentUser:{uid:'synthetic-org'},users:[],venues:[],customSports:[],_invitedTournamentIds:[]};
    window._canCreateTournament=()=>true;
@@ -68,6 +68,15 @@ const root=path.resolve(__dirname,'..');
     await page.evaluate(id=>renderCreateTournamentPage(document.querySelector('#view-container'),id),id);
    }
    await page.waitForTimeout(80); // The route intentionally schedules its final placement/init.
+   await page.evaluate(()=>{
+    const form=document.getElementById('form-create-tournament');
+    if (!form || form.querySelector('[data-test-extra]')) return;
+    const extra=document.createElement('input');
+    extra.dataset.testExtra='';
+    extra.setAttribute('aria-label','Teste de configuração extra');
+    form.appendChild(extra);
+    ScoreplaceFormOverview.refresh(form);
+   });
    if (!simplified) {
     const expand=page.locator('[data-form-overview]').getByRole('button',{name:'Outras configurações'});
     if (await expand.count()) await expand.click();
@@ -128,19 +137,48 @@ const root=path.resolve(__dirname,'..');
   await active().getByRole('button',{name:/Inscrições/}).click();
   assert.equal(await field('registration-settings').isVisible(),true,'assunto abre sob demanda');
   assert.equal(await field('waitlist-config-section').isVisible(),true,'inscrições inclui lista de espera realocada');
-  await active().getByRole('button',{name:'Voltar à visão geral'}).click();
+  await active().locator('#create-tournament-header-host [data-back-nav]').click();
   await page.evaluate(()=>{if(document.getElementById('fase1-box').dataset.collapsed!=='1') _toggleFase1Collapse();});
-  await active().getByRole('button',{name:/Datas/}).click();
+  await active().getByRole('button',{name:/Agenda e quadras/}).click();
   assert.equal(await field('phase-dates-box').isVisible(),true,'datas realocadas continuam acessíveis');
   await page.evaluate(()=>ScoreplaceFormOverview.reveal(document.getElementById('form-create-tournament'),'waitlist-config-section'));
   assert.equal(await field('waitlist-config-section').isVisible(),true,'validação revela a seção realocada');
-  await active().getByRole('button',{name:'Voltar à visão geral'}).click();
+  await active().locator('#create-tournament-header-host [data-back-nav]').click();
   await active().getByRole('button',{name:'Outras configurações'}).click();
   assert.equal(await field('tourn-venue').isVisible(),true,'acesso completo preservado');
 
   assert.equal(await field('tourn-venue').inputValue(),'Venue from canonical server','editor uses the fresh server document, not the stale summary');
   await page.evaluate(() => window._applySuper8Template('super8_individual'));
   assert.equal(await field('tourn-max-participants').inputValue(), '48', 'built-in shortcut cannot overwrite an edit');
+
+  const dated={...canonicalA,startDate:'2026-12-23T17:00',endDate:'',drawManual:true, courtCount:2,
+    customCategories:[],combinedCategories:[],maxParticipants:8,maxParticipantsByCategory:null,
+    fmt2:await page.evaluate(()=>window._builtinTournamentPreset('super8_individual','Beach Tennis').fmt2),
+    matches:[{id:'game-without-score',phaseIndex:0}],scheduleWindow:{mode:'participants',days:[]}};
+  await open('synthetic-a',true,dated,true);
+  await active().getByRole('button',{name:/Agenda e quadras.*23\/12\/2026.*2 quadras/}).click();
+  assert.equal(await field('tourn-start-date').evaluate(input=>input.required),false);
+  await active().getByRole('button',{name:'Limpar data de início'}).click();
+  await active().locator('#create-tournament-header-host [data-back-nav]').click();
+  await active().getByRole('button',{name:/Agenda e quadras.*Sem data definida.*2 quadras/}).waitFor();
+  assert.equal(await page.evaluate(()=>location.hash),'#novo-torneio/synthetic-a');
+  const withNoDate=await save();
+  assert.equal(withNoDate.saves[0]?.startDate,'',JSON.stringify(withNoDate));
+  assert.deepEqual(withNoDate.saves[0],{id:'synthetic-a',startDate:''});
+  const simpleFormat=await page.evaluate(()=>{
+    const cfg=FORMAT2.defaultConfig('Beach Tennis');
+    cfg.rodadas.drawManual=true;
+    cfg.eliminatoria.ativa=false;
+    return cfg;
+  });
+  await open('synthetic-a',true,{...canonicalA,startDate:'2026-12-23T17:00',endDate:'',fmt2:simpleFormat},true);
+  await active().getByRole('button',{name:/Agenda e quadras.*23\/12\/2026/}).click();
+  await active().getByRole('button',{name:'Limpar data de início'}).click();
+  await field('tourn-court-count').fill('8');
+  const withCourts=await save();
+  assert.equal(withCourts.saves[0]?.startDate,'',JSON.stringify(withCourts));
+  assert.equal(withCourts.saves[0]?.courtCount,8);
+  await open('synthetic-a',true,canonicalA,false);
 
   assert.equal(await field('tourn-court-count').inputValue(),'9','court count comes from the canonical document');
   assert.deepEqual(await active().locator('input[data-category]').evaluateAll(inputs=>inputs.map(input=>input.value)),['13','35'],'category capacities hydrate from the canonical document');
