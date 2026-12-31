@@ -1,3 +1,4 @@
+// 3.1.8 — Jogos abertos da chave mostram W.O. ao lado de Ao Vivo. A organização pode indicar a ausência de um atleta ou da dupla inteira e confirmar o resultado somente daquela partida.
 // 3.1.7 — Os cards de jogos exibem o nome do atleta digitado pela escalação confirmada da partida, mesmo se a lista local ainda carregar o nome anterior.
 // 3.1.6 — As substituições no elenco atualizam os jogos futuros e as letras do grupo. Inscrições canônicas também podem ser substituídas em torneios sem espelho antigo de participantes.
 // 3.1.5 — O editor de atletas preenche uma vaga reservada com nome digitado ou conta escolhida. A ficha permite limpar datas e mostra o intervalo e as quadras no resumo. Voltar retorna à visão geral ao editar um assunto. Torneios sorteados sem atividade aparecem como aguardando início.

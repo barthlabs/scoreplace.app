@@ -29,15 +29,33 @@ assert(view.includes('window._woDeclareIndividual = function'), 'modal expõe W.
 assert(view.includes('window._woDeclareTeam = function'), 'modal expõe W.O. do time inteiro');
 assert(view.includes('forceTeamWO: true') && view.includes('teamUids: team.uids'), 'ação da dupla envia os UIDs e a decisão ao servidor');
 assert(!view.includes('teamSide:'), 'a tela não envia p1/p2 para a callable');
-assert(view.includes('W.O. do time inteiro'), 'modal identifica claramente a seção de dupla');
+assert(view.includes('W.O.<br>dupla'), 'modal identifica claramente a ação da dupla');
 assert(view.includes('Chamar dupla suplente') && view.includes('Vitória por W.O.'), 'confirmação oferece as duas escolhas ao organizador');
-assert(view.includes('individualDecisionV2: true'), 'a tela exige suplente no W.O. individual');
-assert(view.includes("isManager && rc.scope === 'match' && !_u"), 'a tela não oferece W.O. individual indisponível para inscrição digitada');
-assert(view.includes('Inscrição digitada: use Trocar participante'), 'a pessoa digitada recebe uma ação alternativa clara');
+assert(view.includes('individualDecisionV2: true'), 'o caminho de substituição individual exige suplente');
+assert(view.includes('matchDecision:target'), 'o jogo aceita decisão direta inclusive para atleta digitado');
+assert(body.includes('JSON.stringify(sides) !== JSON.stringify(matchDecision.lineup)'), 'o servidor rejeita escalação obsoleta');
 assert(view.includes('Se não houver suplente, nada será gravado'), 'a confirmação individual explica a decisão');
 
 const create = fs.readFileSync('js/views/create-tournament.js', 'utf8');
 assert(create.includes('a escolha individual/time acontece no card do jogo'), 'formulário não guarda política variável de W.O.');
 assert(!create.includes('${window._woButtonsHtml(0)}'), 'toggle de escopo deixou de ser mostrado no formulário');
+
+const {sandbox} = require('./render-harness');
+const app = sandbox.window;
+app._woClaimChip = () => '<button data-synthetic-wo>W.O.</button>';
+app.AppStore.currentUser = {uid:'org'};
+app._souOrganizador = () => true;
+const tournament={id:'fixture-wo-card',creatorUid:'org',status:'active',format:'Fase de Grupos',
+  scheduleWindow:{mode:'participants'},matches:[],participants:[]};
+app.AppStore.tournaments=[tournament];
+const match={id:'m',p1:'Ana',p2:'Bia',team1:['Ana'],team2:['Bia'],scoreP1:0,scoreP2:0};
+for (const format of ['Super 8','Fase de Grupos','Liga','Rei e Rainha','Eliminatórias Simples']) {
+  tournament.format = format;
+  const html=app.renderMatchCard(match,true,tournament.id,1);
+  assert(html.includes('data-synthetic-wo') && html.includes('Ao Vivo'),format+' mostra W.O. e Ao Vivo no card');
+}
+assert(!app.renderMatchCard({...match,p2:'TBD'},true,tournament.id,1).includes('data-synthetic-wo'));
+assert(!app.renderMatchCard({...match,winner:'Ana'},true,tournament.id,1).includes('data-synthetic-wo'));
+assert(!app.renderMatchCard(match,true,tournament.id,1,false,null,{readOnly:true}).includes('data-synthetic-wo'));
 
 console.log('wo-organizer-actions: OK');

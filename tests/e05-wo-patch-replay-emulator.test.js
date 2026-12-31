@@ -79,6 +79,53 @@ const core = require('../functions/wo-split-reconcile-core.js');
   await assert.rejects(missing.commit());
   assert.equal((await matchRef.get()).exists, false);
   assert.deepEqual((await rootRef.get()).data()._phaseReadCertificate, { count: 1 });
+  const {applyTournamentWO,applyMatchResult} = require('../functions-autodraw/index');
+  const split = require('../functions-autodraw/vendor/tournament-split-core');
+  const fixtureRef = db.doc('tournaments/fixture-wo-selected-game');
+  const first = {id:'first',groupName:'A',round:1,p1:'Ana / Bia',p2:'Caio / Dani',
+    team1:['Ana','Bia'],team1SlotIds:['manual:ana','manual:bia'],
+    team2:['Caio','Dani'],team2SlotIds:['uid:caio','manual:dani'],team2Uids:['caio',null]};
+  const second = {...first,id:'second',p1:'Ana / Eva',team1:['Ana','Eva'],
+    team1SlotIds:['manual:ana','manual:eva']};
+  const fixture = split.dividir({id:fixtureRef.id,creatorUid:'org',status:'active',
+    sport:'Beach Tennis',format:'Fase de Grupos',checkedIn:{ana:7},rosterRev:4,
+    matches:[first,second]},['matches']);
+  await fixtureRef.set(fixture.config);
+  for (const match of fixture.matches) await fixtureRef.collection('matches').doc(match._chave).set(match);
+  const matchDecision = {side:0,member:1,lineup:[['manual:ana','manual:bia'],['uid:caio','manual:dani']],rosterRev:4};
+  const decide = (change={},uid='org') => applyTournamentWO.run({auth:{uid,token:{uid}},
+    data:{tournamentId:fixtureRef.id,matchId:'first',matchDecision,...change}});
+  await assert.rejects(decide({},'caio'),error=>error.code==='permission-denied');
+  await assert.rejects(decide({matchDecision:{...matchDecision,rosterRev:3}}),error=>error.code==='failed-precondition');
+  await assert.rejects(decide({matchId:'third'}),error=>error.code==='failed-precondition');
+  await fixtureRef.update({woClaims:[{matchId:'first',status:'pending'}]});
+  await assert.rejects(decide(),/apontamento/);
+  await fixtureRef.update({woClaims:[]});
+  const selected = fixtureRef.collection('matches').doc('first');
+  await selected.update({'jogo.startedAt':'2026-12-31T12:00:00.000Z'});
+  await assert.rejects(decide(),error=>error.code==='failed-precondition');
+  await selected.update({'jogo.startedAt':FieldValue.delete()});
+  const result = await decide();
+  assert.equal(result.result.outcome,'woApplied');
+  assert.equal(result.matchUpdates[0].id,'first');
+  const savedFirst = (await selected.get()).data().jogo;
+  assert.equal(savedFirst.woAbsent,'Bia');
+  assert.equal(savedFirst.woAbsentSide,'p1');
+  assert.equal(savedFirst.winner,'Caio / Dani');
+  const savedSecond = (await fixtureRef.collection('matches').doc('second').get()).data().jogo;
+  assert.equal(savedSecond.wo,undefined);
+  assert.deepEqual(savedSecond.team1,second.team1);
+  const savedTournament = (await fixtureRef.get()).data();
+  assert.deepEqual(savedTournament.checkedIn,{ana:7});
+  assert.equal(savedTournament.absent,undefined);
+  await assert.rejects(decide(),error=>error.code==='failed-precondition');
+  const reversed = await applyMatchResult.run({auth:{uid:'org',token:{uid:'org'}},data:{
+    tournamentId:fixtureRef.id,matchId:'first',payload:{action:'revert-wo'}}});
+  assert.equal(reversed.ok,true);
+  assert.equal((await selected.get()).data().jogo.wo,undefined);
+  const team = await decide({matchDecision:{...matchDecision,member:null}});
+  assert.equal(team.matchUpdates[0].woAbsent,'Ana / Bia');
+  console.log('W.O. por jogo: atleta manual, dupla, confirmação, reversão e isolamento confirmados.');
   console.log('E05 W.O.: replay/placar concorrentes preservados; remoção falha sem recriar jogo');
   await db.terminate();
 })().catch(async (error) => {

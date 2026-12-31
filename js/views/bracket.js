@@ -13238,14 +13238,11 @@ function renderMatchCard(m, canEnterResult, tId, matchNum, compactDone, pendingS
     ? `<div id="pending-banner-btns-${m.id}" style="display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;margin-bottom:10px;">${pendingActionBtns}</div>`
     : '';
 
-  // v4.1.19 CANÔNICO: botão W.O. compacto no HEADER, à esquerda do "Ao Vivo" (substitui o
-  // "⚠️ Faltou alguém?" largo que ficava embaixo do card). Mesmo gate do chip antigo.
-  var _hasOperationalMatchSlot = !!(m.scheduledAt && m.court &&
-    !(t && t.scheduleWindow && t.scheduleWindow.mode === 'participants'));
-  var _woHeaderChip = (!_setsEdit && !_readOnly && !isByeMatch && !m.isSitOut &&
-    typeof window._woClaimChip === 'function' &&
-    (_isConcentratedEvent || _hasOperationalMatchSlot ||
-      (typeof window._woIsKnockoutMatch === 'function' && window._woIsKnockoutMatch(t, m))))
+  // Todo jogo aberto da chave pode receber W.O.; o chip retém as permissões.
+  var _woHeaderChip = (!_setsEdit && !_readOnly && !isByeMatch && !m.isSitOut && !hasTBD &&
+    !isDecided && !hasPending && !m.startedAt && !m.liveScored && !_hasPartialSets &&
+    !(typeof window._matchHasRealPlay === 'function' && window._matchHasRealPlay(m)) &&
+    typeof window._woClaimChip === 'function')
     ? window._woClaimChip(t, { scope: 'match', matchId: m.id, compact: true })
     : '';
   var _courtReleased = window._bracketCourtReleased ? window._bracketCourtReleased(tId) : {};

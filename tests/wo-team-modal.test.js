@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const vm = require('vm');
-let overlay;
+let overlay, confirmClick;
 const match = {
   id: 'm1', p1: 'Ana / Bia', p2: 'Clara / Dora',
   team1Uids: ['ana'], team2Uids: ['clara', 'dora'],
@@ -10,7 +10,7 @@ const match = {
   team2Obj: { p1Uid: 'clara', p2Uid: 'dora' }
 };
 const t = { id: 'T', format: 'Eliminatórias Simples', woClaims: [], matches: [match], participants: [] };
-const doc = { getElementById: () => null, createElement: () => ({ style: {}, addEventListener() {}, remove() {}, innerHTML: '' }), body: { appendChild(node) { overlay = node; } } };
+const doc = { getElementById: () => null, createElement: () => ({ style: {}, addEventListener() {}, remove() {}, querySelector() { return {addEventListener(type, fn) { confirmClick=fn; }}; }, innerHTML: '' }), body: { appendChild(node) { overlay = node; } } };
 const names = { ana: 'Ana', clara: 'Clara', dora: 'Dora' };
 const window = {
   AppStore: { currentUser: { uid: 'organizer' } },
@@ -22,7 +22,7 @@ const window = {
   _spCor: x => x
 };
 const context = vm.createContext({ window, document: doc, console, setTimeout, clearTimeout });
-vm.runInContext(fs.readFileSync('js/views/wo-claim.js', 'utf8'), context);
+for (const file of ['wo-core','wo-claim']) vm.runInContext(fs.readFileSync('js/views/'+file+'.js', 'utf8'), context);
 function html() {
   window._woClaimChip(t, { scope: 'match', matchId: 'm1' });
   window._woOpenClaim('T', 'm|m1');
@@ -33,13 +33,13 @@ let rendered = html();
 assert.equal((rendered.match(/W\.O\.<br>dupla/g) || []).length, 2, 'um botão para cada dupla');
 assert(rendered.indexOf('Ana') < rendered.indexOf('Bia') && rendered.indexOf('Bia') < rendered.indexOf('Clara'), 'atletas ficam agrupadas por lado');
 assert(rendered.includes('manual-bia') === false, 'identificador manual não vaza no HTML');
-assert(rendered.includes('title="Inscrição manual sem conta vinculada"'), 'atleta manual aparece sem W.O. individual enganoso');
-assert(rendered.includes("_woDeclareTeam('T','m|m1','ana')"), 'primeira ação aponta apenas o UID do seu lado');
-assert(rendered.includes("_woDeclareTeam('T','m|m1','clara,dora')"), 'segunda ação aponta o outro lado');
+assert(rendered.includes("_woChooseMatchDecision('T','m|m1',0,1)"), 'atleta digitado tem seu próprio botão');
+assert(rendered.includes("_woChooseMatchDecision('T','m|m1',0,null)"), 'primeiro lado pode receber W.O. da dupla');
+assert(rendered.includes("_woChooseMatchDecision('T','m|m1',1,null)"), 'segundo lado pode receber W.O. da dupla');
 assert(rendered.includes('align-self:stretch'), 'botão ocupa a altura dos dois nomes');
 match.team2Uids = [];
 rendered = html();
-assert.equal((rendered.match(/W\.O\.<br>dupla/g) || []).length, 0, 'sem UID no adversário não mostra controle que falharia');
+assert.equal((rendered.match(/W\.O\.<br>dupla/g) || []).length, 2, 'os dois lados têm ação mesmo sem UID');
 match.team2Uids = ['clara', 'dora'];
 const calls = [], notices = [];
 window.FirestoreDB = { _callFn: (name, payload) => {
@@ -50,6 +50,23 @@ window.FirestoreDB = { _callFn: (name, payload) => {
 context.showNotification = (...args) => notices.push(args);
 (async () => {
   html();
+  window.FirestoreDB._callFn = (name, payload) => {
+    calls.push({ name, payload });
+    return Promise.resolve({ok:true,result:{outcome:'woApplied'}});
+  };
+  window._woChooseMatchDecision('T','m|m1',0,1);
+  assert(overlay.innerHTML.includes('W.O. individual') && overlay.innerHTML.includes('Bia'));
+  assert.equal(calls.length,0,'abrir a confirmação ainda não grava a ausência');
+  await confirmClick();
+  assert.equal(calls[0].name,'applyTournamentWO');
+  assert.equal(JSON.stringify(calls[0].payload.matchDecision),
+    JSON.stringify({side:0,member:1,rosterRev:0,lineup:[['uid:ana','manual:manual-bia'],['uid:clara','uid:dora']]}));
+  calls.length = 0;
+  window.FirestoreDB._callFn = (name, payload) => {
+    calls.push({ name, payload });
+    return name === 'previewTournamentTeamWO' ? Promise.resolve({hasEligiblePair:true})
+      : Promise.resolve({ok:true,result:{outcome:'subbed'}});
+  };
   window._woDeclareTeam('T', 'm|m1', 'ana');
   await new Promise(resolve => setTimeout(resolve, 0));
   assert(overlay.innerHTML.includes('Chamar dupla suplente'), 'prévia oferece escolha quando há dupla elegível');

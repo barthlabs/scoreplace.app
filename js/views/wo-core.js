@@ -726,12 +726,51 @@ window._applyAbsenceToggle = function (t, who, wantAbsent) {
 // }
 // retorna { ok, outcome, note, ...detalhes }. outcome ∈ {ligaDelegated, subbed,
 // waited, waitedTBD, woApplied, noMatch, error}. O CHAMADOR faz toast/notify/save.
+// A decisão administrativa de um jogo compara a escalação inteira. Dados
+// antigos sem ID só são estáveis se o nome distinguir a posição naquele lado.
+window._woMatchLineup = function (match) {
+  if (!match) return null;
+  const sides = [1, 2].map(number => {
+    const slot = 'p' + number;
+    const team = 'team' + number;
+    const label = String(match[slot] || '').trim();
+    if (!label || /^(?:TBD|BYE|FOLGA|A definir)$/i.test(label)) return null;
+    const obj = match[team + 'Obj'] || {};
+    const names = Array.isArray(match[team]) && match[team].length
+      ? match[team] : label.split(' / ');
+    return names.map((value, index) => {
+      const member = obj.participants?.[index] || {};
+      const position = 'p' + (index + 1);
+      const name = String(value || '').trim();
+      const explicit = String(match[team + 'SlotIds']?.[index] || '');
+      const uid = match[team + 'Uids']?.[index] || member.uid || obj[position + 'Uid'] ||
+        (names.length === 1 ? match[slot + 'Uid'] || obj.uid : '');
+      const manual = member.manualParticipantId || obj[position + 'ManualId'] ||
+        (names.length === 1 ? match[slot + 'ManualId'] || obj.manualParticipantId : '');
+      const identity = /^(?:uid|manual):.+/.test(explicit) ? explicit :
+        uid ? 'uid:' + uid : manual ? 'manual:' + manual : 'name:' + name;
+      return { identity, name };
+    });
+  });
+  if (sides.some(side => !side?.length || side.some(member => !member.name ||
+      /^(?:TBD|BYE|FOLGA|A definir)$/i.test(member.name)) ||
+      side.some((member, index) => side.findIndex(other => other.identity === member.identity) !== index))) return null;
+  const occupied = new Set(sides[0].map(member => member.identity).filter(id => !id.startsWith('name:')));
+  if (sides[1].some(member => occupied.has(member.identity))) return null;
+  return sides;
+};
+
 window._applyWO = function (t, opts) {
   opts = opts || {};
   if (!t) return { ok: false, outcome: 'error', reason: 'no-tournament' };
   const absentName = opts.absentName;
   if (!absentName) return { ok: false, outcome: 'error', reason: 'no-absent-name' };
   const scope = opts.scope || 'match';
+  // A callable valida a escalação e fornece o lado deste jogo. Aqui não se
+  // afasta a pessoa do torneio nem se altera a dupla das partidas seguintes.
+  const matchOnlySide = opts.matchOnlySide;
+  if (matchOnlySide && (scope !== 'match' || !['p1','p2'].includes(matchOnlySide) || opts.matches?.length !== 1))
+    return { ok:false, outcome:'error', reason:'invalid-match-decision' };
   const noSubBehavior = opts.noSubBehavior || 'escalate';
   const woScope = opts.woScope || t.woScope || 'individual';
   if (opts.teamSubstitution && woScope !== 'team') return { ok: false, outcome: 'error', reason: 'team-scope-required' };
@@ -761,23 +800,25 @@ window._applyWO = function (t, opts) {
     else if (_pp && _pp.uid) absentUids = [_pp.uid];
   }
 
-  // marca ausência (uid-first) + tira da presença
-  if (!t.checkedIn) t.checkedIn = {};
-  if (!t.absent) t.absent = {};
-  if (absentUids.length) absentUids.forEach(u => { if (u) t.absent[u] = Date.now(); });
-  else window._idMapSet(t, t.absent, absentName, Date.now());
-  if (woScope === 'team' && absentUids.length && Array.isArray(opts.matches) && opts.matches.length === 1) {
-    const selected = opts.matches[0];
-    const side = ['p1', 'p2'].find(s => {
-      const ids = (selected[s === 'p1' ? 'team1Uids' : 'team2Uids'] || []).filter(Boolean);
-      return ids.length === absentUids.length && ids.every(u => absentUids.includes(u));
-    });
-    const obj = side && selected[side === 'p1' ? 'team1Obj' : 'team2Obj'];
-    if (obj && typeof obj === 'object') {
-      [obj.p1ManualId, obj.p2ManualId].filter(Boolean).forEach(id => { t.absent[id] = Date.now(); });
+  if (!matchOnlySide) {
+    // marca ausência (uid-first) + tira da presença
+    if (!t.checkedIn) t.checkedIn = {};
+    if (!t.absent) t.absent = {};
+    if (absentUids.length) absentUids.forEach(u => { if (u) t.absent[u] = Date.now(); });
+    else window._idMapSet(t, t.absent, absentName, Date.now());
+    if (woScope === 'team' && absentUids.length && Array.isArray(opts.matches) && opts.matches.length === 1) {
+      const selected = opts.matches[0];
+      const side = ['p1', 'p2'].find(s => {
+        const ids = (selected[s === 'p1' ? 'team1Uids' : 'team2Uids'] || []).filter(Boolean);
+        return ids.length === absentUids.length && ids.every(u => absentUids.includes(u));
+      });
+      const obj = side && selected[side === 'p1' ? 'team1Obj' : 'team2Obj'];
+      if (obj && typeof obj === 'object') {
+        [obj.p1ManualId, obj.p2ManualId].filter(Boolean).forEach(id => { t.absent[id] = Date.now(); });
+      }
     }
+    window._idMapDel(t, t.checkedIn, absentName);
   }
-  window._idMapDel(t, t.checkedIn, absentName);
 
   // ── Liga / Rei-Rainha (escopo de grupo) → picker de folga / Jogador X ──
   // O fluxo de grupo pertence à fase atual. `format:'Liga'` é só uma ponte de
@@ -806,6 +847,7 @@ window._applyWO = function (t, opts) {
   // slot com o nome do sorteio, pessoa renomeada depois (nome não casa, uid sim).
   // Ver project_match_slot_uid_identity / project_uid_audit_sweep (Parte 14).
   const _absentInSlot = (m, side) => {
+    if (matchOnlySide) return m === opts.matches[0] && side === matchOnlySide;
     const slotStr = m ? m[side] : null;
     if (!slotStr || slotStr === 'TBD' || slotStr === 'BYE') return false;
     const slotUids = (typeof window._slotUids === 'function') ? window._slotUids(m, side) : [];
@@ -834,7 +876,7 @@ window._applyWO = function (t, opts) {
     _log(`Substituição W.O. de dupla: ${absentName} → ${sub.substitute} — jogo ${selected.id}.`);
     return sub;
   }
-  if (_preMatch && typeof window._woHistSet === 'function') {
+  if (!matchOnlySide && _preMatch && typeof window._woHistSet === 'function') {
     const _slot0 = _absentInSlot(_preMatch, 'p1') ? 'p1' : 'p2';
     const _entry0 = _preMatch[_slot0] || '';
     if (_entry0.includes('/') && _entry0 !== absentName) {
@@ -889,7 +931,7 @@ window._applyWO = function (t, opts) {
   const _choice = opts.outcomeChoice || null;
   // _forceNoSub: "W.O. ao time" no diálogo de categoria — pula a substituição e escala.
   // 'advance'/'ghost' também pulam a substituição automática (o desfecho já foi escolhido).
-  if (woScope === 'individual' && !opts._forceNoSub && _choice !== 'advance' && _choice !== 'ghost' && pool.length && presentInPool.length && typeof window._applyWoSubsToTournament === 'function') {
+  if (!matchOnlySide && woScope === 'individual' && !opts._forceNoSub && _choice !== 'advance' && _choice !== 'ghost' && pool.length && presentInPool.length && typeof window._applyWoSubsToTournament === 'function') {
     // ⚠️ v1.8.0: este guard checava `_processWoSubstitutions` — o WRAPPER de fetch+save —
     // mas quem é chamado na linha de baixo é `_applyWoSubsToTournament`, o núcleo puro.
     // No navegador dava no mesmo (os dois existem), então ninguém notou. No SERVIDOR não:
@@ -970,7 +1012,7 @@ window._applyWO = function (t, opts) {
       continue;
     }
     // W.O. individual de dupla sem substituto → parceiro vai pra lista de espera
-    if (isIndividualWO) {
+    if (!matchOnlySide && isIndividualWO) {
       // O PARCEIRO é o outro SLOT (uid), não "o outro nome depois da barra".
       let partner = null;
       if (slotUids.length) {

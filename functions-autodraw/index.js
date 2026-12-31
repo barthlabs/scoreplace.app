@@ -4360,6 +4360,7 @@ exports.applyTournamentWO = onCall(async (request) => {
   const absentName = String(data.absentName || '').trim();
   const requestedUid = String(data.absentUid || '').trim();
   const matchId = String(data.matchId || '').trim();
+  const matchDecision = data.matchDecision;
   const forceTeamWO = data.forceTeamWO === true;
   const teamDecisionV2 = data.teamDecisionV2 === true;
   const teamOutcome = String(data.teamOutcome || '');
@@ -4368,8 +4369,14 @@ exports.applyTournamentWO = onCall(async (request) => {
   if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
   const sandbox = data.sandbox === true;
   if (sandbox !== tId.startsWith('sb_')) throw new HttpsError('not-found', 'Torneio não encontrado.');
-  if (!tId || (!forceTeamWO && !absentName && !requestedUid)) {
+  if (!tId || (!matchDecision && !forceTeamWO && !absentName && !requestedUid)) {
     throw new HttpsError('invalid-argument', 'Torneio e participante são obrigatórios.');
+  }
+  if (matchDecision && (!matchId || forceTeamWO || individualDecisionV2 || teamDecisionV2 ||
+      ![0,1].includes(matchDecision.side) ||
+      !(matchDecision.member === null || (Number.isInteger(matchDecision.member) && matchDecision.member >= 0)) ||
+      !Array.isArray(matchDecision.lineup))) {
+    throw new HttpsError('invalid-argument', 'Escolha um atleta ou uma dupla deste jogo.');
   }
   if (forceTeamWO && (!matchId || !requestedTeamUids.length)) {
     throw new HttpsError('invalid-argument', 'Jogo e UIDs do time são obrigatórios para desclassificar a dupla.');
@@ -4430,7 +4437,38 @@ exports.applyTournamentWO = onCall(async (request) => {
     let result;
     const before = _antesDoMotor(t);
 
-    if (forceTeamWO) {
+    if (matchDecision) {
+      if (!selectedMatch || t.status === 'finished' || selectedMatch.wo || selectedMatch.draw ||
+          selectedMatch.pendingResult || _phasePendingDecision.isFrozenMatch(t, matchId)) {
+        throw _drawFail('failed-precondition', 'Este jogo não está mais disponível para W.O.', { tId, matchId });
+      }
+      const lineup = drawWindow._woMatchLineup(selectedMatch);
+      const sides = lineup?.map(side => side.map(member => member.identity));
+      if (!lineup || selectedMatch.p1 === selectedMatch.p2 ||
+          Number(t.rosterRev || 0) !== matchDecision.rosterRev ||
+          JSON.stringify(sides) !== JSON.stringify(matchDecision.lineup)) {
+        throw _drawFail('failed-precondition', 'A escalação mudou ou está indefinida. Atualize a chave e confira o jogo.', { tId, matchId });
+      }
+      const side = lineup[matchDecision.side];
+      const member = matchDecision.member === null ? null : side[matchDecision.member];
+      if (matchDecision.member === null ? side.length < 2 : !member) {
+        throw new HttpsError('invalid-argument', 'Escolha uma pessoa ou dupla da escalação atual.');
+      }
+      const activeClaim = (Array.isArray(t.woClaims) ? t.woClaims : []).some(claim =>
+        ['pending','disputed'].includes(claim.status) && (String(claim.matchId) === matchId ||
+          (claim.matchIds || []).some(id => String(id) === matchId)));
+      if (activeClaim) {
+        throw _drawFail('failed-precondition', 'Resolva o apontamento já aberto neste jogo pelo painel de W.O.', { tId, matchId });
+      }
+      result = applyWoFn(t, {
+        absentName: member?.name || side.map(person => person.name).join(' / '),
+        scope:'match', matches:[selectedMatch], matchOnlySide:matchDecision.side === 0 ? 'p1' : 'p2',
+        woScope:member ? 'individual' : 'team', _forceNoSub:true
+      });
+      if (!result?.ok || result.outcome !== 'woApplied') {
+        throw _drawFail('failed-precondition', 'O W.O. não foi aplicado neste jogo.', { tId, matchId });
+      }
+    } else if (forceTeamWO) {
       // A tela envia o CONJUNTO de UIDs da dupla, nunca "p1"/"p2". O servidor
       // encontra o time no jogo relido dentro da transação e recusa conjunto parcial.
       const selected = _woClaimCore.validateTeamWO(selectedMatch, requestedTeamUids);
@@ -4575,6 +4613,7 @@ exports.applyTournamentWO = onCall(async (request) => {
     const changedIds = Array.from(new Set((result.subDetails || [])
       .map((d) => d && d.matchId != null ? String(d.matchId) : '')
       .filter(Boolean)));
+    if (matchDecision) changedIds.push(matchId);
     const written = new Set((boundary.writtenMatchIds || []).map(String));
     if (changedIds.some((id) => !written.has(id))) {
       throw _drawFail('internal', 'A substituição não entrou na gravação do jogo.', { tId, changedIds, written: Array.from(written) });
