@@ -152,8 +152,8 @@
       "mode": "only"
     },
     "applyTournamentWO": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:18:48.098Z",
+      "backendCommit": "9e04eca05d0c4d7c687ffa368faed931ce1e41d0",
+      "deployedAt": "2026-12-31T18:26:29.384Z",
       "result": "success",
       "mode": "only"
     },
