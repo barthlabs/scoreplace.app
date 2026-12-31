@@ -1,9 +1,10 @@
 'use strict';
 
 const crypto = require('crypto');
-const { registrationId } = require('./registration-core');
-const { indexRegistrations } = require('./registration-mutations-core');
+const { registrationId, UNCATEGORIZED_CATEGORY_ID } = require('./registration-core');
+const { enroll, indexRegistrations } = require('./registration-mutations-core');
 const { normalizeName } = require('./manual-name-unique-core');
+const slots = require('./vendor/participant-slot-core');
 
 const text = (value) => typeof value === 'string' ? value.trim() : '';
 const active = (item) => item && item.status === 'confirmed';
@@ -127,6 +128,63 @@ function plan(tournamentId,registrations,identity,categoryId,expectedName,newNam
     if(partnerUpdate) partnerUpdate.fixedPairId=newPair;else edit.changes.updates.push(Object.assign({},edit.partner,{fixedPairId:newPair}));
   }
   return edit;
+}
+
+function fillReservation(tournamentId, registrations, reservations, manualId, categoryId, expectedName, newName, targetUid) {
+  const candidates = reservations.filter(item => text(item?.manualParticipantId) === manualId);
+  if (candidates.length !== 1 || candidates[0].isPlaceholder !== true) {
+    throw new Error('Reserva da vaga ausente ou ambígua. Atualize o elenco.');
+  }
+  const reservation = candidates[0];
+  const reservedName = text(reservation.displayName || reservation.name);
+  if (!reservedName || reservedName !== expectedName ||
+      (text(reservation.categoryId) || UNCATEGORIZED_CATEGORY_ID) !== categoryId) {
+    throw new Error('A vaga mudou. Atualize o elenco antes de confirmar.');
+  }
+  const name = text(newName).replace(/\s+/g, ' ');
+  if (name.length < 2 || name.length > 120 || /[<>\x00-\x1f]/.test(name)) throw new Error('nome inválido');
+  if (registrations.some(item => item.manualParticipantId === manualId ||
+      (targetUid && item.participantUid === targetUid && item.status !== 'withdrawn'))) {
+    throw new Error('Já existe uma inscrição para esta vaga ou para a conta selecionada.');
+  }
+  const reservationsAfter = reservations.filter(item => item !== reservation);
+  if (!targetUid) {
+    const nameKey = normalizeName(name);
+    if (reservationsAfter.some(item => normalizeName(item?.displayName || item?.name) === nameKey) ||
+        registrations.some(item => item.status !== 'withdrawn' && item.participantKind === 'manual' &&
+          normalizeName(item.manualDisplayName) === nameKey)) {
+      throw new Error('Já existe um atleta manual com este nome.');
+    }
+  }
+  const identity = targetUid ? { uid: targetUid } : { manualParticipantId: manualId };
+  const changes = enroll(tournamentId, registrations, identity, [categoryId], { manualDisplayName: name });
+  if (changes.creates.length !== 1 || changes.updates.length) throw new Error('A inscrição de destino já existe.');
+  return { changes, reservationsAfter, newName: name };
+}
+
+function patchReservationReferences(value, change, gameIds) {
+  const patched = slots.patchTree(value, change);
+  function inspect(before, after) {
+    if (!before || typeof before !== 'object') return;
+    const game = before.id != null && ('p1' in before || 'team1' in before) && ('p2' in before || 'team2' in before);
+    if (game && hasIdentity(before, change.from)) {
+      if (slots.finished(before) || slots.scored(before) || before.startedAt || before.courtCalledAt) {
+        throw new Error('Há jogo com atividade nesta vaga. A troca não foi salva.');
+      }
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        gameIds.add(String(before.id));
+        after.playerUids = Array.from(new Set([...(after.team1Uids || []), ...(after.team2Uids || []),
+          after.p1Uid, after.p2Uid].filter(Boolean)));
+      }
+      return;
+    }
+    for (const key of Object.keys(before)) inspect(before[key], after?.[key]);
+  }
+  inspect(value, patched);
+  if (patched?.jogo?.playerUids && JSON.stringify(value.jogo) !== JSON.stringify(patched.jogo)) {
+    patched.playerUids = patched.jogo.playerUids;
+  }
+  return patched;
 }
 
 function legacyItem(document) {
@@ -270,4 +328,4 @@ function patchDraft(draft, edit) {
   return next;
 }
 
-module.exports = { plan, legacyItem, findLegacyMirror, sourceSlot, patchPair, mirrorWritePatch, patchDraft, hasIdentity };
+module.exports = { plan, fillReservation, patchReservationReferences, legacyItem, findLegacyMirror, sourceSlot, patchPair, mirrorWritePatch, patchDraft, hasIdentity };

@@ -28,6 +28,21 @@ const draft = { createdAt: stamp, participants: [side], matches: [1, 2, 3].map((
   team2Obj: { p1Uid: 'x', fixedPairId: 'other' },
 })), competitionPairAssignments: [{ fixedPairId: pairId }] };
 
+const reservations = [{ manualParticipantId:'reserve-02', name:'Jogador 02', isPlaceholder:true }];
+const fill = (targetUid, expectedName = 'Jogador 02', category = '__uncategorized__') =>
+  core.fillReservation(tid, [], reservations, 'reserve-02', category, expectedName, 'Kelly', targetUid);
+const manualFill = fill('');
+assert.equal(manualFill.changes.creates[0].manualDisplayName, 'Kelly');
+assert.equal(manualFill.changes.creates[0].manualParticipantId, 'reserve-02');
+assert.equal(manualFill.changes.creates[0].categoryId, '__uncategorized__');
+assert.equal(manualFill.reservationsAfter.length, 0);
+assert.equal(fill('kelly-uid').changes.creates[0].participantUid, 'kelly-uid');
+assert.equal(reservations.length, 1);
+assert.throws(() => fill('', 'Outro nome'), /vaga mudou/);
+assert.throws(() => fill('', 'Jogador 02', categoryId), /vaga mudou/);
+assert.throws(() => core.plan(tid, [], {manualParticipantId:'reserve-02'}, categoryId,
+  'Jogador 02', 'Kelly', null, '', 'inherit'), /inscrição ativa ausente/);
+
 const rename = core.plan(tid, [a, b], { manualParticipantId: 'a' }, categoryId, 'Nome anterior', 'Nome corrigido', 'new-manual');
 assert.equal(rename.changes.creates.length, 1);
 assert.equal(rename.changes.creates[0].manualDisplayName, 'Nome corrigido');

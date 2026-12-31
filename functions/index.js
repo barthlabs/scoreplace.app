@@ -5080,13 +5080,42 @@ exports.fillOfficialGroupSlot = onCall(
   }
 );
 
+async function _planPublishedReservationFill(tx, ref, tournament, change) {
+  const slots = require('./vendor/participant-slot-core');
+  const [matches, groups, claims] = await Promise.all(['matches', 'grupos', 'woClaims'].map(part =>
+    tx.get(ref.collection(_tSplitFn.colecaoDaParte(part)).limit(401))));
+  if ([matches, groups, claims].some(snapshot => snapshot.size > 400)) {
+    throw new HttpsError('resource-exhausted', 'A troca excede o volume seguro de uma transação.');
+  }
+  if (claims.docs.some(doc => _slotHasIdentity(doc.data(), change.from) || _slotHasIdentity(doc.data(), change.to))) {
+    throw new HttpsError('failed-precondition', 'Há um W.O. pendente envolvendo a vaga.');
+  }
+  const gameIds = new Set(), writes = [], patch = {};
+  try {
+    for (const doc of matches.docs.concat(groups.docs)) {
+      const before = doc.data();
+      const after = _editCanonicalSlot.patchReservationReferences(before, change, gameIds);
+      if (JSON.stringify(before) !== JSON.stringify(after)) writes.push({ ref: doc.ref, after });
+    }
+    for (const key of ['matches', 'groups', 'grupos', 'rounds', 'phaseRounds', 'rodadas', 'thirdPlaceMatch']) {
+      if (!tournament[key]) continue;
+      const after = _editCanonicalSlot.patchReservationReferences(tournament[key], change, gameIds);
+      if (JSON.stringify(tournament[key]) !== JSON.stringify(after)) patch[key] = after;
+    }
+    if (!gameIds.size) throw new Error('A vaga não tem jogo futuro identificado na chave.');
+    slots.assertBudget(writes.length + 4, [...writes.map(item => item.after), { ...tournament, ...patch }]);
+  } catch (error) { throw new HttpsError('failed-precondition', error.message); }
+  return { writes, patch };
+}
+
 exports.editCanonicalTournamentSlot = onCall(
   { region: 'us-central1', memory: '512MiB', timeoutSeconds: 60, cors: APP_ORIGINS },
   async (request) => {
     const callerUid = request.auth && request.auth.uid;
     if (!callerUid) throw new HttpsError('unauthenticated', 'login necessário');
     const data = request.data || {};
-    if (data.operation !== 'replace') {
+    const fillReservation = data.operation === 'fillReservation';
+    if (data.operation !== 'replace' && !fillReservation) {
       throw new HttpsError('invalid-argument', 'escolha explicitamente trocar a pessoa; para corrigir o nome de uma inscrição manual, use o lápis na tela Inscritos');
     }
     const tournamentId = String(data.tournamentId || '').trim();
@@ -5098,7 +5127,7 @@ exports.editCanonicalTournamentSlot = onCall(
     const newName = String(data.newName || '').trim();
     const targetUid = String(data.targetUid || '').trim();
     if (!tournamentId || tournamentId.length > 180 || tournamentId.includes('/') ||
-        sandbox !== tournamentId.startsWith('sb_') || !!uid === !!manualParticipantId ||
+        sandbox !== tournamentId.startsWith('sb_') || !!uid === !!manualParticipantId || (fillReservation && uid) ||
         !categoryId || categoryId.length > 180 || !expectedName ||
         (!!targetUid === !!newName) || targetUid.includes('/') || targetUid.length > 128) {
       throw new HttpsError('invalid-argument', 'vaga ou nome inválido');
@@ -5140,16 +5169,51 @@ exports.editCanonicalTournamentSlot = onCall(
         }
         destinationName = String(profile.displayName).trim();
       }
-      let edit;
-      try { edit = _editCanonicalSlot.plan(logicalId, checked.registrations, identity, categoryId, expectedName, destinationName, null, targetUid, data.pointsPolicy); }
-      catch (error) { throw new HttpsError('failed-precondition', error.message); }
-      const recordRosterHistory = (category) => {
+      const recordRosterHistory = (category, name = edit.newName) => {
         if (!historyRef) return;
         tx.set(historyRef, { schema:1, updatedAt:changedAt,
           events:_tournamentRosterHistory.append(historySnap.exists ? historySnap.data().events : [],
-            { id:historyId, kind:'substitution', fromName:expectedName, toName:edit.newName,
+            { id:historyId, kind:'substitution', fromName:expectedName, toName:name,
               category, at:changedAt }) });
       };
+      if (fillReservation) {
+        try { _registrationPayment.paidEnrollmentRequired(raw.registrationSettings, true, true); }
+        catch (error) { throw new HttpsError('failed-precondition', error.message); }
+        if (targetUid) {
+          try { await _amizadeLock.exigirAtivos(tx, db, [callerUid, targetUid], Date.now()); }
+          catch (error) { throw new HttpsError('aborted', error.message); }
+          const scheduled = ['waitlist', 'standbyParticipants', 'monarchWaitlist', 'woHistory',
+            'woSubstituteFor', 'placeholderReservations', 'pendingCanonicalParticipantClaims'];
+          if (scheduled.some(key => _slotHasIdentity(state.tournament[key], { uid: targetUid }))) {
+            throw new HttpsError('failed-precondition', 'conta de destino referenciada em outra etapa do torneio');
+          }
+        }
+        const reserves = Array.isArray(raw.placeholderReservations) ? raw.placeholderReservations : [];
+        let fill;
+        try {
+          fill = _editCanonicalSlot.fillReservation(logicalId, checked.registrations, reserves,
+            manualParticipantId, categoryId, expectedName, destinationName, targetUid);
+        } catch (error) { throw new HttpsError('failed-precondition', error.message); }
+        const registration = fill.changes.creates[0];
+        const uncategorized = categoryId === require('./registration-core').UNCATEGORIZED_CATEGORY_ID;
+        const change = {
+          from: { manualParticipantId },
+          to: targetUid ? { uid: targetUid } : { manualParticipantId: registration.manualParticipantId },
+          oldName: expectedName, newName: fill.newName, allowManualNameFallback: false,
+          ...(uncategorized ? {} : { categoryId, category: (raw.categoryDefinitions || [])
+            .find(definition => definition.id === categoryId)?.label || categoryId })
+        };
+        const published = state.hasPublishedDraw ? await _planPublishedReservationFill(tx, ref, raw, change) : null;
+        const patch = { ...published?.patch, placeholderReservations: fill.reservationsAfter };
+        if (published) patch._phaseReadCertificate = _FV.delete();
+        _writeCanonicalRosterChanges(tx, ref, raw, checked.registrations, fill.changes, patch, logicalId);
+        if (published) published.writes.forEach(item => tx.set(item.ref, item.after));
+        recordRosterHistory(categoryId, fill.newName);
+        return { ok: true };
+      }
+      let edit;
+      try { edit = _editCanonicalSlot.plan(logicalId, checked.registrations, identity, categoryId, expectedName, destinationName, null, targetUid, data.pointsPolicy); }
+      catch (error) { throw new HttpsError('failed-precondition', error.message); }
       const universalSlot=edit.solo || state.hasPublishedGroups ||
         ['groups','rounds','phaseRounds','rodadas'].some(key=>_slotHasIdentity(state.tournament[key],identity) || _slotHasIdentity(slotRoot[key],identity));
       if (!universalSlot && ['classification', 'classificationEntries', 'standings'].some((key) =>

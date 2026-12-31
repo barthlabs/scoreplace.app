@@ -51,6 +51,59 @@ async function driver(){
     /failed-precondition|iniciado|inscrição canônica/i);
   const unchanged=(await ref.get()).data();
   assert.equal(unchanged.officialGroupsByCategory[cat][0].players[3],'Nome manual');
+  const reservedRef=db.doc('tournaments/tour-reserved-slot-test');
+  await reservedRef.set({
+    id:reservedRef.id,creatorUid:'official-org',status:'active',categoryDefinitions:[{id:'fem-a',label:cat}],
+    combinedCategories:[cat],canonicalRegistrationMigration:{fingerprint:'reserved-test',registrationCount:0},
+    placeholderReservations:[
+      {manualParticipantId:'reserve-02',name:'Jogador 02',isPlaceholder:true},
+      {manualParticipantId:'reserve-03',name:'Jogador 03',categoryId:'fem-a',isPlaceholder:true}
+    ]
+  });
+  const reservedMatch = {
+    id:'reserve-game',team1:['Jogador 02','Jogador 03'],team2:['Ana','Bia'],
+    team1SlotIds:['manual:reserve-02','manual:reserve-03'],team1Uids:[null,null],playerUids:[],
+    p1:'Jogador 02 / Jogador 03',p2:'Ana / Bia'
+  };
+  const reservedGameRef=reservedRef.collection('matches').doc(reservedMatch.id);
+  const homonymRef=reservedRef.collection('matches').doc('homonym');
+  const sameNameMatch={...reservedMatch,id:'homonym',team1SlotIds:['manual:other-02','manual:other-03']};
+  const reservedRoot=(await reservedRef.get()).data();
+  const split=require('../functions/vendor/tournament-split-core').dividir({
+    ...reservedRoot,matches:[reservedMatch,sameNameMatch]
+  },['matches']);
+  await reservedRef.set(split.config);
+  for (const match of split.matches) await reservedRef.collection('matches').doc(match._chave).set(match);
+  const homonym=(await homonymRef.get()).data();
+  const replaceReserved={operation:'fillReservation',tournamentId:reservedRef.id,manualParticipantId:'reserve-02',
+    categoryId:'__uncategorized__',expectedName:'Jogador 02',newName:'Kelly',targetUid:''};
+  const attempts=await Promise.allSettled([call('editCanonicalTournamentSlot',replaceReserved),
+    call('editCanonicalTournamentSlot',replaceReserved)]);
+  assert.equal(attempts.filter(result=>result.status==='fulfilled' && result.value.ok).length,1, JSON.stringify(attempts));
+  const manualRoster=await call('getCanonicalTournamentRoster',{tournamentId:reservedRef.id});
+  assert.equal(manualRoster.registrationCount,1);
+  assert.equal(manualRoster.participants[0].displayName || manualRoster.participants[0].name,'Kelly');
+  assert.equal(manualRoster.participants[0].manualParticipantId,'reserve-02');
+  assert.equal(manualRoster.placeholderReservations.length,1);
+  assert.equal((await reservedGameRef.get()).data().jogo.team1[0],'Kelly');
+  assert.deepEqual((await homonymRef.get()).data(),homonym);
+  const accountPayload={...replaceReserved,manualParticipantId:'reserve-03',
+    categoryId:'fem-a',expectedName:'Jogador 03',newName:'',targetUid:'official-new'};
+  await reservedGameRef.update({'jogo.startedAt':'now'});
+  await assert.rejects(call('editCanonicalTournamentSlot',accountPayload), /jogo com atividade/);
+  assert.equal((await reservedRef.collection('registrations').get()).size,1);
+  await reservedGameRef.update({'jogo.startedAt':admin.firestore.FieldValue.delete()});
+  const account=await call('editCanonicalTournamentSlot',accountPayload);
+  assert.equal(account.ok,true);
+  const fullRoster=await call('getCanonicalTournamentRoster',{tournamentId:reservedRef.id});
+  assert.equal(fullRoster.registrationCount,2);
+  assert.equal(fullRoster.placeholderReservations.length,0);
+  assert.equal(fullRoster.participants.find(entry=>entry.uid)?.uid,'official-new');
+  const updatedGame=(await reservedGameRef.get()).data().jogo;
+  assert.deepEqual(updatedGame.team1,['Kelly','Nova conta']);
+  assert.deepEqual(updatedGame.team1SlotIds,['manual:reserve-02','uid:official-new']);
+  assert.deepEqual(updatedGame.playerUids,['official-new']);
+  assert.deepEqual((await homonymRef.get()).data(),homonym);
   console.log('OFFICIAL_GROUP_SLOT_OK');process.exit(0);
 }
 if(process.argv.includes('--driver'))driver().catch(error=>{console.error(error.stack||error);process.exit(1);});
