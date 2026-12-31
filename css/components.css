@@ -4254,28 +4254,23 @@ body.sp-ds-navigation #offline-banner {
 }
 .sp-ds-profile-avatar img[hidden] { display: none; }
 
-@media (orientation: portrait) and (max-width: 767px) {
+@media (orientation: portrait) and (max-width: 767px),
+       (orientation: landscape) and (max-height: 500px) {
   .sp-ds-nav {
-    background: linear-gradient(to bottom, transparent 10px, var(--ds-blue-nav) 10px);
+    --ds-nav-visible-start: 6px;
+    /* Divide o inset em torno dos links e mantém metade livre junto à borda. */
+    padding-block: calc(var(--ds-nav-safe-bottom, env(safe-area-inset-bottom, 0px)) / 2);
+    background: linear-gradient(to bottom, transparent var(--ds-nav-visible-start), var(--ds-blue-nav) var(--ds-nav-visible-start));
     box-shadow: none;
   }
   .sp-ds-nav-item {
     box-sizing: border-box;
-    padding-top: 10px;
+    padding-block-start: var(--ds-nav-visible-start);
   }
 }
 
-@media (orientation: landscape) and (max-height: 500px) {
-  .sp-ds-nav {
-    /* A faixa visível desce 6px. A área de toque e a reserva para gestos
-       continuam inteiras, inclusive quando o menu está na Partida Casual. */
-    background: linear-gradient(to bottom, transparent 6px, var(--ds-blue-nav) 6px);
-    box-shadow: none;
-  }
-  .sp-ds-nav-item {
-    box-sizing: border-box;
-    padding-top: 8px;
-  }
+@media (orientation: portrait) and (max-width: 767px) {
+  .sp-ds-nav { --ds-nav-visible-start: 10px; }
 }
 
 .sp-dashboard-entry [data-ds-action] {
@@ -4357,7 +4352,7 @@ body.sp-ds-navigation #offline-banner {
 
 .sp-ds-nav-item { position:relative; }
 .sp-ds-notif-badge {
-  position:absolute; top:3px; left:calc(50% + 7px);
+  position:absolute;
   min-width:17px; height:17px; padding:0 3px; border-radius:9px;
   background:#b94343; color:white; font:700 10px/17px var(--ds-font); text-align:center;
 }
@@ -4397,7 +4392,7 @@ body.sp-ds-navigation .back-hdr-ham {
   display:none !important;
 }
 .sp-ds-notif-badge {
-  top:7px; left:calc(50% + 8px); width:9px; min-width:9px; height:9px;
+  top:calc(7px + var(--ds-nav-visible-start, 0px) / 2); left:calc(50% + 8px); width:9px; min-width:9px; height:9px;
   padding:0; border-radius:50%; background:#ef4444;
   box-shadow:0 0 0 2px var(--ds-blue-nav);
   font-size:0; line-height:0;

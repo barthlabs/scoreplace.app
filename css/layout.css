@@ -243,6 +243,35 @@ html.sp-native .modal-overlay.active .modal-header {
   }
 }
 
+/* No Início móvel, a área de rolagem começa abaixo do cabeçalho em fluxo. */
+@media (orientation: portrait) and (max-width: 767px),
+       (orientation: landscape) and (max-height: 500px) {
+  html:not(.sp-native) body.sp-ds-navigation .main-content:has(> #view-container > .sp-home-hero) {
+    --sp-main-top-padding: 0px;
+    position: fixed;
+    inset: 0;
+    display: flex !important;
+    padding-top: 0 !important;
+    overflow: hidden;
+  }
+  html:not(.sp-native) body.sp-ds-navigation .main-content:has(> #view-container > .sp-home-hero) > .topbar {
+    position: relative;
+    flex: none;
+  }
+  html:not(.sp-native) body.sp-ds-navigation .main-content > #view-container:has(> .sp-home-hero) {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    overflow-anchor: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  html:not(.sp-native) body.sp-ds-navigation .main-content:has(> #view-container > .sp-home-hero) > .topbar {
+    margin-bottom: 4px !important;
+  }
+}
+
 .view-container {
   --sp-view-gutter: 2rem;
   flex: 1;

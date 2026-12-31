@@ -6203,8 +6203,9 @@ window._reflowChrome = function() {
   // de novo suja o layout de graça, e isto roda a cada render.
   var mc = document.querySelector('.main-content');
   if (mc && topbarH > 0) {
-    var _pt = (topbarH + 16) + 'px'; // +16 = o respiro (1rem) que a topbar tinha em margin-bottom
-    if (mc.style.paddingTop !== _pt) mc.style.setProperty('padding-top', _pt, 'important');
+    // O Início móvel usa o cabeçalho em fluxo e já reserva a margem dele.
+    var _pt = 'var(--sp-main-top-padding, ' + (topbarH + 16) + 'px)';
+    if (mc.style.getPropertyValue('padding-top') !== _pt) mc.style.setProperty('padding-top', _pt, 'important');
   }
 
   var vc = document.getElementById('view-container');

@@ -54,22 +54,32 @@ window._syncDesignNavigation = function () {
   if (signedIn && typeof window._closeHamburger === 'function' &&
       document.body.classList.contains('hamburger-open')) window._closeHamburger();
 };
-// O Início volta a mostrar a primeira fileira depois que o celular gira.
+// Retomar o Início sem herdar a posição da rolagem anterior.
 (() => {
   const portrait = window.matchMedia?.('(orientation: portrait)');
-  portrait?.addEventListener?.('change', () => {
+  const compact = window.matchMedia?.('(orientation: portrait) and (max-width: 767px), (orientation: landscape) and (max-height: 500px)');
+  let frame;
+  function restoreHomeTop() {
     const home = document.querySelector('#view-container > .sp-home-hero');
     const mobile = document.documentElement.matches('.sp-native, .sp-ios-pwa') ||
-      window.matchMedia('(pointer: coarse)').matches;
-    if (!home || !mobile) return;
-    requestAnimationFrame(() => {
+      window.matchMedia?.('(pointer: coarse)').matches;
+    if (!home || !(compact?.matches || mobile) || frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
       const route = (window.location.hash || '#dashboard').split(/[/?]/)[0];
-      if (!home.isConnected || !['#', '#dashboard'].includes(route) ||
-          window.visualViewport?.scale > 1.01 ||
+      if (!['#', '#dashboard'].includes(route) || window.visualViewport?.scale > 1.01 ||
           document.querySelector('#casual-match-overlay, #live-scoring-overlay')) return;
+      const view = document.getElementById('view-container');
+      if (!view?.querySelector(':scope > .sp-home-hero')) return;
       window._reflowChrome?.();
+      view.scrollTo({ top: 0, behavior: 'instant' });
       window.scrollTo({ top: 0, behavior: 'instant' });
     });
+  }
+  portrait?.addEventListener?.('change', restoreHomeTop);
+  window.addEventListener?.('pageshow', restoreHomeTop);
+  document.addEventListener?.('visibilitychange', () => {
+    if (document.visibilityState === 'visible') restoreHomeTop();
   });
 })();
 
@@ -352,6 +362,7 @@ function initRouter(initialDocumentBoot) {
       // Jump to top (instant) ao navegar para nova view.
       // Um único scrollTo síncrono é suficiente — timeouts repetidos
       // brigavam com scrolls intencionais (ex: auto-scroll para pendentes).
+      viewContainer.scrollTop = 0;
       try { window.scrollTo(0, 0); } catch(e) {}
       if (document.documentElement) document.documentElement.scrollTop = 0;
       if (document.body) document.body.scrollTop = 0;
