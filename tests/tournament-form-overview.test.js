@@ -2,24 +2,38 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const path = require('node:path');
+const fs = require('node:fs');
+const createSource = fs.readFileSync(require.resolve('../js/views/create-tournament.js'), 'utf8');
+const enrollmentSource = fs.readFileSync(require.resolve('../js/views/tournaments-enrollment.js'), 'utf8');
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+    const rigorMarkup = createSource.match(/<fieldset id="rigor-section"[\s\S]*?<\/fieldset>/)[0];
+    const rigorControls = createSource.slice(createSource.indexOf('  window._RIGOR_LEVELS ='),
+      createSource.indexOf('  // ── Draw Mode Selection'));
+    const rigorReader = enrollmentSource.match(/function _enrollmentRigor\(t\) \{[\s\S]*?^\}/m)[0];
+    const hydrate = createSource.split('\n').find(line => line.includes('_setRigorFromValue(window._enrollmentRigor'));
+    const collect = createSource.slice(createSource.indexOf("        if (!document.getElementById('rigor-section')"),
+      createSource.indexOf('        tourData.ageCategories = catData.ageCategories'));
+    page.setDefaultTimeout(5000);
     await page.setContent(`<form id="form-create-tournament">
       <input id="tourn-name" value="Copa">
       <select id="select-sport"><option>Beach Tennis</option></select>
       <input id="tourn-visibility" value="public"><div id="tournament-visibility-mode"><button>Visibilidade</button></div>
       <details id="registration-settings"><summary>Inscrições</summary>
       <input id="tourn-registration-source" value="scoreplace"><input id="tourn-registration-price-mode" value="single">
-      <input id="tourn-registration-price" value="100"></details>
+      <input id="tourn-registration-price" value="100">${rigorMarkup}</details>
       <details id="tournament-optional-categories"><summary>Categorias</summary></details>
       <div id="fase1-box"><button>Fase</button></div>
       <div id="phase-dates-box"><input id="tourn-start-date" value="2026-12-24"></div>
       <details id="tv-personalization"><summary>TV</summary></details></form>`);
     await page.addStyleTag({ path: path.resolve(__dirname, '../css/components.css') });
     await page.addScriptTag({ path: path.resolve(__dirname, '../js/views/tournament-form-overview.js') });
+    await page.addScriptTag({content:rigorReader + '\n' + rigorControls +
+      'window.hydrateRigor = function(t) {' + hydrate + '};' +
+      'window.collectRigor = function() { var tourData = {};' + collect + ';return tourData; };'});
     await page.evaluate(() => {
       const form = document.querySelector('form');
       ScoreplaceFormOverview.mount(form, window);
@@ -42,6 +56,26 @@ const path = require('node:path');
     assert.equal(await page.locator('[data-form-overview]').count(), 1);
     assert.equal(await page.locator('#registration-settings').isVisible(), false);
     assert.equal(await page.locator('#tourn-name').isVisible(), false);
+    await page.getByRole('button', {name:'Rigor da inscrição Casual'}).click();
+    const slider = page.getByRole('slider', {name:'Rigor da inscrição'});
+    assert.equal(await slider.evaluate(el => el === document.activeElement), true);
+    await slider.press('ArrowRight');
+    assert.equal(await slider.getAttribute('aria-valuetext'), 'Moderado');
+    await slider.press('End');
+    assert.equal(await slider.getAttribute('aria-valuetext'), 'Oficial');
+    await page.locator('label:has(#rigor-req-history)').click();
+    await page.getByRole('button', {name:'Voltar à visão geral'}).click();
+    await page.getByRole('button', {name:/Rigor da inscrição.*Oficial/}).click();
+    assert.equal(await page.locator('#rigor-req-history').isChecked(), true);
+    assert.deepEqual(await page.evaluate(() => window.collectRigor()), {
+      rigor:'oficial', rigorRequire:{gender:false,category:false,age:false,history:true}
+    });
+    await page.evaluate(() => window.hydrateRigor({rigor:'casual',enrollmentRigor:'moderate'}));
+    assert.equal(await slider.isDisabled(), true);
+    assert.equal(await slider.getAttribute('aria-valuetext'), 'Moderado');
+    assert.deepEqual(await page.evaluate(() => window.collectRigor()), {});
+    await page.getByRole('button', {name:'Voltar à visão geral'}).click();
+    await page.getByRole('button', {name:/Rigor da inscrição.*Moderado/}).waitFor();
     await page.getByRole('button', { name: /Identificação/ }).click();
     assert.equal(await page.locator('#tourn-name').evaluate(el => el === document.activeElement), true);
     await page.locator('#tourn-name').fill('Copa de verão');

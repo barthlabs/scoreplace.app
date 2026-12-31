@@ -50,6 +50,8 @@
         const price = value('tourn-registration-price');
         return 'Scoreplace · ' + (price || 'valor não informado');
       }],
+      ['Rigor da inscrição', 'rigor-section', () =>
+        ({ casual:'Casual', moderado:'Moderado', oficial:'Oficial' })[value('tourn-rigor')] || 'Casual'],
       ['Participação', 'cap-max-container', () => {
         const capacity = value('tourn-max-participants');
         const categories = field('category-preview-list')?.textContent.trim();

@@ -260,6 +260,8 @@ html.sp-native .modal-overlay.active .modal-header {
   }
   html:not(.sp-native) body.sp-ds-navigation .main-content > #view-container:has(> .sp-home-hero) {
     min-height: 0;
+    margin-bottom: var(--ds-nav-height);
+    padding-bottom: 8px;
     overflow-y: auto;
     overscroll-behavior-y: contain;
     overflow-anchor: none;

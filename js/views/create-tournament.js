@@ -1553,12 +1553,12 @@ function setupCreateTournamentModal() {
               <div style="background: rgba(168,85,247,0.06); border: 1px solid rgba(168,85,247,0.15); border-radius: 12px; padding: 1rem; margin-bottom: 1rem;">
                 <!-- Rigor da inscrição (v1.15.28) — no topo do box de Categorias.
                      Espectro Casual ↔ Oficial; travas duras entram gradualmente. -->
-                <div id="rigor-section" style="margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid var(--sp-b-255-255-255-008,rgba(255,255,255,0.08));">
+                <fieldset id="rigor-section" style="min-inline-size:0; padding:0 0 14px; margin:0 0 14px; border:0; border-bottom:1px solid var(--sp-b-255-255-255-008,rgba(255,255,255,0.08));">
                   <p style="margin: 0 0 0.6rem; font-size: 0.8rem; color: var(--sp-c-38bdf8,#38bdf8); font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">🎚️ Rigor da inscrição</p>
                   <div style="display:flex; justify-content:space-between; font-size:0.66rem; color:var(--text-muted); font-weight:700; margin-bottom:2px;">
                     <span>Casual</span><span>Moderado</span><span>Oficial</span>
                   </div>
-                  <input type="range" id="tourn-rigor-slider" min="0" max="2" step="1" value="0" oninput="window._rigorLive(this.value)" style="width:100%; accent-color:#38bdf8;">
+                  <input type="range" id="tourn-rigor-slider" aria-label="Rigor da inscrição" aria-valuetext="Casual" aria-describedby="tourn-rigor-desc" min="0" max="2" step="1" value="0" oninput="window._rigorLive(this.value)" style="width:100%; accent-color:#38bdf8;">
                   <input type="hidden" id="tourn-rigor" value="casual">
                   <div id="tourn-rigor-desc" style="font-size:0.74rem; color:var(--text-muted); margin-top:6px; line-height:1.45;">🎾 <b>Casual</b> — não verifica o histórico dos inscritos. Qualquer pessoa se inscreve; as categorias são só informativas.</div>
                   <!-- Informações exigidas (só quando o rigor não é Casual). Cada uma
@@ -1569,11 +1569,12 @@ function setupCreateTournamentModal() {
                       <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:0.82rem;color:var(--text-main);cursor:pointer;"><span>⚧ Gênero</span><span class="toggle-switch" style="--toggle-on-bg:#38bdf8;--toggle-on-glow:rgba(56,189,248,0.3);--toggle-on-border:#38bdf8;"><input type="checkbox" id="rigor-req-gender"><span class="toggle-slider"></span></span></label>
                       <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:0.82rem;color:var(--text-main);cursor:pointer;"><span>🎯 Categoria (nível)</span><span class="toggle-switch" style="--toggle-on-bg:#38bdf8;--toggle-on-glow:rgba(56,189,248,0.3);--toggle-on-border:#38bdf8;"><input type="checkbox" id="rigor-req-category"><span class="toggle-slider"></span></span></label>
                       <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:0.82rem;color:var(--text-main);cursor:pointer;"><span>🎂 Idade</span><span class="toggle-switch" style="--toggle-on-bg:#38bdf8;--toggle-on-glow:rgba(56,189,248,0.3);--toggle-on-border:#38bdf8;"><input type="checkbox" id="rigor-req-age"><span class="toggle-slider"></span></span></label>
-                      <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:0.82rem;color:var(--text-main);cursor:pointer;"><span>🎾 Histórico (letzplay)</span><span class="toggle-switch" style="--toggle-on-bg:#38bdf8;--toggle-on-glow:rgba(56,189,248,0.3);--toggle-on-border:#38bdf8;"><input type="checkbox" id="rigor-req-history"><span class="toggle-slider"></span></span></label>
+                      <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:0.82rem;color:var(--text-main);cursor:pointer;"><span>🎾 Histórico do LetzPlay no perfil</span><span class="toggle-switch" style="--toggle-on-bg:#38bdf8;--toggle-on-glow:rgba(56,189,248,0.3);--toggle-on-border:#38bdf8;"><input type="checkbox" id="rigor-req-history"><span class="toggle-slider"></span></span></label>
                     </div>
-                    <div style="font-size:0.7rem; color:var(--text-muted); margin-top:7px; line-height:1.4;">No <b>Oficial</b>, quem não tiver isso no perfil <b>não se inscreve</b>. No <b>Moderado</b>, entra mas é <b>avisado</b> a completar.</div>
+
                   </div>
-                </div>
+                  <p id="tourn-rigor-locked" class="text-muted" hidden>Este torneio usa o rigor definido na configuração das categorias.</p>
+                </fieldset>
                 <details id="tournament-optional-categories" class="sp-disclosure">
                 <summary style="cursor:pointer;font-weight:600;color:var(--sp-c-a855f7,#a855f7);margin-bottom:0.75rem;">Categorias (opcional)</summary>
                 <div style="margin-bottom:0.75rem;">
@@ -2513,19 +2514,25 @@ function setupCreateTournamentModal() {
   window._RIGOR_LEVELS = ['casual', 'moderado', 'oficial'];
   window._RIGOR_DESCS = {
     casual: '🎾 <b>Casual</b> — não verifica o histórico dos inscritos. Qualquer pessoa se inscreve; as categorias são só informativas.',
-    moderado: '🔎 <b>Moderado</b> — a pessoa <b>se inscreve, mas fica pendente</b> de ajuste do organizador: o histórico é puxado e divergências de categoria são sinalizadas (🚩) pra você revisar/ajustar antes de confirmar.',
-    oficial: '🏆 <b>Oficial</b> — exige perfil e histórico <b>compatíveis</b> com as categorias do torneio (nível, idade, gênero). Sem histórico ou fora do perfil, a pessoa não se inscreve. <i>(as travas entram gradualmente)</i>'
+    moderado: '🔎 <b>Moderado</b> — por enquanto, o app avisa se faltarem dados do perfil, e a inscrição pode seguir. As regras do modo intermediário ainda estão em definição.',
+    oficial: '🏆 <b>Oficial</b> — escolha abaixo o que deve constar no perfil. A inscrição também respeita as categorias de gênero e idade do torneio.'
   };
   window._rigorLive = function(v) {
     var lvl = window._RIGOR_LEVELS[+v] || 'casual';
     var hid = document.getElementById('tourn-rigor'); if (hid) hid.value = lvl;
+    var slider = document.getElementById('tourn-rigor-slider');
+    if (slider) slider.setAttribute('aria-valuetext', lvl.charAt(0).toUpperCase() + lvl.slice(1));
     var d = document.getElementById('tourn-rigor-desc'); if (d) d.innerHTML = window._RIGOR_DESCS[lvl] || '';
     // toggles "Exigir dos inscritos" só valem fora do Casual
     var rb = document.getElementById('rigor-require-block'); if (rb) rb.style.display = (lvl === 'casual') ? 'none' : 'block';
   };
-  window._setRigorFromValue = function(lvl) {
+  window._setRigorFromValue = function(lvl, locked) {
     var idx = window._RIGOR_LEVELS.indexOf(lvl); if (idx < 0) idx = 0;
     var sl = document.getElementById('tourn-rigor-slider'); if (sl) sl.value = String(idx);
+    var section = document.getElementById('rigor-section');
+    if (section) section.disabled = !!locked;
+    var note = document.getElementById('tourn-rigor-locked');
+    if (note) note.hidden = !locked;
     window._rigorLive(idx);
   };
 
@@ -7035,7 +7042,7 @@ function setupCreateTournamentModal() {
     }
 
     // v1.15.25: rigor da inscrição (default casual pra torneios antigos sem o campo)
-    if (typeof window._setRigorFromValue === 'function') window._setRigorFromValue(t.rigor || 'casual');
+    if (typeof window._setRigorFromValue === 'function') window._setRigorFromValue(window._enrollmentRigor?.(t) || t.rigor || 'casual', !!t.enrollmentRigor);
     // v1.15.31: informações exigidas
     var _rr = t.rigorRequire || {};
     [['rigor-req-gender', _rr.gender], ['rigor-req-category', _rr.category], ['rigor-req-age', _rr.age], ['rigor-req-history', _rr.history]].forEach(function (p) {
@@ -8438,11 +8445,11 @@ window._saveTournamentClickHandler = async function(event) {
         tourData.genderCategories = catData.genderCategories || [];
         tourData.skillCategories = catData.skillCategories || [];
         // v1.15.25: rigor da inscrição (casual/moderado/oficial) — política geral do torneio.
-        var _rigorEl = document.getElementById('tourn-rigor');
-        tourData.rigor = (_rigorEl && _rigorEl.value) || 'casual';
-        // v1.15.31: informações exigidas dos inscritos (só valem fora do casual).
-        var _rchk = function (id) { var e = document.getElementById(id); return !!(e && e.checked); };
-        tourData.rigorRequire = { gender: _rchk('rigor-req-gender'), category: _rchk('rigor-req-category'), age: _rchk('rigor-req-age'), history: _rchk('rigor-req-history') };
+        if (!document.getElementById('rigor-section')?.disabled) {
+          tourData.rigor = document.getElementById('tourn-rigor')?.value || 'casual';
+          var _rchk = id => !!document.getElementById(id)?.checked;
+          tourData.rigorRequire = { gender: _rchk('rigor-req-gender'), category: _rchk('rigor-req-category'), age: _rchk('rigor-req-age'), history: _rchk('rigor-req-history') };
+        }
         tourData.ageCategories = catData.ageCategories || []; // v1.2.0
         tourData.customCategories = catData.customCategories || []; // v2.1.80
         tourData.combinedCategories = catData.combinedCategories || [];

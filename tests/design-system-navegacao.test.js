@@ -202,7 +202,7 @@ async function checkCompactLandscape(browser) {
   const home = renderHome('Alexandre', { players, winnerTeam:1, scoreSummary:'6 × 4' }, 'pt',
     [{ id:'cup', name:'Ranking Social de Beach Tennis', status:'active', venue:'Clube de Beach Tennis' }]);
   const topbar = html.match(/<header class="topbar"[\s\S]*?<\/header>/)[0];
-  for (const [width, height] of [[568, 320], [667, 375], [852, 320], [852, 393], [932, 430]]) {
+  for (const [width, height] of [[568, 320], [639, 375], [640, 375], [667, 375], [852, 320], [852, 393], [932, 430]]) {
     const page = await browser.newPage({viewport:{width,height}});
     try {
       await page.setContent('<!doctype html><html class="sp-ios-pwa"><style>' +
@@ -227,6 +227,7 @@ async function checkCompactLandscape(browser) {
           logoClearance: header.bottom - logo.bottom,
           firstCardLeft: document.querySelector('.sp-home-casual').getBoundingClientRect().left,
           cards: [...document.querySelectorAll('.sp-home-section')].map(card => card.getBoundingClientRect().bottom),
+          columns: getComputedStyle(document.querySelector('.sp-home-sections')).gridTemplateColumns.split(' ').length,
           firstCardAction: (() => {
             const card = document.querySelector('.sp-home-casual').getBoundingClientRect();
             return document.elementFromPoint(card.left + card.width / 2, card.bottom - 6)
@@ -244,7 +245,9 @@ async function checkCompactLandscape(browser) {
       assert.ok(bounds.logoClearance >= 5, 'logo tem folga inferior');
       if (height >= 360) assert.ok(bounds.headerHeight >= 45);
       assert.equal(bounds.cards.length, 3);
-      const firstRow = width >= 768 && height >= 360 ? bounds.cards : bounds.cards.slice(0, 2);
+      assert.equal(bounds.columns, width >= 640 ? 3 : 2);
+      const firstRow = bounds.cards.slice(0,bounds.columns);
+      assert.ok(firstRow.every(bottom => Math.abs(bottom - firstRow[0]) < 1));
       assert.ok(firstRow.every(bottom => bottom < bounds.top),
         'a primeira fileira fica inteira acima da barra em ' + width + '×' + height + ': ' + JSON.stringify(bounds));
     } finally {
@@ -323,14 +326,28 @@ async function checkProfileBadgeAndPortrait(browser) {
 async function checkHomeAfterRotation(browser) {
   const page = await browser.newPage({viewport:{width:852,height:393}, hasTouch:true});
   const { renderHome } = require('./helpers-dashboard-home-render');
-  const home = renderHome('Ana');
+  const home = renderHome('Ana', {
+    players:['Rodrigo Barth','Ciça Mange','Kelly Barth','Marilia Melhem'].map((name,i) =>
+      ({name,uid:i === 0 ? 'test' : 'partner-' + i,team:i < 2 ? 1 : 2})),
+    scoreSummary:'3 × 6', winnerTeam:2, sport:'Beach Tennis', finishedAt:'2026-08-27T23:08:00Z'
+  }, 'pt', [{id:'cup',name:'Super 8',status:'active'}]);
   const topbar = html.match(/<header class="topbar"[\s\S]*?<\/header>/)[0];
+  const shellCss = [...html.matchAll(/rel="stylesheet" href="(css\/[^"?]+)\?v=/g)]
+    .map(match => fs.readFileSync(require.resolve('../' + match[1]), 'utf8')).join('\n');
+  const critical = [...html.matchAll(/<style>[\s\S]*?<\/style>/g)]
+    .map(match => match[0]).find(style => style.includes('--sp-u: 1rem'));
+  assert.ok(critical);
   try {
-    await page.setContent('<!doctype html><html class="sp-ios-pwa"><style>' +
-      baseCss + palette + layoutCss + css + responsive + 'html{scroll-behavior:smooth;}</style>' +
+    await page.setContent('<!doctype html><html class="sp-ios-pwa" style="--ui-scale:1.3"><head>' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1"><style>' +
+      shellCss + 'html{scroll-behavior:smooth;}</style>' + critical + '</head>' +
       '<body class="sp-ds-navigation" style="--ds-nav-safe-bottom:20px">' +
       '<main class="main-content">' + topbar + '<div class="view-container" id="view-container">' + home +
       '<div style="height:110vh"></div></div></main>' + nav.replace(/\shidden\b/,'') + '</body></html>');
+    await page.locator('[data-home-presence]').evaluate(el => {
+      el.innerHTML = '<div class="sp-home-venue-row"><div><strong>Clube Paineiras do Morumby</strong>' +
+        '<p>Local preferido · Presença indisponível</p></div><span class="sp-home-venue-logo"></span></div>';
+    });
     await page.addScriptTag({content:reflowChrome});
     await page.evaluate(() => window._reflowChrome());
     await page.addScriptTag({content:sync});
@@ -343,18 +360,29 @@ async function checkHomeAfterRotation(browser) {
         const header = document.querySelector('.topbar').getBoundingClientRect();
         const nav = document.getElementById('sp-design-nav').getBoundingClientRect();
         const view = document.getElementById('view-container').getBoundingClientRect();
-        return view.top >= header.bottom && [...document.querySelectorAll('.sp-home-section')].slice(0,2)
-          .every(card => card.getBoundingClientRect().top >= view.top &&
-            card.getBoundingClientRect().bottom <= nav.top);
+        const portrait = matchMedia('(orientation: portrait)').matches;
+        const cards = [...document.querySelectorAll('.sp-home-section')].map(card => card.getBoundingClientRect());
+        const score = document.querySelector('.sp-home-score').getBoundingClientRect();
+        const details = document.querySelector('[data-home-casual]').getBoundingClientRect();
+        const shortcuts = [...document.querySelectorAll('.sp-home-shortcuts > *')];
+        return view.top >= header.bottom && view.bottom <= nav.top + 1 &&
+          cards.slice(0,portrait ? 2 : 3).every(card => card.top >= view.top &&
+            card.bottom <= nav.top && Math.abs(card.height - cards[0].height) < 1) &&
+          score.bottom <= details.bottom && details.bottom < cards[0].bottom &&
+          shortcuts.length === 4 && shortcuts.every(action => {
+            const bounds = action.getBoundingClientRect();
+            return bounds.top >= cards[0].bottom && bounds.bottom <= nav.top && bounds.height >= 44;
+          });
       });
       assert.ok(cardsClear,'Partida Casual e Torneios aparecem por inteiro abaixo do cabeçalho');
     };
     await waitForCards();
 
-    for (const [width,height] of [[390,800],[852,393]]) {
+    for (const [width,height] of [[393,799],[852,393],[393,799],[852,393]]) {
       await setScroll();
       assert.equal(await page.locator('#view-container').evaluate(view => view.scrollTop),84);
       await page.setViewportSize({width,height});
+      await page.locator('body').evaluate((body,inset) => body.style.setProperty('--ds-nav-safe-bottom', inset + 'px'), width < height ? 34 : 20);
       await waitForCards();
     }
 
@@ -367,8 +395,20 @@ async function checkHomeAfterRotation(browser) {
       await waitForCards();
     }
 
+    await page.locator('#view-container > div:last-child').evaluate(el => el.remove());
+    await page.setViewportSize({width:639,height:320});
+    const shortcutsAtEnd = await page.locator('#view-container').evaluate(view => {
+      view.scrollTo({top:view.scrollHeight,behavior:'instant'});
+      const navTop = document.getElementById('sp-design-nav').getBoundingClientRect().top;
+      const last = view.querySelector('.sp-home-shortcuts > :last-child').getBoundingClientRect();
+      return view.scrollTop > 0 && last.bottom <= navTop && last.top >= view.getBoundingClientRect().top;
+    });
+    assert.ok(shortcutsAtEnd,'na paisagem mais baixa os atalhos são alcançáveis acima do menu');
     await page.evaluate(() => {
       location.hash = 'meus-torneios';
+      const filler = document.createElement('div');
+      filler.style.height = '150vh';
+      document.getElementById('view-container').append(filler);
       document.querySelector('.sp-home-hero').remove();
       window._reflowChrome();
       window.scrollTo({top:84,behavior:'instant'});
