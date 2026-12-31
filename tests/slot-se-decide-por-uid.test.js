@@ -449,5 +449,49 @@ win._souOrganizador = function (t) { return !!(win.AppStore && typeof win.AppSto
   ok(g.players[3] === 'Karla' && g.playersUids[3] === 'uk', 'o elenco também troca (classificação)');
 });
 
+sec(function () {
+  const win = require('./render-harness').sandbox.window;
+  const original = win.AppStore.tournaments;
+  const organizer = win._souOrganizador;
+  const nameForUid = win._nameForUid;
+  const uid = 'fixture-account';
+  const t = { id:'fixture-replaced-athlete', participants:[
+    { uid, name:'Nome do perfil' },
+    { manualParticipantId:'reserve-03', name:'Reserva antiga', displayName:'Reserva antiga', isPlaceholder:true }
+  ], canonicalRegistrationMigration:{ fingerprint:'fixture',registrationCount:2 } };
+  const m = { id:'fixture-game', p1:'Nome gravado da conta / Nome anterior', p2:'Outro time',
+    team1:['Nome gravado da conta','Atleta novo'],team1SlotIds:['uid:'+uid,'manual:reserve-03'],team1Uids:[uid,null],
+    team2:['Outro time'],team2Uids:[null] };
+  try {
+    win.AppStore.tournaments = [t];
+    win._souOrganizador = () => true;
+    win._nameForUid = person => person === uid ? 'Nome do perfil' : '';
+    const card = (match) => String(win.renderMatchCard(match,false,t.id,1,false,null,{ readOnly:true }) || '');
+    const pending = (match, pendingSub) => String(win._teamAvatarHtml(match.p1,pendingSub,t,[uid,null],match,'p1') || '');
+    m.p1 = 'Nome gravado da conta / Reserva antiga';
+    ok(win._resolveSideLive(t,m.p1,[uid,null]).includes('Reserva antiga'),
+      'a resolução de texto da dupla pode continuar com o rótulo antigo recebido');
+    const rendered = card(m);
+    ok(rendered.includes('data-player-name="Atleta novo"') && !rendered.includes('data-player-name="Reserva antiga"'),
+      'card troca o nome obsoleto da segunda pessoa pelo nome posicional do jogo: ' +
+      JSON.stringify(rendered.match(/data-player-name="[^"]*"/g)));
+    ok(rendered.includes('data-player-name="Nome do perfil"'),
+      'card mantém o nome da conta: ' + JSON.stringify(rendered.match(/data-player-name="[^"]*"/g)));
+    ok(pending(m,null).includes('data-name="Atleta novo"'),
+      'o lápis oferece a pessoa atual da posição, mesmo antes de atualizar o elenco local');
+    ok(pending(m,{ absent:'Atleta novo',invitee:'Substituta pendente' }).includes('aguardando resposta'),
+      'o W.O. pendente acompanha a pessoa confirmada naquela vaga');
+    ok(card({ ...m,winner:'p1',scoreP1:6,scoreP2:2 }).includes('data-player-name="Atleta novo"'),
+      'um jogo concluído mantém o rótulo manual que foi gravado no jogo');
+    const duplicated = { ...m,team1:['Nome do perfil','Nome do perfil'] };
+    ok(pending(duplicated,null).includes('data-manual-id="reserve-03" data-category="" data-name="Reserva antiga"'),
+      'um nome duplicado do parceiro não ocupa a vaga manual');
+  } finally {
+    win.AppStore.tournaments = original;
+    win._souOrganizador = organizer;
+    win._nameForUid = nameForUid;
+  }
+});
+
 console.log('\nslot-se-decide-por-uid: ' + pass + ' ok, ' + fail + ' falhas');
 if (fail) process.exit(1);

@@ -11547,22 +11547,30 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
     const _partnerNames = members.filter(function(_, index) { return index !== memberIndex; })
       .map(function(member) { return member.nome; })
       .concat(_rotulos.filter(function(_, index) { return index !== memberIndex; }));
-    let name = _slotManualId
-      ? _matchManualSlotName(t, _slotManualId, _partnerNames)
-      : ((_mb && _mb.nome) ? String(_mb.nome) : '');
-    let _manualNameFoundInRoster = !!(_slotManualId && name);
+    let name = String(_mb?.nome || '');
     let _manualNameUnresolved = false;
-    // Jogo legado pode guardar a identidade manual somente no próprio slot. Use
-    // esse rótulo quando ele distingue a pessoa do parceiro; nunca replique o
-    // nome do UID ao lado, que costuma ser a origem do nome duplicado.
-    if (_slotManualId && !name) {
-      var _storedManualName = String(_rotulos[memberIndex] || '').trim();
-      var _otherNames = members.filter(function(_, index) { return index !== memberIndex; })
-        .map(function(member) { return String(member.nome || '').trim(); })
-        .concat(_rotulos.filter(function(_, index) { return index !== memberIndex; }))
-        .map(function(otherName) { return otherName.normalize('NFKC').toLocaleLowerCase('pt-BR'); });
-      if (_storedManualName && !_otherNames.includes(_storedManualName.normalize('NFKC').toLocaleLowerCase('pt-BR'))) name = _storedManualName;
-      else { name = 'Nome não carregado'; _manualNameUnresolved = true; }
+    if (_slotManualId) {
+      const rosterName = _matchManualSlotName(t, _slotManualId, _partnerNames);
+      const team = m?.[slot === 'p2' ? 'team2' : 'team1'];
+      const matchName = t?.canonicalRegistrationMigration?.fingerprint &&
+        _positionId === 'manual:' + _slotManualId && Array.isArray(team)
+        ? String(team[memberIndex] || '').trim() : '';
+      const nameKey = value => String(value || '').trim().normalize('NFKC').toLocaleLowerCase('pt-BR');
+      const otherNames = _partnerNames.map(nameKey);
+      const usable = label => label && !otherNames.includes(nameKey(label));
+      // O ID e o nome no mesmo índice vêm da escalação do jogo. Um elenco
+      // atrasado pode ainda ter a reserva com o mesmo ID e o nome antigo.
+      const confirmedName = usable(matchName) &&
+        !/^(?:TBD|BYE(?: \(Avança Direto\))?|FOLGA|W\.O\.|A definir|Nome não carregado)$/i.test(matchName) &&
+        !window._isOrphanLabel?.(matchName) ? matchName : '';
+      name = confirmedName || rosterName || '';
+      // Jogo legado sem nome posicional comprovado mantém a resolução pelo
+      // elenco. Um rótulo duplicado do parceiro nunca identifica a vaga.
+      if (!name) {
+        const storedName = String(_rotulos[memberIndex] || '').trim();
+        if (usable(storedName)) name = storedName;
+        else { name = 'Nome não carregado'; _manualNameUnresolved = true; }
+      }
     }
     if(!_slotUid && !_slotManualId && name) {
       _slotManualId = _matchManualSlotId(t, name, _partnerNames);
@@ -11571,7 +11579,7 @@ function _teamAvatarHtml(teamName, pendingSub, t, uidHint, m, slot, showIndividu
     // unique roster identity before deciding whether presence can be shown. Keep
     // explicit IDs that do not resolve in the roster untrusted: a same-name account
     // outside the match must never inherit the guest's photo or check-in state.
-    _manualNameFoundInRoster = !!(_slotManualId && _matchManualSlotName(t, _slotManualId, _partnerNames));
+    const _manualNameFoundInRoster = !!(_slotManualId && _matchManualSlotName(t, _slotManualId, _partnerNames));
     const _canEditAthlete=!!(t?.id && typeof window._souOrganizador==='function' && window._souOrganizador(t));
     const _swapAttrs='';
     const _editIdentityName = _manualNameUnresolved ? '' : name;

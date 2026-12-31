@@ -1,3 +1,4 @@
+// 3.1.7 — Os cards de jogos exibem o nome do atleta digitado pela escalação confirmada da partida, mesmo se a lista local ainda carregar o nome anterior.
 // 3.1.6 — As substituições no elenco atualizam os jogos futuros e as letras do grupo. Inscrições canônicas também podem ser substituídas em torneios sem espelho antigo de participantes.
 // 3.1.5 — O editor de atletas preenche uma vaga reservada com nome digitado ou conta escolhida. A ficha permite limpar datas e mostra o intervalo e as quadras no resumo. Voltar retorna à visão geral ao editar um assunto. Torneios sorteados sem atividade aparecem como aguardando início.
 // 3.1.4 — A tela inicial acomoda o placar dentro do cartão em pé e libera espaço para os atalhos deitado. A visão geral da ficha exibe o rigor da inscrição e abre o seletor Casual, Moderado e Oficial.
