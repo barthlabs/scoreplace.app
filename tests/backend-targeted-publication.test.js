@@ -159,6 +159,7 @@ const super8 = {
   createTournament:'1f5a9817dcf4e8c05173a00fb1b5318af8b8a773',
   updateTournamentConfiguration:'1f5a9817dcf4e8c05173a00fb1b5318af8b8a773',
   addTournamentPlaceholders:'37d9f6d4bb814804c1d220e9a96c3022f2027657',
+  applyTournamentWO:'ef3f19e6e1f4e18160086cfd0fe4a17301fe497d',
 };
 const actualTargets = autodrawExports(fs.readFileSync(path.join(root, 'functions-autodraw/index.js'), 'utf8'));
 const actualReceipt = JSON.parse(fs.readFileSync(path.join(root, '.backend-publicado-autodraw-funcoes.json'), 'utf8'));
@@ -179,14 +180,14 @@ assert(checkRenewal(simulated).ok);
 for (const [name, historicalCommit] of Object.entries(super8)) {
   const missing = { schema:1, entries:{ ...simulated.entries } };
   delete missing.entries[name];
-  if (name === 'createTournament') {
-    assert(!actualManifest.functions.includes(name));
-    assert(actualManifest.requiredReceipts.some(block => block.backendCommit === historicalCommit && block.functions.includes(name)));
-    assert.match(checkRequiredReceipts(actualManifest, missing, actualTargets).reason, /createTournament/);
+  if (!actualManifest.functions.includes(name)) {
+    const publishedCommit = actualReceipt.entries[name].backendCommit;
+    assert(actualManifest.requiredReceipts.some(block =>
+      block.backendCommit === publishedCommit && block.functions.includes(name)), name + ' segue exigido pelo recibo anterior');
+    assert(checkRequiredReceipts(actualManifest, missing, actualTargets).reason.includes(name));
     const wrong = { ...missing, entries:{ ...missing.entries, [name]:renewalEntry } };
-    assert.match(checkRequiredReceipts(actualManifest, wrong, actualTargets).reason, /createTournament/);
+    assert(checkRequiredReceipts(actualManifest, wrong, actualTargets).reason.includes(name));
   } else {
-    assert(actualManifest.functions.includes(name));
     assert(checkRenewal(missing).reason.includes(name));
     const stale = { ...missing, entries:{ ...missing.entries, [name]:{ ...renewalEntry, backendCommit:historicalCommit } } };
     const oldResult = checkRenewal(stale);

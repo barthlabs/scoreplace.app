@@ -251,14 +251,16 @@ function pairKey(arr) { return (arr || []).slice().sort().join('+'); }
   ok((html.match(/data-group-box="1"/g) || []).length === 2, 'âncora de grupo (data-group-box) nos 2 grupos');
   ok(/data-my-match="1" data-my-pending="1"/.test(html), 'card pendente do usuário marcado (data-my-pending=1)');
 
-  // (b) ORGANIZADOR (não joga): sem agenda operacional, W.O. no grupo inteiro.
+  // (b) ORGANIZADOR: W.O. de grupo e de cada jogo aberto, mesmo sem agenda.
   W.AppStore.currentUser = { uid: 'u-org', displayName: 'Organizador', email: 'org@x.z' };
   const prevMng = W._canManagePresence;
   W._canManagePresence = function () { return true; };
   const htmlOrg = W.renderStandings(t, true, true, '', '') || '';
   W._canManagePresence = prevMng;
-  const nWoOrg = (htmlOrg.match(/>Aplicar<br>W\.O\.<\/button>/g) || []).length;
-  ok(nWoOrg === 2, 'organizador: W.O. em cada grupo (2) — got ' + nWoOrg);
+  const matchWo = (htmlOrg.match(/_woOpenClaim\('[^']+','m\|/g) || []).length;
+  const groupWo = (htmlOrg.match(/>Aplicar<br>W\.O\.<\/button>/g) || []).length - matchWo;
+  ok(groupWo === 2, 'organizador: W.O. de cada grupo — got ' + groupWo);
+  ok(matchWo === 6, 'organizador: W.O. nos seis jogos abertos — got ' + matchWo);
   ok((htmlOrg.match(/📍 Cheguei/g) || []).length === 0, 'organizador (não joga): sem botão Cheguei');
   W.AppStore.currentUser = prev;
 })();
