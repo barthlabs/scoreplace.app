@@ -162,8 +162,45 @@ function fillReservation(tournamentId, registrations, reservations, manualId, ca
   return { changes, reservationsAfter, newName: name };
 }
 
-function patchReservationReferences(value, change, gameIds) {
+// O rótulo legado da letra pode não carregar ID. Só a posição comprovada no
+// próprio jogo/grupo autoriza ligar essa letra à nova pessoa.
+function patchSlotTree(value, change) {
   const patched = slots.patchTree(value, change);
+  const sourceKey = slots.key(change.from), target = change.to;
+  function linkLetters(before, after) {
+    if (!after || !before || before === after || typeof before !== 'object') return;
+    const fields = ['groupLetterAssignments', 'superEightLetters'];
+    if (fields.some(field => Array.isArray(before[field]))) {
+      const identities = [];
+      for (const [names,uids,ids] of [['players','playersUids','playersSlotIds'],
+        ['team1','team1Uids','team1SlotIds'], ['team2','team2Uids','team2SlotIds']]) {
+        if (!Array.isArray(before[names])) continue;
+        before[names].forEach((name,index) => {
+          if (name === change.oldName) identities.push(before[uids]?.[index] ? 'uid:' + before[uids][index] :
+            before[ids]?.[index] || '');
+        });
+      }
+      if (identities.length === 1 && identities[0] === sourceKey) {
+        for (const field of fields) {
+          const entries = before[field];
+          if (!Array.isArray(entries)) continue;
+          const candidates = entries.filter(entry => entry?.name === change.oldName);
+          if (candidates.length !== 1 || slots.key(candidates[0])) continue;
+          after[field] = after[field].map((entry,index) => entries[index] === candidates[0] ?
+            { ...entry, name:change.newName, uid:target.uid || null, manualParticipantId:target.manualParticipantId || null } : entry);
+        }
+      }
+    }
+    for (const field of Object.keys(before)) {
+      if (!fields.includes(field)) linkLetters(before[field], after[field]);
+    }
+  }
+  linkLetters(value, patched);
+  return patched;
+}
+
+function patchReservationReferences(value, change, gameIds) {
+  const patched = patchSlotTree(value, change);
   function inspect(before, after) {
     if (!before || typeof before !== 'object') return;
     const game = before.id != null && ('p1' in before || 'team1' in before) && ('p2' in before || 'team2' in before);
@@ -328,4 +365,4 @@ function patchDraft(draft, edit) {
   return next;
 }
 
-module.exports = { plan, fillReservation, patchReservationReferences, legacyItem, findLegacyMirror, sourceSlot, patchPair, mirrorWritePatch, patchDraft, hasIdentity };
+module.exports = { plan, fillReservation, patchReservationReferences, patchSlotTree, legacyItem, findLegacyMirror, sourceSlot, patchPair, mirrorWritePatch, patchDraft, hasIdentity };

@@ -11289,6 +11289,72 @@ window._competitionTeamTagForMatch = function (t, match, slot, compact, vertical
 };
 
 // ─── Player avatars helper for bracket cards ────────────────────────────────
+function _projectRotationLetters(groupLetters, matches) {
+  const { key, finished, scored } = window.ScoreplaceParticipantSlots;
+  function groupMembers(value) {
+    return [['players','playersUids','playersSlotIds'], ['team1','team1Uids','team1SlotIds'],
+      ['team2','team2Uids','team2SlotIds']].flatMap(([names, uids, slots]) =>
+      Array.isArray(value[names]) ? value[names].map((name, index) => ({
+        name, identity: value[uids]?.[index] ? 'uid:' + value[uids][index] : value[slots]?.[index] || ''
+      })) : []);
+  }
+  const games = (matches || []).filter(game => game && !game.isBye && !game.isSitOut);
+  const future = games.filter(game => !finished(game));
+  const sources = [groupLetters, ...future.map(game => game.groupLetterAssignments)].filter(entries =>
+    Array.isArray(entries) && entries.length && entries.every(entry => entry?.letter && entry.name) &&
+    new Set(entries.map(entry => entry.letter)).size === entries.length);
+  const base = sources[0] || games.find(game => game.groupLetterAssignments?.length)?.groupLetterAssignments || [];
+  if (!sources.length) return base;
+  const roster = new Map();
+  for (const member of future.flatMap(groupMembers)) {
+    if (!member.name) continue;
+    const id = member.identity || 'name:' + member.name;
+    if (!roster.has(id)) roster.set(id, new Set());
+    roster.get(id).add(member.name);
+  }
+  // Uma cópia sem ID do mesmo nome não cria outra pessoa quando há uma identidade inequívoca.
+  for (const [id, names] of roster) {
+    if (id.startsWith('name:')) continue;
+    for (const name of names) roster.delete('name:' + name);
+  }
+  const used = new Set();
+  const legacy = [];
+  const projected = base.map((entry, index) => {
+    const copies = sources.flatMap(entries => entries.filter(other => other.letter === entry.letter));
+    const known = new Set(copies.map(key).filter(id => id && roster.has(id)));
+    const labels = new Set(copies.map(other => other.name));
+    const byName = [...roster].filter(([, names]) => names.size === 1 && labels.has([...names][0]));
+    const hasIdentity = copies.some(copy => key(copy));
+    const id = known.size === 1 ? [...known][0] : !hasIdentity && byName.length === 1 ? byName[0][0] : '';
+    const names = roster.get(id);
+    if (id && names?.size === 1 && !used.has(id)) {
+      used.add(id);
+      return { ...entry, name:[...names][0] };
+    }
+    if (!hasIdentity && !id && byName.length === 0 && labels.size === 1) legacy.push(index);
+    return entry;
+  });
+  // Dados de uma troca anterior sem ID de letra: dedução limitada a um único
+  // par restante em um grupo completo que ainda não iniciou nenhum jogo.
+  if (legacy.length === 1 && used.size === base.length - 1 && roster.size === base.length &&
+      games.every(game => !finished(game) && !scored(game) && !game.startedAt && !game.courtCalledAt) &&
+      new Set(base.map(entry => entry.name)).size === base.length) {
+    const [id, names] = [...roster].find(([memberId]) => !used.has(memberId));
+    const index = legacy[0];
+    if (!id.startsWith('name:') && names.size === 1) projected[index] = { ...base[index], name:[...names][0] };
+  }
+  return projected;
+}
+
+function _rotationGroupLettersHtml(groupLetters, matches, margin) {
+  const entries = window.ScoreplaceParticipantSlots && _projectRotationLetters(groupLetters, matches) ||
+    groupLetters || matches?.[0]?.groupLetterAssignments || [];
+  if (!entries.length) return '';
+  return '<div aria-label="Sorteio das letras do grupo" style="display:flex;flex-wrap:wrap;gap:5px;margin:' + margin + ';">' +
+    entries.map(entry => '<span style="padding:3px 7px;border-radius:6px;background:rgba(99,102,241,.12);font-size:.7rem;color:var(--text-main);"><b>' +
+      window._safeHtml(entry.letter) + '</b> · ' + window._safeHtml(entry.name) + '</span>').join('') + '</div>';
+}
+
 function _matchManualSlotName(t, manualId, partnerNames) {
   var wanted = String(manualId || '').trim();
   if (!wanted || !t) return '';
@@ -13939,11 +14005,8 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
       ? '<span style="font-size:0.6rem;padding:2px 8px;border-radius:5px;background:rgba(34,211,238,0.15);color:var(--sp-c-22d3ee,#22d3ee);font-weight:700;">SEU GRUPO</span>'
       : '';
     var _groupCodeMatch = String(sg.superEightGroup ? 'Grupo '+sg.label : window._bracketMonarchGroupLabel(t, sg, true)).toUpperCase().match(/\bGRUPO\s+([A-Z]{1,3}\d*)\b/);
-    var _eightLettersHtml = _isSuperEightMon && Array.isArray(sg.superEightLetters)
-      ? '<div aria-label="Sorteio das letras do grupo" style="display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 8px;">' +
-        sg.superEightLetters.map(function (entry) {
-          return '<span style="padding:3px 7px;border-radius:6px;background:rgba(99,102,241,.12);font-size:.7rem;color:var(--text-main);"><b>' + window._safeHtml(entry.letter) + '</b> · ' + window._safeHtml(entry.name) + '</span>';
-        }).join('') + '</div>' : '';
+    var _eightLettersHtml = _isSuperEightMon
+      ? _rotationGroupLettersHtml(sg.superEightLetters, sg.matches, '5px 0 8px') : '';
     html += '<div data-group-box="1" data-monarch-group="1" data-sp-operational-card-lane="1"' + (_isSuperEightMon ? ' data-super-eight-round="1"' : '') + (_groupCodeMatch ? ' data-group-code="' + _groupCodeMatch[1] + '"' : '') + (_largeMonarch ? ' data-monarch-large="1" data-monarch-category="' + window._safeHtml(_monarchCategories[gi]) + '" hidden' : '') + (_isMineMon ? ' data-my-group="1"' : '') + ' data-group-label="' + window._safeHtml(window._grpKey(sg.name)) + '" style="box-sizing:border-box;width:100%;' + (_isSuperEightMon ? 'max-width:none;' : 'max-width:380px;') + 'scroll-margin-top:var(--scroll-anchor,120px);background:var(--bg-card);border:1px solid var(--border-color);border-left:4px solid ' + window._spCor((opts && opts.showHistoricalFullStandings ? '#818cf8' : groupDone ? '#4ade80' : (_isMineMon ? '#22d3ee' : '#fbbf24')), 'borda') + ';border-radius:12px;padding:1.25rem;margin-bottom:1.5rem;">' +
       '<div class="sp-monarch-group-heading" style="display:flex;flex-direction:column;align-items:stretch;gap:7px;margin-bottom:0.45rem;">' +
         (_isSuperEightMon ? '' : '<div class="sp-monarch-group-title-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">' +
@@ -14263,12 +14326,8 @@ function renderGroupStage(t, isOrg, canEnterResult, opts) {
     var _woGsPlayers = (sg.players && sg.players.length) ? sg.players : sorted.map(function (s) { return s.name; });
     var _woGsChip = (!_isTeamScheduleGS && typeof window._woClaimChip === 'function')
       ? window._woClaimChip(t, { scope: 'group', roundIndex: (t.currentPhaseIndex || 0), groupName: sg.name, players: _woGsPlayers, matches: _woGsMatches }) : '';
-    const _rotationLetters = sg.superEightLetters || (groups[gi] && groups[gi].superEightLetters) ||
-      (sg.matches && sg.matches[0] && sg.matches[0].groupLetterAssignments) ||
-      (groups[gi] && groups[gi].matches && groups[gi].matches[0] && groups[gi].matches[0].groupLetterAssignments) || [];
-    const rotationLettersHtml = _rotationLetters.length
-      ? '<div aria-label="Sorteio das letras do grupo" style="display:flex;flex-wrap:wrap;gap:5px;margin:-4px 0 10px;">' +
-        _rotationLetters.map(function(entry) { return '<span style="padding:3px 7px;border-radius:6px;background:rgba(99,102,241,.12);font-size:.7rem;color:var(--text-main);"><b>' + window._safeHtml(entry.letter) + '</b> · ' + window._safeHtml(entry.name) + '</span>'; }).join('') + '</div>' : '';
+    const rotationLettersHtml = _rotationGroupLettersHtml(sg.superEightLetters || groups[gi]?.superEightLetters,
+      sg.matches?.length ? sg.matches : groups[gi]?.matches, '-4px 0 10px');
     // A agenda concentrada tem um grupo técnico para cálculo, não uma entidade
     // exibível. Esta guarda é deliberadamente separada do estilo do container:
     // o título "Grupo A" não pode voltar por regressão. [[regression_neon_hides_technical_group_header]]

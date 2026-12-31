@@ -35,4 +35,36 @@ const patched=slots.patchTree(group,change);
 assert.deepEqual(patched.players,['Nova','Bia']);
 assert.deepEqual(patched.playersUids,[null,null]);
 assert.deepEqual(patched.playersSlotIds,['manual:new','manual:other']);
+const fs=require('node:fs'),vm=require('node:vm');
+const bracket=fs.readFileSync(require.resolve('../js/views/bracket.js'),'utf8');
+const projectStart=bracket.indexOf('function _projectRotationLetters(');
+const projectEnd=bracket.indexOf('function _rotationGroupLettersHtml(',projectStart);
+const projectRotationLetters=vm.runInNewContext('('+bracket.slice(projectStart,projectEnd).trim()+')',
+  {window:{ScoreplaceParticipantSlots:slots}});
+const {patchSlotTree}=require('../functions/edit-canonical-slot-core');
+const letters = ['Reserva 02','Bia','Cris','Dora'].map((name,index) =>
+  ({letter:'ABCD'[index],name,uid:null}));
+const originalGame = {id:'future',team1:['Reserva 02','Bia'],team2:['Cris','Dora'],
+  team1SlotIds:['manual:reserve','manual:bia'],team2SlotIds:['manual:cris','manual:dora'],
+  groupLetterAssignments:letters};
+const legacyChange = {from:{manualParticipantId:'reserve'},to:{manualParticipantId:'new'},
+  oldName:'Reserva 02',newName:'Marina'};
+const patchedGame = patchSlotTree(originalGame,legacyChange);
+assert.equal(patchedGame.groupLetterAssignments[0].name,'Marina');
+assert.equal(patchedGame.groupLetterAssignments[0].manualParticipantId,'new');
+assert.equal(slots.patchTree(originalGame,legacyChange).groupLetterAssignments[0].name,'Reserva 02');
+const completed = {...originalGame,winner:'Cris / Dora'};
+assert.deepEqual(patchSlotTree(completed,legacyChange),completed);
+assert.deepEqual(slots.patchTree(completed,legacyChange,{includeCompleted:true}).groupLetterAssignments,letters);
+const priorRelease = {...patchedGame,groupLetterAssignments:letters};
+assert.equal(projectRotationLetters(letters,[priorRelease])[0].name,'Marina');
+assert.equal(projectRotationLetters(null,[priorRelease])[0].name,'Marina');
+assert.equal(projectRotationLetters(letters,[completed,patchedGame])[0].name,'Marina');
+assert.equal(projectRotationLetters(letters,[completed,priorRelease])[0].name,'Reserva 02');
+assert.equal(projectRotationLetters(letters,[{...priorRelease,team2:['Eva','Dora']}])[0].name,'Reserva 02');
+assert.equal(projectRotationLetters(letters,[{...priorRelease,team2:['Cris'],team2SlotIds:['manual:cris']}])[0].name,'Reserva 02');
+const conflict = {...originalGame,groupLetterAssignments:[{...letters[0],uid:'different'},...letters.slice(1)]};
+assert.equal(patchSlotTree(conflict,legacyChange).groupLetterAssignments[0].name,'Reserva 02');
+const homonymInGroup = {...originalGame,team2:['Reserva 02','Dora']};
+assert.equal(patchSlotTree(homonymInGroup,legacyChange).groupLetterAssignments[0].name,'Reserva 02');
 console.log('✓ mapas oficiais, concorrência por categoria e IDs posicionais');

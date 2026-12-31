@@ -4845,12 +4845,17 @@ async function _applyUniversalParticipantSlot(tx,ref,raw,state,checked,edit,part
       ? (from.uid?item.uid===from.uid:item.manualParticipantId===from.manualParticipantId)
       : item.fixedPairId===edit.source.fixedPairId && _slotHasIdentity(item,from));
   });
-  if(mirrors.length!==1) throw new HttpsError('failed-precondition','Espelho da inscrição ausente ou ambíguo; atualize a chave.');
-  const mirror=mirrors[0],mirrorItem=_editCanonicalSlot.legacyItem(mirror.data);
+  const mirror=mirrors[0];
+  if(mirrors.length>1 || !mirror && (context.identityClaim ||
+      participantDocs.some(doc=>_slotHasIdentity(_editCanonicalSlot.legacyItem(doc.data),from)))) {
+    throw new HttpsError('failed-precondition','Espelho da inscrição ausente ou ambíguo; atualize a chave.');
+  }
+  const mirrorItem=mirror && _editCanonicalSlot.legacyItem(mirror.data);
   const definition=(raw.categoryDefinitions || []).find(item=>item.id===context.categoryId);
-  const category=String(definition?.label || mirrorItem.category || context.categoryId);
+  const category=String(definition?.label || mirrorItem?.category || context.categoryId);
   const change={...edit,from,to,categoryId:context.categoryId,category,oldName:context.expectedName,
-    allowManualNameFallback:!from.uid && !context.identityClaim};
+    allowManualNameFallback:!!mirror && !from.uid && !context.identityClaim};
+  const patchSlotTree=context.identityClaim ? slots.patchTree : _editCanonicalSlot.patchSlotTree;
   const [matchesSnap,groupsSnap,claimsSnap]=await Promise.all([
     tx.get(ref.collection(_tSplitFn.colecaoDaParte('matches')).limit(401)),
     tx.get(ref.collection(_tSplitFn.colecaoDaParte('grupos')).limit(401)),
@@ -4872,7 +4877,7 @@ async function _applyUniversalParticipantSlot(tx,ref,raw,state,checked,edit,part
   function planDocument(doc,isMatch) {
     const value=doc.data(),game=value.jogo || value;
     if(isMatch && slots.finished(game)) {if(_slotHasIdentity(game,from)) historicalMatchIds.push(doc.id);return;}
-    const patched=slots.patchTree(value,change);
+    const patched=patchSlotTree(value,change);
     if(JSON.stringify(patched)===JSON.stringify(value)) return;
     if(isMatch){
       futureIds.add(String(game.id || doc.id));
@@ -4887,7 +4892,7 @@ async function _applyUniversalParticipantSlot(tx,ref,raw,state,checked,edit,part
     matchesSnap.docs.forEach(doc=>planDocument(doc,true));groupsSnap.docs.forEach(doc=>planDocument(doc,false));
     for(const field of ['matches','groups','rounds','phaseRounds','rodadas','thirdPlaceMatch','participants']) {
       if(!raw[field]) continue;
-      const patched=slots.patchTree(raw[field],change);
+      const patched=patchSlotTree(raw[field],change);
       if(JSON.stringify(patched)!==JSON.stringify(raw[field])) {
         rootPatch[field]=patched;
         if(['matches','rounds','phaseRounds','rodadas','thirdPlaceMatch'].includes(field)) changedFuture(raw[field],patched);
@@ -4901,10 +4906,13 @@ async function _applyUniversalParticipantSlot(tx,ref,raw,state,checked,edit,part
       }
     }
     if(state.hasPublishedDraw && !futureIds.size) throw new Error('Não há jogo atual ou futuro para esta substituição.');
-    const patchedItem=slots.patchTree(mirrorItem,change);
-    const newId=_tSplitFn.chaveDoInscrito(patchedItem);
-    if(!newId || (newId!==mirror.ref.id && participantDocs.some(doc=>doc.ref.id===newId))) throw new Error('A identidade de destino já possui espelho no torneio.');
-    const mirrorData=mirror.data.item?{...mirror.data,_k:newId,item:patchedItem}:patchedItem;
+    let newId,mirrorData;
+    if (mirror) {
+      const patchedItem=slots.patchTree(mirrorItem,change);
+      newId=_tSplitFn.chaveDoInscrito(patchedItem);
+      if(!newId || (newId!==mirror.ref.id && participantDocs.some(doc=>doc.ref.id===newId))) throw new Error('A identidade de destino já possui espelho no torneio.');
+      mirrorData=mirror.data.item?{...mirror.data,_k:newId,item:patchedItem}:patchedItem;
+    }
     const event={from,to,categoryId:context.categoryId,category,phaseIndex:Number(raw.currentPhaseIndex || 0),
       pointsPolicy:context.pointsPolicy,newName:edit.newName,oldName:context.expectedName,editedByUid:context.callerUid,editedAt:new Date().toISOString()};
     if (!context.identityClaim) {
@@ -4913,12 +4921,14 @@ async function _applyUniversalParticipantSlot(tx,ref,raw,state,checked,edit,part
     } else {
       rootPatch.pendingCanonicalParticipantClaims=context.remainingClaims;
     }
-    slots.assertBudget(writes.size+edit.changes.updates.length+edit.changes.creates.length+7,[...Array.from(writes.values(),row=>row.data),{...raw,...rootPatch},mirrorData]);
+    slots.assertBudget(writes.size+edit.changes.updates.length+edit.changes.creates.length+7,[...Array.from(writes.values(),row=>row.data),{...raw,...rootPatch},...(mirrorData ? [mirrorData] : [])]);
     // Every read/plan above completes before the first write. Firestore retries on conflicts.
     const next=_writeCanonicalRosterChanges(tx,ref,state.tournament,checked.registrations,edit.changes,rootPatch,context.sandbox?context.logicalId:'');
     writes.forEach(row=>tx.set(row.ref,row.data));
-    if(newId===mirror.ref.id) tx.set(mirror.ref,mirrorData);
-    else {tx.create(mirror.ref.parent.doc(newId),mirrorData);tx.delete(mirror.ref);}
+    if (mirror) {
+      if(newId===mirror.ref.id) tx.set(mirror.ref,mirrorData);
+      else {tx.create(mirror.ref.parent.doc(newId),mirrorData);tx.delete(mirror.ref);}
+    }
     tx.update(ref,{_phaseReadCertificate:_FV.delete()});
     tx.create(ref.collection('slotEditAudits').doc(),{kind:context.identityClaim?'identity_claim':'replacement',
       sourceRegistrationId:edit.source.registrationId,targetIdentity:to,
@@ -5241,7 +5251,8 @@ exports.editCanonicalTournamentSlot = onCall(
       const mirrorCol = ref.collection(_tSplitFn.colecaoDaParte('participants'));
       const mirrorSnap = await tx.get(mirrorCol);
       const mirrorDocuments = mirrorSnap.docs.map((doc) => ({ ref: doc.ref, data: doc.data() || {} }));
-      if(universalSlot) return _applyUniversalParticipantSlot(tx,ref,slotRoot,state,checked,edit,mirrorDocuments,
+      if(universalSlot || !mirrorDocuments.some(doc=>_slotHasIdentity(_editCanonicalSlot.legacyItem(doc.data), identity)))
+        return _applyUniversalParticipantSlot(tx,ref,slotRoot,state,checked,edit,mirrorDocuments,
         {callerUid,logicalId,sandbox,categoryId,expectedName,pointsPolicy:data.pointsPolicy,recordRosterHistory,replaceOfficialGroupSlot:true});
       let match;
       try { match = _editCanonicalSlot.findLegacyMirror(mirrorDocuments, edit); }

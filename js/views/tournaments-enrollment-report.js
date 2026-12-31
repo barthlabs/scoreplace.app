@@ -1407,6 +1407,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       else { ok.disabled=true; ok.setAttribute('aria-busy','true'); ok.textContent='⏳ Salvando…'; }
       input.disabled=true;
       var saved=false;
+      var editRoute=window.location.hash;
       try {
         var targetUid=target(value);hideOptions();clearTimeout(timer);++searchId;
         if(targetUid) {
@@ -1458,7 +1459,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         saved=true; dialog.remove(); clearTimeout(timer); ++searchId;
         delete _erCanonicalLoaded[String(t.id)]; delete _erCanonicalRosterById[String(t.id)];
         await window._refreshTournamentAthleteEdit(String(t.id));
-        if(typeof after==='function') after(String(t.id));
+        if(typeof after==='function' && window.location.hash === editRoute) after(String(t.id));
         showNotification('Atleta atualizado','A alteração foi salva.','success');
       } catch(error) {
         if(saved) showNotification('Atleta salvo','Atualize a página para conferir o elenco.','warning');

@@ -63,7 +63,9 @@ async function driver(){
   const reservedMatch = {
     id:'reserve-game',team1:['Jogador 02','Jogador 03'],team2:['Ana','Bia'],
     team1SlotIds:['manual:reserve-02','manual:reserve-03'],team1Uids:[null,null],playerUids:[],
-    p1:'Jogador 02 / Jogador 03',p2:'Ana / Bia'
+    p1:'Jogador 02 / Jogador 03',p2:'Ana / Bia',
+    groupLetterAssignments:['Jogador 02','Jogador 03','Ana','Bia'].map((name,index)=>
+      ({letter:'ABCD'[index],name,uid:null}))
   };
   const reservedGameRef=reservedRef.collection('matches').doc(reservedMatch.id);
   const homonymRef=reservedRef.collection('matches').doc('homonym');
@@ -104,6 +106,61 @@ async function driver(){
   assert.deepEqual(updatedGame.team1SlotIds,['manual:reserve-02','uid:official-new']);
   assert.deepEqual(updatedGame.playerUids,['official-new']);
   assert.deepEqual((await homonymRef.get()).data(),homonym);
+  assert.deepEqual(updatedGame.groupLetterAssignments.slice(0,2).map(e=>e.name),['Kelly','Nova conta']);
+
+  const reopen = {operation:'replace',tournamentId:reservedRef.id,categoryId:'__uncategorized__',
+    manualParticipantId:'reserve-02',uid:'',expectedName:'Kelly',newName:'Marina',targetUid:'',pointsPolicy:'inherit'};
+  assert.equal((await call('editCanonicalTournamentSlot',reopen)).ok,true);
+  let current = await call('getCanonicalTournamentRoster',{tournamentId:reservedRef.id});
+  const newManualId = current.participants.find(row=>row.name==='Marina').manualParticipantId;
+  assert.notEqual(newManualId,'reserve-02');
+  const secondAccountUid='official-other';
+  await admin.auth().createUser({uid:secondAccountUid,email:'official-other@test.test'});
+  await db.collection('usersPublic').doc(secondAccountUid).set({displayName:'Atleta de Teste'});
+  assert.equal((await call('editCanonicalTournamentSlot',{...reopen,manualParticipantId:newManualId,
+    expectedName:'Marina',newName:'',targetUid:secondAccountUid})).ok,true);
+  assert.equal((await call('editCanonicalTournamentSlot',{...reopen,manualParticipantId:'',
+    uid:secondAccountUid,expectedName:'Atleta de Teste',newName:'Rita'})).ok,true);
+  current = await call('getCanonicalTournamentRoster',{tournamentId:reservedRef.id});
+  const finalManualId = current.participants.find(row=>row.name==='Rita').manualParticipantId;
+  const finalGame = (await reservedGameRef.get()).data().jogo;
+  assert.deepEqual(finalGame.team1,['Rita','Nova conta']);
+  assert.deepEqual(finalGame.team1SlotIds,['manual:'+finalManualId,'uid:official-new']);
+  assert.equal(finalGame.groupLetterAssignments[0].name,'Rita');
+  assert.equal(finalGame.groupLetterAssignments[0].manualParticipantId,finalManualId);
+  assert.deepEqual((await homonymRef.get()).data(),homonym);
+  const pairing = await reservedRef.collection('inscritos').add({categoryId:'wrong-cat',manualParticipantId:finalManualId,name:'Rita'});
+  await assert.rejects(call('editCanonicalTournamentSlot',{...reopen,manualParticipantId:finalManualId,
+    expectedName:'Rita',newName:'Vera'}), /espelho/i);
+  await pairing.delete();
+  const pairRef = db.doc('tournaments/tour-canonical-pair-without-mirror');
+  const {registrationId} = require('../functions/registration-core');
+  const {canonicalPairId} = require('../functions/registration-mutations-core');
+  const memberIds=['pair-first','pair-second'];
+  const pairRegistrationIds=memberIds.map(id=>registrationId('manual:'+id,'fem-a'));
+  const pairId=canonicalPairId(pairRef.id,'fem-a',pairRegistrationIds);
+  const pairFingerprint='pair-no-legacy-mirror';
+  await pairRef.set({id:pairRef.id,creatorUid:'official-org',status:'active',
+    canonicalRegistrationMigration:{fingerprint:pairFingerprint,registrationCount:2},
+    categoryDefinitions:[{id:'fem-a',label:cat}],combinedCategories:[cat]});
+  for (const [i, id] of memberIds.entries()) {
+    await pairRef.collection('registrations').doc(pairRegistrationIds[i]).set({
+      registrationId:pairRegistrationIds[i],tournamentId:pairRef.id,categoryId:'fem-a',
+      participantKey:'manual:'+id,participantKind:'manual',manualParticipantId:id,
+      manualDisplayName:['Lia','Cora'][i],fixedPairId:pairId,enrollSeq:i+1,
+      status:'confirmed',validationState:'approved',migrationFingerprint:pairFingerprint});
+  }
+  const pairGame={id:'pair-game',categoryId:'fem-a',category:cat,p1:'Lia / Cora',p2:'Eva / Liz',
+    team1:['Lia','Cora'],team1SlotIds:memberIds.map(id=>'manual:'+id),team2:['Eva','Liz']};
+  const pairSplit=require('../functions/vendor/tournament-split-core').dividir({
+    ...(await pairRef.get()).data(),matches:[pairGame]},['matches']);
+  await pairRef.set(pairSplit.config);
+  for (const match of pairSplit.matches) await pairRef.collection('matches').doc(match._chave).set(match);
+  assert.equal((await call('editCanonicalTournamentSlot',{...reopen,tournamentId:pairRef.id,
+    categoryId:'fem-a',manualParticipantId:'pair-first',expectedName:'Lia',newName:'Inês'})).ok,true);
+  const nextPair=await call('getCanonicalTournamentRoster',{tournamentId:pairRef.id});
+  assert.equal(nextPair.participants[0].fixedPairId,pairId);
+  assert.deepEqual((await pairRef.collection('matches').doc(pairGame.id).get()).data().jogo.team1,['Inês','Cora']);
   console.log('OFFICIAL_GROUP_SLOT_OK');process.exit(0);
 }
 if(process.argv.includes('--driver'))driver().catch(error=>{console.error(error.stack||error);process.exit(1);});
