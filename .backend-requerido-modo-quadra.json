@@ -13,5 +13,6 @@
     "mergePhoneAccount",
     "autoMergeOnProfileUpdate",
     "scheduledAutoMergeCleanup"
-  ]
+  ],
+  "mainDeleteTree": "d737be4d9f194b03fb2133d3e1de5455b9a06268"
 }

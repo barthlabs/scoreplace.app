@@ -1,16 +1,8 @@
 {
   "schema": 1,
-  "backendTree": "c3bc70f434f6e0dfd323bd6598f3666fd4eb5990",
+  "backendTree": "d737be4d9f194b03fb2133d3e1de5455b9a06268",
   "functions": [
-    "setTournamentPresence",
-    "editCanonicalTournamentSlot",
-    "deleteTournament",
-    "deleteAccount",
-    "sweepAbandonedTournaments",
-    "confirmEmailMerge",
-    "mergePhoneAccount",
-    "autoMergeOnProfileUpdate",
-    "scheduledAutoMergeCleanup"
+    "deleteTournament"
   ],
   "requiredReceipts": [
     {
@@ -23,6 +15,19 @@
         "scheduledTrophyCheck",
         "desfazerFusao",
         "syncDiscoveryFeed"
+      ]
+    },
+    {
+      "backendCommit": "c3bc70f434f6e0dfd323bd6598f3666fd4eb5990",
+      "functions": [
+        "setTournamentPresence",
+        "editCanonicalTournamentSlot",
+        "deleteAccount",
+        "sweepAbandonedTournaments",
+        "confirmEmailMerge",
+        "mergePhoneAccount",
+        "autoMergeOnProfileUpdate",
+        "scheduledAutoMergeCleanup"
       ]
     }
   ]

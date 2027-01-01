@@ -230,13 +230,12 @@ console.log('✓ Carimbo integral, recibos direcionados cumulativos e dry-run do
 // O recibo principal confirma a árvore implantada por nome e não usa o carimbo autodraw.
 const mainRequired = JSON.parse(fs.readFileSync(path.join(root, '.backend-requerido-main.json'), 'utf8'));
 const quadraScope = JSON.parse(fs.readFileSync(path.join(root, '.backend-requerido-modo-quadra.json'), 'utf8'));
-assert.deepStrictEqual(mainRequired.functions, quadraScope.protectedMain);
-assert(mainRequired.functions.includes('editCanonicalTournamentSlot'));
-assert.deepStrictEqual(mainRequired.requiredReceipts.map(block => block.functions), [[
-  'casualLinkOperation', 'casualSeriesOperation',
-  'reconcileOwnTrophies', 'backfillAllUserTrophies', 'scheduledTrophyCheck',
-  'desfazerFusao', 'syncDiscoveryFeed',
-]]);
+assert.deepStrictEqual(mainRequired.functions,['deleteTournament']);
+assert.equal(mainRequired.backendTree,quadraScope.mainDeleteTree);
+assert.deepStrictEqual(mainRequired.requiredReceipts.at(-1),{
+  backendCommit:quadraScope.mainTree,functions:quadraScope.protectedMain.filter(name=>name!=='deleteTournament')
+});
+assert(mainRequired.requiredReceipts[0].functions.includes('desfazerFusao'));
 
 const mainManifest = { ...mainRequired, backendTree:backendCommit };
 const mainReceipt = { schema:1, entries:Object.fromEntries(
@@ -251,10 +250,10 @@ rejects({ ...mainOptions, mainReceipt:null }, /PRINCIPAL: funções sem recibo c
 rejects({ ...mainOptions, mainTree:historical }, /PRINCIPAL: árvore functions/);
 rejects({ ...mainOptions, mainDirty:true }, /PRINCIPAL: functions\/ contém alterações locais/);
 const currentEntries = { ...mainReceipt.entries,
-  editCanonicalTournamentSlot:{ ...mainReceipt.entries.editCanonicalTournamentSlot, backendTree:historical }
+  deleteTournament:{ ...mainReceipt.entries.deleteTournament, backendTree:historical }
 };
 rejects({ ...mainOptions, mainReceipt:{ ...mainReceipt, entries:currentEntries } },
-  /PRINCIPAL: funções sem recibo confirmado: editCanonicalTournamentSlot/);
+  /PRINCIPAL: funções sem recibo confirmado: deleteTournament/);
 const incompleteHistory = { ...mainReceipt.entries };
 delete incompleteHistory.desfazerFusao;
 rejects({ ...mainOptions, mainReceipt:{ ...mainReceipt, entries:incompleteHistory } },
@@ -268,7 +267,7 @@ const prepareMain = name => runGate({ ...mainOptions,
   argv:['node','check-backend-publicado.js','--preparar-main','functions:' + name]
 });
 assert.deepStrictEqual(prepareMain('desfazerFusao'),{ status:0, diagnostic:'' });
-assert.deepStrictEqual(prepareMain('editCanonicalTournamentSlot'),{ status:0, diagnostic:backendCommit });
+assert.deepStrictEqual(prepareMain('deleteTournament'),{ status:0, diagnostic:backendCommit });
 for (const version of ['3.0.0', '3.0.1', '10.0.0']) {
   rejects({ version }, /PRINCIPAL: manifesto principal obrigatório/);
 }
