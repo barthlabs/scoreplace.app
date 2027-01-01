@@ -289,6 +289,10 @@ window._renderEstimatedGameHours = function (datesChanged) {
     option.setAttribute('aria-pressed', active ? 'true' : 'false');
     option.disabled = !!(state.locked || state.saved && state.saved.interleavedPlan);
   });
+  var participantsHelp = document.getElementById('estimated-games-participants-help');
+  var organizerHelp = document.getElementById('estimated-games-organizer-help');
+  if (participantsHelp) participantsHelp.hidden = state.mode !== 'participants';
+  if (organizerHelp) organizerHelp.hidden = state.mode !== 'organizer';
   var startDate = (document.getElementById('tourn-start-date') || {}).value || '';
   var endDate = (document.getElementById('tourn-end-date') || {}).value || '';
   var multipleDays = days.length>1 || endDate>startDate;
@@ -1240,12 +1244,14 @@ function setupCreateTournamentModal() {
               </div>
 
               <div id="estimated-games-mode-section" style="margin-bottom:12px;padding:12px;border:1px solid rgba(96,165,250,.3);border-radius:10px">
-                <div style="font-weight:700;margin-bottom:8px">🕒 Quem define quando os jogos acontecem?</div>
+                <div style="font-weight:700;margin-bottom:8px">Como os jogos serão marcados?</div>
                 <div class="sp-binary-choice">
-                  <button type="button" class="sp-binary-option" id="estimated-games-mode-participants" onclick="window._setEstimatedScheduleMode('participants')">Participantes combinam</button>
+                  <button type="button" class="sp-binary-option" id="estimated-games-mode-participants" aria-describedby="estimated-games-participants-help" onclick="window._setEstimatedScheduleMode('participants')">Participantes combinam</button>
                   <label class="toggle-switch" for="estimated-games-mode-toggle"><input id="estimated-games-mode-toggle" type="checkbox" role="switch" aria-label="Participantes combinam entre si ou organizador determina quando cada jogo acontece" onchange="window._setEstimatedScheduleMode(this.checked ? 'organizer' : 'participants')"><span class="toggle-slider"></span></label>
-                  <button type="button" class="sp-binary-option" id="estimated-games-mode-organizer" onclick="window._setEstimatedScheduleMode('organizer')">Organizador define</button>
+                  <button type="button" class="sp-binary-option" id="estimated-games-mode-organizer" aria-describedby="estimated-games-organizer-help" onclick="window._setEstimatedScheduleMode('organizer')">Organizador agenda</button>
                 </div>
+                <p id="estimated-games-organizer-help" class="text-muted" style="margin:8px 0 0;font-size:.8rem" hidden>O organizador define o dia, a hora e a quadra de cada jogo na agenda.</p>
+                <p id="estimated-games-participants-help" class="text-muted" style="margin:8px 0 0;font-size:.8rem" hidden>O organizador define o prazo. Os participantes combinam o dia, a hora e a quadra entre si. Na fase classificatória, os prazos acompanham as rodadas. O horário do sorteio é independente do prazo dos jogos.</p>
               </div>
               <!-- Datas da fase (logo abaixo da escolha de horários) -->
               <div id="phase-dates-box" style="background:rgba(99,102,241,0.04); border:1px solid rgba(129,140,248,0.18); border-radius:10px; padding:0.6rem 0.4rem; margin-bottom:1rem;">
@@ -1302,8 +1308,8 @@ function setupCreateTournamentModal() {
                      NEON), esses prazos intermediários não existem; por isso o organizador precisa
                      ligá-la conscientemente, em vez de receber uma divisão automática na tela. -->
                 <div id="round-bounds-toggle-row" style="display:flex;align-items:center;gap:10px;margin-top:10px;">
-                  <label class="toggle-switch" style="--toggle-on-bg:#60a5fa;--toggle-on-glow:rgba(96,165,250,0.3);--toggle-on-border:#60a5fa;flex-shrink:0;"><input type="checkbox" id="round-bounds-enabled" onchange="window._rbFormRefresh(true)"><span class="toggle-slider"></span></label>
-                  <span style="font-size:0.82rem;color:var(--text-main);">Definir prazos por rodada</span>
+                  <label class="toggle-switch" style="--toggle-on-bg:#60a5fa;--toggle-on-glow:rgba(96,165,250,0.3);--toggle-on-border:#60a5fa;flex-shrink:0;"><input type="checkbox" id="round-bounds-enabled" aria-label="Personalizar o prazo de cada rodada" onchange="window._rbFormRefresh(true)"><span class="toggle-slider"></span></label>
+                  <span style="font-size:0.82rem;color:var(--text-main);">Personalizar o prazo de cada rodada</span>
                 </div>
                 <div id="round-bounds-box" style="display:none; margin-top:10px;">
                   <div style="font-size:0.7rem; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin:0 0 4px 0.35rem;">⏱️ Divisão das rodadas <span style="text-transform:none; font-weight:500; opacity:0.8;">— arraste para esticar ou encurtar</span></div>

@@ -93,7 +93,9 @@
         const dates = [start && 'Início ' + start, end && 'Término ' + end].filter(Boolean).join(' · ') || 'Sem data definida';
         const courts = value('tourn-court-count');
         const courtNames = value('tourn-court-names');
-        return [dates, courts && courts + (courts === '1' ? ' quadra' : ' quadras'), courtNames].filter(Boolean).join(' · ');
+        const mode = app._estimatedGameHoursState?.mode || app._editingTournament?.scheduleWindow?.mode;
+        const scheduleLabel = mode === 'organizer' ? 'Organizador agenda' : mode === 'participants' ? 'Participantes combinam' : '';
+        return [scheduleLabel, dates, courts && courts + (courts === '1' ? ' quadra' : ' quadras'), courtNames].filter(Boolean).join(' · ');
       }],
       ['Personalização e TV', 'tv-personalization', () => {
         const id = value('edit-tournament-id');
@@ -151,7 +153,9 @@
       'registration-settings': ['registration-settings', 'waitlist-config-section'],
       'fase1-box': ['fase1-box', 'phases-section'],
       'gsm-section': ['gsm-section', 'adv-scoring-section', 'tiebreaker-section'],
-      'phase-dates-box': ['phase-dates-box', 'tourn-court-count', 'tourn-court-names']
+      'phase-dates-box': ['estimated-games-mode-section', 'phase-dates-box', 'f2-recurring-rounds',
+        'estimated-games-window-section', 'phase-call-order-editor', 'round-bounds-toggle-row', 'round-bounds-box',
+        'tourn-court-count', 'tourn-court-names']
     };
     const rootsFor = key => (sections[key] || [key]).map(field).filter(Boolean).map(el =>
       el.matches('input,select,textarea') && el.parentElement.matches('label,.form-group') ? el.parentElement : el);

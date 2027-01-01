@@ -640,8 +640,8 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var fld = function (lbl, html) { return '<label style="display:flex;flex-direction:column;gap:5px;"><span style="font-size:0.72rem;color:var(--text-muted);white-space:nowrap;">' + lbl + '</span>' + html + '</label>'; };
     // v4.4.27: mesma apresentação dos campos de Início/Término da fase — usam class="form-control".
     var row1 = '<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin-bottom:12px;">' +
-      fld('Data do 1º sorteio', '<input type="date" class="form-control" value="' + _safe(r.drawFirstDate || '') + '" onchange="window._f2SchedDate(this.value)" style="flex:1 1 0;min-width:0;">') +
-      fld('Hora', '<input type="time" class="form-control" value="' + _safe(r.drawFirstTime || '19:00') + '" onchange="window._f2SchedTime(this.value)" style="flex:0 0 auto;">') +
+      fld('Data do 1º sorteio', '<input id="f2-sched-date" type="date" class="form-control" value="' + _safe(r.drawFirstDate || '') + '" onchange="window._f2SchedDate(this.value)" style="flex:1 1 0;min-width:0;">') +
+      fld('Hora do sorteio', '<input id="f2-sched-time" type="time" class="form-control" value="' + _safe(r.drawFirstTime || '19:00') + '" onchange="window._f2SchedTime(this.value)" style="flex:0 0 auto;">') +
     '</div>';
     // A repetição pode derivar o número de rodadas abaixo, mas o número de
     // rodadas nunca altera a repetição ou as datas já percorridas acima.
@@ -660,7 +660,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         return match && Number(match.phaseIndex || 0) === 0 ? Math.max(max, Number(match.round) || 0) : max;
       }, 0), 1) : 1;
     var roundsLabel = S.cfg.parceria === 'super_eight' ? 'Partidas por atleta no grupo' : 'Nº de rodadas';
-    var rounds = fld(roundsLabel, '<input id="f2-sched-n" type="number" min="' + alreadyDrawn + '" max="' + (S.cfg.parceria === 'super_eight' ? 7 : 30) + '" value="' + (r.n || '') + '" placeholder="—" onchange="window._f2Rn(this.value)"' + (singleLocked ? ' disabled title="Rodadas definidas pelo sorteio único"' : '') + ' style="' + inp + 'width:90px;text-align:center;">');
+    var rounds = fld(roundsLabel, '<input id="f2-sched-n" type="number" min="' + alreadyDrawn + '" value="' + (r.n || '') + '" placeholder="—" onchange="window._f2Rn(this.value)"' + (singleLocked ? ' disabled title="Rodadas definidas pelo sorteio único"' : '') + ' style="' + inp + 'width:90px;text-align:center;">');
     if (S.cfg.parceria === 'super_eight') {
       rounds = fld(roundsLabel, '<input id="f2-sched-n" type="number" min="' + (drawn ? alreadyDrawn : 1) + '" max="7" value="' + (r.n || 7) + '" onchange="window._f2Rn(this.value)" style="' + inp + 'width:90px;text-align:center;">') +
         '<div style="font-size:.72rem;color:var(--text-muted);margin-top:6px;">Cada rodada tem 2 jogos: cada atleta joga uma vez e recebe um parceiro diferente. Sorteio único prepara todas as rodadas escolhidas.</div>';
@@ -678,7 +678,11 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         'window._f2SuperEightDrawMode(this.checked)', 'Modo de sorteio das rodadas') + '</div>') : '';
     var tgl = _toggleRight('Sortear manualmente', manual, 'window._f2SchedManual(this.checked)');
     var automatic = manual ? '' : '<div style="margin-top:12px;">' + row1 +
-      (singleSuper8 ? '' : fld('Repetir a cada (dias)', ivInput)) + '</div>';
+      (singleSuper8 ? '' : fld('Repetir a cada (dias)', ivInput) +
+        '<div class="btn-row" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">' +
+        '<button type="button" class="btn btn-secondary btn-sm" onclick="window._f2SchedInterval(7)">Toda semana</button>' +
+        (S.cfg.parceria === 'super_eight' ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="window._f2UseSeasonEnd()">Calcular rodadas pelo fim da fase</button>') +
+        '</div>') + '</div>';
     // v1.4.12/15 — "Deixar inscritos ficarem de fora (Ativado/Desativado)". O controle existia
     // no #liga-fields do form antigo e SUMIU quando o configurador novo (format2) assumiu a
     // config da fase. Mora aqui porque é decisão da MESMA fase que o agendamento define.
@@ -696,13 +700,13 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
           ' onchange="window._f2AllowSelfDeact(this.checked)"><span class="toggle-slider"></span></span>' +
       '</label>' +
       '<div style="font-size:0.72rem;color:var(--text-muted);margin-top:6px;line-height:1.4;">' +
-        'Cada inscrito pode se marcar como <b>Desativado</b> pra ficar de fora de um sorteio. ' +
+        'O sorteio usa os inscritos ativos na rodada. Cada inscrito pode se marcar como <b>Desativado</b> para ficar de fora. ' +
         'Desligue pra que ninguém fique de fora — todos sempre <b>Ativados</b> e o controle some dos cards.' +
         (_oneRound ? ' <span style="color:var(--sp-c-94a3b8,#94a3b8);">(Rodada única: já vem desligado, porque não há próximo sorteio pra ficar de fora.)</span>' : '') +
       '</div>' +
     '</div>';
     var note = '<div id="f2-sched-note" style="font-size:0.72rem;color:var(--text-muted);margin-top:8px;">' + _f2SchedNote(r) + '</div>';
-    return '<div style="margin-top:14px;padding:12px 13px;border-radius:10px;background:var(--sp-g-255-255-255-003,rgba(255,255,255,0.03));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.1));">' +
+    return '<div id="f2-recurring-rounds" style="margin-top:14px;padding:12px 13px;border-radius:10px;background:var(--sp-g-255-255-255-003,rgba(255,255,255,0.03));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.1));">' +
       '<div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:12px;">Rodadas e sorteio</div>' +
       rounds + unique + drawMode + '<div style="margin-top:12px;">' + tgl + '</div>' + automatic +
       (S.cfg.parceria === 'super_eight'
@@ -1404,7 +1408,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
             'window._f2SliderPriority('+phase+',this.checked?\'size\':\'count\')',!!disabled)+
           '<div style="font-size:.75rem;color:var(--text-muted);line-height:1.45;">'+
           (keepSize?'O tamanho de cada grupo fica fixo; a quantidade de grupos se ajusta automaticamente.':
-            'A quantidade de grupos fica fixa; o número de pessoas em cada grupo se ajusta automaticamente.')+
+            'A quantidade escolhida vale para cada categoria. Os inscritos da categoria são distribuídos em grupos com tamanhos tão próximos quanto possível.')+
           '</div></div>';
       }
     }
@@ -1423,7 +1427,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       var groupTotal=known.reduce(function(sum,row){return sum+row.data.num;},0);
       var qualifiedTotal=known.reduce(function(sum,row){return sum+(_qualificationEnabled(row.rule,phase)?row.data.num*row.rule.perGroup:0);},0);
       commonSummary='<div data-slider-common-summary style="font-size:.82rem;line-height:1.45">'+
-        '<strong>'+peopleTotal+' inscritos</strong> em '+rules.length+' categorias · '+groupTotal+' grupos · '+
+        '<strong>'+peopleTotal+' inscritos</strong> em '+rules.length+' categorias · '+groupTotal+' grupos no total · '+
         (rules[0]?.perGroup ?? 0)+' classificados por grupo · '+qualifiedTotal+' classificados no total'+
         '<div style="font-size:.74rem;color:var(--text-muted)">As vagas de inscrição são definidas separadamente para cada categoria.</div></div>';
     }
@@ -1443,7 +1447,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         _safe(mode.common?'Mesma configuração para todas':rule.category || 'Classificação geral')+'</legend>'+
         '<div data-slider-category="'+index+'" data-slider-layout class="sp-category-controls">'+
         (!phase ? '<div data-slider-capacity>'+(mode.common?commonSummary:'')+'</div>' : mode.common ? commonSummary : '<div style="font-size:.82rem">Vagas<br><strong>'+data.people+'</strong></div>')+
-        slider('groups','Número de grupos',data.num || 1,data.num || 'A definir',1,Math.max(1,data.num,Math.min(128,data.people ? Math.floor(data.people/data.minimum) : 128)))+
+        slider('groups',mode.common ? 'Número de grupos por categoria' : 'Número de grupos nesta categoria',data.num || 1,data.num || 'A definir',1,Math.max(1,data.num,Math.min(128,data.people ? Math.floor(data.people/data.minimum) : 128)))+
         slider('size','Pessoas por grupo',Math.max(data.minimum,data.size),data.sizeText,data.minimum,Math.max(data.minimum,data.size,Math.min(128*data.unit,data.people || 128*data.unit)),data.unit)+
         slider('games','Jogos por jogador',rule.rounds,rule.rounds,1,data.maxGames)+
         slider('qualifiers',sport==='pairs'?'Duplas classificadas por grupo':'Classificados por grupo',rule.perGroup,rule.perGroup,1,maxQual,1,!eligible)+
@@ -1621,7 +1625,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         return _pill(mode === key, "window._f2GroupRule(" + index + ",null,'" + key + "')", label, key, !!locked);
       };
       html += '<fieldset><legend>' + _safe(category) + '</legend><div id="f2-group-mode-' + index + '" role="group" aria-label="Definir grupos por">' +
-        changeMode('count','Número de grupos') + changeMode('size',pairs ? 'Duplas por grupo' : 'Pessoas por grupo') +
+        changeMode('count','Número de grupos nesta categoria') + changeMode('size',pairs ? 'Duplas por grupo' : 'Pessoas por grupo') +
         (pairs ? changeMode('people','Pessoas por grupo') : '') + '</div><label>Quantidade <input type="number" id="f2-group-value-' +
         index + '" min="' + (mode === 'count' ? 1 : mode === 'people' ? 4 : 2) + '" max="' + (mode === 'people' ? 256 : 128) +
         '" step="' + (mode === 'people' ? 2 : 1) + '" value="' + value + '"' + change + locked + '></label>';
@@ -1802,8 +1806,22 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       "window._f2Disputa(this.checked?'dupla':'individual')", 'Disputa em simples ou duplas');
 
     var isQueen = cfg.parceria === 'rei_rainha';
-    structureControls += _sec('Formação dos grupos',
-      '<div id="f2-category-capacity-slot"></div>'+_rotationSliderCards(0));
+    var hasRecurringDraw = cfg.rodadas.modo === 'fixo' && um && !cfg.groupCategoryRules?.length &&
+      !cfg.teamCompetition?.enabled && !window.FORMAT2.isGroupRotation(cfg.parceria) &&
+      cfg.parceria !== 'super_eight' && cfg.rodadas.drawFirstDate && cfg.rodadas.drawIntervalDays >= 1 && !cfg.rodadas.drawManual;
+    var showRankingShortcut = !cfg.teamCompetition?.enabled && cfg.parceria !== 'super_eight';
+    if (showRankingShortcut) {
+      structureControls += _sec('Ranking por rodadas sucessivas',
+        '<p style="font-size:.78rem;color:var(--text-muted);margin:0 0 8px;">Agende o primeiro sorteio e repita no intervalo escolhido com os inscritos ativos. O dia do sorteio é independente do dia dos jogos.</p>' +
+        (_classifLocked ? '' : '<button type="button" class="btn btn-secondary btn-sm" data-allow-auto-scroll onclick="window._f2SetRecurringRanking()">Configurar sorteio recorrente</button>'));
+    }
+    var showGroupFormation = !hasRecurringDraw && !S.recurringRankingSelected;
+    if (showGroupFormation) structureControls += _sec('Formação dos grupos',
+      '<div id="f2-category-capacity-slot"></div>' + _rotationSliderCards(0));
+    else {
+      structureControls += '<div id="f2-category-capacity-slot"></div>' +
+        (_classifLocked ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="window._f2ReturnToGroups()">Configurar fase de grupos</button>');
+    }
     if (cfg.classifAtiva && ['rotation_groups_8','rotation_groups'].includes(cfg.parceria)) {
       structureControls += _sec(window._t('format2.rotationTableTitle'),
         _sliderToggle('f2-fixed-eight-table',window._t('format2.fixedEightTable'),cfg.rotationTable === 'fixed_eight_ah',
@@ -2672,6 +2690,44 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     _norm(); _rerender();
   };
   // O modo manual oculta a agenda automática e mantém a quantidade de rodadas.
+  window._f2SetRecurringRanking = function () {
+    if (!S || _hasDrawnGames() || S.cfg.teamCompetition?.enabled || S.cfg.parceria === 'super_eight') return;
+    var schedule = window._estimatedGameHoursState;
+    if (schedule?.locked || schedule?.saved?.interleavedPlan) {
+      window.showNotification?.('Sorteio recorrente', 'A grade já publicada protege o modo de agendamento deste torneio.', 'warning');
+      return;
+    }
+    window._setEstimatedScheduleMode?.('participants');
+    var cfg = S.cfg;
+    cfg.grupos = 1;
+    delete cfg.groupFormation;
+    delete cfg.classificationSchedule;
+    delete cfg.groupCategoryRules;
+    delete cfg.qualificationCategoryRules;
+    delete cfg.rotationCategoryRules;
+    delete cfg.rotationTable;
+    delete cfg.rotationAllowRepeatPartners;
+    if (cfg.disputa === 'dupla' && window.FORMAT2.isGroupRotation(cfg.parceria)) {
+      cfg.parceria = 'sorteio_rodada';
+      cfg.formacaoDupla = 'sorteio';
+    }
+    cfg.rodadas.modo = 'fixo';
+    cfg.rodadas.drawManual = false;
+    if (!cfg.rodadas.drawIntervalDays) cfg.rodadas.drawIntervalDays = 7;
+    S.recurringRankingSelected = true;
+    _norm();
+    _rerender();
+    const panel = document.getElementById('f2-recurring-rounds');
+    if (panel?.closest('[data-sp-overview-hidden]')) {
+      window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), panel.id);
+    }
+    panel?.scrollIntoView({block:'start'});
+  };
+  window._f2ReturnToGroups = function () {
+    if (!S || _hasDrawnGames()) return;
+    S.recurringRankingSelected = false;
+    window._f2ClassificationStructure('fixed');
+  };
   window._f2SchedManual = function (checked) { if (!S) return; S.cfg.rodadas.drawManual = !!checked; _norm(); _rerender(); };
   // v1.4.12/15: autodesativação dos inscritos (id liga-allow-self-deactivation, lido pelo save
   // do form). Sem _rerender: o toggle é estado puro do modelo, e re-renderizar aqui roubaria o
@@ -2692,21 +2748,21 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var endDate = _v('tourn-end-date');
     var endTime = _v('tourn-end-time') || '23:59';
     if (!firstDate || !endDate) return null;
-    var fd = new Date(firstDate + 'T' + firstTime).getTime();
-    var ed = new Date(endDate + 'T' + endTime).getTime();
+    var fd = Date.parse(firstDate + 'T' + firstTime + 'Z');
+    var ed = Date.parse(endDate + 'T' + endTime + 'Z');
     if (isNaN(fd) || isNaN(ed) || ed <= fd) return null;
     return Math.floor((ed - fd - 1) / (iv * 86400000)) + 1;
   }
-  // v4.4.62: recalcula o Nº de RODADAS pela janela (fim − 1º sorteio, COM horário) mantendo o
-  // intervalo. Chamado ao mudar data/hora do 1º sorteio, do início ou do fim da fase.
-  function _recalcN() {
-    if (!S || !S.cfg || !S.cfg.rodadas) return;
-    var iv = parseInt(S.cfg.rodadas.drawIntervalDays, 10);
-    if (!(iv >= 1)) return; // sem repetição → nº de rodadas não deriva da janela
-    var n = _strictNFromWindow(iv);
-    if (n != null) S.cfg.rodadas.n = Math.max(1, n);
-  }
-  // Exposto pros campos legados de Início/Término da fase (#tourn-start/end-date/time).
+  window._f2UseSeasonEnd = function () {
+    var rounds = S?.cfg.rodadas.drawFirstDate && !S.cfg.rodadas.drawManual
+      ? _strictNFromWindow(S.cfg.rodadas.drawIntervalDays) : null;
+    if (rounds == null) {
+      window.showNotification?.('Rodadas do ranking', 'Informe o primeiro sorteio, o intervalo e um fim de fase posterior ao primeiro sorteio.', 'warning');
+      return;
+    }
+    window._f2Rn(rounds);
+  };
+  // O início e o término da fase também fazem parte do formulário de agenda.
   window._f2RecalcRoundsFromWindow = function () { if (!S || !S.cfg || S.cfg.rodadas.modo !== 'fixo') return; _f2SchedRefresh(); };
   // v4.4.71: texto da nota derivado do estado — compartilhado por _schedBlock (render) e
   // _f2SchedRefresh (update in-place). Fonte única do texto, sem divergir.
@@ -2717,7 +2773,14 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     if (manual) return 'Sorteio manual';
     if (!canAuto) return 'Informe a data do sorteio';
     if (S.cfg.parceria === 'super_eight' && S.cfg.superEightDrawMode === 'single') return 'Sorteio único';
-    if (ivVal) return 'A cada ' + ivVal + ' dia(s)';
+    var time = r.drawFirstTime || '19:00';
+    if (ivVal === 7) {
+      var day = new Date(r.drawFirstDate + 'T12:00:00Z').getUTCDay();
+      var weekdays = ['Todo domingo', 'Toda segunda-feira', 'Toda terça-feira', 'Toda quarta-feira',
+        'Toda quinta-feira', 'Toda sexta-feira', 'Todo sábado'];
+      return (weekdays[day] || 'Toda semana') + ' às ' + time + ', no horário local do evento.';
+    }
+    if (ivVal) return 'A cada ' + ivVal + ' dias às ' + time + ', no horário local do evento.';
     return Number(r.n) > 1 ? 'Informe o intervalo entre sorteios' : '';
   }
   // v4.4.71 FIX: atualiza os valores DERIVADOS do bloco de agendamento (Nº de rodadas,

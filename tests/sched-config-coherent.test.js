@@ -119,6 +119,42 @@ const coerente = function (s) { return !(s.n > 1 && !(parseInt(s.iv, 10) >= 1));
   ok(st().iv === null, '[REGRA-2] número anterior não inventa repetição posterior');
 })();
 
+// Ranking semanal vem da mesma agenda que o servidor lê.
+(function () {
+  const cfg = W.FORMAT2.defaultConfig('Beach Tennis');
+  Object.assign(cfg, { classifAtiva:true, parceria:'rotation_groups', grupos:2 });
+  cfg.eliminatoria.ativa = false;
+  cfg.rodadas.modo = 'todos';
+  cfg.rodadas.drawFirstDate = '';
+  cfg.rodadas.drawIntervalDays = null;
+  const box = {innerHTML:''};
+  W._f2MountInForm(box,'Beach Tennis',cfg,{id:'ranking-semanal'});
+  ok(box.innerHTML.includes('Configurar sorteio recorrente'),'sorteio recorrente pode ser escolhido explicitamente');
+  W._f2SetRecurringRanking();
+  ok(W._f2GetConfig().rodadas.drawIntervalDays === 7,'atalho sugere repetição semanal');
+  W._f2SchedDate('2027-01-03');
+  W._f2SchedTime('20:00');
+  W._f2Rn(52);
+  const compiled = W.FORMAT2.compileToPhases(W._f2GetConfig(),{sport:'Beach Tennis'});
+  const phase = compiled.phases[0];
+  ok(phase.formatCode === 'classification_rounds' && phase.rounds === 52 && phase.drawManual === false &&
+    phase.drawFirstDate === '2027-01-03' && phase.drawFirstTime === '20:00' && phase.drawIntervalDays === 7,
+    'configuração compila em uma temporada de 52 rodadas automáticas a cada domingo');
+  const reopened = {innerHTML:''};
+  W._f2MountInForm(reopened,'Beach Tennis',compiled.cfg,{id:'ranking-semanal',fmt2:compiled.cfg});
+  ok(reopened.innerHTML.includes('Todo domingo às 20:00'),'reabrir mostra o dia e horário escolhidos');
+  const agenda = require('../functions-autodraw/agenda-core');
+  const schedule = agenda.cfgDeAgenda(phase);
+  const timezone = 'America/Sao_Paulo';
+  const first = Date.parse('2027-01-03T23:00:00Z');
+  ok(agenda.slotDevido(schedule,first,timezone) === first &&
+    agenda.proximoSlotFuturo(schedule,first,timezone) === first + 7*86400000,
+    'o servidor lê o primeiro domingo às 20h e agenda o próximo no mesmo horário');
+  W._f2ReturnToGroups();
+  ok(W._f2GetConfig().rodadas.modo === 'todos' ,
+    'é possível voltar para formação de grupos antes do sorteio');
+})();
+
 // Super 8: escolha anterior às rodadas e modo manual sem agendamento persistido.
 (function () {
   mount();

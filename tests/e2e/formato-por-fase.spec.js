@@ -26,6 +26,7 @@ async function abrirFormDeTorneio(page) {
 test.describe('Formato da partida por FASE (create/edit)', () => {
   test('um dia usa o início da fase e decisões condicionais seguem a ordem', async ({ page }) => {
     await abrirFormDeTorneio(page);
+    await page.getByRole('button', {name:/^Formato e fases/}).click();
     const missingDates = await page.evaluate(() => {
       window._setEstimatedScheduleMode('organizer');
       return window._readEstimatedGameHours();
@@ -35,6 +36,7 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
       document.getElementById('tourn-start-date').value = '2026-11-21';
       document.getElementById('tourn-start-time').value = '08:00';
       document.getElementById('tourn-end-date').value = '2026-11-21';
+      document.getElementById('tourn-end-time').value = '19:00';
       window._renderEstimatedGameHours(true);
       window._setEstimatedScheduleMode('organizer');
       const hours = window._readEstimatedGameHours();
@@ -90,6 +92,42 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
     await expect(page.locator('#ranking-scoring-list [data-tb="pontos_avancados"]')).toHaveCount(1);
     await expect(page.locator('#f2-config-mount')).not.toContainText('Pontos de quem folga');
     expect(await page.evaluate(() => window._f2GetConfig().eliminatoria.ativa)).toBe(false);
+  });
+
+  test('ranking semanal é configurado em Formato e fases e aparece na Agenda', async ({ page }) => {
+    await abrirFormDeTorneio(page);
+    await page.getByRole('button', {name:/^Formato e fases/}).click();
+    await page.getByRole('button', {name:'Configurar sorteio recorrente'}).click();
+    const inputDate = page.locator('#f2-sched-date');
+    await inputDate.fill('2027-01-03');
+    await inputDate.dispatchEvent('change');
+    await page.locator('#f2-sched-time').fill('20:00');
+    await page.getByRole('button', {name:'Toda semana'}).click();
+    await expect(page.locator('#f2-sched-note')).toHaveText(/Todo domingo às 20:00/);
+    const result = await page.evaluate(() => {
+      document.getElementById('tourn-end-date').value = '2027-12-31';
+      window._f2UseSeasonEnd();
+      const cfg = window._f2GetConfig();
+      const phase = window.FORMAT2.compileToPhases(cfg,{sport:'Beach Tennis'}).phases[0];
+      window.ScoreplaceFormOverview.back(document.getElementById('form-create-tournament'));
+      return { interval:phase.drawIntervalDays, rounds:phase.rounds, time:phase.drawFirstTime, manual:phase.drawManual };
+    });
+    expect(result).toEqual({ interval:7, rounds:52, time:'20:00', manual:false });
+    await page.getByRole('button', {name:/^Agenda e quadras/}).click();
+    await expect(page.locator('#f2-recurring-rounds')).toBeVisible();
+    await expect(page.locator('#f2-sched-note')).toHaveText(/Todo domingo às 20:00/);
+    const participants = page.getByRole('button', {name:'Participantes combinam', exact:true});
+    const organizer = page.getByRole('button', {name:'Organizador agenda', exact:true});
+    await expect(participants).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('#estimated-games-participants-help')).toContainText('O organizador define o prazo');
+    await expect(page.locator('#round-bounds-toggle-row')).toBeVisible();
+    await organizer.click();
+    await expect(organizer).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('#estimated-games-organizer-help')).toContainText('o dia, a hora e a quadra');
+    await expect(page.locator('#round-bounds-toggle-row')).toBeHidden();
+    await participants.click();
+    expect(await page.evaluate(() => window._readEstimatedGameHours().mode)).toBe('participants');
+    await expect(page.locator('#f2-sched-note')).toHaveText(/Todo domingo às 20:00/);
   });
 
   test('o bloco do form vive DENTRO da fase inicial, não solto no torneio', async ({ page }) => {

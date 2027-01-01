@@ -14,6 +14,32 @@ headless.load('../domain/tv-result-visibility.js');
 headless.load('../tv-layout-core.js');
 headless.load('tv-live.js');
 
+// A configuração em comum representa a mesma quantidade em cada categoria.
+for (const count of [1, 2, 3]) {
+  const categories = ['Alpha', 'Beta'];
+  const sizes = [13, 17];
+  const cfg = format.defaultConfig('Tênis');
+  Object.assign(cfg, { disputa:'individual', classificationSliderMode:'common', classifAtiva:true });
+  cfg.rodadas.modo = 'todos';
+  cfg.eliminatoria.ativa = false;
+  cfg.groupCategoryRules = categories.map(category => ({category, groupFormation:{mode:'count', value:count}}));
+  const t = {id:'category-count-fixture', sport:'Tênis', fmt2:cfg, combinedCategories:categories,
+    storageCanonico:true, status:'open', matches:[], rounds:[],
+    participants:categories.flatMap((category,index) => Array.from({length:sizes[index]}, (_,j) =>
+      ({displayName:category+' '+j,uid:category+'-'+j,category,categories:[category]})))};
+  assert.equal(draw.compileFromFmt2(t).ok,true);
+  assert.equal(draw.drawInitial(t,{idStamp:123}).ok,true);
+  const groups = engine.prevPhaseGroups(t);
+  for (const [index,category] of categories.entries()) {
+    const split = groups.filter(group => group.category === category);
+    const size = split.map(group => group.players.length);
+    assert.equal(split.length,count);
+    assert.equal(size.reduce((sum,groupSize) => sum + groupSize,0),sizes[index]);
+    assert(Math.max(...size) - Math.min(...size) <= 1);
+    assert(split.every(group => group.players.every(player => player.startsWith(category+' '))));
+  }
+}
+
 function scenario(sizes, reverse, localFormation) {
   const categories = sizes.map((_, index) => 'Chave ' + (index + 1));
   const cfg = format.defaultConfig('beach_tennis');

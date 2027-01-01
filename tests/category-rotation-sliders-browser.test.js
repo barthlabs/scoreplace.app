@@ -90,6 +90,12 @@ const {chromium}=require('@playwright/test');
   await page.locator('#f2-slider-common-0').check();
   await set('f2-rotation-games-1',5);
   await page.locator('#f2-slider-common-0').uncheck();
+  assert.match(await page.locator('[data-slider-kind="groups"] label').innerText(), /Número de grupos por categoria/);
+  for (const count of [1, 2, 3]) {
+    await set('f2-rotation-groups-0',count);
+    assert.deepEqual(await page.evaluate(() => _f2GetConfig().rotationCategoryRules.map(r => r.groupFormation.value)),[count,count]);
+    assert.match(await page.locator('[data-slider-common-summary]').innerText(),new RegExp((2*count) + ' grupos no total'));
+  }
   await set('f2-rotation-groups-0',2);
   assert.equal(await page.evaluate(()=>_f2GetConfig().rotationCategoryRules[1].groupFormation.value),2);
   assert.equal(await page.locator('#f2-rotation-size-1').count(),0,'modo comum tem apenas um conjunto de sliders');
@@ -227,7 +233,7 @@ const {chromium}=require('@playwright/test');
       participants:cats.flatMap((category,i)=>Array.from({length:counts[i]},(_,j)=>({uid:'c'+i+'-'+j,displayName:'Pessoa '+j,category})))};
     window._f2MountInForm(document.querySelector('main'),t.sport,c,t);
   });
-  assert.match(await page.locator('[data-rotation-phase="1"] [data-slider-common-summary]').innerText(),/120 inscritos em 7 categorias · 30 grupos · 2 classificados por grupo · 60 classificados no total/);
+  assert.match(await page.locator('[data-rotation-phase="1"] [data-slider-common-summary]').innerText(),/120 inscritos em 7 categorias · 30 grupos no total · 2 classificados por grupo · 60 classificados no total/);
   assert.doesNotMatch(await page.locator('[data-rotation-phase="1"] fieldset').first().innerText(),/Vagas\s*16/);
   assert.equal(await page.locator('#category-capacity-grid input[data-category]').count(),7);
   for(const width of [390,700,800,1050]){
