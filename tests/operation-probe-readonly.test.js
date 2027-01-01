@@ -97,5 +97,13 @@ async function check(name, source, begin, end, options) {
   assert.deepEqual(state.calls, []);
   assert.deepEqual(JSON.parse(JSON.stringify(await handler({ auth: { uid: 'owner' }, data }))), metadata);
   assert.deepEqual(state.calls, [], 'presença simples não abre lote nem transação');
+  const realmEnv = context.process.env;
+  realmEnv.SP_OPERATION_COMPAT_DIGEST = 'old-probe-digest';
+  const probeWithCompatibility = await handler({auth:{uid:'owner'},data});
+  assert.equal(probeWithCompatibility.sourceDigest,'old-probe-digest');
+  assert.equal(probeWithCompatibility.writerSourceDigest,'test-digest');
+  const endGate = section(auto,'exports.endMatchOnCourt = onCall','// ─── Atribuições da análise');
+  assert.match(endGate,/readiness\.centralSourceDigest !== centralDigest/);
+  assert.match(endGate,/readiness\.sourceDigest !== process\.env\.SP_SOURCE_DIGEST/);
   console.log('✓ sondas autenticadas e sem escrita para presença, W.O., placar e quadra');
 })().catch(e => { console.error(e); process.exitCode = 1; });

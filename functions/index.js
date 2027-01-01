@@ -39,7 +39,9 @@ const _operationProbeReply = () => ({
   ok: true,
   region: String(process.env.SP_OPERATION_REGION || ""),
   revision: String(process.env.K_REVISION || ""),
-  sourceDigest: String(process.env.SP_SOURCE_DIGEST || "")
+  sourceDigest: String((process.env.SP_OPERATION_REGION && process.env.SP_OPERATION_COMPAT_DIGEST) || process.env.SP_SOURCE_DIGEST || ''),
+  ...(process.env.SP_OPERATION_REGION && process.env.SP_OPERATION_COMPAT_DIGEST
+    ? {writerSourceDigest:String(process.env.SP_SOURCE_DIGEST || '')} : {})
 });
 const _mergeRules = require("./merge-rules");
 const _mergeSweep = require("./merge-sweep-core");

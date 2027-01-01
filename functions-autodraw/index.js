@@ -22,7 +22,9 @@ const _operationProbeReply = () => ({
   ok: true,
   region: String(process.env.SP_OPERATION_REGION || ''),
   revision: String(process.env.K_REVISION || ''),
-  sourceDigest: String(process.env.SP_SOURCE_DIGEST || '')
+  sourceDigest: String((process.env.SP_OPERATION_REGION && process.env.SP_OPERATION_COMPAT_DIGEST) || process.env.SP_SOURCE_DIGEST || ''),
+  ...(process.env.SP_OPERATION_REGION && process.env.SP_OPERATION_COMPAT_DIGEST
+    ? {writerSourceDigest:String(process.env.SP_SOURCE_DIGEST || '')} : {})
 });
 async function _operationProtocolGuard(tx, parentRef, operationId) {
   const snap = await tx.get(parentRef.collection('operationControl').doc('_protocol'));
@@ -6014,7 +6016,10 @@ exports.endMatchOnCourt = onCall({ invoker: 'public' }, async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
   if (request.data && request.data.probe === true) return Object.assign(_operationProbeReply(), {
-    centralSourceDigest: _courtCapabilityDigest.digestFor(__dirname)
+    centralSourceDigest: (process.env.SP_OPERATION_REGION && process.env.SP_OPERATION_COMPAT_CENTRAL_DIGEST) ||
+      _courtCapabilityDigest.digestFor(__dirname),
+    ...(process.env.SP_OPERATION_REGION && process.env.SP_OPERATION_COMPAT_CENTRAL_DIGEST
+      ? {writerCentralSourceDigest:_courtCapabilityDigest.digestFor(__dirname)} : {})
   });
   const input = request.data || {};
   const offline = _contingency.parseCommand(input,'court',HttpsError);
