@@ -6,12 +6,27 @@ const assert = require('assert/strict');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const WWW = path.join(ROOT, 'www');
 const { verify } = require('../scripts/check-web-entry-contract');
 const manifest = () => fs.readFileSync(path.join(WWW, '.scoreplace-build.json'), 'utf8');
 const build = (mode) => execFileSync(process.execPath, ['tools/build-www.js'].concat(mode ? [mode] : []), { cwd: ROOT, stdio: 'pipe' });
+
+function scheduleWindowFromArtifact() {
+  const gameStart = Date.parse('2027-01-04T10:00:00-03:00');
+  const nextDraw = Date.parse('2027-01-10T20:00:00-03:00');
+  const gameDeadline = Date.parse('2027-01-12T20:00:00-03:00');
+  const context = { Date: class extends Date { static now() { return gameStart; } } };
+  context.window = context;
+  context._nextOwedDrawMs = () => nextDraw;
+  context._matchCardRoundDeadlineMs = (_, match, options) => options.requireConfigured && match.deadline;
+  vm.runInNewContext(fs.readFileSync(path.join(WWW, 'js/views/schedule-poll.js'), 'utf8'), context);
+  const tournament = { format: 'Liga' };
+  const match = { deadline: gameDeadline };
+  return { expected:gameDeadline, actual:context._schWindow(tournament, match).endMs, nextDraw };
+}
 
 console.log('──── build web reproduzível ────');
 build();
@@ -34,6 +49,8 @@ assert.ok(verify(WWW, { log() {}, error(message) { throw new Error(message); } }
 assert.ok(!fs.existsSync(path.join(WWW, 'version.txt')),
   'o pacote padrão continua sem version.txt para o auto-update nativo consultar a rede');
 assert(!fs.existsSync(path.join(WWW,'release.json')),'o pacote nativo não carrega metadados de publicação do Hosting');
+const nativeSchedule = scheduleWindowFromArtifact();
+assert.equal(nativeSchedule.actual, nativeSchedule.nextDraw);
 const identityFiles=['.deploy-alignment.json','release.json'];
 const originals=identityFiles.map(file=>fs.existsSync(path.join(ROOT,file))?fs.readFileSync(path.join(ROOT,file)):null);
 const regionalConfig = path.join(ROOT, 'operation-regions.json');
@@ -45,6 +62,8 @@ try {
     identityFiles.forEach(file=>fs.writeFileSync(path.join(ROOT,file),JSON.stringify(identity)));
   }
   build('--hosting');
+  const webSchedule = scheduleWindowFromArtifact();
+  assert.equal(webSchedule.actual, webSchedule.expected, 'propostas na web aceitam o prazo da partida após o próximo sorteio');
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(WWW,'release.json'),'utf8')),JSON.parse(fs.readFileSync(path.join(ROOT,'release.json'),'utf8')),'o Hosting realmente inclui a identidade no diretório www publicado');
   assert.ok(fs.existsSync(path.join(WWW, 'version.txt')) && fs.existsSync(path.join(WWW, 'native-update-policy.json')),
     'o artefato específico do Hosting inclui seus endpoints públicos de atualização');

@@ -1,3 +1,4 @@
+// 3.1.16 — Em Propor datas, o prazo de cada rodada limita as sugestões e a confirmação dos jogadores, independentemente do próximo sorteio.
 // 3.1.15 — Na classificatória, digite os dias para jogar cada rodada ou escolha quantas rodadas cabem entre duas datas. A régua permite ajustar os prazos individuais. O intervalo dos sorteios é configurado separadamente.
 // 3.1.14 — O organizador escolhe a quantidade de rodadas também com sorteio automático. Alterar datas, hora ou intervalo preserva a quantidade escolhida. O editor mostra quantos sorteios cabem no período.
 // 3.1.13 — A ficha agrupa as opções de Visibilidade, Inscrições e Participação. A classificatória tem rodadas por quantidade ou por intervalo e prazos ajustáveis. A pontuação tem um critério principal, desempates ordenáveis e um critério final. Abrir outro assunto preserva as alterações da ficha.

@@ -40,6 +40,7 @@ if (!fs.existsSync(viteBin)) {
 // que pode ser um link somente de leitura em um worktree isolado.
 const vite = spawnSync(process.execPath, [viteBin, 'build', '--config', 'vite.config.mjs', '--configLoader', 'native'], {
   cwd: ROOT,
+  env: { ...process.env, SCOREPLACE_HOSTING_SCHEDULE: HOSTING ? '1' : '0' },
   stdio: 'inherit'
 });
 if (vite.status !== 0) process.exit(vite.status || 1);

@@ -11956,7 +11956,7 @@ window._matchCoordsFromId = function (id) {
   if (m) return { phaseIndex: 0, round: parseInt(m[1], 10) };
   return null;
 };
-function _matchCardRoundDeadlineMs(t, m) {
+function _matchCardRoundDeadlineMs(t, m, options) {
   try {
     if (!t || !m || typeof window._inicioDaFase !== 'function' ||
         typeof window._fimDaFase !== 'function' || typeof window._phaseRoundWindow !== 'function') return null;
@@ -12018,7 +12018,8 @@ function _matchCardRoundDeadlineMs(t, m) {
     if (!(end > 0) || (rounds > 1 && !(start > 0))) return null;
     // Rodada única termina no fim declarado da fase; não exige uma data inicial
     // apenas para repetir a mesma ponta da janela.
-    if (rounds === 1) return end;
+    var enabledForPhase = phaseIndex === 0 && t.roundBoundsEditorEnabled === true;
+    if (rounds === 1) return options?.requireConfigured && !enabledForPhase ? null : end;
     var cuts = (typeof window._rbNormaliza === 'function' && Array.isArray(rawBounds))
       ? window._rbNormaliza(rawBounds, start, end, rounds) : null;
     // `round-bounds-core` está no shell antes deste arquivo. Este fallback protege
@@ -12031,6 +12032,7 @@ function _matchCardRoundDeadlineMs(t, m) {
       });
       if (validBounds) cuts = parsedBounds;
     }
+    if (options?.requireConfigured && !enabledForPhase && !cuts) return null;
     // Não reenvie a régua já validada para um segundo adaptador: em shells antigos
     // ele pode não conhecer `round-bounds-core`, mas a data salva continua válida.
     if (cuts && cuts.length === rounds - 1) return round === rounds ? end : cuts[round - 1];

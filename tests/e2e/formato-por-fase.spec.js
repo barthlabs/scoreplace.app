@@ -287,6 +287,98 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
     expect(saved).toEqual({top:cuts, phase:cuts, rounds:3, interval:7});
   });
 
+  test('Propor datas respeita a hora limite da própria partida', async ({ page }) => {
+    await abrirFormDeTorneio(page);
+    await page.clock.install({time:new Date('2027-01-04T10:00:00-03:00')});
+    const setup = await page.evaluate(() => {
+      const cut = '2027-01-12T20:00';
+      const matches = [1, 2].map(round => ({
+        id:'match-rr-r' + round + '-synthetic', phaseIndex:0, round, p1:'Ana', p2:'Bia',
+        team1Uids:['player-1'], team2Uids:['player-2']
+      }));
+      const tournament = {
+        id:'synthetic-deadlines', format:'Liga', status:'active', roundBoundsEditorEnabled:true,
+        roundBounds:[cut], scheduleWindow:{mode:'participants'}, matches,
+        phases:[{kind:'classification', rounds:2, startDate:'2027-01-03', startTime:'20:00',
+          endDate:'2027-01-21', endTime:'20:00', roundBounds:[cut]}]
+      };
+      window.AppStore.currentUser = {uid:'player-1', displayName:'Ana'};
+      window._findTournamentById = () => tournament;
+      window._souOrganizador = () => false;
+      window._nextOwedDrawMs = () => Date.parse('2027-01-10T20:00:00-03:00');
+      window._collectAllMatches = () => matches;
+      window._slotUids = (match, side) => side === 'p1' ? match.team1Uids : match.team2Uids;
+      window.scheduleWrites = [];
+      window.FirestoreDB._callFn = async (name, payload) => { window.scheduleWrites.push({name,payload}); return {}; };
+      window._softRefreshView = () => {};
+      window._opVoterName = () => 'Jogador';
+      window.notice = '';
+      window.showNotification = title => { window.notice = title; };
+      window.fixtureSchedule = {tournament, matches};
+      window._schOpenMatch(tournament.id, matches[0].id);
+      const legacy = {...tournament, roundBoundsEditorEnabled:false, roundBounds:[],
+        phases:[{...tournament.phases[0],roundBounds:[]}]};
+      return { legacy:window._schWindow(legacy,matches[0]).endMs,
+        first:window._schWindow(tournament,matches[0]).endMs,
+        second:window._schWindow(tournament,matches[1]).endMs };
+    });
+    expect(setup).toEqual({ legacy:Date.parse('2027-01-10T20:00:00-03:00'),
+      first:Date.parse('2027-01-12T20:00:00-03:00'),second:Date.parse('2027-01-21T20:00:00-03:00') });
+    await expect(page.locator('#sch-date')).toHaveAttribute('max','2027-01-12');
+    await page.locator('#sch-date').fill('2027-01-12');
+    await page.locator('#sch-date-time').fill('20:01');
+    await page.getByRole('button',{name:/propor data e hora/}).click();
+    expect(await page.evaluate(() => [window.notice,window.scheduleWrites.length])).toEqual(['Fora do prazo',0]);
+    await page.locator('#sch-date-time').fill('20:00');
+    await page.getByRole('button',{name:/propor data e hora/}).click();
+    expect(await page.evaluate(() => window.fixtureSchedule.matches[0].schedule.options[0]))
+      .toMatchObject({dateISO:'2027-01-12',time:'20:00'});
+
+    await page.clock.setSystemTime(new Date('2027-01-11T10:00:00-03:00'));
+    const weekly = await page.evaluate(() => {
+      const {tournament,matches} = window.fixtureSchedule;
+      const match = matches[0];
+      window._schOpenMatch(tournament.id, match.id);
+      document.querySelector('#sch-weekdays [data-wd="2"]').setAttribute('data-on','1');
+      document.getElementById('sch-weekly-time').value = '20:01';
+      window._schProposeWeekly(tournament.id, match.id);
+      const lengthAfterInvalid = match.schedule.options.length;
+      document.getElementById('sch-weekly-time').value = '20:00';
+      window._schProposeWeekly(tournament.id, match.id);
+      return {lengthAfterInvalid, option:match.schedule.options[1]};
+    });
+    expect(weekly).toMatchObject({lengthAfterInvalid:1,option:{kind:'weekly',weekdays:[2],time:'20:00'}});
+
+    const edit = await page.evaluate(() => {
+      const {tournament,matches} = window.fixtureSchedule;
+      const match = matches[0];
+      const option = match.schedule.options[0];
+      window._schEditOption(tournament.id, match.id, option.id);
+      document.getElementById('sch-edit-time').value = '20:01';
+      window._schSaveEdit(tournament.id, match.id, option.id);
+      const rejected = option.time === '20:00';
+      document.getElementById('sch-edit-time').value = '19:59';
+      window._schSaveEdit(tournament.id, match.id, option.id);
+      return {rejected, time:option.time};
+    });
+    expect(edit).toEqual({rejected:true,time:'19:59'});
+
+    await page.clock.setSystemTime(new Date('2027-01-12T20:01:00-03:00'));
+    const expired = await page.evaluate(() => {
+      const {tournament,matches} = window.fixtureSchedule;
+      const match = matches[0];
+      window._schOpenMatch(tournament.id, match.id);
+      const option = match.schedule.options[0];
+      match.schedule.votes['player-2'] = {[option.id]:1};
+      const before = window.scheduleWrites.length;
+      window._schVote(tournament.id,match.id,option.id,1);
+      return { settled:!!match.scheduledAt, writes:window.scheduleWrites.length - before };
+    });
+    expect(expired).toEqual({settled:false,writes:0});
+    await expect(page.locator('#sch-overlay')).toContainText('Prazo encerrado');
+    await expect(page.locator('#sch-date')).toHaveCount(0);
+  });
+
   test('pontuação principal única troca de lugar e preserva torneios e templates legados', async ({ page }) => {
     await abrirFormDeTorneio(page);
     await page.getByRole('button', {name:/^Pontuação/}).click();

@@ -3,6 +3,7 @@ import { transformSync } from 'esbuild';
 import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { composeSchedulePollWeb, schedulePollPath } from './scripts/compose-schedule-poll-web.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const OUT = join(ROOT, 'www');
@@ -76,6 +77,24 @@ function minificaNoLugar(dir) {
   return { antes, depois, falhas };
 }
 
+function scheduleProposalsOnWeb() {
+  return {
+    name: 'scoreplace-schedule-proposals-web',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if (request.url?.split('?')[0] !== schedulePollPath) return next();
+        try {
+          response.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+          response.setHeader('Cache-Control', 'no-store');
+          response.end(composeSchedulePollWeb(readFileSync(join(ROOT, schedulePollPath), 'utf8')));
+        } catch (error) {
+          next(error);
+        }
+      });
+    }
+  };
+}
+
 function copyLegacyAssets() {
   return {
     name: 'scoreplace-copy-legacy-assets',
@@ -85,6 +104,10 @@ function copyLegacyAssets() {
         const source = join(ROOT, asset);
         if (existsSync(source)) cpSync(source, join(OUT, asset), { recursive: true });
       });
+      if (process.env.SCOREPLACE_HOSTING_SCHEDULE === '1') {
+        const scheduleAsset = join(OUT, schedulePollPath);
+        writeFileSync(scheduleAsset, composeSchedulePollWeb(readFileSync(scheduleAsset, 'utf8')));
+      }
       /* só o que foi COPIADO para www/ é minificado — o fonte em js/ fica intocado */
       const jsDir = join(OUT, 'js');
       if (existsSync(jsDir)) {
@@ -102,7 +125,7 @@ export default defineConfig({
   appType: 'spa',
   publicDir: false,
   customLogger: logger,
-  plugins: [copyLegacyAssets()],
+  plugins: [scheduleProposalsOnWeb(), copyLegacyAssets()],
   build: {
     outDir: 'www',
     emptyOutDir: true,
