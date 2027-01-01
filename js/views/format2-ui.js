@@ -1812,15 +1812,15 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var showRankingShortcut = !cfg.teamCompetition?.enabled && cfg.parceria !== 'super_eight';
     if (showRankingShortcut) {
       structureControls += _sec('Ranking por rodadas sucessivas',
-        '<p style="font-size:.78rem;color:var(--text-muted);margin:0 0 8px;">Agende sorteios com os inscritos ativos e deixe os jogos a combinar entre eles. Essa opção usa rodadas sucessivas na fase classificatória. O horário do sorteio é independente do horário dos jogos.</p>' +
-        (_classifLocked ? '' : '<button type="button" class="btn btn-secondary btn-sm" data-allow-auto-scroll onclick="window._f2SetRecurringRanking()">Configurar sorteio recorrente</button>'));
+        '<p style="font-size:.78rem;color:var(--text-muted);margin:0 0 8px;">Agende sorteios com os inscritos ativos em rodadas sucessivas na fase classificatória. Em Agenda e quadras, escolha quem marca os jogos. O horário do sorteio é independente do horário dos jogos.</p>' +
+        (_classifLocked || hasRecurringDraw || S.recurringRankingSelected ? '' : '<button type="button" class="btn btn-secondary btn-sm" data-allow-auto-scroll onclick="window._f2SetRecurringRanking()">Configurar sorteio recorrente</button>'));
     }
     var showGroupFormation = !hasRecurringDraw && !S.recurringRankingSelected;
     if (showGroupFormation) structureControls += _sec('Formação dos grupos',
       '<div id="f2-category-capacity-slot"></div>' + _rotationSliderCards(0));
     else {
       structureControls += '<div id="f2-category-capacity-slot"></div>' +
-        (_classifLocked ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="window._f2ReturnToGroups()">Configurar fase de grupos</button>');
+        (_classifLocked ? '' : '<button type="button" class="btn btn-secondary btn-sm" onclick="window._f2ReturnToGroups()">Voltar à formação de grupos</button>');
     }
     if (cfg.classifAtiva && ['rotation_groups_8','rotation_groups'].includes(cfg.parceria)) {
       structureControls += _sec(window._t('format2.rotationTableTitle'),
@@ -2698,24 +2698,20 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       return;
     }
     var cfg = S.cfg;
-    var changesAgenda = schedule?.mode === 'organizer';
-    var replacesGroups = cfg.grupos > 1 || cfg.groupFormation || cfg.classificationSchedule ||
-      cfg.groupCategoryRules?.length || cfg.rotationCategoryRules?.length || window.FORMAT2.isGroupRotation(cfg.parceria);
-    if (changesAgenda || replacesGroups) {
-      var changes = ['Usar rodadas sucessivas com sorteio automático na fase classificatória?'];
-      if (changesAgenda) changes.push('A agenda vai mudar para Participantes combinam.');
-      if (replacesGroups) changes.push('A formação de grupos preenchida nesta ficha será substituída.');
-      if (!window.confirm(changes.join('\n\n'))) return;
+    if (!S.recurringRankingSelected) {
+      var groupFields = ['groupFormation', 'classificationSchedule', 'groupCategoryRules',
+        'qualificationCategoryRules', 'rotationCategoryRules', 'rotationTable', 'rotationAllowRepeatPartners'];
+      var replacesGroups = cfg.grupos > 1 || groupFields.some(function (key) { return cfg[key]?.length || (cfg[key] && !Array.isArray(cfg[key])); }) ||
+        window.FORMAT2.isGroupRotation(cfg.parceria);
+      if (replacesGroups && !window.confirm('Usar rodadas sucessivas no lugar da formação de grupos? Você pode recuperar a formação nesta edição pelo botão Voltar à formação de grupos.')) return;
+      var groupSettings = Object.fromEntries(groupFields.map(function (key) { return [key, cfg[key]]; }));
+      S.groupSettingsBeforeRanking = Object.assign(groupSettings, {
+        grupos: cfg.grupos, parceria: cfg.parceria, formacaoDupla: cfg.formacaoDupla,
+        rodadas: Object.assign({}, cfg.rodadas)
+      });
+      groupFields.forEach(function (key) { delete cfg[key]; });
     }
-    window._setEstimatedScheduleMode?.('participants');
     cfg.grupos = 1;
-    delete cfg.groupFormation;
-    delete cfg.classificationSchedule;
-    delete cfg.groupCategoryRules;
-    delete cfg.qualificationCategoryRules;
-    delete cfg.rotationCategoryRules;
-    delete cfg.rotationTable;
-    delete cfg.rotationAllowRepeatPartners;
     if (cfg.disputa === 'dupla' && window.FORMAT2.isGroupRotation(cfg.parceria)) {
       cfg.parceria = 'sorteio_rodada';
       cfg.formacaoDupla = 'sorteio';
@@ -2735,7 +2731,18 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   window._f2ReturnToGroups = function () {
     if (!S || _hasDrawnGames()) return;
     S.recurringRankingSelected = false;
-    window._f2ClassificationStructure('fixed');
+    var previous = S.groupSettingsBeforeRanking;
+    if (!previous) {
+      window._f2ClassificationStructure('fixed');
+      return;
+    }
+    Object.entries(previous).forEach(function (entry) {
+      if (entry[1] === undefined) delete S.cfg[entry[0]];
+      else S.cfg[entry[0]] = entry[1];
+    });
+    delete S.groupSettingsBeforeRanking;
+    _norm();
+    _rerender();
   };
   window._f2SchedManual = function (checked) { if (!S) return; S.cfg.rodadas.drawManual = !!checked; _norm(); _rerender(); };
   // v1.4.12/15: autodesativação dos inscritos (id liga-allow-self-deactivation, lido pelo save
@@ -2757,10 +2764,11 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var endDate = _v('tourn-end-date');
     var endTime = _v('tourn-end-time') || '23:59';
     if (!firstDate || !endDate) return null;
-    var fd = Date.parse(firstDate + 'T' + firstTime + 'Z');
-    var ed = Date.parse(endDate + 'T' + endTime + 'Z');
-    if (isNaN(fd) || isNaN(ed) || ed <= fd) return null;
-    return Math.floor((ed - fd - 1) / (iv * 86400000)) + 1;
+    // Cada sorteio cai em um dia do calendário, na mesma hora local do evento.
+    // Compara datas civis e, no dia do sorteio, compara os horários digitados.
+    var days = (Date.parse(endDate) - Date.parse(firstDate)) / 86400000;
+    if (!Number.isFinite(days) || days < 0 || (days === 0 && endTime <= firstTime)) return null;
+    return Math.floor(days / iv) + (days % iv !== 0 || endTime > firstTime ? 1 : 0);
   }
   window._f2UseSeasonEnd = function () {
     var rounds = S?.cfg.rodadas.drawFirstDate && !S.cfg.rodadas.drawManual

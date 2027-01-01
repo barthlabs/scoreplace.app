@@ -103,17 +103,10 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
     await abrirFormDeTorneio(page);
     await page.getByRole('button', {name:/^Formato e fases/}).click();
     await page.getByRole('button', {name:'Organizador agenda', exact:true}).click();
-    const shortcut = page.getByRole('button', {name:'Configurar sorteio recorrente'});
-    const cancellation = page.waitForEvent('dialog').then(async (dialog) => {
-      const message = dialog.message();
-      await dialog.dismiss();
-      return message;
-    });
-    await shortcut.click();
-    expect(await cancellation).toContain('A agenda vai mudar para Participantes combinam.');
-    await expect(page.getByRole('button', {name:'Organizador agenda', exact:true})).toHaveAttribute('aria-pressed','true');
     page.once('dialog', (dialog) => dialog.accept());
-    await shortcut.click();
+    await page.getByRole('button', {name:'Configurar sorteio recorrente'}).click();
+    await expect(page.getByRole('button', {name:'Organizador agenda', exact:true})).toHaveAttribute('aria-pressed','true');
+    await page.getByRole('button', {name:'Participantes combinam', exact:true}).click();
     const inputDate = page.locator('#f2-sched-date');
     await inputDate.fill('2027-01-03');
     await inputDate.dispatchEvent('change');
@@ -121,14 +114,23 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
     await page.getByRole('button', {name:'Toda semana'}).click();
     await expect(page.locator('#f2-sched-note')).toHaveText(/Todo domingo às 20:00/);
     const result = await page.evaluate(() => {
-      document.getElementById('tourn-end-date').value = '2027-12-31';
+      const endDate = document.getElementById('tourn-end-date');
+      const endTime = document.getElementById('tourn-end-time');
+      endDate.value = '2027-01-10';
+      const boundaryRounds = ['19:59', '20:00', '20:01'].map(time => {
+        endTime.value = time;
+        window._f2UseSeasonEnd();
+        return window._f2GetConfig().rodadas.n;
+      });
+      endDate.value = '2027-12-31';
+      endTime.value = '';
       window._f2UseSeasonEnd();
       const cfg = window._f2GetConfig();
       const phase = window.FORMAT2.compileToPhases(cfg,{sport:'Beach Tennis'}).phases[0];
       window.ScoreplaceFormOverview.back(document.getElementById('form-create-tournament'));
-      return { interval:phase.drawIntervalDays, rounds:phase.rounds, time:phase.drawFirstTime, manual:phase.drawManual };
+      return { interval:phase.drawIntervalDays, rounds:phase.rounds, time:phase.drawFirstTime, manual:phase.drawManual, boundaryRounds };
     });
-    expect(result).toEqual({ interval:7, rounds:52, time:'20:00', manual:false });
+    expect(result).toEqual({ interval:7, rounds:52, time:'20:00', manual:false, boundaryRounds:[1, 1, 2] });
     await page.getByRole('button', {name:/^Agenda e quadras/}).click();
     await expect(page.locator('#f2-recurring-rounds')).toBeVisible();
     await expect(page.locator('#f2-sched-note')).toHaveText(/Todo domingo às 20:00/);

@@ -136,7 +136,7 @@ const coerente = function (s) { return !(s.n > 1 && !(parseInt(s.iv, 10) >= 1));
     return false;
   };
   W._f2SetRecurringRanking();
-  ok(confirmation.includes('A formação de grupos') && W._f2GetConfig().parceria === 'rotation_groups' &&
+  ok(confirmation.includes('recuperar a formação') && W._f2GetConfig().parceria === 'rotation_groups' &&
     W._f2GetConfig().grupos === 2 && W._f2GetConfig().rodadas.modo === 'todos',
     'cancelar a troca mantém a formação de grupos preenchida');
   W.confirm = function () { return true; };
@@ -151,6 +151,10 @@ const coerente = function (s) { return !(s.n > 1 && !(parseInt(s.iv, 10) >= 1));
   ok(phase.formatCode === 'classification_rounds' && phase.rounds === 52 && phase.drawManual === false &&
     phase.drawFirstDate === '2027-01-03' && phase.drawFirstTime === '20:00' && phase.drawIntervalDays === 7,
     'configuração compila em uma temporada de 52 rodadas automáticas a cada domingo');
+  W._f2ReturnToGroups();
+  const restored = W._f2GetConfig();
+  ok(restored.rodadas.modo === 'todos' && restored.grupos === 2 && restored.parceria === 'rotation_groups',
+    'voltar na mesma edição recupera a formação de grupos anterior');
   const reopened = {innerHTML:''};
   W._f2MountInForm(reopened,'Beach Tennis',compiled.cfg,{id:'ranking-semanal',fmt2:compiled.cfg});
   ok(reopened.innerHTML.includes('Todo domingo às 20:00'),'reabrir mostra o dia e horário escolhidos');
