@@ -56,8 +56,20 @@
       "mode": "only"
     },
     "editCanonicalTournamentSlot": {
-      "backendTree": "0d8ad333397aae4a146c203217bb0ed6ea3a8eda",
-      "deployedAt": "2026-12-31T16:07:06.171Z",
+      "backendTree": "4a9b9f53f1516a7e7bfa979aedc59cae5e619fcf",
+      "deployedAt": "2027-01-01T01:41:29.855Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "setTournamentPresence": {
+      "backendTree": "4a9b9f53f1516a7e7bfa979aedc59cae5e619fcf",
+      "deployedAt": "2027-01-01T01:41:29.855Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "deleteTournament": {
+      "backendTree": "4a9b9f53f1516a7e7bfa979aedc59cae5e619fcf",
+      "deployedAt": "2027-01-01T01:41:29.855Z",
       "result": "success",
       "mode": "only"
     }
