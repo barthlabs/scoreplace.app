@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "backendCommit": "9a229071c92a6675de4d2fe4ff0f71f8a062ee49",
+  "backendCommit": "17a63eda55fd477a576ab0702c23dc3fcabb58d4",
   "scopeNote": "Conserva o contrato público e valida as novas portas centrais e regionais do Modo Quadra.",
   "functions": [
     "endMatchOnCourt"
