@@ -97,8 +97,8 @@ ok('⛔ nenhum critério decide ANTES da lista do organizador',
   'voltou um desempate cravado no código, fora da configuração');
 ok('o ranking delega ao comparador CANÔNICO', /_cmpStd\(a, b, _opts\)/.test(corpo));
 ok('  → passando a lista configurada do organizador', /tiebreakers: tiebreakers/.test(corpo));
-ok('  → e o campo primário certo (pontos avançados quando ligado)',
-  /primaryField: _advOn \? 'advancedPoints' : 'points'/.test(corpo));
+ok('  → e o campo primário certo para listas explícitas e torneios anteriores',
+  /primaryField: t.rankingPrimary === 'criteria' \? 'criteria' : \(_advOn \? 'advancedPoints' : 'points'\)/.test(corpo));
 
 // ── confronto direto: as duas pontas têm de falar a MESMA identidade ────────────────
 ok('o confronto direto é chaveado no formato canônico ("|||")', /\|\|\|/.test(corpo),
