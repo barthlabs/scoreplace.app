@@ -7460,6 +7460,7 @@ window._readTournamentBrandingPatch = function(editId) {
 };
 // A comparação usa os valores da ficha e a configuração esportiva normalizada.
 // A personalização tem portas próprias e é coordenada depois da gravação principal.
+// A ordem no DOM muda ao abrir um assunto. Compare os mesmos campos em ordem estável.
 window._tournamentEditorSnapshot = function() {
   var form = document.getElementById('form-create-tournament');
   if (!form) return null;
@@ -7468,7 +7469,8 @@ window._tournamentEditorSnapshot = function() {
       el.id !== 'tourn-name' && !['button','submit','file'].includes(el.type);
   }).map(function(el) {
     return [el.id || el.name || '', el.type, el.value, /^(checkbox|radio)$/.test(el.type) ? el.checked : null];
-  }).filter(function(row) { return !!row[0]; });
+  }).filter(function(row) { return !!row[0]; })
+    .map(function(row) { return JSON.stringify(row); }).sort();
   var config = typeof window._f2GetConfig === 'function' ? window._f2GetConfig() : null;
   return JSON.stringify([fields, config]);
 };

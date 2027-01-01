@@ -74,12 +74,15 @@ const root=path.resolve(__dirname,'..');
     const extra=document.createElement('input');
     extra.dataset.testExtra='';
     extra.setAttribute('aria-label','Teste de configuração extra');
-    form.appendChild(extra);
+    const group=document.createElement('div');
+    group.id='test-extra-unmapped';
+    group.appendChild(extra);
+    form.appendChild(group);
     ScoreplaceFormOverview.refresh(form);
    });
    if (!simplified) {
-    const expand=page.locator('[data-form-overview]').getByRole('button',{name:'Outras configurações'});
-    if (await expand.count()) await expand.click();
+    // The remaining save scenarios exercise controls from several subjects in one draft.
+    await page.evaluate(() => ScoreplaceFormOverview.reveal(document.getElementById('form-create-tournament'), 'test-extra-unmapped'));
    }
   }
   const active=()=>page.locator('#view-container .modal');
@@ -144,8 +147,9 @@ const root=path.resolve(__dirname,'..');
   await page.evaluate(()=>ScoreplaceFormOverview.reveal(document.getElementById('form-create-tournament'),'waitlist-config-section'));
   assert.equal(await field('waitlist-config-section').isVisible(),true,'validação revela a seção realocada');
   await active().locator('#create-tournament-header-host [data-back-nav]').click();
-  await active().getByRole('button',{name:'Outras configurações'}).click();
-  assert.equal(await field('tourn-venue').isVisible(),true,'acesso completo preservado');
+  assert.equal(await active().getByRole('button',{name:'Outras configurações'}).count(),0);
+  await active().getByRole('button',{name:/Identificação/}).click();
+  assert.equal(await field('tourn-venue').isVisible(),true,'a identificação continua acessível pelo seu assunto');
 
   assert.equal(await field('tourn-venue').inputValue(),'Venue from canonical server','editor uses the fresh server document, not the stale summary');
   await page.evaluate(() => window._applySuper8Template('super8_individual'));
