@@ -32,14 +32,14 @@
       "mode": "only"
     },
     "confirmEmailMerge": {
-      "backendTree": "a442409c96c2e5d2ca8119f0d1c3e2f109b17379",
-      "deployedAt": "2026-12-29T04:28:26.433Z",
+      "backendTree": "c3bc70f434f6e0dfd323bd6598f3666fd4eb5990",
+      "deployedAt": "2027-01-01T01:59:11.353Z",
       "result": "success",
       "mode": "only"
     },
     "mergePhoneAccount": {
-      "backendTree": "a442409c96c2e5d2ca8119f0d1c3e2f109b17379",
-      "deployedAt": "2026-12-29T04:28:26.433Z",
+      "backendTree": "c3bc70f434f6e0dfd323bd6598f3666fd4eb5990",
+      "deployedAt": "2027-01-01T01:59:11.353Z",
       "result": "success",
       "mode": "only"
     },
@@ -70,6 +70,30 @@
     "deleteTournament": {
       "backendTree": "c3bc70f434f6e0dfd323bd6598f3666fd4eb5990",
       "deployedAt": "2027-01-01T01:53:59.256Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "deleteAccount": {
+      "backendTree": "c3bc70f434f6e0dfd323bd6598f3666fd4eb5990",
+      "deployedAt": "2027-01-01T01:59:11.353Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "sweepAbandonedTournaments": {
+      "backendTree": "c3bc70f434f6e0dfd323bd6598f3666fd4eb5990",
+      "deployedAt": "2027-01-01T01:59:11.353Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "autoMergeOnProfileUpdate": {
+      "backendTree": "c3bc70f434f6e0dfd323bd6598f3666fd4eb5990",
+      "deployedAt": "2027-01-01T01:59:11.353Z",
+      "result": "success",
+      "mode": "only"
+    },
+    "scheduledAutoMergeCleanup": {
+      "backendTree": "c3bc70f434f6e0dfd323bd6598f3666fd4eb5990",
+      "deployedAt": "2027-01-01T01:59:11.353Z",
       "result": "success",
       "mode": "only"
     }
