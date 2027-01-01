@@ -1962,6 +1962,11 @@ function setupCreateTournamentModal() {
                 <ul id="ranking-scoring-list" aria-label="Critérios de pontuação" style="list-style:none;padding:6px;margin:0 0 .65rem;display:grid;gap:6px;min-height:42px;border:1px dashed rgba(255,255,255,.22);border-radius:8px;"></ul>
                 <small id="ranking-started-warning" style="display:none;color:var(--sp-c-fbbf24,#fbbf24);margin-bottom:.65rem;">${_t('create.rankingPrimaryStartedWarning')}</small>
                 </div>
+                <div id="result-entry-section" style="padding:.8rem 0;border-top:1px solid rgba(88,166,255,.18);">
+                  <p style="margin:0 0 .6rem;font-size:.8rem;color:var(--sp-c-60a5fa,#60a5fa);font-weight:600;text-transform:uppercase;letter-spacing:1px;">Quem lança os placares?</p>
+                  ${window._resultEntryButtonsHtml(0)}
+                  <input type="hidden" id="select-result-entry" value="organizer">
+                </div>
                 <div id="tiebreaker-criteria-section">
                 <p style="margin: .85rem 0 0.5rem; font-size: 0.8rem; color: var(--sp-c-58a6ff,#58a6ff); font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">${_t('create.tiebreakerSection')}</p>
                 <small class="text-muted" style="display:block;margin-bottom:0.5rem;">${_t('create.tiebreakerDesc')}</small>
@@ -1985,11 +1990,6 @@ function setupCreateTournamentModal() {
                 </ul>
                 </div>
                 <div id="tie-resolution-section"></div>
-                <div id="result-entry-section" style="padding:.8rem 0;border-top:1px solid rgba(88,166,255,.18);">
-                  <p style="margin:0 0 .6rem;font-size:.8rem;color:var(--sp-c-60a5fa,#60a5fa);font-weight:600;text-transform:uppercase;letter-spacing:1px;">Quem lança os placares?</p>
-                  ${window._resultEntryButtonsHtml(0)}
-                  <input type="hidden" id="select-result-entry" value="organizer">
-                </div>
               </div>
 
             </form>
