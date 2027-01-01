@@ -229,13 +229,13 @@ console.log('✓ Carimbo integral, recibos direcionados cumulativos e dry-run do
 
 // O recibo principal confirma a árvore implantada por nome e não usa o carimbo autodraw.
 const mainRequired = JSON.parse(fs.readFileSync(path.join(root, '.backend-requerido-main.json'), 'utf8'));
-assert.deepStrictEqual(mainRequired.functions, [
-  'editCanonicalTournamentSlot',
-]);
+const quadraScope = JSON.parse(fs.readFileSync(path.join(root, '.backend-requerido-modo-quadra.json'), 'utf8'));
+assert.deepStrictEqual(mainRequired.functions, quadraScope.protectedMain);
+assert(mainRequired.functions.includes('editCanonicalTournamentSlot'));
 assert.deepStrictEqual(mainRequired.requiredReceipts.map(block => block.functions), [[
   'casualLinkOperation', 'casualSeriesOperation',
   'reconcileOwnTrophies', 'backfillAllUserTrophies', 'scheduledTrophyCheck',
-  'confirmEmailMerge', 'mergePhoneAccount', 'desfazerFusao', 'syncDiscoveryFeed',
+  'desfazerFusao', 'syncDiscoveryFeed',
 ]]);
 
 const mainManifest = { ...mainRequired, backendTree:backendCommit };
@@ -256,9 +256,9 @@ const currentEntries = { ...mainReceipt.entries,
 rejects({ ...mainOptions, mainReceipt:{ ...mainReceipt, entries:currentEntries } },
   /PRINCIPAL: funções sem recibo confirmado: editCanonicalTournamentSlot/);
 const incompleteHistory = { ...mainReceipt.entries };
-delete incompleteHistory.confirmEmailMerge;
+delete incompleteHistory.desfazerFusao;
 rejects({ ...mainOptions, mainReceipt:{ ...mainReceipt, entries:incompleteHistory } },
-  /PRINCIPAL: requiredReceipts.*funções sem recibo confirmado: confirmEmailMerge/);
+  /PRINCIPAL: requiredReceipts.*funções sem recibo confirmado: desfazerFusao/);
 rejects({ ...mainOptions, main:{ ...mainManifest, requiredReceipts:[] } },
   /PRINCIPAL: schema do manifesto delta inválido/);
 const legacyMain = { schema:1, backendTree:backendCommit, functions:mainManifest.functions };
@@ -267,7 +267,7 @@ assert.equal(runGate(mainOptions).status, 0);
 const prepareMain = name => runGate({ ...mainOptions,
   argv:['node','check-backend-publicado.js','--preparar-main','functions:' + name]
 });
-assert.deepStrictEqual(prepareMain('confirmEmailMerge'),{ status:0, diagnostic:'' });
+assert.deepStrictEqual(prepareMain('desfazerFusao'),{ status:0, diagnostic:'' });
 assert.deepStrictEqual(prepareMain('editCanonicalTournamentSlot'),{ status:0, diagnostic:backendCommit });
 for (const version of ['3.0.0', '3.0.1', '10.0.0']) {
   rejects({ version }, /PRINCIPAL: manifesto principal obrigatório/);

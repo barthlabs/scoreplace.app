@@ -17,7 +17,11 @@ for (const name of names) {
   if (new Set(rows.map(row => row.sourceDigest)).size !== 1 || new Set(rows.map(row => row.image)).size !== 1) {
     throw new Error('Imagem ou fonte divergente para ' + name);
   }
-  services[name] = { digest: rows[0].sourceDigest, urls: Object.fromEntries(rows.map(row => [row.region, row.url])) };
+  const protocolDigests = new Set(rows.map(row => row.compat?.source ?? row.sourceDigest));
+  if (protocolDigests.size !== 1 || !/^[a-f0-9]{64}$/.test([...protocolDigests][0])) {
+    throw new Error('Identificador público divergente: ' + name);
+  }
+  services[name] = { digest: [...protocolDigests][0], urls: Object.fromEntries(rows.map(row => [row.region, row.url])) };
 }
 const output = { schema: 2, regions, services };
 const endCourtRows = manifest.filter(row => row.name === 'sp-op-end-court-v2' && row.target === 'endMatchOnCourt');
@@ -28,7 +32,11 @@ if (endCourtRows.length !== regions.length ||
 const { digestForCommit, legacyDigestForCommit } = require('./central-source-digest.js');
 const centralDigest = required.functions.includes('endMatchOnCourt')
   ? digestForCommit(required.backendCommit, root) : legacyDigestForCommit(required.backendCommit, root);
-services['sp-op-end-court-v2'].centralSourceDigest = centralDigest;
+const publicCentral = new Set(endCourtRows.map(row => row.compat?.central ?? centralDigest));
+if (publicCentral.size !== 1 || !/^[a-f0-9]{64}$/.test([...publicCentral][0])) {
+  throw new Error('Identificador central público divergente.');
+}
+services['sp-op-end-court-v2'].centralSourceDigest = [...publicCentral][0];
 const target = path.join(root, 'operation-regions.json');
 const expected = JSON.stringify(output, null, 2) + '\n';
 if (process.argv.includes('--check')) {

@@ -21,6 +21,7 @@ test('--check-live aceita candidato externo e rejeita recovery de placar antiga'
   const regions = JSON.parse(fs.readFileSync(regionsPath, 'utf8'));
   const original = JSON.parse(fs.readFileSync(gatePath, 'utf8'));
   const candidate = structuredClone(original);
+  candidate.sourceCommit = regions.find(row=>row.name==='sp-op-presence-v2').commit;
   // A prova positiva deve acompanhar todas as portas regionais já promovidas.
   // Um deploy de court e score na mesma leva deixa ambas as recoveries antigas.
   const recoveryRegions = {
@@ -45,16 +46,20 @@ test('--check-live aceita candidato externo e rejeita recovery de placar antiga'
 const fs=require('node:fs'),path=require('node:path'),a=process.argv.slice(2),root=process.env.SP_FAKE_ROOT;
 const rows=JSON.parse(fs.readFileSync(path.join(root,'.claude/tmp/operation-regions-manifest-v2.json'))),gate=JSON.parse(fs.readFileSync(process.env.SP_GATE_MANIFEST));
 const region=a[a.indexOf('--region')+1],name=a[3];let value;
+const compatible=row=>Object.entries({
+  SP_OPERATION_COMPAT_DIGEST:row.compat?.source,
+  SP_OPERATION_COMPAT_CENTRAL_DIGEST:row.compat?.central
+}).filter(([,value])=>value).map(([name,value])=>({name,value}));
 if(a[0]==='functions'){
  const row=gate.normal.find(x=>x.name===a[2]);if(!row)process.exit(2);
  value={state:'ACTIVE',buildConfig:{entryPoint:row.name},updateTime:row.updateTime};
 }else if(a[1]==='services'){
  const row=rows.find(x=>x.name===name&&x.region===region)||gate.recovery.find(x=>x.name===name);if(!row)process.exit(2);
  const digest=row.sourceDigest||'unused',served=row.revision;
- value={spec:{template:{spec:{containers:[{image:row.image,env:[{name:'SP_SOURCE_DIGEST',value:digest},{name:'SP_OPERATION_REGION',value:region}]}]}}},status:{url:row.url,latestReadyRevisionName:served,traffic:[{revisionName:served,percent:100,latestRevision:true}]}};
+ value={spec:{template:{spec:{containers:[{image:row.image,env:[{name:'SP_SOURCE_DIGEST',value:digest},{name:'SP_OPERATION_REGION',value:region},...compatible(row)]}]}}},status:{url:row.url,latestReadyRevisionName:served,traffic:[{revisionName:served,percent:100,latestRevision:true}]}};
 }else if(a[1]==='revisions'){
  const row=rows.find(x=>x.revision===name&&x.region===region);if(!row)process.exit(2);
- value={metadata:{name},spec:{containers:[{image:row.image,env:[{name:'SP_SOURCE_DIGEST',value:row.sourceDigest},{name:'SP_OPERATION_REGION',value:region}]}]},status:{conditions:[{type:'Ready',status:'True'}]}};
+ value={metadata:{name},spec:{containers:[{image:row.image,env:[{name:'SP_SOURCE_DIGEST',value:row.sourceDigest},{name:'SP_OPERATION_REGION',value:region},...compatible(row)]}]},status:{conditions:[{type:'Ready',status:'True'}]}};
 }else process.exit(2);
 process.stdout.write(JSON.stringify(value));
 `);

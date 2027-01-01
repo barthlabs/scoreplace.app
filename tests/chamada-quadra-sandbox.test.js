@@ -15,7 +15,7 @@ class TestDate extends Date {
 }
 const HttpsError = class extends Error { constructor(code, message) { super(message); this.code = code; } };
 const paths = [], saved = [], courtStates = new Map(), releases = new Map(), receipts = new Map();
-const runtimeCapability = { ready:true, sourceDigest:'regional-test', centralSourceDigest:'central-test' };
+const runtimeCapability = { ready:true, sourceDigest:'a'.repeat(64), centralSourceDigest:'b'.repeat(64) };
 const deleted = Symbol('delete-field');
 let autoId = 0;
 let tournament, ownerProfile = null, isAdmin = true;
@@ -72,8 +72,9 @@ const context = {
   _matchTiming: require('../js/domain/match-timing.js'),
   _monarchCourtSeries: require('../functions-autodraw/monarch-court-series.js'),
   _monarchSeriesGroup: require('../functions-autodraw/vendor/monarch-series-group.js'),
-  _courtCapabilityDigest: { digestFor: () => 'central-test' },
-  process: { env:{ SP_SOURCE_DIGEST:'regional-test' } },
+  _courtCapabilityDigest: { digestFor: () => 'b'.repeat(64) },
+  _courtReadinessDigests: require('../functions-autodraw/court-readiness-digests'),
+  process: { env:{ SP_SOURCE_DIGEST:'a'.repeat(64) } },
   __dirname:'functions-autodraw',
   _agenda: require('../functions-autodraw/agenda-core.js'),
   _phaseTieCourts: require('../functions-autodraw/phase-tie-courts.js'),
