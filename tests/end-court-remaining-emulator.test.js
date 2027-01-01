@@ -37,7 +37,8 @@ async function run() {
   const backend = createRequire(require.resolve('../functions-autodraw/index.js'));
   const db = backend('firebase-admin/firestore').getFirestore();
   const digest = backend('./court-capability-digest.js').digestFor(path.dirname(backend.resolve('./index.js')));
-  await db.doc('operationRuntimeCapabilities/endMatchOnCourt').set({ ready:true, centralSourceDigest:digest });
+  await db.doc('operationRuntimeCapabilities/endMatchOnCourt').set({ ready:true, sourceDigest:'a'.repeat(64),
+    centralSourceDigest:'b'.repeat(64), writerSourceDigest:'c'.repeat(64), writerCentralSourceDigest:digest });
   const ref = db.collection('tournaments').doc('tour_' + randomUUID());
   const when = '2026-11-13T12:00:00.000Z';
   const base = { isMonarch:true, monarchGroup:0, category:'A', round:1, phaseIndex:0, court:'Quadra 1', p1:'A / B', p2:'C / D' };

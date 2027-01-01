@@ -123,7 +123,7 @@ async function run() {
   const first=alpha[0],series=alpha.filter(m=>String(m.monarchGroup)===String(first.monarchGroup));
   assert.equal(series.length,3);
   const capability=backend('./court-capability-digest.js').digestFor(path.dirname(backend.resolve('./index.js')));
-  await db.doc('operationRuntimeCapabilities/endMatchOnCourt').set({ready:true,centralSourceDigest:capability});
+  await db.doc('operationRuntimeCapabilities/endMatchOnCourt').set({ready:true,sourceDigest:'a'.repeat(64),centralSourceDigest:capability});
   assert.equal((await call('assignMatchCourt',{matchId:first.id,court:'Quadra 1',confirmCall:true})).ok,true);
   const scored=await call('applyMatchResult',{matchId:first.id,payload:{s1:4,s2:3,useSets:false}});
   assert.equal(scored.ok,true,JSON.stringify(scored));
