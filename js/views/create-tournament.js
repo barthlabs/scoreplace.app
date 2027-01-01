@@ -1307,9 +1307,15 @@ function setupCreateTournamentModal() {
                      distribui PRAZOS entre rodadas já existentes. Em evento concentrado (como o
                      NEON), esses prazos intermediários não existem; por isso o organizador precisa
                      ligá-la conscientemente, em vez de receber uma divisão automática na tela. -->
-                <div id="round-bounds-toggle-row" style="display:flex;align-items:center;gap:10px;margin-top:10px;">
+                <div id="round-bounds-toggle-row" style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:10px;">
                   <label class="toggle-switch" style="--toggle-on-bg:#60a5fa;--toggle-on-glow:rgba(96,165,250,0.3);--toggle-on-border:#60a5fa;flex-shrink:0;"><input type="checkbox" id="round-bounds-enabled" aria-label="Personalizar o prazo de cada rodada" onchange="window._rbFormRefresh(true)"><span class="toggle-slider"></span></label>
                   <span style="font-size:0.82rem;color:var(--text-main);">Personalizar o prazo de cada rodada</span>
+                  <div id="round-play-days-field" hidden style="width:100%;">
+                    <label for="round-play-days">Dias para jogar cada rodada</label>
+                    <input id="round-play-days" type="text" inputmode="decimal" class="form-control" style="display:block;width:9rem;" aria-describedby="round-play-days-help round-play-days-note" onchange="window._rbSetPlayDays(this)">
+                    <p id="round-play-days-help">Digite os dias para jogar ou informe o número de rodadas para dividir o período igualmente.</p>
+                    <small id="round-play-days-note" role="status"></small>
+                  </div>
                 </div>
                 <div id="round-bounds-box" style="display:none; margin-top:10px;">
                   <p>Ajuste até quando os participantes podem combinar e jogar cada rodada. A frequência dos sorteios é definida em Formato e fases.</p>
@@ -5764,6 +5770,57 @@ function setupCreateTournamentModal() {
     try { var v = JSON.parse(el.value); return Array.isArray(v) ? v : []; } catch (e) { return []; }
   }
   window._rbDoFormulario = _rbDoFormulario;
+
+  var ROUND_PLAY_DAY_MS = 86400000;
+  function _rbRefreshPlayDays(start, end, n) {
+    var field = document.getElementById('round-play-days-field');
+    var input = document.getElementById('round-play-days');
+    var note = document.getElementById('round-play-days-note');
+    var count = document.getElementById('f2-sched-n');
+    if (!field || !input || !note) return;
+    field.hidden = !count || count.disabled || !(end > start);
+    if (field.hidden) return;
+    var cuts = window._rbNormaliza(_rbDoFormulario(), start, end, n) || [];
+    var days = cuts.length ? (cuts[0] - start) / ROUND_PLAY_DAY_MS : (end - start) / n / ROUND_PLAY_DAY_MS;
+    var lastDays = cuts.length ? (end - cuts[cuts.length - 1]) / ROUND_PLAY_DAY_MS : days;
+    var usual = cuts.every(function (cut, index) {
+      return Math.abs((cut - (index ? cuts[index - 1] : start)) / ROUND_PLAY_DAY_MS - days) < 0.0007;
+    }) && lastDays < days + (window.ScoreplaceRoundBounds.MIN_BETWEEN_STOPS_MS / ROUND_PLAY_DAY_MS);
+    input.value = usual ? String(Number(days.toFixed(4))).replace('.', ',') : '';
+    input.placeholder = usual ? '' : 'Prazos diferentes';
+    note.textContent = !usual ? 'Os prazos variam conforme a régua.' :
+      Math.abs(lastDays - days) > 0.0007
+        ? 'A última rodada tem ' + String(Number(lastDays.toFixed(4))).replace('.', ',') + ' dias.' :
+      'Calculado pelas datas da fase e pelo número de rodadas.';
+  }
+
+  window._rbSetPlayDays = function (input) {
+    var start = _rbCampoMs('tourn-start-date', 'tourn-start-time', '00:00');
+    var end = _rbCampoMs('tourn-end-date', 'tourn-end-time', '23:59:59');
+    var value = input.value.trim();
+    var step = /^\d+(?:[,.]\d+)?$/.test(value)
+      ? Math.round(Number(value.replace(',', '.')) * 1440) * 60000 : NaN;
+    var count = document.getElementById('f2-sched-n');
+    if (!count || count.disabled || !(end > start)) return;
+    if (!value) { window._rbFormReset(); return; }
+    var minimum = window.ScoreplaceRoundBounds.MIN_BETWEEN_STOPS_MS;
+    var n = Math.max(1, 1 + Math.floor((end - start - minimum) / step));
+    var error = !(step >= minimum) ? 'Informe um prazo de pelo menos uma hora.' :
+      step > end - start ? 'O prazo informado excede o período da fase. Ajuste as datas ou o prazo.' :
+      !window._f2Rn?.(n, { requireExact: true }) ? 'Essa quantidade de rodadas não cabe no formato escolhido.' : '';
+    if (error) {
+      window._rbFormRefresh(true);
+      document.getElementById('round-play-days-note').textContent = error;
+      return;
+    }
+    document.getElementById('round-bounds-enabled').checked = true;
+    var cuts = Array.from({ length: n - 1 }, function (_, index) {
+      return window._rbIso(start + (index + 1) * step);
+    });
+    document.getElementById('round-bounds').value = cuts.length ? JSON.stringify(cuts) : '';
+    window._rbFormRefresh(true);
+  };
+
   window._rbFormReset = function () {
     var el = document.getElementById('round-bounds');
     if (el) el.value = '';
@@ -5778,21 +5835,24 @@ function setupCreateTournamentModal() {
       var mount = document.getElementById('round-bounds-mount');
       if (organizerSchedules) { if (box) box.style.display = 'none'; return; }
       if (!box || !mount || typeof window._rbMount !== 'function') return;
-      var ini = _rbCampoMs('tourn-start-date', 'tourn-start-time', '19:00');
-      var fim = _rbCampoMs('tourn-end-date', 'tourn-end-time', '23:59');
+      var ini = _rbCampoMs('tourn-start-date', 'tourn-start-time', '00:00');
+      var fim = _rbCampoMs('tourn-end-date', 'tourn-end-time', '23:59:59');
       var n = _rbNumeroDeRodadas();
+      _rbRefreshPlayDays(ini, fim, n);
       var enabled = !!((document.getElementById('round-bounds-enabled') || {}).checked);
       if (!enabled || isNaN(ini) || isNaN(fim) || fim <= ini || n < 2) { box.style.display = 'none'; return; }
       box.style.display = '';
       if (!mount._rbOn) {
         window._rbMount(mount, {
-          startMs: function () { return _rbCampoMs('tourn-start-date', 'tourn-start-time', '19:00'); },
-          endMs: function () { return _rbCampoMs('tourn-end-date', 'tourn-end-time', '23:59'); },
+          startMs: function () { return _rbCampoMs('tourn-start-date', 'tourn-start-time', '00:00'); },
+          endMs: function () { return _rbCampoMs('tourn-end-date', 'tourn-end-time', '23:59:59'); },
           rodadas: _rbNumeroDeRodadas,
           valor: _rbValorAtual,
           onChange: function (v) {
             var el = document.getElementById('round-bounds');
             if (el) el.value = JSON.stringify((v || []).map(window._rbIso));
+            _rbRefreshPlayDays(_rbCampoMs('tourn-start-date', 'tourn-start-time', '00:00'),
+              _rbCampoMs('tourn-end-date', 'tourn-end-time', '23:59:59'), _rbNumeroDeRodadas());
           }
         });
       } else if (forcarRepintura !== false && mount._rbPinta) {

@@ -204,6 +204,89 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
     await expect(page.locator('#f2-sched-note')).toHaveText(/Todo domingo às 20:00/);
   });
 
+  test('prazo digitado e número de rodadas redistribuem o período sem mudar o sorteio', async ({ page }) => {
+    await abrirFormDeTorneio(page);
+    await page.getByRole('button', {name:/^Agenda e quadras/}).click();
+    await page.getByRole('button', {name:'Participantes combinam', exact:true}).click();
+    await page.locator('#tourn-start-date').fill('2027-01-03');
+    await page.locator('#tourn-start-time').fill('20:00');
+    await page.locator('#tourn-end-date').fill('2027-01-23');
+    await page.locator('#tourn-end-time').fill('20:00');
+    await page.getByRole('button', {name:'Sorteio automático', exact:true}).click();
+    await page.locator('#f2-sched-date').fill('2027-01-03');
+    await page.locator('#f2-sched-time').fill('20:00');
+    await page.getByRole('button', {name:'Toda semana'}).click();
+
+    const days = page.getByLabel('Dias para jogar cada rodada');
+    const rounds = page.locator('#f2-sched-n');
+    const setDays = async value => {
+      await days.fill(value);
+      await days.press('Tab');
+    };
+    await setDays('8');
+    await expect(rounds).toHaveValue('3');
+    await expect(page.locator('#round-play-days-note')).toContainText('última rodada tem 4 dias');
+    const cuts = await page.evaluate(() => window._rbDoFormulario());
+    expect(cuts).toEqual(['2027-01-11T20:00','2027-01-19T20:00']);
+    expect(await page.evaluate(cuts => {
+      const phase = window.FORMAT2.compileToPhases(window._f2GetConfig(), {sport:'Beach Tennis'}).phases[0];
+      const tournament = { format:'Liga', roundBoundsEditorEnabled:true, roundBounds:cuts, phases:[
+        { ...phase, startDate:'2027-01-03', startTime:'20:00', endDate:'2027-01-23', endTime:'20:00', roundBounds:cuts }
+      ] };
+      return {
+        error:window._f2RecurringWindowError(),
+        draw:phase.drawIntervalDays,
+        deadline:window._matchCardRoundDeadlineMs(tournament,{phaseIndex:0,round:2})
+      };
+    }, cuts)).toEqual({error:'',draw:7,deadline:Date.parse('2027-01-19T20:00-03:00')});
+
+    await rounds.fill('2');
+    await rounds.press('Tab');
+    await expect(days).toHaveValue('10');
+    expect(await page.evaluate(() => window._rbDoFormulario())).toEqual([]);
+    await setDays('7,5');
+    await expect(rounds).toHaveValue('3');
+    expect(await page.evaluate(() => window._rbDoFormulario())).toEqual(['2027-01-11T08:00','2027-01-18T20:00']);
+    await setDays('20');
+    await expect(rounds).toHaveValue('1');
+    await expect(page.locator('#round-bounds-box')).toBeHidden();
+    await setDays('0');
+    await expect(rounds).toHaveValue('1');
+    await expect(days).toHaveValue('20');
+    await expect(page.locator('#f2-sched-iv')).toHaveValue('7');
+    await setDays('2,8571');
+    await expect(rounds).toHaveValue('7');
+    await setDays('30');
+    await expect(rounds).toHaveValue('7');
+    await expect(page.locator('#round-play-days-note')).toContainText('excede o período');
+    await setDays('9,99999');
+    await expect(rounds).toHaveValue('2');
+    expect(await page.evaluate(() => window._rbDoFormulario())).toEqual(['2027-01-13T20:00']);
+    await setDays('8');
+    expect(await page.evaluate(() => {
+      window._f2SchedDate('2027-01-11');
+      window._f2SchedInterval(1);
+      return window._f2RecurringWindowError();
+    })).toContain('O sorteio da rodada 1');
+    const saved = await page.evaluate(async () => {
+      window._f2SchedDate('2027-01-03');
+      window._f2SchedInterval(7);
+      window._drawBalanceConfirmed = true;
+      window._drawBalanceChoice = false;
+      document.getElementById('tourn-name').value = 'Prazo de rodada sintético';
+      let captured;
+      window._canCreateTournament = () => true;
+      window.AppStore.addTournament = async payload => {
+        captured = JSON.parse(JSON.stringify(payload));
+        throw new Error('Fim da simulação, sem gravação');
+      };
+      await window._saveTournamentClickHandler();
+      return captured && { top:captured.roundBounds, phase:captured.phases[0].roundBounds,
+        rounds:captured.phases[0].rounds, interval:captured.phases[0].drawIntervalDays };
+    });
+    expect(saved).toEqual({top:cuts, phase:cuts, rounds:3, interval:7});
+  });
+
   test('pontuação principal única troca de lugar e preserva torneios e templates legados', async ({ page }) => {
     await abrirFormDeTorneio(page);
     await page.getByRole('button', {name:/^Pontuação/}).click();

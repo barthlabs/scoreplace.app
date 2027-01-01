@@ -2661,7 +2661,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     if (v === 'ida_volta' && window.FORMAT2.resolveTurnos(S.cfg).groups > 1) { _rerender(); return; }
     S.cfg.rodadas.turnos = v; _norm(); _rerender();
   };
-  window._f2Rn = function (v) {
+  window._f2Rn = function (v, options) {
     if (!S) return;
     var n = parseInt(v, 10);
     if (!(n >= 1)) { return; } // vazio → mantém tudo (repetir intacto), sem re-render
@@ -2675,10 +2675,26 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         }, 0), 1);
       if (n < drawn) { _rerender(); return; }
     }
-    S.cfg.rodadas.n = n;
+    var previous = S.cfg;
+    var previousCount = previous.rodadas.n;
+    S.cfg = { ...previous, rodadas: { ...previous.rodadas, n: n } };
+    _norm();
+    if (options?.requireExact && S.cfg.rodadas.n !== n) {
+      S.cfg = previous;
+      return false;
+    }
+    if (S.cfg.rodadas.n !== previousCount) {
+      var bounds = document.getElementById('round-bounds');
+      if (bounds) bounds.value = '';
+    }
     S.recurringScheduleEdited = true;
-    _norm(); _rerender();
-    window._rbFormRefresh?.(true);
+    _rerender();
+    var daysField = document.getElementById('round-play-days-field');
+    if (daysField && !daysField.hidden && window._estimatedGameHoursState?.mode === 'participants') {
+      document.getElementById('round-bounds-enabled').checked = true;
+      window._rbFormRefresh?.();
+    }
+    return true;
   };
   window._f2UniquePartner = function (checked) {
     if (!S) return;
@@ -2750,8 +2766,24 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var max = _maxRecurringRounds();
     if (max === null) return 'Informe o início e o fim da fase, um primeiro sorteio dentro desse período e o intervalo.';
     var n = S.cfg.rodadas.n;
-    return n > max ? 'Você definiu ' + n + ' rodadas. Nesta janela cabem até ' + max +
-      (max === 1 ? ' sorteio.' : ' sorteios.') + ' Ajuste a quantidade, a frequência ou as datas da fase.' : '';
+    if (n > max) return 'Você definiu ' + n + ' rodadas. Nesta janela cabem até ' + max +
+      (max === 1 ? ' sorteio.' : ' sorteios.') + ' Ajuste a quantidade, a frequência ou as datas da fase.';
+    if (!document.getElementById('round-bounds-enabled')?.checked ||
+        window._estimatedGameHoursState?.mode === 'organizer') return '';
+    var r = S.cfg.rodadas;
+    var dayMs = 86400000;
+    var startTime = document.getElementById('tourn-start-time').value || '00:00';
+    var endTime = document.getElementById('tourn-end-time').value || '23:59:59';
+    var start = window._rbMs(document.getElementById('tourn-start-date').value + 'T' + startTime);
+    var end = window._rbMs(document.getElementById('tourn-end-date').value + 'T' + endTime);
+    var first = window._rbMs(r.drawFirstDate + 'T' + (r.drawFirstTime || '19:00'));
+    var deadlines = window._rbNormaliza(window._rbDoFormulario?.(), start, end, n) ||
+      window._rbIguais(start, end, n);
+    var incompatible = deadlines.findIndex(function (deadline, index) {
+      return first + index * r.drawIntervalDays * dayMs >= deadline;
+    });
+    return incompatible < 0 ? '' : 'O sorteio da rodada ' + (incompatible + 1) +
+      ' está marcado para o prazo final ou depois dele. Ajuste a régua ou o calendário dos sorteios.';
   };
   window._f2UseSeasonEnd = function () {
     if (!S || _hasDrawnGames()) return;

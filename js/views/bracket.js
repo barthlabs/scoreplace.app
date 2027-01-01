@@ -12007,6 +12007,14 @@ function _matchCardRoundDeadlineMs(t, m) {
     rounds = Math.max(round, parseInt(rounds, 10) || 1);
     var start = window._inicioDaFase(t, phaseIndex);
     var end = window._fimDaFase(t, phaseIndex);
+    if (phaseIndex === 0 && t.roundBoundsEditorEnabled === true && typeof window._rbMs === 'function') {
+      // Os cortes da régua e os prazos das notificações usam a mesma data civil de Brasília.
+      var phaseDateMs = function (date, time) {
+        return window._rbMs(typeof date === 'string' && date && !date.includes('T') ? date + 'T' + time : date);
+      };
+      start = phaseDateMs(phase.startDate || t.startDate, phase.startTime || t.startTime || '00:00') || start;
+      end = phaseDateMs(phase.endDate || t.endDate, phase.endTime || t.endTime || '23:59:59') || end;
+    }
     if (!(end > 0) || (rounds > 1 && !(start > 0))) return null;
     // Rodada única termina no fim declarado da fase; não exige uma data inicial
     // apenas para repetir a mesma ponta da janela.
