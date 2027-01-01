@@ -70,7 +70,7 @@ async function test(browserType) {
         };
       });
       for (const script of source) await page.addScriptTag({path:path.join(project,script)});
-      const disabled = await page.evaluate(() => ({ inactive:window._startTournamentContingencyUI()===null,
+      const disabled = await page.evaluate(() => ({ inactive:window._startTournamentContingencyUI({enabled:false})===null,
         listeners:window.listeners.length,calls:window.calls.length }));
       assert.deepEqual(disabled,{inactive:true,listeners:0,calls:0});
       await page.evaluate(() => window._startTournamentContingencyUI({enabled:true,wo:false,roster:false,operations:false}));
