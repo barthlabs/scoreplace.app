@@ -55,7 +55,8 @@ ok(live._computeMonarchStandings(group,{tiebreakers:['vitorias']})[0].name === '
 const editor = fs.readFileSync(path.join(ROOT,'js/views/create-tournament.js'),'utf8');
 const server = fs.readFileSync(path.join(ROOT,'functions-autodraw/index.js'),'utf8');
 ok(editor.includes('window._hydrateRankingCriteria?.(t)') &&
-  editor.includes('cfg.rankingScoringCount = scoring.length') &&
+  editor.includes('cfg.rankingScoringCount = 1') &&
+  editor.includes('cfg.rankingScoringCount = prior.rankingScoringCount') &&
   editor.includes('Object.entries(window._readRankingCriteria?.(_f2cfg, editingTournament)') &&
   server.includes("'phase1Name','rankingPrimary','tiebreakers'") &&
   server.includes('_phaseTieCore.validateRankingCriteria(effectiveTie)'),

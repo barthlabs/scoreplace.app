@@ -1962,19 +1962,19 @@ function setupCreateTournamentModal() {
 
               <!-- Critério principal e desempates da fase classificatória -->
               <div id="tiebreaker-section" style="background: rgba(88,166,255,0.06); border: 1px solid rgba(88,166,255,0.15); border-radius: 12px; padding: 1rem; margin-bottom: 1rem;">
-                <div id="ranking-primary-choice">
-                <h3 style="margin:0 0 .65rem;color:var(--text-main);font-size:1rem;">Critérios de pontuação</h3>
-                <small class="text-muted" style="display:block;margin-bottom:.5rem;">A ordem desta lista define a classificação. Arraste os critérios ou use os controles de cada linha.</small>
-                <ul id="ranking-scoring-list" aria-label="Critérios de pontuação" style="list-style:none;padding:6px;margin:0 0 .65rem;display:grid;gap:6px;min-height:42px;border:1px dashed rgba(255,255,255,.22);border-radius:8px;"></ul>
+                <section id="ranking-primary-choice" class="sp-ranking-box">
+                <h3 style="margin:0 0 .65rem;color:var(--text-main);font-size:1rem;">Pontuação principal</h3>
+                <small class="text-muted" style="display:block;margin-bottom:.5rem;">Escolha um critério principal. Ao trocar, o anterior passa para o início dos desempates.</small>
+                <ul id="ranking-scoring-list" aria-label="Pontuação principal" style="list-style:none;padding:6px;margin:0 0 .65rem;display:grid;gap:6px;min-height:42px;border:1px dashed rgba(255,255,255,.22);border-radius:8px;"></ul>
                 <small id="ranking-started-warning" style="display:none;color:var(--sp-c-fbbf24,#fbbf24);margin-bottom:.65rem;">${_t('create.rankingPrimaryStartedWarning')}</small>
-                </div>
+                </section>
                 <div id="result-entry-section" style="padding:.8rem 0;border-top:1px solid rgba(88,166,255,.18);">
                   <p style="margin:0 0 .6rem;font-size:.8rem;color:var(--sp-c-60a5fa,#60a5fa);font-weight:600;text-transform:uppercase;letter-spacing:1px;">Quem lança os placares?</p>
                   ${window._resultEntryButtonsHtml(0)}
                   <input type="hidden" id="select-result-entry" value="organizer">
                 </div>
-                <div id="tiebreaker-criteria-section">
-                <p style="margin: .85rem 0 0.5rem; font-size: 0.8rem; color: var(--sp-c-58a6ff,#58a6ff); font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">${_t('create.tiebreakerSection')}</p>
+                <section id="tiebreaker-criteria-section" class="sp-ranking-box">
+                <h3 style="margin:0 0 .5rem;font-size:1rem;">Critérios de desempate</h3>
                 <small class="text-muted" style="display:block;margin-bottom:0.5rem;">${_t('create.tiebreakerDesc')}</small>
                 <div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:0.6rem;"><button type="button" class="btn btn-secondary btn-sm" onclick="window._tbExcludeAll()">${_t('create.tbExcludeAll')}</button><button type="button" onclick="window._resetTiebreakers()" style="padding:5px 12px;border-radius:8px;border:1px solid rgba(88,166,255,0.35);background:rgba(88,166,255,0.1);color:var(--sp-c-58a6ff,#58a6ff);font-size:0.74rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">↺ Restaurar critérios sugeridos</button></div>
                 <ul id="tiebreaker-list" aria-label="Critérios de desempate" style="list-style:none;padding:6px;margin:0;display:flex;flex-direction:column;gap:6px;min-height:42px;border:1px dashed rgba(255,255,255,.22);border-radius:8px;">
@@ -1987,14 +1987,16 @@ function setupCreateTournamentModal() {
                   <li draggable="true" data-tb="antiguidade" ontouchstart="window._onTiebreakerTouchStart(event)" ontouchmove="window._onTiebreakerTouchMove(event)" ontouchend="window._onTiebreakerTouchEnd(event)" style="background:var(--sp-g-255-255-255-005,rgba(255,255,255,0.05));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.1));border-radius:8px;padding:8px 12px;cursor:grab;display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--text-bright);user-select:none;"><span style="opacity:0.4;">⠿</span><span style="display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;flex:1 1 auto;min-width:0;"> 👴 ${_t('create.tbOldest')} <small style="color:var(--text-muted); font-size:0.65rem;">${_t('create.tbOldestNote')}</small></span><span style="display:flex;align-items:center;flex:0 0 auto;margin-left:auto;"></span></li>
                   <li draggable="true" data-tb="sorteio" ontouchstart="window._onTiebreakerTouchStart(event)" ontouchmove="window._onTiebreakerTouchMove(event)" ontouchend="window._onTiebreakerTouchEnd(event)" style="background:var(--sp-g-255-255-255-005,rgba(255,255,255,0.05));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.1));border-radius:8px;padding:8px 12px;cursor:grab;display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--text-bright);user-select:none;"><span style="opacity:0.4;">⠿</span><span style="display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;flex:1 1 auto;min-width:0;"> 🎲 ${_t('create.tbRandom')}</span><span style="display:flex;align-items:center;flex:0 0 auto;margin-left:auto;"></span></li>
                 </ul>
-                <p style="margin: 1rem 0 0.4rem; font-size: 0.78rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">${_t('create.tbExcludedSection')}</p>
+                <details class="sp-disclosure">
+                <summary>Critérios disponíveis</summary>
                 <small class="text-muted" style="display:block;margin-bottom:0.5rem;">Mova os critérios de volta com os botões + P ou + D, ou arraste para a lista desejada.</small>
                 <ul id="tiebreaker-excluded-list" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;min-height:40px;border:1px dashed rgba(255,255,255,0.12);border-radius:8px;padding:6px;">
                   <li draggable="true" data-tb="juventude" ontouchstart="window._onTiebreakerTouchStart(event)" ontouchmove="window._onTiebreakerTouchMove(event)" ontouchend="window._onTiebreakerTouchEnd(event)" style="background:var(--sp-g-255-255-255-005,rgba(255,255,255,0.05));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.1));border-radius:8px;padding:8px 12px;cursor:grab;display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--text-bright);user-select:none;"><span style="opacity:0.4;">⠿</span><span style="display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;flex:1 1 auto;min-width:0;"> 👶 ${_t('create.tbYoungest')} <small style="color:var(--text-muted); font-size:0.65rem;">${_t('create.tbYoungestNote')}</small></span><span style="display:flex;align-items:center;flex:0 0 auto;margin-left:auto;"></span></li>
                   <li draggable="true" data-tb="saldo_games" ontouchstart="window._onTiebreakerTouchStart(event)" ontouchmove="window._onTiebreakerTouchMove(event)" ontouchend="window._onTiebreakerTouchEnd(event)" style="background:var(--sp-g-255-255-255-005,rgba(255,255,255,0.05));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.1));border-radius:8px;padding:8px 12px;cursor:grab;display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--text-bright);user-select:none;"><span style="opacity:.4;">⠿</span><span style="flex:1;">🎾 ${_t('create.tbGamesDiff')}</span></li>
                   <li draggable="true" data-tb="games_vencidos" ontouchstart="window._onTiebreakerTouchStart(event)" ontouchmove="window._onTiebreakerTouchMove(event)" ontouchend="window._onTiebreakerTouchEnd(event)" style="background:var(--sp-g-255-255-255-005,rgba(255,255,255,0.05));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.1));border-radius:8px;padding:8px 12px;cursor:grab;display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--text-bright);user-select:none;"><span style="opacity:.4;">⠿</span><span style="flex:1;">🎾 ${_t('create.tbGamesWon')}</span></li>
                 </ul>
-                </div>
+                </details>
+                </section>
                 <div id="tie-resolution-section"></div>
               </div>
 
@@ -2012,7 +2014,9 @@ function setupCreateTournamentModal() {
     // handlers, mas agora acompanham a abertura do painel Inscrições.
     var registrationContent = document.querySelector('#registration-settings .registration-settings-content');
     if (registrationContent) {
-      ['rigor-section', 'enroll-model-section', 'auto-close-container'].forEach(function (id) {
+      var rigorSection = document.getElementById('rigor-section');
+      if (rigorSection) registrationContent.prepend(rigorSection);
+      ['enroll-model-section', 'auto-close-container'].forEach(function (id) {
         var section = document.getElementById(id);
         if (section) registrationContent.appendChild(section);
       });
@@ -2096,6 +2100,7 @@ function setupCreateTournamentModal() {
       const defaultTies = fromList(tbList);
       const defaultExcluded = fromList(excludedList);
       let changed = false;
+      let hydratedRanking;
       let dragged = null;
       let touchPreview = null;
 
@@ -2103,14 +2108,15 @@ function setupCreateTournamentModal() {
         keys.forEach(key => { if (rows.has(key)) list.appendChild(rows.get(key)); });
       }
       function arrange(tournament) {
+        hydratedRanking = tournament;
         put(Array.from(rows.keys()), excludedList);
         const criteria = Array.isArray(tournament.tiebreakers) ? tournament.tiebreakers : defaultTies;
         const count = tournament.fmt2?.rankingScoringCount;
         const primary = primaryKeys[tournament.rankingPrimary] ||
           (tournament.advancedScoring?.enabled ? 'pontos_avancados' : 'pontos');
-        const scored = count > 0 ? criteria.slice(0, count) : [primary];
+        const scored = count > 0 ? criteria.slice(0, 1) : [primary];
         const legacyDirect = tournament.fmt2?.tieResolution === 'singles_then_draw';
-        const ties = count > 0 ? criteria.slice(count) : legacyDirect ? [] : criteria.filter(key => key !== primary);
+        const ties = count > 0 ? criteria.slice(1) : legacyDirect ? [] : criteria.filter(key => key !== primary);
         put(tournament.tiebreakersExcluded || defaultExcluded, excludedList);
         put(ties, tbList);
         put(scored, scoringList);
@@ -2132,11 +2138,19 @@ function setupCreateTournamentModal() {
           previousList.tabIndex = -1;
           (replacement && !replacement.disabled ? replacement : previousList).focus({preventScroll:true});
         }
-        destination.insertBefore(row, before || null);
+        if (destination === scoringList) {
+          const previous = scoringList.firstElementChild;
+          if (previous && previous !== row) tbList.prepend(previous);
+          scoringList.appendChild(row);
+        } else {
+          destination.insertBefore(row, before || null);
+        }
         const key = row.dataset.tb;
         if (destination !== excludedList && ['antiguidade', 'juventude'].includes(key)) {
           const other = rows.get(key === 'antiguidade' ? 'juventude' : 'antiguidade');
-          if (other.parentNode === scoringList && scoringList.children.length === 1) scoringList.appendChild(row);
+          if (other.parentNode === scoringList) {
+            scoringList.appendChild(row);
+          }
           if (other.parentNode !== excludedList) excludedList.appendChild(other);
         }
         if (row.parentNode === scoringList && key === 'pontos_avancados') {
@@ -2255,14 +2269,20 @@ function setupCreateTournamentModal() {
           return { rankingPrimary:previous.rankingPrimary, tiebreakers:previous.tiebreakers,
             tiebreakersExcluded:previous.tiebreakersExcluded };
         }
-        const prior = previous?.fmt2;
+        const origin = previous || hydratedRanking;
+        const prior = origin?.fmt2;
+        if (!changed && prior?.rankingScoringCount > 0) {
+          cfg.rankingScoringCount = prior.rankingScoringCount;
+          return { rankingPrimary:origin.rankingPrimary, tiebreakers:origin.tiebreakers,
+            tiebreakersExcluded:origin.tiebreakersExcluded };
+        }
         const finalChanged = !!prior && (prior.tieResolution || 'draw_order') !== cfg.tieResolution;
-        if (previous && !(cfg.rankingScoringCount || prior?.rankingScoringCount || changed || finalChanged)) {
+        if (previous && !changed && !finalChanged) {
           return { rankingPrimary:previous.rankingPrimary, tiebreakers:previous.tiebreakers,
             tiebreakersExcluded:previous.tiebreakersExcluded };
         }
         const scoring = fromList(scoringList);
-        cfg.rankingScoringCount = scoring.length;
+        cfg.rankingScoringCount = 1;
         return { rankingPrimary:'criteria', tiebreakers:scoring.concat(fromList(tbList)),
           tiebreakersExcluded:fromList(excludedList) };
       };
@@ -5698,6 +5718,8 @@ function setupCreateTournamentModal() {
     // exibida); priorizá-lo fazia a régua desenhar seis partes na fase errada.
     try {
       var t = window._editingTournament || (window.AppStore && window.AppStore._editing) || null;
+      var count = document.getElementById('f2-sched-n');
+      if (count && !count.disabled && Number(count.value) >= 1) return Number(count.value);
       if (t) {
         // Este bloco vive dentro da fase INICIAL; `currentPhaseIndex` é o estado
         // de execução do torneio e pode já apontar para a eliminatória. Nunca o use
@@ -7695,6 +7717,12 @@ window._saveTournamentClickHandler = async function(event) {
         const endDateVal = endDateRaw && endTimeRaw ? endDateRaw + 'T' + endTimeRaw
           : (endDateRaw && window._estimatedGameHoursState && window._estimatedGameHoursState.mode === 'organizer'
             ? endDateRaw + 'T23:59' : endDateRaw);
+        const recurringWindowError = window._f2RecurringWindowError?.();
+        if (recurringWindowError) {
+          window.ScoreplaceFormOverview?.reveal(document.getElementById('form-create-tournament'), 'f2-recurring-rounds');
+          showAlertDialog('Sorteio por intervalo', recurringWindowError);
+          return;
+        }
         const estimatedGameHoursRead = window._readEstimatedGameHours();
         const phaseCallOrder = window._readPhaseCallOrder();
         const phaseGridPlanRead = typeof window._readPhaseGridPlan === 'function' ? window._readPhaseGridPlan() : null;

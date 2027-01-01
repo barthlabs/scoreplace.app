@@ -103,10 +103,39 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
     await abrirFormDeTorneio(page);
     await page.getByRole('button', {name:/^Formato e fases/}).click();
     await page.getByRole('button', {name:'Organizador agenda', exact:true}).click();
-    page.once('dialog', (dialog) => dialog.accept());
-    await page.getByRole('button', {name:'Configurar sorteio recorrente'}).click();
+    await page.getByRole('button', {name:'Por quantidade de rodadas', exact:true}).click();
+    await expect(page.locator('#f2-sched-n')).toBeEnabled();
+    await page.locator('#tourn-start-date').fill('2027-01-03');
+    await page.locator('#tourn-start-time').fill('08:00');
+    await page.locator('#tourn-end-date').fill('2027-01-10');
+    await page.locator('#tourn-end-time').fill('21:00');
+    await page.locator('#f2-sched-n').fill('3');
+    await page.locator('#f2-sched-n').dispatchEvent('change');
     await expect(page.getByRole('button', {name:'Organizador agenda', exact:true})).toHaveAttribute('aria-pressed','true');
     await page.getByRole('button', {name:'Participantes combinam', exact:true}).click();
+    await expect(page.locator('#round-bounds-box')).toBeVisible();
+    const stops = page.locator('#round-bounds-mount [data-rb-stop]');
+    await expect(stops).toHaveCount(2);
+    await stops.first().scrollIntoViewIfNeeded();
+    const stop = await stops.first().boundingBox();
+    await page.mouse.move(stop.x + stop.width / 2, stop.y + stop.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(stop.x + stop.width / 2 + 24, stop.y + stop.height / 2, {steps:4});
+    await page.mouse.up();
+    expect(JSON.parse(await page.locator('#round-bounds').inputValue())).toHaveLength(2);
+    await page.getByRole('button', {name:'Por intervalo de sorteios', exact:true}).click();
+    await expect(page.locator('#f2-sched-n')).toBeDisabled();
+    await expect(page.getByRole('button', {name:'Configurar sorteio recorrente'})).toHaveCount(0);
+    const contrast = await page.locator('#f2-phase-classification-title').evaluate(el => {
+      const tone = color => color.match(/\d+(?:\.\d+)?/g).slice(0,3)
+        .map(Number).map(channel => channel / 255).map(channel =>
+          channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4);
+      const light = color => tone(color).reduce((sum, channel, i) => sum + channel * [.2126,.7152,.0722][i], 0);
+      const style = getComputedStyle(el);
+      const [lo, hi] = [light(style.color), light(style.backgroundColor)].sort((a,b) => a-b);
+      return (hi + .05) / (lo + .05);
+    });
+    expect(contrast).toBeGreaterThanOrEqual(4.5);
     const inputDate = page.locator('#f2-sched-date');
     await inputDate.fill('2027-01-03');
     await inputDate.dispatchEvent('change');
@@ -146,6 +175,83 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
     await participants.click();
     expect(await page.evaluate(() => window._readEstimatedGameHours().mode)).toBe('participants');
     await expect(page.locator('#f2-sched-note')).toHaveText(/Todo domingo às 20:00/);
+  });
+
+  test('pontuação principal única troca de lugar e preserva torneios e templates legados', async ({ page }) => {
+    await abrirFormDeTorneio(page);
+    await page.getByRole('button', {name:/^Pontuação/}).click();
+    const prior = { rankingPrimary:'criteria', tiebreakers:['saldo_games','vitorias','saldo_pontos'],
+      tiebreakersExcluded:[], fmt2:{rankingScoringCount:2, tieResolution:'draw_order'} };
+    const payload = await page.evaluate(previous => {
+      window._hydrateRankingCriteria(previous);
+      return [previous, undefined].map(origin => {
+        const cfg = {...window._f2GetConfig(), tieResolution:'referee_draw'};
+        return { data:window._readRankingCriteria(cfg, origin), count:cfg.rankingScoringCount };
+      });
+    }, prior);
+    for (const result of payload) {
+      expect(result.count).toBe(2);
+      expect(result.data.tiebreakers).toEqual(prior.tiebreakers);
+    }
+    const primary = page.locator('#ranking-scoring-list li');
+    const ties = page.locator('#tiebreaker-list li');
+    await expect(primary).toHaveCount(1);
+    await expect(ties.first()).toHaveAttribute('data-tb','vitorias');
+    await ties.first().getByRole('button', {name:/Mover para pontuação/}).click();
+    await expect(primary).toHaveAttribute('data-tb','vitorias');
+    await expect(ties.first()).toHaveAttribute('data-tb','saldo_games');
+    await ties.last().getByRole('button', {name:/Subir/}).click();
+    await expect(ties.first()).toHaveAttribute('data-tb','saldo_pontos');
+    const changed = await page.evaluate(previous => {
+      const cfg = window._f2GetConfig();
+      return { order:window._readRankingCriteria(cfg,previous).tiebreakers, count:cfg.rankingScoringCount };
+    },prior);
+    expect(changed).toEqual({order:['vitorias','saldo_pontos','saldo_games'],count:1});
+    await page.getByRole('radio', {name:'Sorteio na presença dos jogadores'}).check();
+    await expect(page.locator('input[name="ranking-final-tie"]:checked')).toHaveCount(1);
+    await expect(page.locator('input[name="ranking-final-tie"]:checked')).toHaveValue('referee_draw');
+  });
+
+  test('a ficha distribui controles ativos por assunto e mantém os quatro botões de visibilidade', async ({ page }) => {
+    await abrirFormDeTorneio(page);
+    await expect(page.getByRole('button', {name:'Outras configurações'})).toHaveCount(0);
+    await page.getByRole('button', {name:/^Visibilidade/}).click();
+    await expect(page.locator('[data-form-overview] #tournament-visibility-mode button')).toHaveCount(4);
+    await page.evaluate(() => window.ScoreplaceFormOverview.back(document.getElementById('form-create-tournament')));
+    await page.getByRole('button', {name:/^Inscrições/}).click();
+    await expect(page.locator('[data-form-overview] .registration-settings-content > :first-child')).toHaveAttribute('id','rigor-section');
+    await page.evaluate(() => window.ScoreplaceFormOverview.back(document.getElementById('form-create-tournament')));
+    await page.getByRole('button', {name:/^Participação/}).click();
+    await expect(page.locator('[data-form-overview] #skill-cat-buttons')).toBeVisible();
+    await expect(page.locator('[data-form-overview] #btn-cat-fem')).toBeVisible();
+    await expect(page.locator('[data-form-overview] #btn-add-custom-cat')).toBeVisible();
+    const audit = await page.evaluate(() => {
+      const form = document.getElementById('form-create-tournament');
+      const overview = window.ScoreplaceFormOverview;
+      overview.back(form);
+      const details = [...form.querySelectorAll('details')];
+      details.forEach(el => { el.open = true; });
+      const fields = [...form.querySelectorAll('input:not([type=hidden]), select, textarea, summary')];
+      const visible = el => !el.disabled && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
+      const markers = [...form.querySelectorAll('[data-sp-overview-hidden]')];
+      markers.forEach(el => el.removeAttribute('data-sp-overview-hidden'));
+      const expected = fields.filter(el => visible(el) && !el.matches('#registration-settings > summary'));
+      markers.forEach(el => el.setAttribute('data-sp-overview-hidden',''));
+      const buttons = [...form.querySelectorAll('.sp-form-overview-item')].filter(visible);
+      const visited = new Set();
+      buttons.forEach(button => {
+        button.click();
+        details.forEach(el => { el.open = true; });
+        fields.filter(visible).forEach(field => visited.add(field));
+        overview.back(form);
+      });
+      return {
+        topics: buttons.map(button => button.querySelector('strong').textContent),
+        missing: expected.filter(field => !visited.has(field)).map(field => field.id || field.getAttribute('aria-label') || field.textContent.trim()),
+      };
+    });
+    expect(audit.topics).toEqual(['Identificação','Visibilidade','Inscrições','Participação','Formato e fases','Agenda e quadras','Pontuação','Personalização e TV']);
+    expect(audit.missing).toEqual([]);
   });
 
   test('o bloco do form vive DENTRO da fase inicial, não solto no torneio', async ({ page }) => {

@@ -380,12 +380,15 @@ assert.deepStrictEqual(decisionTitles.map(title => uiBox.innerHTML.indexOf(title
 assert.deepStrictEqual(decisionTitles.map(title => uiBox.innerHTML.indexOf(title)).slice().sort((a, b) => a - b),
   decisionTitles.map(title => uiBox.innerHTML.indexOf(title)), 'as seções seguem a ordem fixa');
 const flowIds = ['Formação dos grupos', 'Inscrição e formação de duplas',
-  'f2-phase-dates-slot', 'id="f2-sched-n"', 'Sortear manualmente',
-  'Data do 1º sorteio', 'Repetir a cada (dias)', 'f2-hours-slot'];
+  'f2-phase-dates-slot', 'Por quantidade de rodadas', 'Por intervalo de sorteios', 'id="f2-sched-n"', 'f2-hours-slot'];
 const flowPositions = flowIds.map(label => uiBox.innerHTML.indexOf(label));
 assert(flowPositions.every(position => position >= 0) &&
   flowPositions.every((position, index) => index === 0 || position > flowPositions[index - 1]),
   'decisões e campos dependentes seguem uma única passada de cima para baixo: ' + JSON.stringify(flowIds.map((label, index) => [label, flowPositions[index]])));
+uiHarness.window._f2RoundMethod(true);
+assert.match(uiBox.innerHTML, /Por intervalo de sorteios[\s\S]*?Data do 1º sorteio[\s\S]*?Repetir a cada \(dias\)[\s\S]*?id="f2-sched-n"[^>]*disabled/,
+  'o intervalo expõe os campos de sorteio antes da quantidade calculada');
+uiHarness.window._f2RoundMethod(false);
 assert.doesNotMatch(uiBox.innerHTML, /Quem disputa os jogos\?|Como se formam as duplas\?/,
   'perguntas estáticas antigas não ocupam espaço no formulário');
 assert.match(uiBox.innerHTML, /Simples[\s\S]*?Duplas[\s\S]*?Inscrição individual[\s\S]*?Dupla formada/,

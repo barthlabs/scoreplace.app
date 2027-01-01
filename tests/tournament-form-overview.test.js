@@ -23,8 +23,8 @@ const enrollmentSource = fs.readFileSync(require.resolve('../js/views/tournament
       <select id="select-sport"><option>Beach Tennis</option></select>
       <input id="tourn-visibility" type="hidden" value="public"><div id="tournament-visibility-mode"><button>Visibilidade</button></div>
       <details id="registration-settings"><summary>Inscrições</summary>
-      <input id="tourn-registration-source" value="scoreplace"><input id="tourn-registration-price-mode" value="single">
-      <input id="tourn-registration-price" value="100">${rigorMarkup}</details>
+      ${rigorMarkup}<input id="tourn-registration-source" value="scoreplace"><input id="tourn-registration-price-mode" value="single">
+      <input id="tourn-registration-price" value="100"></details>
       <div id="cap-max-container"><input id="tourn-max-participants" value="8"></div>
       <details id="tournament-optional-categories"><summary>Categorias</summary></details>
       <div id="fase1-box"><button>Fase</button></div>
@@ -64,7 +64,7 @@ const enrollmentSource = fs.readFileSync(require.resolve('../js/views/tournament
     assert.equal(await page.locator('[data-form-overview]').count(), 1);
     assert.equal(await page.locator('#registration-settings').isVisible(), false);
     assert.equal(await page.locator('#tourn-name').isVisible(), false);
-    await page.getByRole('button', {name:'Rigor da inscrição Casual'}).click();
+    await page.getByRole('button', {name:/^Inscrições.*Casual/}).click();
     const slider = page.getByRole('slider', {name:'Rigor da inscrição'});
     assert.equal(await slider.evaluate(el => el === document.activeElement), true);
     await slider.press('ArrowRight');
@@ -73,7 +73,7 @@ const enrollmentSource = fs.readFileSync(require.resolve('../js/views/tournament
     assert.equal(await slider.getAttribute('aria-valuetext'), 'Oficial');
     await page.locator('label:has(#rigor-req-history)').click();
     await page.getByRole('button', {name:'Voltar à visão geral'}).click();
-    await page.getByRole('button', {name:/Rigor da inscrição.*Oficial/}).click();
+    await page.getByRole('button', {name:/^Inscrições.*Oficial/}).click();
     assert.equal(await page.locator('#rigor-req-history').isChecked(), true);
     assert.deepEqual(await page.evaluate(() => window.collectRigor()), {
       rigor:'oficial', rigorRequire:{gender:false,category:false,age:false,history:true}
@@ -83,7 +83,7 @@ const enrollmentSource = fs.readFileSync(require.resolve('../js/views/tournament
     assert.equal(await slider.getAttribute('aria-valuetext'), 'Moderado');
     assert.deepEqual(await page.evaluate(() => window.collectRigor()), {});
     await page.getByRole('button', {name:'Voltar à visão geral'}).click();
-    await page.getByRole('button', {name:/Rigor da inscrição.*Moderado/}).waitFor();
+    await page.getByRole('button', {name:/^Inscrições.*Moderado/}).waitFor();
     await page.getByRole('button', { name: /Identificação/ }).click();
     assert.equal(await page.locator('#tourn-name').evaluate(el => el === document.activeElement), true);
     await page.locator('#tourn-name').fill('Copa de verão');
@@ -111,7 +111,8 @@ const enrollmentSource = fs.readFileSync(require.resolve('../js/views/tournament
       document.getElementById('extra-example').hidden = false;
       ScoreplaceFormOverview.refresh(document.querySelector('form'));
     });
-    await page.getByRole('button', { name: 'Outras configurações' }).click();
+    assert.equal(await page.getByRole('button', { name: 'Outras configurações' }).count(), 0);
+    await page.evaluate(() => ScoreplaceFormOverview.reveal(document.querySelector('form'), 'extra-example'));
     assert.equal(await page.locator('#registration-settings').isVisible(), true);
     assert.equal(await page.locator('#tourn-registration-source').inputValue(), 'external');
     await page.getByRole('button', { name: 'Voltar à visão geral' }).click();

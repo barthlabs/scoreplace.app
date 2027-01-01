@@ -44,21 +44,31 @@
       const [year, month, day] = date.split('-');
       return [day + '/' + month + '/' + year, value(timeId)].filter(Boolean).join(' às ');
     };
-    const visibility = { public: 'Público', invite: 'Por convite', members: 'Membros', organizers: 'Organização' };
+    const visibility = { public: 'Geral', invite: 'Não listado (link)', members: 'Inscritos', organizers: 'Organização e árbitros' };
     const items = [
       ['Identificação', 'tourn-name', () => [value('tourn-name') || 'Nome pendente', value('select-sport'), value('tourn-venue') || 'Local pendente'].filter(Boolean).join(' · ')],
       ['Visibilidade', 'tournament-visibility-mode', () => visibility[value('tourn-visibility')] || 'Revisar acesso'],
       ['Inscrições', 'registration-settings', () => {
+        const rigor = ({ casual:'Casual', moderado:'Moderado', oficial:'Oficial' })[value('tourn-rigor')] || 'Casual';
         const source = value('tourn-registration-source');
-        if (source === 'external') return 'Externas';
-        if (!source) return 'Revisar origem';
-        if (value('tourn-registration-price-mode') === 'category') return 'Scoreplace · valores por categoria';
         const price = value('tourn-registration-price');
         const amount = price && Number(price.replace(/\./g, '').replace(',', '.'));
-        return 'Scoreplace · ' + (amount === 0 ? 'Gratuita' : price ? 'R$ ' + price : 'valor não informado');
+        const categoryPrices = [...(field('registration-prices')?.querySelectorAll('[data-registration-category]') || [])]
+          .map(input => input.dataset.registrationCategory + ' R$ ' + (input.value || '0,00'));
+        const pricing = value('tourn-registration-price-mode') === 'category'
+          ? ['Valores por categoria', ...categoryPrices].join(' · ') : amount === 0 ? 'Gratuita' : price ? 'R$ ' + price : 'Valor não informado';
+        const payment = [field('tourn-pay-organizer-pix')?.checked && 'Pix',
+          field('tourn-pay-organizer-link')?.checked && 'Link de pagamento',
+          field('registration-simulation-pass-service')?.checked && 'Taxa de serviço repassada'].filter(Boolean);
+        const restrictions = [['gender','Gênero'], ['category','Categoria'], ['age','Idade'], ['history','Histórico']]
+          .filter(([key]) => rigor === 'Oficial' && field('rigor-req-' + key)?.checked).map(([,label]) => label);
+        const opens = dateLabel('tourn-reg-open-date', 'tourn-reg-open-time');
+        const closes = dateLabel('tourn-reg-date', 'tourn-reg-time');
+        const waiting = field('waitlist-enabled')?.checked && ('Lista de espera' + (value('waitlist-capacity') ? ' (' + value('waitlist-capacity') + ')' : ''));
+        return [rigor, ...restrictions, source === 'external' ? 'Externas' : source ? 'Scoreplace' : 'Revisar origem',
+          ...(source === 'scoreplace' ? [pricing, ...payment] : []), opens && 'Abrem em ' + opens,
+          closes && 'Encerram em ' + closes, waiting].filter(Boolean).join(' · ');
       }],
-      ['Rigor da inscrição', 'rigor-section', () =>
-        ({ casual:'Casual', moderado:'Moderado', oficial:'Oficial' })[value('tourn-rigor')] || 'Casual'],
       ['Participação', 'cap-max-container', () => {
         const capacity = value('tourn-max-participants');
         const categories = field('category-preview-list')?.textContent.trim();
@@ -79,14 +89,6 @@
         }
         return cfg && app.FORMAT2?.summary ? app.FORMAT2.summary(cfg) : 'Configuração da fase';
       }],
-      ['Pontuação', 'gsm-section', () => {
-        const sets = value('gsm-setsToWin');
-        const games = value('gsm-gamesPerSet');
-        const tiebreak = value('gsm-tiebreakEnabled') === 'true' && value('gsm-tiebreakPoints');
-        return [sets && (sets === '1' ? '1 set para vencer' : sets + ' sets para vencer'),
-          games && games + ' games por set', tiebreak && 'Tie-break de ' + tiebreak + ' pontos']
-          .filter(Boolean).join(' · ') || 'Regras da modalidade';
-      }],
       ['Agenda e quadras', 'phase-dates-box', () => {
         const start = dateLabel('tourn-start-date', 'tourn-start-time');
         const end = dateLabel('tourn-end-date', 'tourn-end-time');
@@ -96,6 +98,14 @@
         const mode = app._estimatedGameHoursState?.mode || app._editingTournament?.scheduleWindow?.mode;
         const scheduleLabel = mode === 'organizer' ? 'Organizador agenda' : mode === 'participants' ? 'Participantes combinam' : '';
         return [scheduleLabel, dates, courts && courts + (courts === '1' ? ' quadra' : ' quadras'), courtNames].filter(Boolean).join(' · ');
+      }],
+      ['Pontuação', 'gsm-section', () => {
+        const sets = value('gsm-setsToWin');
+        const games = value('gsm-gamesPerSet');
+        const tiebreak = value('gsm-tiebreakEnabled') === 'true' && value('gsm-tiebreakPoints');
+        return [sets && (sets === '1' ? '1 set para vencer' : sets + ' sets para vencer'),
+          games && games + ' games por set', tiebreak && 'Tie-break de ' + tiebreak + ' pontos']
+          .filter(Boolean).join(' · ') || 'Regras da modalidade';
       }],
       ['Personalização e TV', 'tv-personalization', () => {
         const id = value('edit-tournament-id');
@@ -135,45 +145,57 @@
     panel.append(grid);
     let selected = null;
     let all = false;
-    let previousSection = null;
     const actions = doc.createElement('div');
     actions.className = 'sp-form-overview-actions';
     const back = doc.createElement('button');
     back.type = 'button';
     back.textContent = 'Voltar à visão geral';
-    const showAll = doc.createElement('button');
-    showAll.type = 'button';
-    showAll.textContent = 'Outras configurações';
-    actions.append(back, showAll);
+    actions.append(back);
     panel.append(actions);
+    const topicContent = doc.createElement('div');
+    topicContent.className = 'sp-form-topic-content';
+    panel.append(topicContent);
+    const originalPositions = new Map();
+    const inlineTopics = {
+      'tournament-visibility-mode': ['tournament-visibility-mode'],
+      'registration-settings': ['registration-settings', 'reg-open-date-container', 'reg-date-container', 'waitlist-config-section'],
+      'cap-max-container': ['cap-max-container', 'tournament-optional-categories']
+    };
     // Sections can be moved by the format editor. Resolve ownership by stable IDs.
     const sections = {
-      'tourn-name': ['tourn-name', 'select-sport', 'sport-buttons', 'tourn-venue', 'venue-photo-box'],
-      'cap-max-container': ['cap-max-container', 'game-type-buttons', 'enroll-model-section', 'tournament-optional-categories', 'category-capacity-section'],
-      'registration-settings': ['registration-settings', 'waitlist-config-section'],
-      'fase1-box': ['fase1-box', 'phases-section'],
+      'tourn-name': ['tourn-name', 'select-sport', 'sport-buttons', 'tourn-venue', 'venue-photo-box', 'tourn-test-mode-row', 'tourn-preserve-draw-row'],
+      'cap-max-container': ['cap-max-container', 'game-type-buttons', 'inscricao-section', 'tournament-optional-categories', 'category-capacity-section'],
+      'registration-settings': ['registration-settings', 'reg-open-date-container', 'reg-date-container', 'waitlist-config-section'],
+      'fase1-box': ['fase1-box', 'phases-section', 'suico-draw-schedule-fields', 'pairing-wo-box'],
       'gsm-section': ['gsm-section', 'adv-scoring-section', 'tiebreaker-section'],
       'phase-dates-box': ['estimated-games-mode-section', 'phase-dates-box', 'f2-recurring-rounds',
         'estimated-games-window-section', 'phase-call-order-editor', 'round-bounds-toggle-row', 'round-bounds-box',
-        'tourn-court-count', 'tourn-court-names']
+        'tourn-court-count', 'tourn-court-names', 'setup-scope-wrap', 'time-estimates-container']
     };
     const rootsFor = key => (sections[key] || [key]).map(field).filter(Boolean).map(el =>
       el.matches('input,select,textarea') && el.parentElement.matches('label,.form-group') ? el.parentElement : el);
     const hidden = new Set();
-    const hasOtherControls = () => {
-      const mapped = [panel, ...items.flatMap(item => rootsFor(item[1]))];
-      return [...form.querySelectorAll('input:not([type=hidden]), select, textarea, summary')].some(control => {
-        if (control.disabled || mapped.some(root => root === control || root.contains(control))) return false;
-        for (let el = control; el && el !== form; el = el.parentElement) {
-          if (el.hidden || app.getComputedStyle(el).display === 'none') return false;
-        }
-        return true;
-      });
+    const showTopicContent = () => {
+      const nodes = (inlineTopics[selected] || []).flatMap(id => rootsFor(id));
+      for (const [el, marker] of originalPositions) {
+        if (nodes.includes(el)) continue;
+        if (marker.parentNode) marker.replaceWith(el);
+        originalPositions.delete(el);
+      }
+      for (const el of nodes) {
+        if (originalPositions.has(el)) continue;
+        const marker = doc.createComment('');
+        el.before(marker);
+        originalPositions.set(el, marker);
+        if (el.tagName === 'DETAILS') el.open = true;
+        topicContent.appendChild(el);
+      }
+      topicContent.hidden = nodes.length === 0;
     };
     const applyView = () => {
       for (const el of hidden) el.removeAttribute('data-sp-overview-hidden');
       hidden.clear();
-      const hasExtras = all || hasOtherControls();
+      showTopicContent();
       if (!all) {
         const roots = [panel, ...(selected ? rootsFor(selected) : [])].filter(Boolean);
         const visit = el => {
@@ -186,41 +208,33 @@
           }
         };
         for (const child of form.children) visit(child);
+        if (selected === 'gsm-section') {
+          const resultEntry = field('result-entry-section');
+          if (resultEntry) {
+            resultEntry.setAttribute('data-sp-overview-hidden', '');
+            hidden.add(resultEntry);
+          }
+        }
       }
       grid.hidden = !!selected || all;
       const item = items.find(item => item[1] === selected);
-      heading.textContent = all ? 'Outras configurações' : item?.[0] || 'Visão geral';
+      heading.textContent = all ? 'Configuração do torneio' : item?.[0] || 'Visão geral';
       const guidance = selected === 'fase1-box' ? formatProtection() : '';
       note.textContent = all ? '' : selected ? (guidance || item?.[2]() || '') :
         'Valores atuais da ficha. Alterações são aplicadas ao salvar.';
-      note.hidden = !note.textContent;
+      note.hidden = !note.textContent || selected === 'tournament-visibility-mode';
       back.hidden = (!selected && !all) || !!doc.querySelector('#create-tournament-header-host [data-back-nav]');
-      back.textContent = all && previousSection ? 'Voltar ao assunto' : 'Voltar à visão geral';
-      showAll.hidden = !hasExtras;
-      showAll.setAttribute('aria-pressed', String(all));
-      showAll.textContent = all ? (previousSection ? 'Voltar ao assunto' : 'Voltar à visão geral') : 'Outras configurações';
-      if (!back.hidden && all) showAll.hidden = true;
     };
     const goBack = () => {
       if (!all && !selected) return false;
-      const target = all ? previousSection : null;
       all = false;
-      previousSection = null;
-      selected = target;
+      selected = null;
       applyView();
       panel.scrollIntoView({ block: 'start' });
       heading.focus({ preventScroll: true });
       return true;
     };
     back.addEventListener('click', goBack);
-    showAll.addEventListener('click', () => {
-      if (all) { goBack(); return; }
-      previousSection = selected;
-      all = true;
-      selected = null;
-      applyView();
-      panel.scrollIntoView({ block: 'start' });
-    });
     heading.tabIndex = -1;
     const revealSection = target => {
       const el = field(target);
@@ -251,7 +265,8 @@
         if (!el) return;
         revealSection(target);
         const focus = el.matches('input,button,select,textarea,summary') ? el :
-          el.querySelector('summary, input:not([type=hidden]), button, select, textarea');
+          [...el.querySelectorAll('summary, input:not([type=hidden]), button, select, textarea')]
+            .find(control => !control.disabled && control.getClientRects().length);
         if (focus) focus.focus({ preventScroll: true });
         panel.scrollIntoView({ block: 'start' });
       });
@@ -292,7 +307,10 @@
     };
     for (const event of ['input', 'change', 'click', 'focusin']) form.addEventListener(event, schedule);
     form.addEventListener('invalid', event => {
-      if (event.target.closest('[data-sp-overview-hidden]')) { all = true; selected = null; applyView(); }
+      if (event.target.closest('[data-sp-overview-hidden]')) {
+        if (event.target.id) revealSection(event.target.id);
+        else { all = true; selected = null; applyView(); }
+      }
     }, true);
     mounted.set(form, { refresh, capture, report, reveal:revealSection, back:goBack });
     refresh();

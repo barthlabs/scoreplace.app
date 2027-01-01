@@ -122,27 +122,16 @@ const coerente = function (s) { return !(s.n > 1 && !(parseInt(s.iv, 10) >= 1));
 // Ranking semanal vem da mesma agenda que o servidor lê.
 (function () {
   const cfg = W.FORMAT2.defaultConfig('Beach Tennis');
-  Object.assign(cfg, { classifAtiva:true, parceria:'rotation_groups', grupos:2 });
+  Object.assign(cfg, { classifAtiva:true, parceria:'sorteio_rodada', grupos:1 });
   cfg.eliminatoria.ativa = false;
-  cfg.rodadas.modo = 'todos';
+  cfg.rodadas.modo = 'fixo';
   cfg.rodadas.drawFirstDate = '';
   cfg.rodadas.drawIntervalDays = null;
   const box = {innerHTML:''};
   W._f2MountInForm(box,'Beach Tennis',cfg,{id:'ranking-semanal'});
-  ok(box.innerHTML.includes('Configurar sorteio recorrente'),'sorteio recorrente pode ser escolhido explicitamente');
-  let confirmation;
-  W.confirm = function (message) {
-    confirmation = message;
-    return false;
-  };
-  W._f2SetRecurringRanking();
-  ok(confirmation.includes('recuperar a formação') && W._f2GetConfig().parceria === 'rotation_groups' &&
-    W._f2GetConfig().grupos === 2 && W._f2GetConfig().rodadas.modo === 'todos',
-    'cancelar a troca mantém a formação de grupos preenchida');
-  W.confirm = function () { return true; };
-  W._f2SetRecurringRanking();
-  delete W.confirm;
-  ok(W._f2GetConfig().rodadas.drawIntervalDays === 7,'atalho sugere repetição semanal');
+  ok(box.innerHTML.includes('Por intervalo de sorteios'),'intervalo pode ser escolhido na fase');
+  W._f2RoundMethod(true);
+  ok(W._f2GetConfig().rodadas.drawIntervalDays === 7,'modo por intervalo sugere repetição semanal');
   W._f2SchedDate('2027-01-03');
   W._f2SchedTime('20:00');
   W._f2Rn(52);
@@ -151,10 +140,6 @@ const coerente = function (s) { return !(s.n > 1 && !(parseInt(s.iv, 10) >= 1));
   ok(phase.formatCode === 'classification_rounds' && phase.rounds === 52 && phase.drawManual === false &&
     phase.drawFirstDate === '2027-01-03' && phase.drawFirstTime === '20:00' && phase.drawIntervalDays === 7,
     'configuração compila em uma temporada de 52 rodadas automáticas a cada domingo');
-  W._f2ReturnToGroups();
-  const restored = W._f2GetConfig();
-  ok(restored.rodadas.modo === 'todos' && restored.grupos === 2 && restored.parceria === 'rotation_groups',
-    'voltar na mesma edição recupera a formação de grupos anterior');
   const reopened = {innerHTML:''};
   W._f2MountInForm(reopened,'Beach Tennis',compiled.cfg,{id:'ranking-semanal',fmt2:compiled.cfg});
   ok(reopened.innerHTML.includes('Todo domingo às 20:00'),'reabrir mostra o dia e horário escolhidos');
@@ -165,9 +150,9 @@ const coerente = function (s) { return !(s.n > 1 && !(parseInt(s.iv, 10) >= 1));
   ok(agenda.slotDevido(schedule,first,timezone) === first &&
     agenda.proximoSlotFuturo(schedule,first,timezone) === first + 7*86400000,
     'o servidor lê o primeiro domingo às 20h e agenda o próximo no mesmo horário');
-  W._f2ReturnToGroups();
-  ok(W._f2GetConfig().rodadas.modo === 'todos' ,
-    'é possível voltar para formação de grupos antes do sorteio');
+  W._f2RoundMethod(false);
+  ok(W._f2GetConfig().rodadas.drawManual && W._f2GetConfig().rodadas.n === 52,
+    'modo por quantidade mantém o total até o organizador editar');
 })();
 
 // Super 8: escolha anterior às rodadas e modo manual sem agendamento persistido.

@@ -5212,3 +5212,30 @@ body.sp-ds-navigation .back-hdr-ham {
   background: #493100;
   color: #ffe29d;
 }
+
+.sp-form-topic-content:not([hidden]) {
+  margin-top: .8rem;
+}
+.sp-form-topic-content > #registration-settings > summary {
+  display: none;
+}
+.sp-form-topic-content > #registration-settings {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.sp-ranking-box {
+  padding: .75rem;
+  margin-block: .75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+}
+
+.sp-round-method {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+.sp-round-method > button {
+  white-space: normal !important;
+}

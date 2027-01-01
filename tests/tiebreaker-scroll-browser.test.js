@@ -4,7 +4,7 @@ const source=fs.readFileSync('js/views/create-tournament.js','utf8');
 const setupStart = source.indexOf("    const scoringList = document.getElementById('ranking-scoring-list');");
 const setupEnd = source.indexOf('  // Tamanho de time por modalidade', setupStart);
 const setup = '(() => {\n' + source.slice(setupStart, setupEnd).trimEnd() + ')();';
-const formStart = source.indexOf('<div id="ranking-primary-choice">');
+const formStart = source.indexOf('<section id="ranking-primary-choice"');
 const formEnd = source.indexOf('<div id="tie-resolution-section">', formStart);
 const formMarkup = source.slice(formStart, formEnd).replace(/\$\{[^}]+\}/g, 'Critério');
 const anchor=source.slice(source.indexOf('(function _attachCreateFormScrollAnchor()'),source.indexOf('\n// Padrão centralizado:',source.indexOf('(function _attachCreateFormScrollAnchor()')));
@@ -14,6 +14,7 @@ const anchor=source.slice(source.indexOf('(function _attachCreateFormScrollAncho
    (nested?'height:550px;overflow:auto':'')+'}</style><div id="host"><form id="form-create-tournament">'+
    '<div style="height:1000px"></div>'+formMarkup+'<div style="height:1200px"></div></form></div>');
  await page.addScriptTag({content:setup+'\n'+anchor});
+ await page.locator('#tiebreaker-criteria-section details').evaluate(el => { el.open = true; });
  const original = await page.locator('#tiebreaker-list li').count();
  await page.evaluate(nested=>{if(nested)document.getElementById('host').scrollTop=900;else window.scrollTo(0,900)},nested);
  const position=()=>page.evaluate(nested=>nested?document.getElementById('host').scrollTop:scrollY,nested);
@@ -30,8 +31,8 @@ const anchor=source.slice(source.indexOf('(function _attachCreateFormScrollAncho
  await victories.locator('button[aria-label^="Mover para pontuação"]').evaluate(btn=>{btn.focus({preventScroll:true});btn.click()});
  await page.evaluate(()=>new Promise(requestAnimationFrame));
  assert.equal(await position(),before,'mover para pontuação mantém posição');
- await victories.locator('button[aria-label^="Subir"]').evaluate(button => button.click());
- await page.locator('li[data-tb="saldo_games"] button[aria-label^="Mover para desempate"]').evaluate(button => button.click());
+ assert.equal(await page.locator('#ranking-scoring-list li').count(),1);
+ assert.equal(await page.locator('#tiebreaker-list li').first().getAttribute('data-tb'),'saldo_games');
  const saved = await page.evaluate(() => {
    const fmt2 = {classifAtiva:true, tieResolution:'singles_then_draw'};
    const fields = window._readRankingCriteria(fmt2);
