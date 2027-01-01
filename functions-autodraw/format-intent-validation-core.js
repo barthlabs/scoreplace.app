@@ -38,6 +38,7 @@ const INTEGERS = [
   ['eliminatoria.bestNextByGroup.destIndex', 0],
   ['classificados', 1],
   ['tieSinglesPoints', 1],
+  ['rankingScoringCount', 1],
   ['rodadas.n', 1],
   ['classificationPairing.clusterSize', 2],
   ['classificationSchedule.gamesPerUnit', 1],

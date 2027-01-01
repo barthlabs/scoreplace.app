@@ -4,7 +4,6 @@ const tie = require('../functions-autodraw/phase-tie-core');
 const courts = require('../functions-autodraw/phase-tie-courts');
 const fs = require('fs');
 const operations = fs.readFileSync(require.resolve('../functions-autodraw/index.js'), 'utf8');
-const createTournamentUi = fs.readFileSync(require.resolve('../js/views/create-tournament.js'), 'utf8');
 const storeSource = fs.readFileSync(require.resolve('../js/store.js'), 'utf8');
 const tournamentCreate = fs.readFileSync(require.resolve('../functions-autodraw/tournament-create.js'), 'utf8');
 assert.doesNotMatch(operations, /_phaseTieCourts\.callPending\(/,
@@ -32,13 +31,23 @@ assert.deepStrictEqual(orderedDrawTwo.tiebreakersExcluded, ['sorteio'],
   'sorteio final removido da ordem esportiva fica visivelmente em não considerados');
 assert.match(tournamentCreate, /canonicalizeTieFallback\(config\)/,
   'criação no servidor aplica a mesma regra de fallback ao torneio novo');
-const drawTwoSaveBranch = createTournamentUi.slice(
-  createTournamentUi.indexOf("if (_f2cfg && _f2cfg.tieResolution === 'singles_draw_two')"),
-  createTournamentUi.indexOf('// Sistema de Pontos Avançado', createTournamentUi.indexOf("if (_f2cfg && _f2cfg.tieResolution === 'singles_draw_two')")));
-assert.match(drawTwoSaveBranch, /tiebreakers\s*=.*filter\(function \(key\) \{ return key !== 'sorteio'; \}\)/,
-  'save da ficha não põe sorteio na ordem esportiva em singles_draw_two');
-assert.match(drawTwoSaveBranch, /tiebreakersExcluded\s*=.*concat\('sorteio'\)/,
-  'save da ficha deixa o sorteio visível entre os critérios não considerados');
+const selectable = {
+  fmt2: { tieResolution:'singles_then_draw', rankingScoringCount:1 },
+  rankingPrimary:'criteria', tiebreakers:['saldo_games', 'vitorias'], tiebreakersExcluded:[]
+};
+tie.validateRankingCriteria(selectable);
+assert.deepStrictEqual(tie.canonicalTieFallbackView(selectable).tiebreakers, selectable.tiebreakers,
+  'simples como método final preserva tanto a pontuação quanto os desempates anteriores');
+const appDraw = { ...selectable, fmt2:{ ...selectable.fmt2, tieResolution:'draw_order' } };
+assert.deepStrictEqual(tie.canonicalTieFallbackView(appDraw).tiebreakers, ['saldo_games', 'vitorias', 'sorteio']);
+assert.throws(() => tie.validateRankingCriteria({ ...selectable, tiebreakers:['sorteio', 'vitorias'] }), /Revise/);
+assert.throws(() => tie.validateRankingCriteria({ ...selectable, tiebreakers:['vitorias', 'vitorias'] }), /Revise/);
+const compare = require('../functions-autodraw/vendor/standings-core').standingsCompareConfig;
+const moreGames = { gamesWon:9, gamesLost:2, wins:1, points:1 };
+const moreWins = { gamesWon:7, gamesLost:5, wins:4, points:30 };
+assert(compare(moreGames, moreWins, {primaryField:'criteria', tiebreakers:selectable.tiebreakers}) < 0);
+assert(compare(moreGames, moreWins, {primaryField:'criteria', tiebreakers:['vitorias', 'saldo_games']}) > 0);
+assert(compare(moreGames, moreWins, {primaryField:'criteria', tiebreakers:['games_vencidos']}) < 0);
 const persistedLegacy = { fmt2: { tieResolution: 'singles_draw_two' },
   tiebreakers: ['vitorias', 'saldo_games', 'sorteio'], tiebreakersExcluded: [] };
 const normalizedLegacyView = tie.canonicalTieFallbackView(persistedLegacy);

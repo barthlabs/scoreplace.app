@@ -50,24 +50,22 @@ test.describe('Camada 2 — Criar Torneio: configurador de fases', () => {
   });
 });
 
-test('saldo principal, simples e nenhum desempate adicional podem coexistir sem salvar', async ({ page }) => {
+test('saldo principal, vitórias e simples final podem coexistir sem salvar', async ({ page }) => {
   await openCreateModal(page);
   await page.evaluate(() => {
     window._f2MountInForm(document.getElementById('f2-config-mount'), 'Beach Tennis', null, null);
     window._f2ClassifAtiva(true);
+    window._f2TeamForm('super_eight');
   });
-  await expect(page.locator('#tie-resolution-section')).toContainText('Simples de desempate');
-  expect(await selVal(page, 'ranking-primary')).toBe('games_diff');
-  expect(await page.locator('#ranking-primary-buttons [data-ranking-primary]').evaluateAll(items => items.map(item => item.dataset.rankingPrimary))).toEqual(['games_diff', 'wins', 'points']);
-  await expect(page.locator('#ranking-primary-buttons .ranking-primary-active')).toHaveCount(1);
-  await expect(page.locator('[data-ranking-primary="games_diff"]')).toHaveCSS('background-color', 'rgb(37, 99, 235)');
-  await page.getByRole('button', { name: 'Simples de desempate' }).click();
-  await expect(page.locator('#tie-resolution-section')).toContainText('Pontos para vencer');
+  await page.getByRole('button', {name:/^Pontuação/}).click();
+  await expect(page.locator('#ranking-scoring-list li')).toHaveAttribute('data-tb','saldo_games');
+  await page.locator('label').filter({hasText:'Jogos de simples'}).click();
   await expect(page.locator('#sp-tie-points')).toHaveValue('5');
-  await expect(page.locator('#tiebreaker-criteria-section')).toBeHidden();
-  await page.getByRole('button', { name: 'Critérios de desempate' }).click();
   await expect(page.locator('#tiebreaker-criteria-section')).toBeVisible();
+  await expect(page.locator('#tiebreaker-list [data-tb="vitorias"]')).toHaveCount(1);
+  await expect(page.locator('input[name="ranking-final-tie"]:checked')).toHaveCount(1);
 });
+
 
 test('todos os formatos usam os três tempos da ficha e ocultam prazos por rodada', async ({ page }) => {
   await openCreateModal(page);

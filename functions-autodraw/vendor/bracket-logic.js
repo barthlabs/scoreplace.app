@@ -341,7 +341,7 @@ window._computeMonarchStandings = function(group, t, category) {
       var rule = (phase?.classification?.rotationCategoryRules || []).find(r => r.category === String(m.category || category || ''));
       var eight = phase?.kind === 'classification' && phase.classification?.partnerRotation === 'groups' &&
         rule?.groupFormation?.mode === 'size' && Number(rule.groupFormation.value) === 8;
-      if (t && (t.rankingPrimary === 'games_diff' || (eight && (t.tiebreakers || []).some(k => k === 'saldo_games' || k === 'games_vencidos')))) {
+      if (t && (t.rankingPrimary === 'games_diff' || (t.rankingPrimary === 'criteria' && (t.tiebreakers || []).includes('saldo_games')) || (eight && (t.tiebreakers || []).some(k => k === 'saldo_games' || k === 'games_vencidos')))) {
         gw1 = s1; gw2 = s2;
       }
     }
@@ -490,7 +490,7 @@ window._computeMonarchStandings = function(group, t, category) {
     };
   }
   var _cfgTb = (t && Array.isArray(t.tiebreakers)) ? t.tiebreakers : null;
-  if ((!_cfgTb && (!t || ['games_diff', 'wins'].indexOf(t.rankingPrimary) < 0)) || typeof window._standingsCompareConfig !== 'function') {
+  if ((!_cfgTb && (!t || ['games_diff', 'wins', 'criteria'].indexOf(t.rankingPrimary) < 0)) || typeof window._standingsCompareConfig !== 'function') {
     if (_ordCong) {
       return _linhas.slice().sort(function (a, b) {
         var d = _ordCong(a) - _ordCong(b);
@@ -502,7 +502,7 @@ window._computeMonarchStandings = function(group, t, category) {
   }
   var _opts = {
     tiebreakers: _cfgTb, adv: _adv,
-    primaryField: t && ['games_diff', 'wins'].indexOf(t.rankingPrimary) >= 0 ? t.rankingPrimary : (_adv ? 'advancedPoints' : 'points'),
+    primaryField: t && ['games_diff', 'wins', 'criteria'].indexOf(t.rankingPrimary) >= 0 ? t.rankingPrimary : (_adv ? 'advancedPoints' : 'points'),
     // confronto direto sai dos JOGOS DESTE GRUPO, por uid (nome só pra quem não tem conta)
     h2h: (typeof window._standingsBuildH2H === 'function')
       ? window._standingsBuildH2H(matches, function (m, lado) {
@@ -1424,8 +1424,8 @@ function _computeStandings(t, category) {
   // values from displayed standings too, including older tournament records.
   const tieResolution = t.fmt2 && t.fmt2.tieResolution;
   const tiebreakers = Array.isArray(t.tiebreakers)
-    ? (tieResolution === 'singles_then_draw' ? []
-      : tieResolution === 'singles_draw_two' || tieResolution === 'referee_draw'
+    ? (tieResolution === 'singles_then_draw' && !t.fmt2.rankingScoringCount ? []
+      : tieResolution === 'singles_then_draw' || tieResolution === 'singles_draw_two' || tieResolution === 'referee_draw'
         ? t.tiebreakers.filter(function (key) { return key !== 'sorteio'; })
         : t.tiebreakers)
     : defaultTb;
@@ -1481,7 +1481,7 @@ function _computeStandings(t, category) {
     var _optsStd = {
       tiebreakers: tiebreakers,
       // com pontuação avançada ligada, é ela que lidera — senão os pontos simples
-      primaryField: ['games_diff', 'wins'].indexOf(t.rankingPrimary) >= 0 ? t.rankingPrimary : (_advPrimary ? 'advancedPoints' : 'points'),
+      primaryField: ['games_diff', 'wins', 'criteria'].indexOf(t.rankingPrimary) >= 0 ? t.rankingPrimary : (_advPrimary ? 'advancedPoints' : 'points'),
       h2h: h2h, birth: birthByName,
       // `sorteio` = ORDEM DA CHAVE (quem aparece no jogo mais cedo vem antes) — regra do dono
       ordem: (typeof window._standingsOrdemChave === 'function')
@@ -2752,7 +2752,7 @@ function _rankByTiebreakers(t, playerNames) {
   if (_cmpStd) {
     var _opts = {
       tiebreakers: tiebreakers,
-      primaryField: _advOn ? 'advancedPoints' : 'points',
+      primaryField: t.rankingPrimary === 'criteria' ? 'criteria' : (_advOn ? 'advancedPoints' : 'points'),
       h2h: h2h, birth: birthByName,
       /* ⛔⛔ A UNIDADE DO SALDO — sem ela, `saldo_pontos` comparava o placar de SETS e a repescagem
        * saía errada. MEDIDO na Confra (26/set/2026): entre 18 derrotados, o saldo em sets dava só dois
@@ -4161,7 +4161,7 @@ function _updateProgressiveClassification(t) {
       if (!_cmpTb) return 0;                       // sem o canônico, ordem preservada — nunca 2ª régua
       return _cmpTb(a, b, {
         tiebreakers: _userTb,
-        primaryField: _advTb ? 'advancedPoints' : 'points',
+        primaryField: t.rankingPrimary === 'criteria' ? 'criteria' : (_advTb ? 'advancedPoints' : 'points'),
         h2h: _h2hAllGroups, birth: _birthByName
       });
     };

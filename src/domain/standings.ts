@@ -133,6 +133,7 @@ namespace ScoreplaceStandings {
   }
 
   export const CRITERIOS: Record<string, Criterion> = {
+    pontos: (a, b) => n(b.points) - n(a.points),
     pontos_avancados: (a, b) => n(b.points) - n(a.points),
     vitorias: (a, b) => n(b.wins) - n(a.wins),
     /* ⛔⛔⛔ SALDO É SEMPRE O MAIS RICO QUE DER — ordem do dono, 26/set/2026, e vale em TODO o programa:
@@ -234,7 +235,7 @@ namespace ScoreplaceStandings {
       const gamesResult = CRITERIOS.saldo_games(a, b);
       if (gamesResult) return gamesResult;
     }
-    if (primary !== 'games_diff' && a[primary] != null && b[primary] != null && n(b[primary]) !== n(a[primary])) return n(b[primary]) - n(a[primary]);
+    if (primary !== 'games_diff' && primary !== 'criteria' && a[primary] != null && b[primary] != null && n(b[primary]) !== n(a[primary])) return n(b[primary]) - n(a[primary]);
     // Ausente mantém o legado; [] é a escolha explícita de não desempatar.
     if (!Array.isArray(list)) return standingsCompare(a, b, Boolean(options.adv));
     if (!list.length) return 0;

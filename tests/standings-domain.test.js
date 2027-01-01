@@ -54,13 +54,12 @@ ok(live._computeMonarchStandings(group,{tiebreakers:['vitorias']})[0].name === '
   'motor real escolhe pontos ou saldo de games conforme configuração persistida');
 const editor = fs.readFileSync(path.join(ROOT,'js/views/create-tournament.js'),'utf8');
 const server = fs.readFileSync(path.join(ROOT,'functions-autodraw/index.js'),'utf8');
-ok(editor.includes("tourData.rankingPrimary = rankingPrimaryEl") &&
-  editor.indexOf('data-ranking-primary="games_diff"') < editor.indexOf('data-ranking-primary="wins"') &&
-  editor.indexOf('data-ranking-primary="wins"') < editor.indexOf('data-ranking-primary="points"') &&
-  editor.includes("window._setRankingPrimary('games_diff');") &&
-  editor.includes("window._setRankingPrimary(['games_diff', 'wins', 'points']") &&
-  server.includes("'phase1Name','rankingPrimary','tiebreakers'"),
-  'editor carrega e salva a escolha e o servidor aceita o campo declarativo');
+ok(editor.includes('window._hydrateRankingCriteria?.(t)') &&
+  editor.includes('cfg.rankingScoringCount = scoring.length') &&
+  editor.includes('Object.entries(window._readRankingCriteria?.(_f2cfg, editingTournament)') &&
+  server.includes("'phase1Name','rankingPrimary','tiebreakers'") &&
+  server.includes('_phaseTieCore.validateRankingCriteria(effectiveTie)'),
+  'editor e servidor usam a ordem persistida na criação e edição');
 
 const matches = [{ winner: 'Ana', team1Uids: ['uA'], team2Uids: ['uB'], sets: [{ tiebreak: { pointsP1: 7, pointsP2: 5 } }] }];
 const slots = (match, side) => side === 'p1' ? match.team1Uids : match.team2Uids;

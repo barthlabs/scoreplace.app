@@ -81,20 +81,15 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
         (tie.compareDocumentPosition(elim) & Node.DOCUMENT_POSITION_FOLLOWING));
     });
     expect(order).toBe(true);
-    await expect(page.locator('[data-ranking-primary="points"]')).toContainText('Pontos avançados');
-    await page.locator('[data-ranking-primary="points"]').click();
-    await expect(page.locator('#ranking-primary-desc')).toContainText('Soma dos valores');
-    await expect(page.locator('#ranking-primary')).toHaveValue('points');
+    await page.getByRole('button', {name:/^Pontuação/}).click();
+    await page.locator('#tiebreaker-list li[data-tb="pontos_avancados"]').getByRole('button', {name:/Mover para pontuação/}).click();
+    await expect(page.locator('#ranking-scoring-list [data-tb="pontos_avancados"]')).toHaveCount(1);
     await expect(page.locator('#adv-scoring-enabled')).toBeChecked();
     await page.evaluate(() => window._f2TeamForm('super_eight'));
     await expect(slot.locator('#tiebreaker-section')).toHaveCount(1);
-    await expect(page.locator('#ranking-primary')).toHaveValue('points');
-    await expect(page.locator('[data-ranking-primary="points"]')).toContainText('Pontos avançados');
+    await expect(page.locator('#ranking-scoring-list [data-tb="pontos_avancados"]')).toHaveCount(1);
     await expect(page.locator('#f2-config-mount')).not.toContainText('Pontos de quem folga');
-    await page.locator('label:has(#adv-scoring-enabled)').click();
-    await expect(page.locator('#ranking-primary')).toHaveValue('games_diff');
-    await expect(page.locator('[data-ranking-primary="points"]')).toContainText('Pontos avançados');
-    await expect(page.locator('#f2-config-mount')).not.toContainText('3. 🏆 Fase Eliminatória');
+    expect(await page.evaluate(() => window._f2GetConfig().eliminatoria.ativa)).toBe(false);
   });
 
   test('o bloco do form vive DENTRO da fase inicial, não solto no torneio', async ({ page }) => {

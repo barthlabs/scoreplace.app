@@ -1,31 +1,46 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=require('@playwright/test');
 const source=fs.readFileSync('js/views/create-tournament.js','utf8');
-const move=source.slice(source.indexOf('      window._tbMove = function(btn)'),source.indexOf('\n      // Sugere apenas',source.indexOf('      window._tbMove = function(btn)')));
+const setupStart = source.indexOf("    const scoringList = document.getElementById('ranking-scoring-list');");
+const setupEnd = source.indexOf('  // Tamanho de time por modalidade', setupStart);
+const setup = '(() => {\n' + source.slice(setupStart, setupEnd).trimEnd() + ')();';
+const formStart = source.indexOf('<div id="ranking-primary-choice">');
+const formEnd = source.indexOf('<div id="tie-resolution-section">', formStart);
+const formMarkup = source.slice(formStart, formEnd).replace(/\$\{[^}]+\}/g, 'Critério');
 const anchor=source.slice(source.indexOf('(function _attachCreateFormScrollAnchor()'),source.indexOf('\n// Padrão centralizado:',source.indexOf('(function _attachCreateFormScrollAnchor()')));
 (async()=>{const browser=await chromium.launch();try{for(const nested of [false,true]){
  const page=await browser.newPage({viewport:{width:800,height:600}});
- await page.setContent('<style>li{height:65px}button{height:40px}ul{margin:0}#host{'+(nested?'height:550px;overflow:auto':'')+'}</style><div id="host"><form id="form-create-tournament"><div style="height:1000px"></div><ul id="tiebreaker-list">'+
- Array.from({length:6},(_,i)=>'<li data-tb="k'+i+'">Critério '+i+'<button type="button" data-tb-move onclick="_tbMove(this)">X</button></li>').join('')+
- '</ul><div style="height:300px">Não considerados</div><ul id="tiebreaker-excluded-list"></ul><div style="height:1200px"></div></form></div>');
- await page.evaluate(()=>{window._tbUpdateRowControls=()=>{};window._tbNormalizeAge=()=>{};window._updateRankingRecommendations=()=>{};});
- await page.addScriptTag({content:move+'\n'+anchor});
+ await page.setContent('<style>li{min-height:65px}button{height:40px}ul{margin:0}#host{'+
+   (nested?'height:550px;overflow:auto':'')+'}</style><div id="host"><form id="form-create-tournament">'+
+   '<div style="height:1000px"></div>'+formMarkup+'<div style="height:1200px"></div></form></div>');
+ await page.addScriptTag({content:setup+'\n'+anchor});
+ const original = await page.locator('#tiebreaker-list li').count();
  await page.evaluate(nested=>{if(nested)document.getElementById('host').scrollTop=900;else window.scrollTo(0,900)},nested);
  const position=()=>page.evaluate(nested=>nested?document.getElementById('host').scrollTop:scrollY,nested);
  const before=await position();
- for(let i=0;i<6;i++){
+ for(let i=0;i<original;i++){
   // dispatch a focused click without Playwright's own auto-scroll masking the application behavior.
-  await page.locator('#tiebreaker-list [data-tb-move]').first().evaluate(btn=>{btn.focus({preventScroll:true});btn.click()});
+  await page.locator('#tiebreaker-list button[aria-label^="Não considerar"]').first().evaluate(btn=>{btn.focus({preventScroll:true});btn.click()});
   await page.evaluate(()=>new Promise(requestAnimationFrame));
   assert.equal(await position(),before,'excluir mantém posição, inclusive último critério');
  }
- assert.equal(await page.locator('#tiebreaker-excluded-list li').count(),6);
+ assert.equal(await page.locator('#tiebreaker-list li').count(),0);
  assert.equal(await page.evaluate(()=>document.activeElement.id),'tiebreaker-list');
- await page.locator('#tiebreaker-excluded-list button').first().evaluate(btn=>{btn.focus({preventScroll:true});btn.click()});
- await page.evaluate(()=>new Promise(requestAnimationFrame));assert.equal(await position(),before,'reativar mantém posição');
- await page.evaluate(()=>{for(let i=0;i<5;i++)document.querySelector('#tiebreaker-excluded-list button')?.click()});
- await page.evaluate(()=>new Promise(requestAnimationFrame));assert.equal(await position(),before,'cliques rápidos mantêm posição');
- assert.equal(await page.locator('#tiebreaker-list li').count(),6);await page.close();
+ const victories = page.locator('li[data-tb="vitorias"]');
+ await victories.locator('button[aria-label^="Mover para pontuação"]').evaluate(btn=>{btn.focus({preventScroll:true});btn.click()});
+ await page.evaluate(()=>new Promise(requestAnimationFrame));
+ assert.equal(await position(),before,'mover para pontuação mantém posição');
+ await victories.locator('button[aria-label^="Subir"]').evaluate(button => button.click());
+ await page.locator('li[data-tb="saldo_games"] button[aria-label^="Mover para desempate"]').evaluate(button => button.click());
+ const saved = await page.evaluate(() => {
+   const fmt2 = {classifAtiva:true, tieResolution:'singles_then_draw'};
+   const fields = window._readRankingCriteria(fmt2);
+   window._hydrateRankingCriteria({...fields, fmt2});
+   return {...window._readRankingCriteria(fmt2, {...fields, fmt2}), fmt2};
+ });
+ assert.equal(saved.fmt2.rankingScoringCount,1);
+ assert.deepEqual(saved.tiebreakers,['vitorias','saldo_games']);
+ await page.close();
 
  }for(const nested of [false,true]){
  const page=await browser.newPage({viewport:{width:360,height:700}});

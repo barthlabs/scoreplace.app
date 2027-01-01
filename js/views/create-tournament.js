@@ -1957,32 +1957,16 @@ function setupCreateTournamentModal() {
               <!-- Critério principal e desempates da fase classificatória -->
               <div id="tiebreaker-section" style="background: rgba(88,166,255,0.06); border: 1px solid rgba(88,166,255,0.15); border-radius: 12px; padding: 1rem; margin-bottom: 1rem;">
                 <div id="ranking-primary-choice">
-                <h3 style="margin:0 0 .65rem;color:var(--text-main);font-size:1rem;">${_t('create.rankingPrimaryLabel')}</h3>
-                <input type="hidden" id="ranking-primary" value="games_diff">
-                <div role="group" aria-label="${_t('create.rankingPrimaryLabel')}" id="ranking-primary-buttons" style="display:flex;flex-wrap:wrap;justify-content:flex-start;gap:7px;margin-bottom:.55rem;">
-                  <button type="button" data-ranking-primary="games_diff" aria-pressed="true" onclick="window._setRankingPrimary('games_diff')" class="btn btn-secondary btn-sm">Saldo de games</button>
-                  <button type="button" data-ranking-primary="wins" aria-pressed="false" onclick="window._setRankingPrimary('wins')" class="btn btn-secondary btn-sm">Vitórias</button>
-                  <button type="button" data-ranking-primary="points" aria-pressed="false" onclick="window._setRankingPrimary('points', true)" class="btn btn-secondary btn-sm">Pontos avançados</button>
-                </div>
-                <small class="text-muted" id="ranking-primary-desc" style="display:block;margin-bottom:0.65rem;">${_t('create.rankingPrimaryDesc')}</small>
+                <h3 style="margin:0 0 .65rem;color:var(--text-main);font-size:1rem;">Critérios de pontuação</h3>
+                <small class="text-muted" style="display:block;margin-bottom:.5rem;">A ordem desta lista define a classificação. Arraste os critérios ou use os controles de cada linha.</small>
+                <ul id="ranking-scoring-list" aria-label="Critérios de pontuação" style="list-style:none;padding:6px;margin:0 0 .65rem;display:grid;gap:6px;min-height:42px;border:1px dashed rgba(255,255,255,.22);border-radius:8px;"></ul>
                 <small id="ranking-started-warning" style="display:none;color:var(--sp-c-fbbf24,#fbbf24);margin-bottom:.65rem;">${_t('create.rankingPrimaryStartedWarning')}</small>
                 </div>
-                <div id="result-entry-section" style="padding:.8rem 0;border-top:1px solid rgba(88,166,255,.18);">
-                  <p style="margin:0 0 .6rem;font-size:.8rem;color:var(--sp-c-60a5fa,#60a5fa);font-weight:600;text-transform:uppercase;letter-spacing:1px;">Quem lança os placares?</p>
-                  ${window._resultEntryButtonsHtml(0)}
-                  <input type="hidden" id="select-result-entry" value="organizer">
-                </div>
-                <div id="tie-resolution-section"></div>
                 <div id="tiebreaker-criteria-section">
                 <p style="margin: .85rem 0 0.5rem; font-size: 0.8rem; color: var(--sp-c-58a6ff,#58a6ff); font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">${_t('create.tiebreakerSection')}</p>
                 <small class="text-muted" style="display:block;margin-bottom:0.5rem;">${_t('create.tiebreakerDesc')}</small>
-                <div id="ranking-recommendations" role="status" style="margin:0 0 .75rem;padding:.7rem .8rem;border:1px solid rgba(52,211,153,.28);border-radius:10px;background:rgba(52,211,153,.06);font-size:.78rem;line-height:1.45;color:var(--text-main);">
-                  <div style="font-weight:700;color:var(--sp-c-34d399,#34d399);margin-bottom:.2rem;">💡 Recomendação Scoreplace</div>
-                  <div id="ranking-recommendations-copy">A recomendação será atualizada conforme o critério principal escolhido.</div>
-                  <button id="ranking-recommendations-apply" type="button" class="btn btn-secondary btn-sm" onclick="window._applyRankingRecommendations()" style="display:none;margin-top:.55rem;">Aplicar sugestão</button>
-                </div>
-                <div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:0.6rem;"><button type="button" class="btn btn-secondary btn-sm" onclick="window._tbExcludeAll()">${_t('create.tbExcludeAll')}</button><button type="button" onclick="window._resetTiebreakers()" style="padding:5px 12px;border-radius:8px;border:1px solid rgba(88,166,255,0.35);background:rgba(88,166,255,0.1);color:var(--sp-c-58a6ff,#58a6ff);font-size:0.74rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">↺ ${_t('create.tbResetBtn')}</button></div>
-                <ul id="tiebreaker-list" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;">
+                <div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:0.6rem;"><button type="button" class="btn btn-secondary btn-sm" onclick="window._tbExcludeAll()">${_t('create.tbExcludeAll')}</button><button type="button" onclick="window._resetTiebreakers()" style="padding:5px 12px;border-radius:8px;border:1px solid rgba(88,166,255,0.35);background:rgba(88,166,255,0.1);color:var(--sp-c-58a6ff,#58a6ff);font-size:0.74rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">↺ Restaurar critérios sugeridos</button></div>
+                <ul id="tiebreaker-list" aria-label="Critérios de desempate" style="list-style:none;padding:6px;margin:0;display:flex;flex-direction:column;gap:6px;min-height:42px;border:1px dashed rgba(255,255,255,.22);border-radius:8px;">
                   <li draggable="true" data-tb="pontos_avancados" ontouchstart="window._onTiebreakerTouchStart(event)" ontouchmove="window._onTiebreakerTouchMove(event)" ontouchend="window._onTiebreakerTouchEnd(event)" style="background:rgba(251,191,36,0.06);border:1px solid rgba(251,191,36,0.2);border-radius:8px;padding:8px 12px;cursor:grab;display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--text-bright);user-select:none;"><span style="opacity:0.4;">⠿</span><span style="display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;flex:1 1 auto;min-width:0;"> 💯 ${_t('create.tbAdvancedPoints')} <small style="color:var(--text-muted); font-size:0.65rem;">${_t('create.tbAdvancedPointsNote')} <span onclick="event.stopPropagation();event.preventDefault();window._showTiebreakInfo('pontos_avancados')" style="cursor:pointer;font-size:1.2em;opacity:1;padding:0 1px;" title="${_t('create.tbInfoBtn')}">ℹ️</span></small></span><span style="display:flex;align-items:center;flex:0 0 auto;margin-left:auto;"><button type="button" data-tb-move class="cancel-x-btn" onclick="event.stopPropagation();event.preventDefault();window._tbMove(this)" style="--cx-size:20px;margin-left:auto;" title="${_t('create.tbRemoveBtn')}">✕</button></span></li>
                   <li draggable="true" data-tb="confronto_direto" ontouchstart="window._onTiebreakerTouchStart(event)" ontouchmove="window._onTiebreakerTouchMove(event)" ontouchend="window._onTiebreakerTouchEnd(event)" title="${_t('create.tbHeadToHeadTip')}" style="background:var(--sp-g-255-255-255-005,rgba(255,255,255,0.05));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.1));border-radius:8px;padding:8px 12px;cursor:grab;display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--text-bright);user-select:none;"><span style="opacity:0.4;">⠿</span><span style="display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;flex:1 1 auto;min-width:0;"> 🆚 ${_t('create.tbHeadToHead')}</span><span style="display:flex;align-items:center;flex:0 0 auto;margin-left:auto;"><button type="button" data-tb-move class="cancel-x-btn" onclick="event.stopPropagation();event.preventDefault();window._tbMove(this)" style="--cx-size:20px;margin-left:auto;" title="${_t('create.tbRemoveBtn')}">✕</button></span></li>
                   <li draggable="true" data-tb="saldo_pontos" ontouchstart="window._onTiebreakerTouchStart(event)" ontouchmove="window._onTiebreakerTouchMove(event)" ontouchend="window._onTiebreakerTouchEnd(event)" title="${_t('create.tbPointDiffTip')}" style="background:var(--sp-g-255-255-255-005,rgba(255,255,255,0.05));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.1));border-radius:8px;padding:8px 12px;cursor:grab;display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--text-bright);user-select:none;"><span style="opacity:0.4;">⠿</span><span style="display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;flex:1 1 auto;min-width:0;"> ⚖️ ${_t('create.tbPointDiff')}</span><span style="display:flex;align-items:center;flex:0 0 auto;margin-left:auto;"><button type="button" data-tb-move class="cancel-x-btn" onclick="event.stopPropagation();event.preventDefault();window._tbMove(this)" style="--cx-size:20px;margin-left:auto;" title="${_t('create.tbRemoveBtn')}">✕</button></span></li>
@@ -1993,12 +1977,18 @@ function setupCreateTournamentModal() {
                   <li draggable="true" data-tb="sorteio" ontouchstart="window._onTiebreakerTouchStart(event)" ontouchmove="window._onTiebreakerTouchMove(event)" ontouchend="window._onTiebreakerTouchEnd(event)" style="background:var(--sp-g-255-255-255-005,rgba(255,255,255,0.05));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.1));border-radius:8px;padding:8px 12px;cursor:grab;display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--text-bright);user-select:none;"><span style="opacity:0.4;">⠿</span><span style="display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;flex:1 1 auto;min-width:0;"> 🎲 ${_t('create.tbRandom')}</span><span style="display:flex;align-items:center;flex:0 0 auto;margin-left:auto;"><button type="button" data-tb-move class="cancel-x-btn" onclick="event.stopPropagation();event.preventDefault();window._tbMove(this)" style="--cx-size:20px;margin-left:auto;" title="${_t('create.tbRemoveBtn')}">✕</button></span></li>
                 </ul>
                 <p style="margin: 1rem 0 0.4rem; font-size: 0.78rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">${_t('create.tbExcludedSection')}</p>
-                <small class="text-muted" style="display:block;margin-bottom:0.5rem;">${_t('create.tbExcludedDesc')}</small>
+                <small class="text-muted" style="display:block;margin-bottom:0.5rem;">Mova os critérios de volta com os botões + P ou + D, ou arraste para a lista desejada.</small>
                 <ul id="tiebreaker-excluded-list" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;min-height:40px;border:1px dashed rgba(255,255,255,0.12);border-radius:8px;padding:6px;">
                   <li draggable="true" data-tb="juventude" ontouchstart="window._onTiebreakerTouchStart(event)" ontouchmove="window._onTiebreakerTouchMove(event)" ontouchend="window._onTiebreakerTouchEnd(event)" style="background:var(--sp-g-255-255-255-005,rgba(255,255,255,0.05));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.1));border-radius:8px;padding:8px 12px;cursor:grab;display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--text-bright);user-select:none;"><span style="opacity:0.4;">⠿</span><span style="display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;flex:1 1 auto;min-width:0;"> 👶 ${_t('create.tbYoungest')} <small style="color:var(--text-muted); font-size:0.65rem;">${_t('create.tbYoungestNote')}</small></span><span style="display:flex;align-items:center;flex:0 0 auto;margin-left:auto;"><button type="button" data-tb-move onclick="event.stopPropagation();event.preventDefault();window._tbMove(this)" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--sp-c-34d399,#34d399);font-weight:700;font-size:0.95rem;padding:0 6px;line-height:1;" title="${_t('create.tbRestoreBtn')}">↩</button></span></li>
                   <li draggable="true" data-tb="saldo_games" ontouchstart="window._onTiebreakerTouchStart(event)" ontouchmove="window._onTiebreakerTouchMove(event)" ontouchend="window._onTiebreakerTouchEnd(event)" style="background:var(--sp-g-255-255-255-005,rgba(255,255,255,0.05));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.1));border-radius:8px;padding:8px 12px;cursor:grab;display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--text-bright);user-select:none;"><span style="opacity:.4;">⠿</span><span style="flex:1;">🎾 ${_t('create.tbGamesDiff')}</span><button type="button" data-tb-move onclick="event.stopPropagation();event.preventDefault();window._tbMove(this)" style="background:none;border:0;color:var(--sp-c-34d399,#34d399);cursor:pointer;" title="${_t('create.tbRestoreBtn')}">↩</button></li>
                   <li draggable="true" data-tb="games_vencidos" ontouchstart="window._onTiebreakerTouchStart(event)" ontouchmove="window._onTiebreakerTouchMove(event)" ontouchend="window._onTiebreakerTouchEnd(event)" style="background:var(--sp-g-255-255-255-005,rgba(255,255,255,0.05));border:1px solid var(--sp-b-255-255-255-01,rgba(255,255,255,0.1));border-radius:8px;padding:8px 12px;cursor:grab;display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--text-bright);user-select:none;"><span style="opacity:.4;">⠿</span><span style="flex:1;">🎾 ${_t('create.tbGamesWon')}</span><button type="button" data-tb-move onclick="event.stopPropagation();event.preventDefault();window._tbMove(this)" style="background:none;border:0;color:var(--sp-c-34d399,#34d399);cursor:pointer;" title="${_t('create.tbRestoreBtn')}">↩</button></li>
                 </ul>
+                </div>
+                <div id="tie-resolution-section"></div>
+                <div id="result-entry-section" style="padding:.8rem 0;border-top:1px solid rgba(88,166,255,.18);">
+                  <p style="margin:0 0 .6rem;font-size:.8rem;color:var(--sp-c-60a5fa,#60a5fa);font-weight:600;text-transform:uppercase;letter-spacing:1px;">Quem lança os placares?</p>
+                  ${window._resultEntryButtonsHtml(0)}
+                  <input type="hidden" id="select-result-entry" value="organizer">
                 </div>
               </div>
 
@@ -2075,311 +2065,203 @@ function setupCreateTournamentModal() {
       document.head.appendChild(style);
     }
 
-    // Setup tiebreaker drag-and-drop
-    window._setRankingPrimary = function(value, fromUser) {
-      if (['points', 'wins', 'games_diff'].indexOf(value) < 0) return;
-      if (value === 'points' && fromUser) {
-        var advanced = document.getElementById('adv-scoring-enabled');
-        if (advanced && !advanced.checked) { advanced.checked = true; window._onAdvScoringToggle(0); }
-      }
-      var input = document.getElementById('ranking-primary');
-      if (input) input.value = value;
-      document.querySelectorAll('#ranking-primary-buttons [data-ranking-primary]').forEach(function(button) {
-        var active = button.dataset.rankingPrimary === value;
-        button.setAttribute('aria-pressed', active ? 'true' : 'false');
-        button.classList.toggle('ranking-primary-active', active);
-      });
-      if (typeof window._updateRankingPrimaryModeLabel === 'function') window._updateRankingPrimaryModeLabel();
-    };
-    window._updateRankingPrimaryModeLabel = function() {
-      var advancedToggle = document.getElementById('adv-scoring-enabled');
-      var enabled = !!(advancedToggle && advancedToggle.checked);
-      var input = document.getElementById('ranking-primary');
-      var value = input ? input.value : 'games_diff';
-      var points = document.querySelector('#ranking-primary-buttons [data-ranking-primary="points"]');
-      if (points) points.textContent = 'Pontos avançados';
-      var desc = document.getElementById('ranking-primary-desc');
-      var detailKey = value === 'games_diff' ? 'create.rankingPrimaryGamesDiffDesc'
-        : value === 'wins' ? 'create.rankingPrimaryWinsDesc'
-        : enabled ? 'create.rankingPrimaryAdvancedDesc' : 'create.rankingPrimaryPointsDesc';
-      if (desc) desc.textContent = _t(detailKey);
-      if (typeof window._updateRankingRecommendations === 'function') window._updateRankingRecommendations();
-    };
-    window._setRankingPrimary('games_diff');
-    window._updateRankingPrimaryModeLabel();
+    const scoringList = document.getElementById('ranking-scoring-list');
     const tbList = document.getElementById('tiebreaker-list');
-    const tbExcluded = document.getElementById('tiebreaker-excluded-list');
-    if (tbList) {
-      // v2.2.47: helpers compartilhados pros dois boxes (ativo + não considerados)
-      var _tbAllLis = function() { return Array.prototype.slice.call(document.querySelectorAll('#tiebreaker-list li, #tiebreaker-excluded-list li')); };
-      var _tbClearMarks = function() { _tbAllLis().forEach(function(li) { li.style.borderTop = ''; }); };
-
-      // Atualiza o botão ✕/↩ conforme o box em que o critério está
-      // v1.2.39: o estado ATIVO usa o ✕ CANÔNICO (.cancel-x-btn — círculo vermelho, anel
-      // branco, X branco); o estado EXCLUÍDO é ↩ (reativar), que NÃO é cancelamento e por
-      // isso não leva o cânone. Alterna a CLASSE, não só a cor. cssText escreve o estilo
-      // COMPLETO em cada estado (cssText substitui tudo — nunca contar com o que havia).
-      window._tbUpdateRowControls = function(li) {
-        if (!li) return;
-        var btn = li.querySelector('[data-tb-move]');
-        if (!btn) return;
-        var inExcluded = li.parentNode && li.parentNode.id === 'tiebreaker-excluded-list';
-        if (inExcluded) {
-          btn.classList.remove('cancel-x-btn');
-          btn.textContent = '↩';
-          btn.style.cssText = 'margin-left:auto;background:none;border:none;cursor:pointer;color:var(--sp-c-34d399,#34d399);font-weight:700;font-size:0.95rem;padding:0 6px;line-height:1;';
-          btn.title = (window._t ? window._t('create.tbRestoreBtn') : 'Reativar critério');
-        } else {
-          btn.classList.add('cancel-x-btn');
-          btn.textContent = '✕';
-          btn.style.cssText = '--cx-size:20px;margin-left:auto;';
-          btn.title = (window._t ? window._t('create.tbRemoveBtn') : 'Não considerar este critério');
-        }
+    const excludedList = document.getElementById('tiebreaker-excluded-list');
+    if (scoringList && tbList && excludedList) {
+      const lists = [scoringList, tbList, excludedList];
+      const primaryKeys = { games_diff:'saldo_games', wins:'vitorias' };
+      const rows = new Map(lists.flatMap(list => Array.from(list.children)).map(row => [row.dataset.tb, row]));
+      rows.get('sorteio').remove();
+      rows.delete('sorteio');
+      const extraNames = {
+        pontos:'Pontos da classificação', saldo_sets:'Saldo de sets', sets_vencidos:'Sets vencidos', saldo_tiebreaks:'Saldo de tie-breaks',
+        tiebreaks_vencidos:'Tie-breaks vencidos', saldo_pontos_tiebreak:'Saldo de pontos de tie-break',
+        pontos_a_favor:'Pontos a favor', aproveitamento:'Aproveitamento', menos_jogos:'Menos jogos disputados'
       };
+      Object.entries(extraNames).forEach(([key, label]) => {
+        const row = rows.get('games_vencidos').cloneNode(true);
+        row.dataset.tb = key;
+        row.children[1].textContent = label;
+        excludedList.appendChild(row);
+        rows.set(key, row);
+      });
+      const fromList = list => Array.from(list.children, row => row.dataset.tb);
+      const defaultTies = fromList(tbList);
+      const defaultExcluded = fromList(excludedList);
+      let changed = false;
+      let dragged = null;
+      let touchPreview = null;
 
-      // Antiguidade x Juventude são MUTUAMENTE EXCLUSIVOS — manter no máximo um
-      // no box ativo; o outro vai pros não considerados.
-      window._tbNormalizeAge = function(preferKey) {
-        var active = document.getElementById('tiebreaker-list');
-        var excluded = document.getElementById('tiebreaker-excluded-list');
-        if (!active || !excluded) return;
-        ['antiguidade', 'juventude'].forEach(function(k) {
-          if (k === preferKey) return;
-          var li = active.querySelector('li[data-tb="' + k + '"]');
-          if (li) { excluded.appendChild(li); window._tbUpdateRowControls(li); }
-        });
-      };
-
-      // Clique no ✕ (ativo→excluído) ou ↩ (excluído→ativo)
-      window._tbMove = function(btn) {
-        var li = btn.closest('li'); if (!li) return;
-        var active = document.getElementById('tiebreaker-list');
-        var excluded = document.getElementById('tiebreaker-excluded-list');
-        if (!active || !excluded) return;
-        if(document.activeElement===btn) {
-          var source=li.parentNode, neighbor=li.nextElementSibling || li.previousElementSibling;
-          var next=neighbor && neighbor.querySelector('[data-tb-move]');
-          if(!next){source.tabIndex=-1;next=source;}
-          next.focus({preventScroll:true});
+      function put(keys, list) {
+        keys.forEach(key => { if (rows.has(key)) list.appendChild(rows.get(key)); });
+      }
+      function arrange(tournament) {
+        put(Array.from(rows.keys()), excludedList);
+        const criteria = Array.isArray(tournament.tiebreakers) ? tournament.tiebreakers : defaultTies;
+        const count = tournament.fmt2?.rankingScoringCount;
+        const primary = primaryKeys[tournament.rankingPrimary] ||
+          (tournament.advancedScoring?.enabled ? 'pontos_avancados' : 'pontos');
+        const scored = count > 0 ? criteria.slice(0, count) : [primary];
+        const legacyDirect = tournament.fmt2?.tieResolution === 'singles_then_draw';
+        const ties = count > 0 ? criteria.slice(count) : legacyDirect ? [] : criteria.filter(key => key !== primary);
+        put(tournament.tiebreakersExcluded || defaultExcluded, excludedList);
+        put(ties, tbList);
+        put(scored, scoringList);
+        if (!scoringList.children.length) put([primary], scoringList);
+        changed = false;
+        refreshRows();
+      }
+      function hasLock() {
+        return !!scoringList.closest('[inert]');
+      }
+      function move(row, destination, before) {
+        if (!row || hasLock() || row === before ||
+            (row.parentNode === scoringList && destination !== scoringList && scoringList.children.length === 1)) return;
+        const focused = row.contains(document.activeElement);
+        const previousList = row.parentNode;
+        if (focused && previousList !== destination) {
+          const neighbor = row.nextElementSibling || row.previousElementSibling;
+          const replacement = neighbor?.querySelectorAll('[data-ranking-move]')[previousList === excludedList ? 3 : 4];
+          previousList.tabIndex = -1;
+          (replacement && !replacement.disabled ? replacement : previousList).focus({preventScroll:true});
         }
-        var inActive = li.parentNode === active;
-        var key = li.dataset.tb;
-        if (inActive) {
-          excluded.appendChild(li);
-        } else {
-          active.appendChild(li);
-          if (key === 'antiguidade' || key === 'juventude') window._tbNormalizeAge(key);
+        destination.insertBefore(row, before || null);
+        const key = row.dataset.tb;
+        if (destination !== excludedList && ['antiguidade', 'juventude'].includes(key)) {
+          const other = rows.get(key === 'antiguidade' ? 'juventude' : 'antiguidade');
+          if (other.parentNode === scoringList && scoringList.children.length === 1) scoringList.appendChild(row);
+          if (other.parentNode !== excludedList) excludedList.appendChild(other);
         }
-        window._tbUpdateRowControls(li);
-        if (typeof window._updateRankingRecommendations === 'function') window._updateRankingRecommendations();
-      };
-
-      // Sugere apenas redundâncias exatas com o critério principal. Critérios correlatos
-      // (por exemplo, saldo de games e vitórias) continuam disponíveis para desempatar.
-      var _rankingRedundancy = {
-        games_diff: { key: 'saldo_games', label: 'Saldo de games' },
-        wins: { key: 'vitorias', label: 'Vitórias' },
-        points: { key: 'pontos_avancados', label: 'Pontos avançados (PA)' }
-      };
-      window._updateRankingRecommendations = function() {
-        var primaryInput = document.getElementById('ranking-primary');
-        var primary = primaryInput && primaryInput.value || 'games_diff';
-        var copy = document.getElementById('ranking-recommendations-copy');
-        var apply = document.getElementById('ranking-recommendations-apply');
-        if (!copy || !apply || !primaryInput) return;
-        var duplicate = _rankingRedundancy[primary];
-        if (!duplicate) {
-          copy.textContent = 'Não há redundância exata identificada nesta configuração. Os critérios são usados em sequência: cada um só desempata quem continuar empatado nos anteriores.';
-          apply.style.display = 'none';
-          return;
-        }
-        var activeList = document.getElementById('tiebreaker-list');
-        var excludedList = document.getElementById('tiebreaker-excluded-list');
-        var activeDuplicate = activeList && activeList.querySelector('li[data-tb="' + duplicate.key + '"]');
-        var excludedDuplicate = excludedList && excludedList.querySelector('li[data-tb="' + duplicate.key + '"]');
-        var primaryLabel = primary === 'games_diff' ? 'saldo de games' : primary === 'wins' ? 'vitórias' : 'pontos avançados';
-        var formatNote = '';
-        try {
-          var cfg = typeof window._f2GetConfig === 'function' ? window._f2GetConfig() : null;
-          if (cfg && cfg.classifAtiva === true && cfg.parceria === 'super_eight' && Number(cfg.rodadas && cfg.rodadas.n) === 7) {
-            formatNote = ' No Super 8 com oito atletas, todos fazem sete partidas; aproveitamento é apenas vitórias divididas por sete e não acrescenta um desempate.';
+        if (row.parentNode === scoringList && key === 'pontos_avancados') {
+          const advanced = document.getElementById('adv-scoring-enabled');
+          if (advanced && !advanced.checked) {
+            advanced.checked = true;
+            window._onAdvScoringToggle?.(0);
           }
-        } catch (e) {}
-        if (activeDuplicate) {
-          copy.textContent = 'Como ' + primaryLabel + ' já é o critério principal, “' + duplicate.label + '” repete a mesma medida e não desempata ninguém. Os demais critérios continuam na ordem escolhida.' + formatNote;
-          apply.style.display = '';
-        } else if (excludedDuplicate) {
-          copy.textContent = '“' + duplicate.label + '” mede a mesma coisa que o critério principal (' + primaryLabel + ') e já está fora da ordem. Os demais critérios só atuam quando os anteriores mantêm o empate.' + formatNote;
-          apply.style.display = 'none';
-        } else {
-          copy.textContent = 'O critério principal é ' + primaryLabel + '. Nesta lista não há uma cópia exata dele; os critérios escolhidos só são aplicados se os anteriores mantiverem o empate.' + formatNote;
-          apply.style.display = 'none';
         }
+        changed = true;
+        refreshRows();
+      }
+      function refreshRows() {
+        rows.forEach(row => {
+          const [up, down, toScoring, toTie, exclude] = row.querySelectorAll('[data-ranking-move]');
+          up.disabled = !row.previousElementSibling || row.parentNode === excludedList;
+          down.disabled = !row.nextElementSibling || row.parentNode === excludedList;
+          const lastScored = row.parentNode === scoringList && scoringList.children.length === 1;
+          toScoring.hidden = row.parentNode === scoringList;
+          toTie.hidden = row.parentNode === tbList;
+          toTie.disabled = lastScored;
+          exclude.hidden = row.parentNode === excludedList;
+          exclude.disabled = lastScored;
+        });
+      }
+      rows.forEach(row => {
+        const title = row.children[1].textContent.trim();
+        row.querySelector('[data-tb-move]').remove();
+        const controls = document.createElement('span');
+        controls.style.cssText = 'display:flex;flex:0 0 auto;align-items:center;gap:3px;';
+        const actions = [
+          ['↑', 'Subir', () => move(row, row.parentNode, row.previousElementSibling)],
+          ['↓', 'Descer', () => move(row, row.parentNode, row.nextElementSibling?.nextElementSibling)],
+          ['+ P', 'Mover para pontuação', () => move(row, scoringList)],
+          ['+ D', 'Mover para desempate', () => move(row, tbList)],
+          ['×', 'Não considerar', () => move(row, excludedList)]
+        ];
+        actions.forEach(([label, name, apply]) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'btn btn-secondary btn-sm';
+          button.dataset.rankingMove = '';
+          button.textContent = label;
+          button.title = name;
+          button.setAttribute('aria-label', name + ' · ' + title);
+          button.addEventListener('click', apply);
+          controls.appendChild(button);
+        });
+        row.appendChild(controls);
+        row.firstElementChild.dataset.rankHandle = '';
+        row.firstElementChild.style.touchAction = 'none';
+        row.setAttribute('ontouchcancel', 'window._onTiebreakerTouchEnd(event)');
+      });
+      function dropAt(target, y) {
+        const destination = target?.closest('ul');
+        if (!lists.includes(destination)) return;
+        const row = target.closest('li[data-tb]');
+        const before = row && y > row.getBoundingClientRect().top + row.offsetHeight / 2
+          ? row.nextElementSibling : row;
+        move(dragged, destination, before);
+      }
+      lists.forEach(list => {
+        list.addEventListener('dragstart', event => {
+          dragged = event.target.closest('li[data-tb]');
+          if (!dragged || hasLock()) return event.preventDefault();
+          event.dataTransfer.setData('text/plain', dragged.dataset.tb);
+          event.dataTransfer.effectAllowed = 'move';
+        });
+        list.addEventListener('dragover', event => { if (dragged) event.preventDefault(); });
+        list.addEventListener('drop', event => {
+          event.preventDefault();
+          dropAt(event.target, event.clientY);
+        });
+        list.addEventListener('dragend', () => { dragged = null; });
+      });
+      window._onTiebreakerTouchStart = function (event) {
+        if (!event.target.closest('[data-rank-handle]') || hasLock()) return;
+        dragged = event.target.closest('li[data-tb]');
+        touchPreview = dragged.cloneNode(true);
+        touchPreview.style.cssText = 'position:fixed;pointer-events:none;z-index:9999;background:var(--bg-darker);padding:8px;';
+        touchPreview.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(touchPreview);
+        window._onTiebreakerTouchMove(event);
       };
-      window._applyRankingRecommendations = function() {
-        var primaryInput = document.getElementById('ranking-primary');
-        var duplicate = primaryInput && _rankingRedundancy[primaryInput.value];
-        var activeList = document.getElementById('tiebreaker-list');
-        var excludedList = document.getElementById('tiebreaker-excluded-list');
-        var li = duplicate && activeList && activeList.querySelector('li[data-tb="' + duplicate.key + '"]');
-        if (li && excludedList) {
-          excludedList.appendChild(li);
-          window._tbUpdateRowControls(li);
+      window._onTiebreakerTouchMove = function (event) {
+        if (!touchPreview) return;
+        if (event.cancelable) event.preventDefault();
+        const touch = event.touches[0];
+        touchPreview.style.left = touch.clientX + 'px';
+        touchPreview.style.top = touch.clientY + 'px';
+        window._dragAutoScrollOnTouchMove?.(event);
+      };
+      window._onTiebreakerTouchEnd = function (event) {
+        if (!touchPreview) return;
+        touchPreview.remove();
+        touchPreview = null;
+        const touch = event.changedTouches[0];
+        if (event.type !== 'touchcancel' && touch) dropAt(document.elementFromPoint(touch.clientX, touch.clientY), touch.clientY);
+        dragged = null;
+        window._dragAutoScrollStop?.();
+      };
+      window._tbExcludeAll = function () {
+        if (!hasLock()) Array.from(tbList.children).forEach(row => move(row, excludedList));
+      };
+      window._resetTiebreakers = function () {
+        if (hasLock()) return;
+        arrange({ rankingPrimary:'games_diff' });
+        changed = true;
+      };
+      window._hydrateRankingCriteria = arrange;
+      window._readRankingCriteria = function (cfg, previous) {
+        if (!cfg) return {};
+        if (!(cfg.classifAtiva || cfg.eliminatoria?.openReiRainha) || cfg.teamCompetition?.enabled) {
+          const savedCount = previous?.fmt2?.rankingScoringCount;
+          if (!savedCount) return {};
+          cfg.rankingScoringCount = savedCount;
+          return { rankingPrimary:previous.rankingPrimary, tiebreakers:previous.tiebreakers,
+            tiebreakersExcluded:previous.tiebreakersExcluded };
         }
-        window._updateRankingRecommendations();
-      };
-      window._updateRankingRecommendations();
-
-      window._tbExcludeAll = function() {
-        var active = document.getElementById('tiebreaker-list');
-        var excluded = document.getElementById('tiebreaker-excluded-list');
-        if (!active || !excluded) return;
-        var originalOrder = ['pontos_avancados', 'confronto_direto', 'saldo_pontos', 'vitorias', 'buchholz', 'sonneborn_berger', 'antiguidade', 'sorteio', 'juventude', 'saldo_games', 'games_vencidos'];
-        Array.from(active.querySelectorAll('li[data-tb]')).forEach(function(li) {
-          excluded.appendChild(li);
-          window._tbUpdateRowControls(li);
-        });
-        originalOrder.forEach(function(key) {
-          var li = Array.from(excluded.querySelectorAll('li[data-tb]')).find(function(item) { return item.dataset.tb === key; });
-          if (li) excluded.appendChild(li);
-        });
-      };
-
-      // Arranjo SUGERIDO dos critérios (ordem ativa + excluídos). Fonte única do reset.
-      // Bate com a ordem inicial dos <li> no HTML da seção de desempate.
-      var _TB_DEFAULT_ACTIVE = ['pontos_avancados', 'confronto_direto', 'saldo_pontos', 'vitorias', 'buchholz', 'sonneborn_berger', 'antiguidade', 'sorteio'];
-      var _TB_DEFAULT_EXCLUDED = ['juventude', 'saldo_games', 'games_vencidos'];
-      // Restaura os critérios de desempate pra ordem + divisão (ativo/excluído) sugeridas.
-      // Reusa os <li> existentes (appendChild move o nó; iterar na ordem default reordena).
-      window._resetTiebreakers = function() {
-        var T = window._t || function(k){ return k; };
-        var active = document.getElementById('tiebreaker-list');
-        var excluded = document.getElementById('tiebreaker-excluded-list');
-        if (!active || !excluded) return;
-        var _find = function(key) { return document.querySelector('#tiebreaker-list li[data-tb="' + key + '"], #tiebreaker-excluded-list li[data-tb="' + key + '"]'); };
-        _TB_DEFAULT_ACTIVE.forEach(function(key) {
-          var li = _find(key);
-          if (li) { active.appendChild(li); if (window._tbUpdateRowControls) window._tbUpdateRowControls(li); }
-        });
-        _TB_DEFAULT_EXCLUDED.forEach(function(key) {
-          var li = _find(key);
-          if (li) { excluded.appendChild(li); if (window._tbUpdateRowControls) window._tbUpdateRowControls(li); }
-        });
-        if (window.showNotification) window.showNotification('🎯 ' + T('create.tbResetBtn'), T('create.tbResetToast'), 'success');
-        if (typeof window._updateRankingRecommendations === 'function') window._updateRankingRecommendations();
-      };
-
-      let dragItem = null;
-      var _attachTbDnd = function(listEl) {
-        if (!listEl) return;
-        listEl.addEventListener('dragstart', (e) => {
-          dragItem = e.target.closest('li');
-          if (dragItem) {
-            dragItem.style.opacity = '0.4';
-            e.dataTransfer.effectAllowed = 'move';
-          }
-        });
-        listEl.addEventListener('dragend', (e) => {
-          if (dragItem) dragItem.style.opacity = '1';
-          dragItem = null;
-          _tbClearMarks();
-        });
-        listEl.addEventListener('dragover', (e) => {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = 'move';
-          const target = e.target.closest('li');
-          _tbClearMarks();
-          if (target && target !== dragItem) target.style.borderTop = '2px solid #58a6ff';
-        });
-        listEl.addEventListener('drop', (e) => {
-          e.preventDefault();
-          if (!dragItem) return;
-          const target = e.target.closest('li');
-          if (target && target !== dragItem) {
-            target.parentNode.insertBefore(dragItem, target);
-          } else if (!target) {
-            listEl.appendChild(dragItem);
-          }
-          _tbClearMarks();
-          window._tbUpdateRowControls(dragItem);
-          var k = dragItem.dataset.tb;
-          if ((k === 'antiguidade' || k === 'juventude') && dragItem.parentNode && dragItem.parentNode.id === 'tiebreaker-list') {
-            window._tbNormalizeAge(k);
-          }
-        });
-      };
-      _attachTbDnd(tbList);
-      _attachTbDnd(tbExcluded);
-
-      // Touch drag-and-drop for tiebreaker criteria
-      let _touchDragEl = null;
-      let _touchDragClone = null;
-
-      window._onTiebreakerTouchStart = function(e) {
-        const item = e.target.closest('[draggable]');
-        if (!item) return;
-        _touchDragEl = item;
-        _touchDragClone = item.cloneNode(true);
-        _touchDragClone.style.position = 'fixed';
-        _touchDragClone.style.opacity = '0.7';
-        _touchDragClone.style.pointerEvents = 'none';
-        _touchDragClone.style.zIndex = '9999';
-        _touchDragClone.style.width = item.offsetWidth + 'px';
-        document.body.appendChild(_touchDragClone);
-        const touch = e.touches[0];
-        _touchDragClone.style.left = touch.clientX + 'px';
-        _touchDragClone.style.top = touch.clientY + 'px';
-        item.style.opacity = '0.3';
-      };
-
-      window._onTiebreakerTouchMove = function(e) {
-        if (!_touchDragEl) return;
-        e.preventDefault();
-        const touch = e.touches[0];
-        if (_touchDragClone) {
-          _touchDragClone.style.left = touch.clientX + 'px';
-          _touchDragClone.style.top = (touch.clientY - 20) + 'px';
+        const prior = previous?.fmt2;
+        const finalChanged = !!prior && (prior.tieResolution || 'draw_order') !== cfg.tieResolution;
+        if (previous && !(cfg.rankingScoringCount || prior?.rankingScoringCount || changed || finalChanged)) {
+          return { rankingPrimary:previous.rankingPrimary, tiebreakers:previous.tiebreakers,
+            tiebreakersExcluded:previous.tiebreakersExcluded };
         }
-        if (typeof window._dragAutoScrollOnTouchMove === 'function') window._dragAutoScrollOnTouchMove(e);
+        const scoring = fromList(scoringList);
+        cfg.rankingScoringCount = scoring.length;
+        return { rankingPrimary:'criteria', tiebreakers:scoring.concat(fromList(tbList)),
+          tiebreakersExcluded:fromList(excludedList) };
       };
-
-      window._onTiebreakerTouchEnd = function(e) {
-        if (!_touchDragEl) return;
-        if (_touchDragClone) _touchDragClone.remove();
-        _touchDragEl.style.opacity = '1';
-
-        const touch = e.changedTouches[0];
-        const target = document.elementFromPoint(touch.clientX, touch.clientY);
-        const targetItem = target ? target.closest('[draggable]') : null;
-        const targetList = target ? target.closest('#tiebreaker-list, #tiebreaker-excluded-list') : null;
-
-        if (targetItem && targetItem !== _touchDragEl) {
-          // insere relativo ao item alvo (mesmo que seja em outro box)
-          const container = targetItem.parentNode;
-          if (container === _touchDragEl.parentNode) {
-            const items = Array.from(container.querySelectorAll('[draggable]'));
-            const fromIdx = items.indexOf(_touchDragEl);
-            const toIdx = items.indexOf(targetItem);
-            if (fromIdx < toIdx) container.insertBefore(_touchDragEl, targetItem.nextSibling);
-            else container.insertBefore(_touchDragEl, targetItem);
-          } else {
-            container.insertBefore(_touchDragEl, targetItem);
-          }
-        } else if (targetList && targetList !== _touchDragEl.parentNode) {
-          // soltou num box vazio (ou área sem item) — move pro fim daquele box
-          targetList.appendChild(_touchDragEl);
-        }
-
-        if (typeof window._tbUpdateRowControls === 'function') window._tbUpdateRowControls(_touchDragEl);
-        var _tk = _touchDragEl.dataset.tb;
-        if ((_tk === 'antiguidade' || _tk === 'juventude') && _touchDragEl.parentNode && _touchDragEl.parentNode.id === 'tiebreaker-list' && typeof window._tbNormalizeAge === 'function') {
-          window._tbNormalizeAge(_tk);
-        }
-
-        _touchDragEl = null;
-        _touchDragClone = null;
-        if (typeof window._dragAutoScrollStop === 'function') window._dragAutoScrollStop();
-      };
+      arrange({ rankingPrimary:'games_diff' });
     }
   }
 
@@ -2773,7 +2655,6 @@ function setupCreateTournamentModal() {
       window.ScoreplaceFormOverview?.capture(document.getElementById('form-create-tournament'));
       window._tournamentEditorBaselineNeedsFormat = false;
     }
-    if (typeof window._updateRankingRecommendations === 'function') window._updateRankingRecommendations();
     // O format2 posiciona a pontuação avançada antes do critério principal na fase.
     try {
       var _advSec = document.getElementById('adv-scoring-section');
@@ -4196,11 +4077,7 @@ function setupCreateTournamentModal() {
     var on = enEl ? enEl.checked : false;
     var body = document.getElementById('adv-scoring-body' + s);
     if (body) body.style.display = on ? 'block' : 'none';
-    if (idx === 0 && !on && (document.getElementById('ranking-primary') || {}).value === 'points') {
-      window._setRankingPrimary('games_diff');
-    }
     if (typeof window._onAdvApplyLiveToggle === 'function') window._onAdvApplyLiveToggle(idx);
-    if (idx === 0 && typeof window._updateRankingPrimaryModeLabel === 'function') window._updateRankingPrimaryModeLabel();
   };
 
   // v2.3.13: o toggle mestre "Aplicar pontos de placar ao vivo" controla os 2
@@ -7007,47 +6884,9 @@ function setupCreateTournamentModal() {
     window._phase1Name = _p0.name || t.phase1Name || '';
     var _p1NameInput = document.getElementById('phase1-name');
     if (_p1NameInput) _p1NameInput.value = window._phase1Name || '';
-    var _rankingPrimaryEl = document.getElementById('ranking-primary');
-    if (_rankingPrimaryEl) window._setRankingPrimary(['games_diff', 'wins', 'points'].indexOf(t.rankingPrimary) >= 0 ? t.rankingPrimary : 'points');
+    window._hydrateRankingCriteria?.(t);
     var _rankingStartedWarning = document.getElementById('ranking-started-warning');
     if (_rankingStartedWarning) _rankingStartedWarning.style.display = window._tournamentHasDraw(t) ? 'block' : 'none';
-
-    // Restore tiebreaker order + excluded box (v2.2.47)
-    {
-      const tbList = document.getElementById('tiebreaker-list');
-      const tbExcl = document.getElementById('tiebreaker-excluded-list');
-      if (tbList && tbExcl) {
-        // mapa de todos os <li> por chave (em qualquer um dos boxes)
-        var _allTbItems = {};
-        Array.prototype.slice.call(document.querySelectorAll('#tiebreaker-list li, #tiebreaker-excluded-list li')).forEach(function(li) {
-          if (li.dataset.tb) _allTbItems[li.dataset.tb] = li;
-        });
-        // 1) ativos na ordem salva
-        if (Array.isArray(t.tiebreakers)) {
-          // [] significa nenhum critério; o HTML nasce com sugestões ativas.
-          Object.keys(_allTbItems).forEach(function(key) {
-            var item = _allTbItems[key];
-            tbExcl.appendChild(item);
-            if (window._tbUpdateRowControls) window._tbUpdateRowControls(item);
-          });
-          t.tiebreakers.forEach(function(tb) {
-            var item = _allTbItems[tb];
-            if (item) { tbList.appendChild(item); if (window._tbUpdateRowControls) window._tbUpdateRowControls(item); }
-          });
-        }
-        // 2) excluídos salvos (se houver) pro box de não considerados
-        if (Array.isArray(t.tiebreakersExcluded)) {
-          t.tiebreakersExcluded.forEach(function(tb) {
-            var item = _allTbItems[tb];
-            if (item) { tbExcl.appendChild(item); if (window._tbUpdateRowControls) window._tbUpdateRowControls(item); }
-          });
-        }
-        // 3) garante exclusividade idade (caso dados antigos tragam ambos ativos)
-        if (tbList.querySelector('li[data-tb="antiguidade"]') && tbList.querySelector('li[data-tb="juventude"]') && window._tbNormalizeAge) {
-          window._tbNormalizeAge('antiguidade');
-        }
-      }
-    }
 
     // Restore Advanced Scoring config
     if (t.advancedScoring && t.advancedScoring.categories) {
@@ -8299,6 +8138,11 @@ window._saveTournamentClickHandler = async function(event) {
         // save (loud) — nada é gravado. É a garantia de que só o NOVO dirige.
         var _f2cfg = null;
         try { _f2cfg = (typeof window._f2GetConfig === 'function') ? window._f2GetConfig() : null; } catch (_) {}
+        if (!editingTournament || !window._tournamentHasDraw(editingTournament)) {
+          Object.entries(window._readRankingCriteria?.(_f2cfg, editingTournament) || {}).forEach(([key, value]) => {
+            if (value !== undefined) tourData[key] = value;
+          });
+        }
         var _formatReadinessIssue = !_f2cfg || !window.FORMAT2 || typeof window.FORMAT2.compileToPhases !== 'function';
         if (_formatReadinessIssue && !editId) {
           if (typeof showNotification === 'function') showNotification('Formato não pôde ser lido', 'O configurador de formato não carregou. Recarregue a página — nada foi salvo.', 'error');
@@ -8436,39 +8280,6 @@ window._saveTournamentClickHandler = async function(event) {
         // (as fases compiladas pelo format2 já trazem seus próprios nomes canônicos).
         var _p1NameAll = document.getElementById('phase1-name');
         tourData.phase1Name = (_p1NameAll && _p1NameAll.value.trim()) || '';
-
-        // Tiebreakers (ordem configurada pelo organizador)
-        var rankingPrimaryEl = document.getElementById('ranking-primary');
-        tourData.rankingPrimary = rankingPrimaryEl && ['games_diff', 'wins', 'points'].indexOf(rankingPrimaryEl.value) >= 0 ? rankingPrimaryEl.value : 'games_diff';
-        const tbList = document.getElementById('tiebreaker-list');
-        if (tbList) {
-          tourData.tiebreakers = Array.from(tbList.querySelectorAll('li')).map(li => li.dataset.tb).filter(Boolean);
-        }
-        // v2.2.47: critérios movidos pra "não considerados" (inclui antiguidade/juventude por padrão)
-        const tbExcl = document.getElementById('tiebreaker-excluded-list');
-        if (tbExcl) {
-          tourData.tiebreakersExcluded = Array.from(tbExcl.querySelectorAll('li')).map(li => li.dataset.tb).filter(Boolean);
-        }
-        if (_f2cfg && _f2cfg.tieResolution === 'singles_then_draw') {
-          tourData.tiebreakersExcluded = Array.from(new Set((tourData.tiebreakers || []).concat(tourData.tiebreakersExcluded || [])));
-          tourData.tiebreakers = [];
-        }
-        // A lista vazia é uma escolha explícita: só o critério principal decide
-        // a tabela; uma simples pode resolver a fronteira entre destinos.
-        if (_f2cfg && _f2cfg.tieResolution === 'singles_draw_two') {
-          // O sorteio dos dois atletas pertence ao método da simples, nunca à
-          // ordem esportiva da classificação. Não o reintroduza no save.
-          tourData.tiebreakers = (tourData.tiebreakers || []).filter(function (key) { return key !== 'sorteio'; });
-          tourData.tiebreakersExcluded = Array.from(new Set((tourData.tiebreakersExcluded || []).concat('sorteio')));
-        } else if (_f2cfg && _f2cfg.tieResolution && _f2cfg.tieResolution !== 'singles_then_draw' &&
-            (!editId || (editingTournament && editingTournament.rulesContractVersion >= 2)) &&
-            Array.isArray(tourData.tiebreakers) && tourData.tiebreakers.length) {
-          tourData.tiebreakers = tourData.tiebreakers.filter(function (key) { return key !== 'sorteio'; });
-          tourData.tiebreakers.push('sorteio');
-          if (Array.isArray(tourData.tiebreakersExcluded)) {
-            tourData.tiebreakersExcluded = tourData.tiebreakersExcluded.filter(function (key) { return key !== 'sorteio'; });
-          }
-        }
 
         // Sistema de Pontos Avançado: vale em qualquer CLASSIFICATÓRIA (tem tabela de pontos).
         // v4.4.59 (pedido do dono): antes só Liga/Suíço; agora também Fase de Grupos / Pontos
@@ -9868,7 +9679,7 @@ window._f2TemplateCopy = function(fmt2Bruto) {
   };
   var out = pick(raw, ['disputa', 'grupos', 'parceria', 'superEightDrawMode', 'superEightRounds', 'formacaoDupla', 'manualPairingOpen', 'manualPairingPolicy',
     'classifAtiva', 'classificados', 'classifScope', '_scoreBy', 'historicalSinglesOverride',
-    'rankingRemainderPolicy', 'rankingSitOutScoring', 'tieResolution', 'tieSinglesPoints', 'tieSinglesMargin', 'titleRankingAwards', 'finalPairIndividualAwards',
+    'rankingRemainderPolicy', 'rankingSitOutScoring', 'rankingScoringCount', 'tieResolution', 'tieSinglesPoints', 'tieSinglesMargin', 'titleRankingAwards', 'finalPairIndividualAwards',
     'groupFormation', 'groupCategoryRules', 'rotationCategoryRules', 'qualificationCategoryRules', 'rotationAllowRepeatPartners', 'rotationTable', 'classificationSliderMode']);
   if (raw.groupFormation) out.groupFormation = pick(raw.groupFormation, ['mode', 'value']);
   if (Array.isArray(raw.groupCategoryRules)) out.groupCategoryRules = raw.groupCategoryRules.map(function (rule) {
@@ -9921,6 +9732,7 @@ window._f2TemplateCopy = function(fmt2Bruto) {
 // ─── Pre-fill form from a saved template ──────────────────────────────────
 window._prefillFromTemplate = function(tpl) {
   if (!tpl) return;
+  window._hydrateRankingCriteria?.(tpl.rankingPrimary ? tpl : { rankingPrimary:'games_diff' });
 
   // v2.1.33: template não traz datas — garante campos de data/hora em branco
   // (evita herdar datas de um torneio editado antes nesta mesma sessão).
@@ -10730,6 +10542,7 @@ window._saveCurrentFormAsTemplate = function(saveButton) {
       // (format2). É a MESMA fonte que o save lê pra montar t.phases → guardar a config crua
       // round-trips 100%. Fase 1 (nome) + toggles top-level completam.
       fmt2: fmt2,
+      ...(window._readRankingCriteria?.(fmt2) || {}),
       phase1Name: (function () { var el = document.getElementById('phase1-name'); return el ? el.value.trim() : ''; })(),
       allowSelfDeactivation: (function () { var el = window._allowSelfDeactEl(); return el ? !!el.checked : true; })(),
       gruposCount: parseInt(get('grupos-count')) || 4,

@@ -131,7 +131,10 @@ function makeCreateTournament({ db, HttpsError, FieldValue, fields, cloneConfig,
     if (config.lateEnrollment === 'closed' && config.newMatchups === true) {
       fail('invalid-argument', 'Novos confrontos exigem inscrições abertas.');
     }
-    require('./phase-tie-core').canonicalizeTieFallback(config);
+    const tieCore = require('./phase-tie-core');
+    try { tieCore.validateRankingCriteria(config); }
+    catch (error) { fail('invalid-argument', error.message); }
+    tieCore.canonicalizeTieFallback(config);
     if (validateCapacity) validateCapacity(config);
     const hasFmt2 = !!(config.fmt2 && typeof config.fmt2 === 'object' && !Array.isArray(config.fmt2));
     if (typeof config.name !== 'string' || !config.name.trim() || config.name.length > 240 ||

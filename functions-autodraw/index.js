@@ -7626,6 +7626,11 @@ exports.updateTournamentConfiguration = onCall({ timeoutSeconds:540, memory:'512
           throw new HttpsError('failed-precondition','Os grupos de '+category+' devem conter exatamente os inscritos confirmados dessa categoria. Confira também os placeholders.');
       }
     }
+    if (hasDraw && patch.fmt2 && (
+        patch.fmt2.rankingScoringCount !== t.fmt2?.rankingScoringCount ||
+        (t.fmt2?.rankingScoringCount && (patch.fmt2.tieResolution || 'draw_order') !== (t.fmt2.tieResolution || 'draw_order')))) {
+      throw new HttpsError('failed-precondition', 'Pontuação e desempates ficam definidos no primeiro sorteio.');
+    }
     if (hasDraw) {
       const lockedStandings = ['advancedScoring', 'rankingPrimary', 'tiebreakers', 'tiebreakersExcluded'];
       const changedStandings = lockedStandings.filter(key =>
@@ -7988,10 +7993,12 @@ exports.updateTournamentConfiguration = onCall({ timeoutSeconds:540, memory:'512
       });
       Object.assign(patch, projected.topLevel);
     }
-    if (!hasDraw && (fmt2Present || 'tiebreakers' in patch || 'tiebreakersExcluded' in patch)) {
-      const effectiveTie = { fmt2: patch.fmt2 || t.fmt2,
+    if (!hasDraw && (fmt2Present || 'rankingPrimary' in patch || 'tiebreakers' in patch || 'tiebreakersExcluded' in patch)) {
+      const effectiveTie = { fmt2: patch.fmt2 || t.fmt2, rankingPrimary: patch.rankingPrimary ?? t.rankingPrimary,
         tiebreakers: 'tiebreakers' in patch ? patch.tiebreakers : t.tiebreakers,
         tiebreakersExcluded: 'tiebreakersExcluded' in patch ? patch.tiebreakersExcluded : t.tiebreakersExcluded };
+      try { _phaseTieCore.validateRankingCriteria(effectiveTie); }
+      catch (error) { throw new HttpsError('invalid-argument', error.message); }
       _phaseTieCore.canonicalizeTieFallback(effectiveTie);
       if (Array.isArray(effectiveTie.tiebreakers)) patch.tiebreakers = effectiveTie.tiebreakers;
       if (Array.isArray(effectiveTie.tiebreakersExcluded)) patch.tiebreakersExcluded = effectiveTie.tiebreakersExcluded;
@@ -8494,7 +8501,7 @@ function _buildPhaseTieRuntime(t, current, sourceGroups, currentCfg, phaseEngine
     const h2h = (typeof drawWindow._standingsBuildH2H === 'function'
       ? drawWindow._standingsBuildH2H : _standingsAdapter.buildH2H)(matches, slotKeys);
     const opts = { tiebreakers: criterionList,
-      primaryField: ['games_diff', 'wins'].includes(tieConfig.rankingPrimary) ? tieConfig.rankingPrimary : 'points',
+      primaryField: ['games_diff', 'wins', 'criteria'].includes(tieConfig.rankingPrimary) ? tieConfig.rankingPrimary : 'points',
       adv: advanced, h2h, birth: tbOpts.birthByName || {} };
     const compare = (a, b) => (typeof drawWindow._standingsCompareConfig === 'function'
       ? drawWindow._standingsCompareConfig : _standingsAdapter.standingsCompareConfig)(a, b, opts);
@@ -10052,7 +10059,9 @@ function _resolveFinalClassificationTie(t, action, nowIso, releasedMatches) {
   }
   const pools = rankingPools.length ? rankingPools : grouped ? groups.map((g, index) => ({
     id: 'group-' + index, group: g,
-    rows: engine.groupTeamStandings(g, { tiebreakers: tieConfig.tiebreakers })
+    rows: engine.groupTeamStandings(g, t.rankingPrimary === 'criteria'
+      ? { tournament:t, rankingPrimary:t.rankingPrimary, tiebreakers:tieConfig.tiebreakers }
+      : { tiebreakers:tieConfig.tiebreakers })
   })) : [{ id: 'overall', rows: standings(Object.assign({}, t, { tiebreakers: tieConfig.tiebreakers })) }];
   if (pools.some(pool => !Array.isArray(pool.rows) || !pool.rows.length)) {
     throw new HttpsError('failed-precondition', 'Classificação indisponível para definir o título.');
@@ -10097,7 +10106,7 @@ function _resolveFinalClassificationTie(t, action, nowIso, releasedMatches) {
     const compare = criterionList
       ? (a, b) => compareConfig(a, b, {
         tiebreakers: criterionList,
-        primaryField: ['games_diff', 'wins'].includes(t.rankingPrimary) ? t.rankingPrimary : 'points',
+        primaryField: ['games_diff', 'wins', 'criteria'].includes(t.rankingPrimary) ? t.rankingPrimary : 'points',
         h2h, birth: typeof drawWindow._tbBirthByName === 'function' ? drawWindow._tbBirthByName(t) : {}
       })
       : (a, b) => compareLegacy(a, b, false);

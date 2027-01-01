@@ -3801,12 +3801,14 @@ window._buildTournamentConfigBox = function (t, opts) {
         var selected = arguments.length ? list : t.tiebreakers;
         if (!Array.isArray(selected) || !selected.length) return '';
         var TB = {
-            pontos_avancados: 'Pontos avançados', confronto_direto: 'Confronto direto',
+            pontos:'Pontos da classificação', pontos_avancados: 'Pontos avançados', confronto_direto: 'Confronto direto',
             saldo_pontos: 'Saldo de pontos', saldo_sets: 'Saldo de sets', saldo_games: 'Saldo de games',
             sets_vencidos: 'Sets vencidos', games_vencidos: 'Games vencidos', tiebreaks_vencidos: 'Tiebreaks vencidos',
             saldo_pontos_tiebreak: 'Saldo de pontos de tie-break',
             vitorias: 'Vitórias', buchholz: 'Buchholz', sonneborn_berger: 'Sonneborn-Berger',
-            antiguidade: 'Antiguidade', juventude: 'Juventude', sorteio: 'Sorteio'
+            antiguidade: 'Antiguidade', juventude: 'Juventude', sorteio: 'Sorteio',
+            saldo_tiebreaks:'Saldo de tie-breaks', pontos_a_favor:'Pontos a favor',
+            aproveitamento:'Aproveitamento', menos_jogos:'Menos jogos disputados'
         };
         return selected.map(function (k) { return TB[k] || k; }).join(' › ');
     }
@@ -3916,7 +3918,15 @@ window._buildTournamentConfigBox = function (t, opts) {
             return esc(dn(category)) + ' (' + count + ' ' + (count === 1 ? 'inscrito' : 'inscritos') + ')';
         }).join(', ');
     add('Categorias', formedSummary ? categoryCountLabels : fmtCategories());
-    if (formedSummary) {
+    if (t.rankingPrimary === 'criteria' && t.fmt2?.rankingScoringCount && Array.isArray(t.tiebreakers)) {
+        var scoringCount = t.fmt2.rankingScoringCount;
+        add('Critérios de pontuação', fmtTiebreakers(t.tiebreakers.slice(0, scoringCount)));
+        add('Critérios de desempate', fmtTiebreakers(t.tiebreakers.slice(scoringCount).filter(key => key !== 'sorteio')));
+        add('Critério final de desempate', t.fmt2.tieResolution === 'referee_draw'
+            ? 'Sorteio na presença dos jogadores'
+            : ['singles_then_draw', 'singles_draw_two'].includes(t.fmt2.tieResolution)
+                ? 'Jogos de simples' : 'Sorteio do aplicativo (ordem original)');
+    } else if (formedSummary) {
         var tieMode = t.fmt2 && t.fmt2.tieResolution;
         var primary = t.rankingPrimary === 'wins' ? 'Vitórias' :
             t.rankingPrimary === 'games_diff' ? 'Saldo de games' :

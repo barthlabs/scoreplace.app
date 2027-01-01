@@ -7,9 +7,23 @@ function key(row) {
   return row.uid ? 'uid:' + String(row.uid) : 'name:' + String(row.name || '');
 }
 
+function validateRankingCriteria(config) {
+  const count = config.fmt2?.rankingScoringCount;
+  if (count == null && config.rankingPrimary !== 'criteria') return;
+  const list = config.tiebreakers;
+  const criteria = require('./vendor/standings-core').CRITERIOS;
+  if (config.rankingPrimary !== 'criteria' || !Array.isArray(list) ||
+      !Number.isInteger(count) || count < 1 || count > list.length ||
+      new Set(list).size !== list.length || list.some((item, index) =>
+        !Object.hasOwn(criteria, item) || (item === 'sorteio' && (index !== list.length - 1 || index < count))) ||
+      (list.includes('antiguidade') && list.includes('juventude'))) {
+    throw new Error('Revise as listas de pontuação e desempate.');
+  }
+}
+
 function canonicalizeTieFallback(config) {
   if (!config || !config.fmt2 || !['draw_order', 'singles_then_draw', 'singles_draw_two', 'referee_draw'].includes(config.fmt2.tieResolution)) return config;
-  if (config.fmt2.tieResolution === 'singles_then_draw') {
+  if (config.fmt2.tieResolution === 'singles_then_draw' && !config.fmt2.rankingScoringCount) {
     const extra = Array.isArray(config.tiebreakers) ? config.tiebreakers : [];
     const excluded = Array.isArray(config.tiebreakersExcluded) ? config.tiebreakersExcluded : [];
     config.tiebreakers = [];
@@ -20,11 +34,11 @@ function canonicalizeTieFallback(config) {
   // decisão final depois dos critérios esportivos. Acrescentar `sorteio` à
   // lista faria o comparador desfazer o empate pela ordem original antes de
   // `resolvePhaseTies` ter a chance de criar a partida.
-  if (config.fmt2.tieResolution === 'singles_draw_two' || config.fmt2.tieResolution === 'referee_draw') {
+  if (config.fmt2.tieResolution === 'singles_then_draw' || config.fmt2.tieResolution === 'singles_draw_two' || config.fmt2.tieResolution === 'referee_draw') {
     const active = Array.isArray(config.tiebreakers) ? config.tiebreakers : [];
     const excluded = Array.isArray(config.tiebreakersExcluded) ? config.tiebreakersExcluded : [];
     config.tiebreakers = active.filter(item => item !== 'sorteio');
-    if (!excluded.includes('sorteio')) {
+    if (!config.fmt2.rankingScoringCount && !excluded.includes('sorteio')) {
       config.tiebreakersExcluded = excluded.concat('sorteio');
     }
     return config;
@@ -747,6 +761,6 @@ function resolvePhaseTies(t, phaseIndex, pools, nextPhase, compareForPool, actio
   return { status: 'ready', orderedPools, changed };
 }
 
-module.exports = { key, canonicalizeTieFallback, canonicalTieFallbackView, originalDrawMatches, baseGameNumber, letterIndex,
+module.exports = { key, validateRankingCriteria, canonicalizeTieFallback, canonicalTieFallbackView, originalDrawMatches, baseGameNumber, letterIndex,
   drawPosition, rankInitialRows, findBoundaryTie, allBoundaryTies, boundariesFor, matchesFor, drawTwo,
   scoreMatch, rankPlayers, applyOrder, applySelectedChoice, archivePoolDecisions, resolvePhaseTies };

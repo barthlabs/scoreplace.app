@@ -279,7 +279,7 @@
           } else if (cmpConfigurado && Array.isArray(tiebreakers)) {
             d = cmpConfigurado(a.metrica, b.metrica, {
               tiebreakers: tiebreakers,
-              primaryField: ['games_diff', 'wins'].indexOf(opts.promotionRankingPrimary) >= 0 ? opts.promotionRankingPrimary : 'points',
+              primaryField: ['games_diff', 'wins', 'criteria'].indexOf(opts.promotionRankingPrimary) >= 0 ? opts.promotionRankingPrimary : 'points',
               h2h: {}, birth: nascimentos, ordem: ordem
             });
           } else d = cmpPadrao ? cmpPadrao(a.metrica, b.metrica, false) : 0;
@@ -650,7 +650,7 @@
           if (d) return d;
           if (cmpConfigured && Array.isArray(opts.promotionTiebreakers))
             d = cmpConfigured(a.entry, b.entry, { tiebreakers: opts.promotionTiebreakers,
-              primaryField: ['games_diff', 'wins'].indexOf(opts.promotionRankingPrimary) >= 0 ? opts.promotionRankingPrimary : 'points',
+              primaryField: ['games_diff', 'wins', 'criteria'].indexOf(opts.promotionRankingPrimary) >= 0 ? opts.promotionRankingPrimary : 'points',
               h2h: {}, birth: {}, ordem: {} });
           else if (cmpStandard) d = cmpStandard(a.entry, b.entry, false);
           if (d) return d;
@@ -1281,7 +1281,7 @@
       });
       var rows = standingsDaFaseAnterior(group, t, {}, true, 0).filter(function (row) { return !row.isGhost; });
       var criteria = Array.isArray(t.tiebreakers) ? t.tiebreakers.filter(function (k) { return k !== 'sorteio'; }) : null;
-      var options = { tiebreakers:criteria, primaryField:['wins','games_diff'].includes(t.rankingPrimary) ? t.rankingPrimary : 'points',
+      var options = { tiebreakers:criteria, primaryField:['games_diff', 'wins', 'criteria'].includes(t.rankingPrimary) ? t.rankingPrimary : 'points',
         birth:typeof window._tbBirthByName === 'function' ? window._tbBirthByName(t) : {} };
       if (criteria && criteria.includes('confronto_direto')) options.h2h = window._standingsBuildH2H(matches, function (m, side) {
         var ids = m[side === 'p1' ? 'team1Uids' : 'team2Uids'];
@@ -2935,7 +2935,7 @@
       });
     }
     var _opts = { tiebreakers: tb, h2h: _h2hUid, birth: _birth, ordem: _ordemChave,
-      primaryField: ['games_diff', 'wins'].indexOf(opts.rankingPrimary) >= 0 ? opts.rankingPrimary : 'points' };
+      primaryField: ['games_diff', 'wins', 'criteria'].indexOf(opts.rankingPrimary) >= 0 ? opts.rankingPrimary : 'points' };
     function cmp(a, b) { return _cmpCfg(a, b, _opts); }
     return eligible(Object.keys(smap).map(function (k) { return smap[k]; }).sort(cmp));
   }
@@ -3297,7 +3297,7 @@
         (t.teamCompetition && t.teamCompetition.enabled) ||
         (t.advancedScoring && t.advancedScoring.enabled) ||
         (effectiveAdvancedScoring(t, cur) && effectiveAdvancedScoring(t, cur).enabled) ||
-        t.rankingPrimary === 'games_diff') return false;
+        ['games_diff', 'criteria'].includes(t.rankingPrimary)) return false;
     var source = next.source || {}, mapping = source.mapping || [];
     if (source.type !== 'previous_phase' || source.scope === 'overall' ||
         source.flatOverall === true || source.rankingBasis === 'team' ||

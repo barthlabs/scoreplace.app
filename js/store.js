@@ -16934,7 +16934,7 @@ window._categoryFinalPlacements = function (t) {
         if (!restrictToLine || rowInRoster(row, lineRoster)) standings.push(row);
       });
     });
-    var primary = ['games_diff', 'wins'].indexOf(t.rankingPrimary) >= 0 ? t.rankingPrimary : 'points';
+    var primary = ['games_diff', 'wins', 'criteria'].indexOf(t.rankingPrimary) >= 0 ? t.rankingPrimary : 'points';
     var groupMatches = gs.reduce(function (out, g) { return out.concat(effectiveGroupMatches(g)); }, []);
     if (restrictToLine) groupMatches = groupMatches.filter(function (m) {
       var left = sideIdentityKeys(m, 'p1'), right = sideIdentityKeys(m, 'p2');

@@ -2269,7 +2269,7 @@ function _bracketStandingTileHtml(t, group, options) {
   var primary = t.rankingPrimary === 'games_diff' ? 'saldo_games' : t.rankingPrimary === 'wins' ? 'vitorias' : 'pontos_avancados';
   if (primary === 'pontos_avancados' && !t.advancedScoring?.enabled) primary='pontos';
   var configured=Array.isArray(t.tiebreakers) ? t.tiebreakers : ['saldo_games','aproveitamento'];
-  var ordered=[primary].concat(configured).filter(function(key,index,all){return all.indexOf(key)===index;});
+  var ordered=(t.rankingPrimary === 'criteria' ? configured : [primary].concat(configured)).filter(function(key,index,all){return all.indexOf(key)===index;});
   var numeric=ordered.filter(function(key){return key!=='vitorias' && metric[key] && (key!=='pontos_avancados' || !!t.advancedScoring?.enabled);});
   if (initial && numeric.includes('saldo_games')) numeric=numeric.filter(function(key){return key!=='saldo_games';}).concat('saldo_games');
   var metricTitle = function(key){return key==='saldo_games' ? 'Saldo games' : key==='aproveitamento' ? 'Aproveitamento: vitórias ÷ jogos disputados' : metric[key][0];};
@@ -13693,7 +13693,7 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
     _monarchCategories.some(function (category) { return category !== _monarchCategories[0]; });
   var _useSetsMonarch = !!(t.scoring && t.scoring.type === 'gsm');
   var _isSuperEightMon = fullEightGroups.length > 0 || t.superEight === true || (t.phases || []).some(function(phase) { return phase && phase.superEight === true; });
-  var _gamesPrimaryMonarch = t.rankingPrimary === 'games_diff';
+  var _gamesPrimaryMonarch = t.rankingPrimary === 'games_diff' || (t.rankingPrimary === 'criteria' && t.tiebreakers?.[0] === 'saldo_games');
   var _gamesRateOf=window.ScoreplaceSuperEight?.gamesRate;
   if(_isSuperEightMon && typeof _gamesRateOf!=='function') throw new Error('Atualize o aplicativo para ler o percentual de games.');
   var _percentageTitle=_isSuperEightMon?'Aproveitamento informativo: games ganhos ÷ games disputados':'Aproveitamento informativo: vitórias ÷ partidas disputadas';
@@ -13869,7 +13869,7 @@ function _renderMonarchStage(t, isOrg, canEnterResult, opts) {
     // Explicit wins ranking displays only configured quantitative criteria.
     // The descriptor drives both headings and cells; direct confrontations stay below.
     var _configuredColumns = null;
-    if (t.rankingPrimary === 'wins') {
+    if (t.rankingPrimary === 'wins' || (t.rankingPrimary === 'criteria' && t.tiebreakers?.[0] === 'vitorias')) {
       var configuredKeys = Array.isArray(t.tiebreakers) ? t.tiebreakers : [];
       var metricKeys = configuredKeys.filter(function(key, i) {
         return configuredKeys.indexOf(key) === i && _superEightTbLabels[key] &&
@@ -15389,7 +15389,7 @@ function renderStandings(t, isOrg, canEnterResult, readyBannerHtml, progressBarH
             };
             // Pts AVANÇADOS visíveis na tabela quando o torneio usa Pontos Avançados.
             var _advPtsOn = !!(t.advancedScoring && t.advancedScoring.enabled);
-            var _gamesPrimaryGroup = t.rankingPrimary === 'games_diff';
+            var _gamesPrimaryGroup = t.rankingPrimary === 'games_diff' || (t.rankingPrimary === 'criteria' && t.tiebreakers?.[0] === 'saldo_games');
             // Quantos classificam POR GRUPO pra próxima fase (0 = fase única → sem tarja verde).
             var _classifN = (_nextPhT && _nextScopeT !== 'overall' && typeof window._phaseClassifiedCount === 'function') ? window._phaseClassifiedCount(t, _gst.length) : 0;
             if (_gst.length) {

@@ -143,7 +143,6 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       _mountElimRoundBounds();
       _renderTieResolution();
       _lockDrawnStandings();
-      if (typeof window._updateRankingRecommendations === 'function') window._updateRankingRecommendations();
     }
     } finally {
       renderingState.rendering=false;
@@ -262,33 +261,35 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var el = document.getElementById('tie-resolution-section');
     if (!el || !S || S.mode !== 'form') return;
     var cfg = S.cfg;
-    var individual = cfg._scoreBy === 'individual' && !(cfg.teamCompetition && cfg.teamCompetition.enabled);
     var directReiRainha = !!(cfg.eliminatoria && cfg.eliminatoria.openReiRainha && !cfg.classifAtiva);
+    var standings = (cfg.classifAtiva || directReiRainha) && !cfg.teamCompetition?.enabled;
+    var individual = standings && (directReiRainha || cfg._scoreBy === 'individual');
+    ['ranking-primary-choice', 'tiebreaker-criteria-section'].forEach(function (id) {
+      var node = document.getElementById(id);
+      if (node) node.hidden = !standings;
+    });
     var section = document.getElementById('tiebreaker-section');
-    if (section) section.style.display = (cfg.classifAtiva || directReiRainha) ? '' : 'none';
-    var primary = document.getElementById('ranking-primary-choice');
-    if (primary) primary.style.display = (cfg.classifAtiva || directReiRainha) ? '' : 'none';
-    if (!(cfg.classifAtiva && individual) && !directReiRainha) {
-      el.innerHTML = '';
-      return;
-    }
-    var singles = cfg.tieResolution === 'singles_then_draw';
-    var drawTwo = cfg.tieResolution === 'singles_draw_two';
-    var criteria = document.getElementById('tiebreaker-criteria-section');
-    if (criteria) criteria.style.display = singles ? 'none' : '';
-    el.innerHTML = '<section style="padding:12px;margin:8px 0 14px;border:1px solid var(--sp-b-255-255-255-016,rgba(255,255,255,.16));border-radius:10px;background:var(--sp-g-255-255-255-005,rgba(255,255,255,.05));">' +
-      '<h4 style="margin:0 0 5px;color:var(--text-main);">Empate na classificação</h4>' +
-      '<p style="margin:0 0 10px;font-size:.8rem;color:var(--text-muted);">Escolha como resolver um empate que afete a classificação.</p>' +
-      '<div class="sp-tie-mode-choices" role="group" aria-label="Como desempatar a classificação">' +
-      _pill(singles, "window._f2TieResolution('singles_then_draw')", 'Simples / triangular direto') +
-      _pill(drawTwo, "window._f2TieResolution('singles_draw_two')", 'Aplicar critérios; depois simples') +
-      _pill(cfg.tieResolution === 'referee_draw', "window._f2TieResolution('referee_draw')", 'Critérios; depois sorteio presencial') +
-      _pill(cfg.tieResolution === 'draw_order', "window._f2TieResolution('draw_order')", 'Critérios; depois ordem original') + '</div>' +
-      (cfg.tieResolution === 'referee_draw' ? '<p style="margin:6px 0 2px;font-size:.76rem;color:var(--text-muted);">Se os critérios continuarem empatados, o árbitro sorteia na presença dos atletas. A organização registra aqui a ordem sorteada; o sistema não sorteia essa decisão.</p>' : '') +
-      (singles ? '<p style="margin:6px 0 2px;font-size:.76rem;color:var(--text-muted);">Esta opção vai direto à simples após o critério principal e não usa a lista de critérios secundários. Para dois, joga-se uma simples; para três, uma triangular.</p>' + _tieSinglesControls(cfg) : '') +
-      (drawTwo ? '<p style="margin:6px 0 2px;font-size:.76rem;color:var(--text-muted);">Depois do critério principal, o sistema aplica os critérios secundários acima, na ordem exibida. Só se o empate continuar: duas pessoas jogam uma simples; com três ou mais, sorteia duas para a simples. Se outra posição relevante continuar empatada, sorteia novamente entre as restantes. Pontos e vantagem da simples são configuráveis abaixo.</p>' + _tieSinglesControls(cfg) : '') +
-      '</section>';
+    if (section) section.style.display = cfg.classifAtiva || directReiRainha ? '' : 'none';
+    if (!standings) { el.innerHTML = ''; return; }
+    var singles = ['singles_then_draw', 'singles_draw_two'].includes(cfg.tieResolution);
+    var choices = [
+      ['draw_order', 'Sorteio do aplicativo (ordem original)', cfg.tieResolution === 'draw_order']
+    ];
+    if (individual) choices.push(
+      ['referee_draw', 'Sorteio na presença dos jogadores', cfg.tieResolution === 'referee_draw'],
+      ['singles_then_draw', 'Jogos de simples', singles]);
+    var restoreFocus = el.contains(document.activeElement) && document.activeElement.name === 'ranking-final-tie';
+    el.innerHTML = '<section style="padding:12px;margin-top:12px;border:1px solid var(--border-color);border-radius:10px;">' +
+      '<h3 style="margin:0 0 5px;font-size:1rem;">Critério final de desempate</h3>' +
+      '<p style="margin:0 0 10px;font-size:.8rem;color:var(--text-muted);">Escolha uma opção para quando o empate persistir.</p>' +
+      '<div class="sp-tie-mode-choices" role="radiogroup" aria-label="Critério final de desempate">' +
+      choices.map(function (option) {
+        return '<label class="btn btn-secondary btn-sm"><input type="radio" name="ranking-final-tie" value="' +
+          option[0] + '"' + (option[2] ? ' checked' : '') +
+          ' onchange="window._f2TieResolution(this.value)"> ' + option[1] + '</label>';
+      }).join('') + '</div>' + (singles && individual ? _tieSinglesControls(cfg) : '') + '</section>';
     _lockDrawnStandings();
+    if (restoreFocus) el.querySelector('input[name=ranking-final-tie]:checked')?.focus({preventScroll:true});
   }
 
   // Painel "Inscrições durante a fase" DA ELIMINATÓRIA (2ª fase). Espelha visualmente o bloco do
