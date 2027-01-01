@@ -13,7 +13,7 @@
     }
   }
 
-  const SP_CONTINGENCY_WEB_CAPABILITIES = Object.freeze({ enabled:false, wo:false, roster:false, operations:false, prepareShell });
+  const SP_CONTINGENCY_WEB_CAPABILITIES = Object.freeze({ enabled:true, wo:true, roster:true, operations:true, prepareShell });
 
   function activate(options = SP_CONTINGENCY_WEB_CAPABILITIES) {
     if (!options.enabled || window.ScoreplaceContingencyUI || !window.firebase?.apps?.length) return null;
