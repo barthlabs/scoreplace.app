@@ -1,4 +1,4 @@
-window.SCOREPLACE_VERSION = '3.1.9';
+window.SCOREPLACE_VERSION = '3.1.10';
 
 /* ══ R1.0 · COERÊNCIA DE VERSÃO E DE HIDRATAÇÃO ════════════════════════════════
  *
