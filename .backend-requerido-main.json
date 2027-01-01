@@ -1,8 +1,10 @@
 {
   "schema": 1,
-  "backendTree": "0d8ad333397aae4a146c203217bb0ed6ea3a8eda",
+  "backendTree": "4a9b9f53f1516a7e7bfa979aedc59cae5e619fcf",
   "functions": [
-    "editCanonicalTournamentSlot"
+    "setTournamentPresence",
+    "editCanonicalTournamentSlot",
+    "deleteTournament"
   ],
   "requiredReceipts": [
     {

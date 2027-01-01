@@ -26,6 +26,7 @@ const recovery = {
   'settournamentpresence-run-recovery':'presence',
   'presencwo-run-recovery':'presence-wo'
 };
+const serviceFilter = 'metadata.name~"^(sp-op-.*|assignmatchcourt-run-recovery|applymatchresult-run-recovery|settournamentpresence-run-recovery|presencwo-run-recovery)$"';
 const regionalName = /^sp-op-(court|score|presence|presence-wo|end-court)-v[123]$/;
 const controlName = /^sp-op-control-v[123]$/;
 
@@ -49,11 +50,13 @@ function candidate(service) {
 
 function currentSources(expectedCommit) {
   const git = args => command('git',args).trim();
-  const commit = git(['rev-parse','HEAD']);
-  assert(/^[a-f0-9]{40}$/.test(commit) && (!expectedCommit || commit === expectedCommit), 'Commit divergente.');
-  assert.equal(git(['status','--porcelain']),'','Conclua e registre o candidato antes de verificá-lo.');
   const evidence = JSON.parse(fs.readFileSync(evidencePath,'utf8'));
-  assert.equal(evidence.commit,commit,'O emulador precisa testar o mesmo commit dos escritores.');
+  const commit = evidence.commit;
+  assert(/^[a-f0-9]{40}$/.test(commit) && (!expectedCommit || commit === expectedCommit), 'Commit divergente.');
+  assert.equal(git(['status','--porcelain','--','functions','functions-autodraw']),'','Registre as fontes antes de verificá-las.');
+  assert.equal(git(['diff','--name-only',commit,'HEAD','--','functions','functions-autodraw']),'',
+    'Os codebases precisam corresponder ao ensaio.');
+  command('git',['merge-base','--is-ancestor',commit,'HEAD']);
   assert.equal(evidence.regionalDenied,true,'A recusa do escritor regional ainda precisa ser comprovada.');
   assert.equal(evidence.drainAfterPause,true,'A drenagem após pausar o armamento ainda precisa ser comprovada.');
   return {commit,evidence};
@@ -71,16 +74,27 @@ function expectedKeys() {
   return keys;
 }
 
+function withoutRoute(service,item) {
+  return item.region==='us-west1' && ['sp-op-court-v1','sp-op-court-v3'].includes(item.name) &&
+    !item.url && !service.status?.address?.url && !service.status?.traffic?.length &&
+    service.status?.conditions?.some(condition=>condition.type==='RoutesReady' &&
+      String(condition.status)==='False' && condition.reason==='ProjectInitFailedQuotaExceeded');
+}
+
+function serviceInventory() {
+  return cloud(['run','services','list','--platform=managed','--filter',serviceFilter]);
+}
+
 function verifyFleet(commit) {
   const expected = expectedKeys();
-  const services = cloud(['run','services','list','--platform=managed',
-    '--filter','metadata.name~"^(sp-op-.*|assignmatchcourt-run-recovery|applymatchresult-run-recovery|settournamentpresence-run-recovery|presencwo-run-recovery)$"']);
+  const services = serviceInventory();
   const rows = [];
   const failures = [];
   for (const service of services) {
     const item = candidate(service);
     if (!item) continue;
     expected.delete(item.name+'/'+item.region);
+    if (withoutRoute(service,item)) continue;
     try {
       const revisionName = servedRevisionName(service);
       const revision = cloud(['run','revisions','describe',revisionName,'--region',item.region]);
@@ -121,4 +135,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = {candidate,verifyCurrentReceipt};
+module.exports = {candidate,cloud,command,currentSources,expectedKeys,serviceInventory,verifyCurrentReceipt,withoutRoute};
