@@ -341,7 +341,8 @@ window._computeMonarchStandings = function(group, t, category) {
       var rule = (phase?.classification?.rotationCategoryRules || []).find(r => r.category === String(m.category || category || ''));
       var eight = phase?.kind === 'classification' && phase.classification?.partnerRotation === 'groups' &&
         rule?.groupFormation?.mode === 'size' && Number(rule.groupFormation.value) === 8;
-      if (t && (t.rankingPrimary === 'games_diff' || (t.rankingPrimary === 'criteria' && (t.tiebreakers || []).includes('saldo_games')) || (eight && (t.tiebreakers || []).some(k => k === 'saldo_games' || k === 'games_vencidos')))) {
+      var usesGameCount = (t?.tiebreakers || []).some(key => key === 'saldo_games' || key === 'games_vencidos');
+      if (t && (t.rankingPrimary === 'games_diff' || ((t.rankingPrimary === 'criteria' || eight) && usesGameCount))) {
         gw1 = s1; gw2 = s2;
       }
     }
