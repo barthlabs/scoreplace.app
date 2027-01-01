@@ -134,14 +134,14 @@
       "mode": "only"
     },
     "assignMatchCourt": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:18:48.098Z",
+      "backendCommit": "9a229071c92a6675de4d2fe4ff0f71f8a062ee49",
+      "deployedAt": "2027-01-01T01:53:51.040Z",
       "result": "success",
       "mode": "only"
     },
     "applyMatchResult": {
-      "backendCommit": "bfc345e63f528e5c1eab4d224758612214a38c1f",
-      "deployedAt": "2027-01-01T01:32:14.973Z",
+      "backendCommit": "9a229071c92a6675de4d2fe4ff0f71f8a062ee49",
+      "deployedAt": "2027-01-01T01:53:51.040Z",
       "result": "success",
       "mode": "only"
     },
@@ -152,8 +152,8 @@
       "mode": "only"
     },
     "applyTournamentWO": {
-      "backendCommit": "bfc345e63f528e5c1eab4d224758612214a38c1f",
-      "deployedAt": "2027-01-01T01:32:14.973Z",
+      "backendCommit": "9a229071c92a6675de4d2fe4ff0f71f8a062ee49",
+      "deployedAt": "2027-01-01T01:53:51.040Z",
       "result": "success",
       "mode": "only"
     },
@@ -170,8 +170,8 @@
       "mode": "only"
     },
     "applyQueuedResult": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:18:48.098Z",
+      "backendCommit": "9a229071c92a6675de4d2fe4ff0f71f8a062ee49",
+      "deployedAt": "2027-01-01T01:53:51.040Z",
       "result": "success",
       "mode": "only"
     },
@@ -182,8 +182,8 @@
       "mode": "only"
     },
     "setTournamentPresenceWithWOSubstitution": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:25:36.345Z",
+      "backendCommit": "9a229071c92a6675de4d2fe4ff0f71f8a062ee49",
+      "deployedAt": "2027-01-01T01:53:51.040Z",
       "result": "success",
       "mode": "only"
     },
@@ -740,32 +740,32 @@
       "mode": "only"
     },
     "getTournamentContingencyPackage": {
-      "backendCommit": "bfc345e63f528e5c1eab4d224758612214a38c1f",
-      "deployedAt": "2027-01-01T01:32:14.973Z",
+      "backendCommit": "9a229071c92a6675de4d2fe4ff0f71f8a062ee49",
+      "deployedAt": "2027-01-01T01:53:51.040Z",
       "result": "success",
       "mode": "only"
     },
     "prepareTournamentContingency": {
-      "backendCommit": "bfc345e63f528e5c1eab4d224758612214a38c1f",
-      "deployedAt": "2027-01-01T01:32:14.973Z",
+      "backendCommit": "9a229071c92a6675de4d2fe4ff0f71f8a062ee49",
+      "deployedAt": "2027-01-01T01:53:51.040Z",
       "result": "success",
       "mode": "only"
     },
     "recoverTournamentContingency": {
-      "backendCommit": "bfc345e63f528e5c1eab4d224758612214a38c1f",
-      "deployedAt": "2027-01-01T01:32:14.973Z",
+      "backendCommit": "9a229071c92a6675de4d2fe4ff0f71f8a062ee49",
+      "deployedAt": "2027-01-01T01:53:51.040Z",
       "result": "success",
       "mode": "only"
     },
     "replayTournamentOfflineScore": {
-      "backendCommit": "bfc345e63f528e5c1eab4d224758612214a38c1f",
-      "deployedAt": "2027-01-01T01:32:14.973Z",
+      "backendCommit": "9a229071c92a6675de4d2fe4ff0f71f8a062ee49",
+      "deployedAt": "2027-01-01T01:53:51.040Z",
       "result": "success",
       "mode": "only"
     },
     "regularizeTournamentContingency": {
-      "backendCommit": "bfc345e63f528e5c1eab4d224758612214a38c1f",
-      "deployedAt": "2027-01-01T01:32:14.973Z",
+      "backendCommit": "9a229071c92a6675de4d2fe4ff0f71f8a062ee49",
+      "deployedAt": "2027-01-01T01:53:51.040Z",
       "result": "success",
       "mode": "only"
     }

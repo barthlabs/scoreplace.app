@@ -56,20 +56,20 @@
       "mode": "only"
     },
     "editCanonicalTournamentSlot": {
-      "backendTree": "4a9b9f53f1516a7e7bfa979aedc59cae5e619fcf",
-      "deployedAt": "2027-01-01T01:41:29.855Z",
+      "backendTree": "c3bc70f434f6e0dfd323bd6598f3666fd4eb5990",
+      "deployedAt": "2027-01-01T01:53:59.256Z",
       "result": "success",
       "mode": "only"
     },
     "setTournamentPresence": {
-      "backendTree": "4a9b9f53f1516a7e7bfa979aedc59cae5e619fcf",
-      "deployedAt": "2027-01-01T01:41:29.855Z",
+      "backendTree": "c3bc70f434f6e0dfd323bd6598f3666fd4eb5990",
+      "deployedAt": "2027-01-01T01:53:59.256Z",
       "result": "success",
       "mode": "only"
     },
     "deleteTournament": {
-      "backendTree": "4a9b9f53f1516a7e7bfa979aedc59cae5e619fcf",
-      "deployedAt": "2027-01-01T01:41:29.855Z",
+      "backendTree": "c3bc70f434f6e0dfd323bd6598f3666fd4eb5990",
+      "deployedAt": "2027-01-01T01:53:59.256Z",
       "result": "success",
       "mode": "only"
     }
