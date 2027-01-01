@@ -129,7 +129,7 @@ const coerente = function (s) { return !(s.n > 1 && !(parseInt(s.iv, 10) >= 1));
   cfg.rodadas.drawIntervalDays = null;
   const box = {innerHTML:''};
   W._f2MountInForm(box,'Beach Tennis',cfg,{id:'ranking-semanal'});
-  ok(box.innerHTML.includes('Por intervalo de sorteios'),'intervalo pode ser escolhido na fase');
+  ok(box.innerHTML.includes('Sorteio automático'),'intervalo pode ser escolhido na fase');
   W._f2RoundMethod(true);
   ok(W._f2GetConfig().rodadas.drawIntervalDays === 7,'modo por intervalo sugere repetição semanal');
   W._f2SchedDate('2027-01-03');

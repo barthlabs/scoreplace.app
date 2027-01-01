@@ -1312,6 +1312,7 @@ function setupCreateTournamentModal() {
                   <span style="font-size:0.82rem;color:var(--text-main);">Personalizar o prazo de cada rodada</span>
                 </div>
                 <div id="round-bounds-box" style="display:none; margin-top:10px;">
+                  <p>Ajuste até quando os participantes podem combinar e jogar cada rodada. A frequência dos sorteios é definida em Formato e fases.</p>
                   <div style="font-size:0.7rem; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin:0 0 4px 0.35rem;">⏱️ Divisão das rodadas <span style="text-transform:none; font-weight:500; opacity:0.8;">— arraste para esticar ou encurtar</span></div>
                   <input type="hidden" id="round-bounds" value="">
                   <div id="round-bounds-mount"></div>

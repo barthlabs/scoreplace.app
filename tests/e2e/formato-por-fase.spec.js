@@ -103,7 +103,7 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
     await abrirFormDeTorneio(page);
     await page.getByRole('button', {name:/^Formato e fases/}).click();
     await page.getByRole('button', {name:'Organizador agenda', exact:true}).click();
-    await page.getByRole('button', {name:'Por quantidade de rodadas', exact:true}).click();
+    await page.getByRole('button', {name:'Sorteio manual', exact:true}).click();
     await expect(page.locator('#f2-sched-n')).toBeEnabled();
     await page.locator('#tourn-start-date').fill('2027-01-03');
     await page.locator('#tourn-start-time').fill('08:00');
@@ -123,8 +123,8 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
     await page.mouse.move(stop.x + stop.width / 2 + 24, stop.y + stop.height / 2, {steps:4});
     await page.mouse.up();
     expect(JSON.parse(await page.locator('#round-bounds').inputValue())).toHaveLength(2);
-    await page.getByRole('button', {name:'Por intervalo de sorteios', exact:true}).click();
-    await expect(page.locator('#f2-sched-n')).toBeDisabled();
+    await page.getByRole('button', {name:'Sorteio automático', exact:true}).click();
+    await expect(page.locator('#f2-sched-n')).toBeEnabled();
     await expect(page.getByRole('button', {name:'Configurar sorteio recorrente'})).toHaveCount(0);
     const contrast = await page.locator('#f2-phase-classification-title').evaluate(el => {
       const tone = color => color.match(/\d+(?:\.\d+)?/g).slice(0,3)
@@ -142,6 +142,33 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
     await page.locator('#f2-sched-time').fill('20:00');
     await page.getByRole('button', {name:'Toda semana'}).click();
     await expect(page.locator('#f2-sched-note')).toHaveText(/Todo domingo às 20:00/);
+    const independent = await page.evaluate(() => {
+      const start = document.getElementById('tourn-start-date');
+      const end = document.getElementById('tourn-end-date');
+      end.value = '2027-12-31';
+      window._f2Rn(8);
+      window._f2SchedDate('2027-01-10');
+      window._f2SchedTime('21:00');
+      window._f2SchedInterval(14);
+      start.value = '2027-01-04';
+      window._f2RecalcRoundsFromWindow();
+      const current = window._f2GetConfig();
+      const phase = window.FORMAT2.compileToPhases(current,{sport:'Beach Tennis'}).phases[0];
+      window._f2Rn(80);
+      const tooMany = window._f2RecurringWindowError();
+      const kept = window._f2GetConfig().rodadas.n;
+      end.value = '2027-01-05';
+      const invalid = window._f2RecurringWindowError();
+      start.value = '2027-01-03';
+      window._f2SchedDate('2027-01-03');
+      window._f2SchedTime('20:00');
+      window._f2SchedInterval(7);
+      return {phase:{n:phase.rounds, time:phase.drawFirstTime, gap:phase.drawIntervalDays},tooMany,kept,invalid};
+    });
+    expect(independent.phase).toEqual({n:8,time:'21:00',gap:14});
+    expect(independent.tooMany).toMatch(/80 rodadas.*até 26 sorteios/);
+    expect(independent.kept).toBe(80);
+    expect(independent.invalid).toContain('Informe o início e o fim da fase');
     const result = await page.evaluate(() => {
       const endDate = document.getElementById('tourn-end-date');
       const endTime = document.getElementById('tourn-end-time');

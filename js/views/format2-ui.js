@@ -660,7 +660,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         return match && Number(match.phaseIndex || 0) === 0 ? Math.max(max, Number(match.round) || 0) : max;
       }, 0), 1) : 1;
     var roundsLabel = S.cfg.parceria === 'super_eight' ? 'Partidas por atleta no grupo' : 'Nº de rodadas';
-    var rounds = fld(roundsLabel, '<input id="f2-sched-n" type="number" min="' + alreadyDrawn + '" value="' + (r.n || '') + '" placeholder="—" onchange="window._f2Rn(this.value)"' + (drawn || (!manual && S.cfg.parceria !== 'super_eight') ? ' disabled' : '') + ' style="' + inp + 'width:90px;text-align:center;">');
+    var rounds = fld(roundsLabel, '<input id="f2-sched-n" type="number" min="' + alreadyDrawn + '" value="' + (r.n || '') + '" placeholder="—" onchange="window._f2Rn(this.value)"' + (drawn ? ' disabled' : '') + ' style="' + inp + 'width:90px;text-align:center;">');
     if (S.cfg.parceria === 'super_eight') {
       rounds = fld(roundsLabel, '<input id="f2-sched-n" type="number" min="' + (drawn ? alreadyDrawn : 1) + '" max="7" value="' + (r.n || 7) + '" onchange="window._f2Rn(this.value)" style="' + inp + 'width:90px;text-align:center;">') +
         '<div style="font-size:.72rem;color:var(--text-muted);margin-top:6px;">Cada rodada tem 2 jogos: cada atleta joga uma vez e recebe um parceiro diferente. Sorteio único prepara todas as rodadas escolhidas.</div>';
@@ -678,9 +678,9 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
         'window._f2SuperEightDrawMode(this.checked)', 'Modo de sorteio das rodadas') + '</div>') : '';
     var superEight = S.cfg.parceria === 'super_eight';
     var tgl = superEight ? _toggleRight('Sortear manualmente', manual, 'window._f2SchedManual(this.checked)')
-      : '<div role="group" aria-label="Como definir as rodadas" class="sp-round-method">' +
-        _pill(manual, 'window._f2RoundMethod(false)', 'Por quantidade de rodadas', 'count', drawn) +
-        _pill(!manual, 'window._f2RoundMethod(true)', 'Por intervalo de sorteios', 'interval', drawn) + '</div>';
+      : '<div role="group" aria-label="Como sortear as rodadas" class="sp-round-method">' +
+        _pill(manual, 'window._f2RoundMethod(false)', 'Sorteio manual', 'manual', drawn) +
+        _pill(!manual, 'window._f2RoundMethod(true)', 'Sorteio automático', 'automatic', drawn) + '</div>';
     var automatic = manual ? '' : '<div style="margin-top:12px;"' + (drawn ? ' inert' : '') + '>' + row1 +
       (singleSuper8 ? '' : fld('Repetir a cada (dias)', ivInput) +
         '<div class="btn-row" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">' +
@@ -714,7 +714,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       '<div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:12px;">Rodadas e sorteio</div>' +
       (superEight ? rounds + unique + drawMode + tgl + automatic
         : tgl + (manual ? '<p>O período é dividido igualmente. Ajuste os prazos na régua de rodadas.</p>' + rounds
-          : automatic + rounds) + unique) +
+          : automatic + rounds + '<p id="f2-sched-limit" role="status">' + _f2RoundLimitNote() + '</p>') + unique) +
       (S.cfg.parceria === 'super_eight'
         ? ''
         : _adTgl) + note + '</div>';
@@ -2676,6 +2676,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       if (n < drawn) { _rerender(); return; }
     }
     S.cfg.rodadas.n = n;
+    S.recurringScheduleEdited = true;
     _norm(); _rerender();
     window._rbFormRefresh?.(true);
   };
@@ -2701,7 +2702,6 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       if (bounds) bounds.checked = true;
     }
     _norm();
-    _syncRoundCountToInterval();
     _rerender();
     window._rbFormRefresh?.(true);
   };
@@ -2734,30 +2734,39 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     if (!Number.isFinite(days) || days < 0 || (days === 0 && endTime <= firstTime)) return null;
     return Math.floor(days / iv) + (days % iv !== 0 || endTime > firstTime ? 1 : 0);
   }
-  function _syncRoundCountToInterval() {
-    if (!S || _hasDrawnGames() || S.cfg.parceria === 'super_eight' || S.cfg.rodadas.drawManual ||
+  function _maxRecurringRounds() {
+    if (!S || S.cfg.parceria === 'super_eight' || S.cfg.rodadas.drawManual ||
         S.cfg.rodadas.modo !== 'fixo' || !S.cfg.rodadas.drawFirstDate) return null;
-    var rounds = _strictNFromWindow(S.cfg.rodadas.drawIntervalDays);
-    if (rounds !== null) S.cfg.rodadas.n = rounds;
-    return rounds;
+    return _strictNFromWindow(S.cfg.rodadas.drawIntervalDays);
+  }
+  function _f2RoundLimitNote() {
+    var max = _maxRecurringRounds();
+    return max === null ? '' : 'Nesta janela cabem até ' + max + (max === 1 ? ' sorteio.' : ' sorteios.');
   }
   window._f2RecurringWindowError = function () {
     if (!S || _hasDrawnGames() || S.cfg.parceria === 'super_eight' || S.cfg.rodadas.drawManual ||
         S.cfg.rodadas.modo !== 'fixo' || !document.getElementById('f2-sched-iv')) return '';
     if (!(S.roundMethodSelected || S.recurringScheduleEdited)) return '';
-    return _syncRoundCountToInterval() !== null ? '' :
-      'Informe o início e o fim da fase, um primeiro sorteio dentro desse período e o intervalo.';
+    var max = _maxRecurringRounds();
+    if (max === null) return 'Informe o início e o fim da fase, um primeiro sorteio dentro desse período e o intervalo.';
+    var n = S.cfg.rodadas.n;
+    return n > max ? 'Você definiu ' + n + ' rodadas. Nesta janela cabem até ' + max +
+      (max === 1 ? ' sorteio.' : ' sorteios.') + ' Ajuste a quantidade, a frequência ou as datas da fase.' : '';
   };
   window._f2UseSeasonEnd = function () {
-    var rounds = _syncRoundCountToInterval();
-    if (rounds == null) {
+    if (!S || _hasDrawnGames()) return;
+    var rounds = _maxRecurringRounds();
+    if (rounds === null) {
       window.showNotification?.('Rodadas do ranking', 'Informe o início e o fim da fase, um primeiro sorteio dentro desse período e o intervalo.', 'warning');
       return;
     }
+    window._f2Rn(rounds);
+  };
+  // As datas da fase alteram a capacidade da janela, sem substituir a escolha de rodadas.
+  window._f2RecalcRoundsFromWindow = function () {
+    if (S?.cfg.rodadas.drawFirstDate && !S.cfg.rodadas.drawManual) S.recurringScheduleEdited = true;
     _f2SchedRefresh();
   };
-  // O início e o término da fase também fazem parte do formulário de agenda.
-  window._f2RecalcRoundsFromWindow = function () { _syncRoundCountToInterval(); _f2SchedRefresh(); };
   // v4.4.71: texto da nota derivado do estado — compartilhado por _schedBlock (render) e
   // _f2SchedRefresh (update in-place). Fonte única do texto, sem divergir.
   function _f2SchedNote(r) {
@@ -2792,6 +2801,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     // 'inline' descentraria o X dentro do círculo.
     var x = document.getElementById('f2-sched-ivx'); if (x) x.style.display = ivVal ? '' : 'none';
     var note = document.getElementById('f2-sched-note'); if (note) note.textContent = _f2SchedNote(r);
+    var limit = document.getElementById('f2-sched-limit'); if (limit) limit.textContent = _f2RoundLimitNote();
   }
   // A DATA re-renderiza SÓ quando liga/desliga o modo auto (vazia↔preenchida) — aí a estrutura
   // muda (default manual/auto, nota). Mudar uma data já preenchida, a HORA, o intervalo ou o nº
@@ -2799,16 +2809,16 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
   window._f2SchedDate = function (v) {
     if (!S) return;
     var was = !!S.cfg.rodadas.drawFirstDate;
+    S.roundMethodSelected = true;
     S.recurringScheduleEdited = true;
     S.cfg.rodadas.drawFirstDate = v || '';
     var nowSet = !!S.cfg.rodadas.drawFirstDate;
     // A data do sorteio vem depois das datas da fase e antes do número de
     // rodadas. Não modifica os controles já percorridos pelo organizador.
     _norm();
-    _syncRoundCountToInterval();
     if (was !== nowSet) _rerender(); else _f2SchedRefresh();
   };
-  window._f2SchedTime = function (v) { if (!S) return; S.recurringScheduleEdited = true; S.cfg.rodadas.drawFirstTime = v || '19:00'; _norm(); _syncRoundCountToInterval(); _f2SchedRefresh(); };
+  window._f2SchedTime = function (v) { if (!S) return; S.recurringScheduleEdited = true; S.cfg.rodadas.drawFirstTime = v || '19:00'; _norm(); _f2SchedRefresh(); };
   // CANON (v4.5.24): editar REPETIR (mantendo F) → recalcula as RODADAS pela janela.
   // CANON (dono, 17/jul): apagar o REPETIR = sorteio ÚNICO ⇒ o painel passa a mostrar
   // "Nº de rodadas = 1". Antes deixava vazio e NÃO mexia nas rodadas → dava pra salvar
@@ -2822,7 +2832,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var iv = parseInt(v, 10);
     if (!(iv >= 1)) { S.cfg.rodadas.drawIntervalDays = null; _norm(); _f2SchedRefresh(); return; }
     S.cfg.rodadas.drawIntervalDays = iv;
-    _norm(); _syncRoundCountToInterval(); _f2SchedRefresh();
+    _norm(); _f2SchedRefresh();
   };
   // Slider de classificados: número + resumo da eliminatória ao vivo no arraste; re-render ao soltar.
   window._f2ClassLive = function (v) {
