@@ -35,6 +35,7 @@
         blockedReason:record?.blockedReason ?? null,
         lastUpdatedAt:record?.preparedState?.active?.generatedAt,
         finished:record?.preparedState?.finished === true,
+        deletionPending:record?.preparedState?.deletionPending === true,
         prepared:!!record?.activeSession?.receipt && !!record?.preparedState?.active
       });
     }
@@ -145,6 +146,10 @@
       if (!record?.activeSession) {
         return isOnline() ? submitOnline(id,matchId,payload,logMessage) : false;
       }
+      if (record.preparedState?.deletionPending) {
+        onStatus(id,{localError:'deletion-pending'});
+        return false;
+      }
       const score = supportedScore(payload);
       if (!score) {
         if (isOnline() && !record.pending.length && !record.blockedReason) {
@@ -180,6 +185,7 @@
 
     async function append(uid,id,record,type,matchId,project) {
       if (!record?.activeSession?.receipt || !record.preparedState?.active || record.blockedReason ||
+          record.preparedState.deletionPending ||
           currentUid() !== uid) {
         onStatus(id,{localError:'session-unavailable'});
         return false;
@@ -209,7 +215,57 @@
       }
     }
 
-    return Object.freeze({ submit, flush, restore,
+    async function deleteTournament(id, send) {
+      const uid = currentUid();
+      function fail(reason) {
+        throw Object.assign(new Error(reason),{code:'contingency/delete-blocked',details:{reason}});
+      }
+      if (!uid) return send();
+      if (!isOnline()) fail('delete-offline-pending');
+      const record = await store.get(uid,id);
+      if (uid !== currentUid() || !isOnline()) fail('delete-offline-pending');
+      if (!record?.activeSession?.receipt) return send();
+      if (record.pending.length || record.blockedReason) fail('delete-offline-pending');
+
+      const fenced = record.preparedState?.deletionPending ? record :
+        await store.update(uid,id,record.revision,prior=>({
+          ...prior,preparedState:{...prior.preparedState,deletionPending:true}
+        }));
+      remember(uid,id,fenced);
+      if (uid !== currentUid() || !isOnline()) fail('delete-offline-pending');
+      const {sessionId,deviceId,sessionProof} = fenced.activeSession.credential;
+      const wasFenced = prior => prior?.preparedState?.deletionPending &&
+        prior.activeSession?.credential.sessionId === sessionId;
+      let result;
+      try {
+        result = await send({sessionId,deviceId,sessionProof,cursor:fenced.cursorAcknowledged});
+      } catch (error) {
+        if (uid === currentUid() && rejected.has(String(error?.code || '').split('/').pop())) {
+          const latest = await store.get(uid,id);
+          if (wasFenced(latest)) {
+            const cleared = await store.update(uid,id,latest.revision,prior=>({
+              ...prior,preparedState:{...prior.preparedState,deletionPending:false}
+            }));
+            remember(uid,id,cleared);
+          }
+        }
+        throw error;
+      }
+      if (result?.deleted !== true) fail('delete-offline-unconfirmed');
+      if (uid === currentUid()) {
+        const latest = await store.get(uid,id);
+        if (wasFenced(latest)) {
+          const cleared = await store.update(uid,id,latest.revision,prior=>({
+            ...prior,activeSession:null,preparedState:{finished:true}
+          }));
+          remember(uid,id,cleared);
+          await store.deleteClean?.(uid,id,cleared.revision);
+        }
+      }
+      return result;
+    }
+
+    return Object.freeze({ submit, flush, restore, deleteTournament,
       async submitAction(id,type,matchId,project) {
         const uid = currentUid();
         if (!uid) return false;

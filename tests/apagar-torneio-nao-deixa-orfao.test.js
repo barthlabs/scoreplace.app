@@ -207,6 +207,74 @@ function eq(a, b, m) { ok(a === b, m + ' — esperado ' + JSON.stringify(b) + ',
   }
 
 
+  const assert = require('node:assert/strict');
+  const crypto = require('node:crypto');
+  const {deleteReserved}=require('../functions/offline-tournament-delete');
+  const {withoutDeleteHandler}=require('../scripts/check-tournament-contingency-writers');
+  const source=fs.readFileSync(path.join(__dirname,'../functions/index.js'),'utf8');
+  const nonDeleteChange=source.replace('exports.setTournamentPresence =','exports.renamedPresence =');
+  assert.notEqual(withoutDeleteHandler(source),withoutDeleteHandler(nonDeleteChange));
+  assert.equal(withoutDeleteHandler(source),withoutDeleteHandler(source.replace(
+    'const { deleteReserved } = require("./offline-tournament-delete");',
+    'const { deleteReserved } = require("./offline-tournament-delete.js");')));
+  class HttpsError extends Error {
+    constructor(code,message,details) { super(message); Object.assign(this,{code,details}); }
+  }
+  const uid='owner';
+  const permit={sessionId:crypto.randomUUID(),deviceId:crypto.randomUUID(),sessionProof:'a'.repeat(64),cursor:2};
+  const proofHash=crypto.createHash('sha256').update(permit.sessionProof).digest('hex');
+  const makeRef=path=>({path,id:path.split('/').at(-1),parent:{id:path.split('/').at(-2)},
+    collection:name=>makeRef(path+'/'+name),doc:id=>makeRef(path+'/'+id)});
+  const db={collection:makeRef,doc:makeRef};
+  const ref=makeRef('tournaments/tour_test');
+  const owner={creatorUid:uid,organizerUid:uid,status:'active',_nPartes:{matches:1}};
+  const bindings=new Map([
+    ['_meta/tournamentContingency',{enabled:true,schema:1,writerProof:'a'.repeat(64)}],
+    ['offlineTournamentLocks/tour_test',{...permit,proofHash,ownerUid:uid,schema:1,handoffUntil:null}],
+    ['offlineOrganizerLocks/owner',{sessionId:permit.sessionId,tournamentId:'tour_test'}]
+  ]);
+  const collections={matches:[{jogo:{scoreP1:0,scoreP2:0}}],grupos:[],registrations:[]};
+  const writes=[];
+  const tx={
+    async get(doc) {
+      if (Object.hasOwn(collections,doc.id)) {
+        const rows=collections[doc.id];
+        return {size:rows.length,docs:rows.map(row=>({data:()=>row}))};
+      }
+      return {exists:bindings.has(doc.path),data:()=>bindings.get(doc.path)};
+    },
+    create(doc,value){writes.push(['create',doc.path]);bindings.set(doc.path,value);},
+    delete(doc){writes.push(['delete',doc.path]);bindings.delete(doc.path);}
+  };
+  const run=(tournament=owner,actor=uid,auth=permit)=>deleteReserved(tx,db,ref,tournament,actor,auth,HttpsError);
+  const reason=name=>error=>error.details?.reason===name;
+  await assert.rejects(run({...owner,tournamentStarted:1}),reason('delete-offline-started'));
+  collections.matches[0].jogo.scoreP1=6;
+  await assert.rejects(run(),reason('delete-offline-started'));
+  collections.matches[0].jogo.scoreP1=0;
+  collections.registrations=[{paymentState:'paid'}];
+  await assert.rejects(run(),reason('delete-offline-billing'));
+  collections.registrations=[];
+  await assert.rejects(run(owner,uid,{...permit,deviceId:crypto.randomUUID()}),reason('invalid-session'));
+  await assert.rejects(run(owner,uid,{...permit,cursor:1}),reason('gap'));
+  assert.deepEqual(writes,[]);
+  await run();
+  assert.deepEqual(writes,[
+    ['create','offlineTournamentArchives/'+permit.sessionId],
+    ['delete','offlineTournamentLocks/tour_test'],
+    ['delete','offlineOrganizerLocks/owner'],
+    ['delete','tournaments/tour_test']
+  ]);
+  await run(null);
+  await assert.rejects(run(null,'other'),reason('delete-offline-reservation'));
+  await assert.rejects(run(null,uid,{...permit,sessionProof:'b'.repeat(64)}),reason('delete-offline-reservation'));
+  assert.equal(writes.length,4,'retry autorizado não grava de novo');
+  for (const [locale,label] of [['pt','Modo Offline'],['en','Offline Mode']]) {
+    const context={window:{_translations:{}}};
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../js/i18n-'+locale+'.js'),'utf8'),context);
+    assert.equal(context.window._translations[locale]['contingency.localError'],label);
+  }
+
   console.log('\n' + (fail ? '✗ ' + fail + ' falha(s), ' : '✓ ') + pass + ' asserções');
   process.exit(fail ? 1 : 0);
-})();
+})().catch(error=>{console.error(error);process.exitCode=1;});

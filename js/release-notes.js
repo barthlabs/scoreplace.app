@@ -1,3 +1,4 @@
+// 3.1.10 — O Modo Offline sai automaticamente quando a conexão volta e mostra a sincronização em andamento. O aparelho reservado pode apagar online um torneio sem atividade de jogo após sincronizar as alterações.
 // 3.1.9 — Ao abrir o torneio com internet, o Modo Quadra prepara e atualiza uma cópia em um único aparelho. Sem sinal, o placar, o W.O., o elenco e a tela No Ar funcionam localmente. As alterações são sincronizadas quando a conexão volta.
 // 3.1.8 — Jogos abertos da chave mostram W.O. ao lado de Ao Vivo. A organização pode indicar a ausência de um atleta ou da dupla inteira e confirmar o resultado somente daquela partida.
 // 3.1.7 — Os cards de jogos exibem o nome do atleta digitado pela escalação confirmada da partida, mesmo se a lista local ainda carregar o nome anterior.

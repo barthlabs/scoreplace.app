@@ -50,14 +50,32 @@ function candidate(service) {
   return {name,region,target,codebase,url:service.status?.url};
 }
 
+function withoutDeleteHandler(source) {
+  const start = source.indexOf('\nexports.deleteTournament = onCall(');
+  assert(start >= 0,'Callable de exclusão ausente.');
+  const end = source.indexOf('\n);\n',start);
+  assert(end > start,'Fim da callable de exclusão ausente.');
+  return source.slice(0,start) + source.slice(end + 4);
+}
+
 function currentSources(expectedCommit) {
   const git = args => command('git',args).trim();
   const evidence = JSON.parse(fs.readFileSync(evidencePath,'utf8'));
   const commit = evidence.commit;
   assert(/^[a-f0-9]{40}$/.test(commit) && (!expectedCommit || commit === expectedCommit), 'Commit divergente.');
   assert.equal(git(['status','--porcelain','--','functions','functions-autodraw']),'','Registre as fontes antes de verificá-las.');
-  assert.equal(git(['diff','--name-only',commit,'HEAD','--','functions','functions-autodraw']),'',
-    'Os codebases precisam corresponder ao ensaio.');
+  const changed = git(['diff','--name-only',commit,'HEAD','--','functions','functions-autodraw']);
+  if (changed) {
+    const scope = JSON.parse(fs.readFileSync(path.join(ROOT,'.backend-requerido-modo-quadra.json'),'utf8'));
+    assert.equal(scope.sourceCommit,commit);
+    assert.equal(changed,'functions/index.js\nfunctions/offline-tournament-delete.js',
+      'Houve alterações além da exclusão isolada.');
+    assert.equal(git(['rev-parse','HEAD:functions']),scope.mainDeleteTree,
+      'Árvore de exclusão sem recibo esperado.');
+    assert.equal(withoutDeleteHandler(command('git',['show',commit+':functions/index.js'])),
+      withoutDeleteHandler(command('git',['show','HEAD:functions/index.js'])),
+      'O conteúdo das outras funções precisa corresponder ao ensaio.');
+  }
   command('git',['merge-base','--is-ancestor',commit,'HEAD']);
   assert.equal(evidence.regionalDenied,true,'A recusa do escritor regional ainda precisa ser comprovada.');
   assert.equal(evidence.drainAfterPause,true,'A drenagem após pausar o armamento ainda precisa ser comprovada.');
@@ -154,4 +172,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = {candidate,cloud,command,currentSources,expectedKeys,serviceInventory,verifyCurrentReceipt,verifyFleet,verifyServedRows,withoutRoute};
+module.exports = {candidate,cloud,command,currentSources,expectedKeys,serviceInventory,verifyCurrentReceipt,verifyFleet,verifyServedRows,withoutDeleteHandler,withoutRoute};

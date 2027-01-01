@@ -1496,12 +1496,6 @@ window.addTeamFunction = function (tId) {
 };
 
 window.deleteTournamentFunction = function (tId) {
-    function quadraReserved() {
-      if (!window.ScoreplaceContingencyUI?.armed(String(tId))) return false;
-      showNotification(_t('contingency.localError'),_t('contingency.deleteBlocked'),'warning');
-      return true;
-    }
-    if (quadraReserved()) return;
     // Only the original creator can delete
     var _tour = (window.AppStore.tournaments || []).find(function(x) { return String(x.id) === String(tId); });
     if (_tour && !window.AppStore.isCreator(_tour)) {
@@ -1512,7 +1506,6 @@ window.deleteTournamentFunction = function (tId) {
         _t('enroll.deleteTournament'),
         _t('enroll.deleteTournamentMsg'),
         function() {
-            if (quadraReserved()) return;
             const idx = window.AppStore.tournaments.findIndex(tour => tour.id.toString() === tId.toString());
             if (idx !== -1) {
                 // Guarda a referência, mas NÃO a remove antes do servidor confirmar. A rota
@@ -1538,7 +1531,10 @@ window.deleteTournamentFunction = function (tId) {
                         }
                     }).catch(function(err) {
                         window._error('Erro ao deletar torneio do Firestore:', err);
-                        showNotification(_t('enroll.deleteError'), _t('enroll.deleteErrorMsg'), 'error');
+                        var reason = err?.details?.reason;
+                        var message = reason?.startsWith('delete-offline-')
+                          ? window._offlineModeMessage(err.message,err.details) : _t('enroll.deleteErrorMsg');
+                        showNotification(_t('enroll.deleteError'),message,'error');
                     });
                 } else {
                     showNotification(_t('enroll.deleteError'), _t('enroll.deleteErrorMsg'), 'error');

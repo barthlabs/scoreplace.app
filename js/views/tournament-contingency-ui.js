@@ -30,7 +30,6 @@
     let authSettled = false;
     let offline = navigator.onLine === false;
     let failures = 0;
-    let successes = 0;
     let probeController = null;
     let probeTimer = null;
     const t = (key,params) => window._t('contingency.' + key,params);
@@ -49,7 +48,8 @@
       const pending = s?.pending || 0;
       const key = !id ? null : !authSettled && offline ? 'checkingSession' :
         !uid && offline ? 'sessionUnavailable' : s?.blockedReason ? 'conflict' :
-        s?.state === 'read-only' ? 'readOnly' : offline && s?.prepared ? 'offline' :
+        s?.state === 'read-only' ? 'readOnly' :
+        s?.deletionPending ? 'deletionPending' : offline && s?.prepared ? 'offline' :
         s?.syncError || pending ? 'pending' :
         s?.state === 'updating' || s?.state === 'update-waiting' ? 'updating' :
         s?.state === 'update-unavailable' ? 'updateUnavailable' :
@@ -211,7 +211,8 @@
           sync.reconnect();
           void web.flush(id);
         }
-      } else if (primaryId === routeId()) window._softRefreshView?.();
+      }
+      if (primaryId && primaryId === routeId()) window._softRefreshView?.();
     }
 
     async function probe() {
@@ -223,19 +224,14 @@
       try {
         const response = await fetch('/version.txt',{cache:'no-store',signal:abort.signal});
         const version = response.ok ? (await response.text()).trim() : '';
-        if (generation !== readGeneration) return;
-        if (!/^\d+\.\d+\.\d+$/.test(version)) {
-          successes = 0;
-          if (++failures >= 2) setOffline(true);
-          return;
-        }
+        if (generation !== readGeneration || probeController !== abort) return;
         failures = 0;
-        if (++successes >= 2) setOffline(false);
+        if (!/^\d+\.\d+\.\d+$/.test(version)) return;
+        setOffline(false);
         const status = statusById.get(primaryId);
         if (!offline && primaryId && status?.pending && !status.blockedReason) void web.flush(primaryId);
       } catch (error) {
-        if (generation !== readGeneration) return;
-        successes = 0;
+        if (generation !== readGeneration || probeController !== abort) return;
         if (++failures >= 2) setOffline(true);
       } finally {
         clearTimeout(timeout);
@@ -246,7 +242,12 @@
     const listenOptions = {signal:controller.signal};
     navigator.serviceWorker?.addEventListener('controllerchange',()=>sync.reconnect(),listenOptions);
     window.addEventListener('online',probe,listenOptions);
-    window.addEventListener('offline',() => { successes = 0; setOffline(true); },listenOptions);
+    window.addEventListener('offline',() => {
+      probeController?.abort();
+      probeController = null;
+      failures = 0;
+      setOffline(true);
+    },listenOptions);
     window.addEventListener('focus',probe,listenOptions);
     window.addEventListener('hashchange',() => open(routeId()),listenOptions);
     document.addEventListener('visibilitychange',() => {
@@ -264,6 +265,7 @@
       const next = user?.uid || '';
       if (next !== uid) {
         readGeneration++;
+        failures = 0;
         clearInterval(probeTimer);
         probeController?.abort();
         probeController = null;
@@ -297,7 +299,7 @@
         if (generation !== readGeneration || owner !== currentUid()) return false;
         for (let attempt = 0; attempt < 4; attempt++) {
           const old = await db.get(owner,id);
-          if (!old?.activeSession?.receipt) return false;
+          if (!old?.activeSession?.receipt || old.preparedState?.deletionPending) return false;
           try {
             await db.update(owner,id,old.revision,record => ({
               ...record, preparedState:{ ...record.preparedState,
@@ -317,14 +319,14 @@
     }
 
     const api = {
-      open, submit:web.submit, projection:id => web.projection(id),
+      open, submit:web.submit, deleteTournament:web.deleteTournament, projection:id => web.projection(id),
       armed(id) { return !!web.projection(id); },
       async onlineAuthority(id) {
         if (!this.armed(id)) return null;
         const owner = uid;
         const record = await db.get(owner,id);
         if (owner !== currentUid() || offline || record?.pending.length || record?.blockedReason ||
-            !record?.activeSession?.receipt) {
+            record?.preparedState?.deletionPending || !record?.activeSession?.receipt) {
           throw Object.assign(new Error(t('pending')),{code:'functions/failed-precondition'});
         }
         const { sessionId,deviceId,sessionProof } = record.activeSession.credential;
@@ -338,7 +340,11 @@
       },
       localActive(id) { return !!web.projection(id) && (offline || !!statusById.get(id)?.pending ||
         !!statusById.get(id)?.blockedReason); },
-      tvLabel(id) { return this.localActive(id) ? t('tvLocal') : ''; },
+      tvLabel(id) {
+        if (!this.localActive(id)) return '';
+        if (offline) return t('tvLocal');
+        return t(statusById.get(id)?.blockedReason ? 'conflict' : 'pending');
+      },
       allowOfflineAction(id,capability) {
         if (!this.armed(id) || options[capability] === true) return true;
         onStatus(id,{localError:'score-action-not-supported'});

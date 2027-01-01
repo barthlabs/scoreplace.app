@@ -2215,7 +2215,9 @@ window.FirestoreDB = {
     if (j && j.error) {
       // Traduz o status do protocolo callable pro mesmo `code` que o SDK daria.
       var st = String(j.error.status || '').toLowerCase().replace(/_/g, '-');
-      throw Object.assign(new Error(j.error.message || msgs.falha || 'Falha'), { code: 'functions/' + (st || 'internal'), details:j.error.details });
+      var message = j.error.message || msgs.falha || 'Falha';
+      throw Object.assign(new Error(window._offlineModeMessage?.(message,j.error.details) ?? message),
+        { code:'functions/' + (st || 'internal'), details:j.error.details });
     }
     if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { code: 'functions/internal' });
     return (j && j.result) || {};
@@ -2411,7 +2413,10 @@ window.FirestoreDB = {
   async deleteTournament(tournamentId) {
     if (!this.db) throw new Error('Banco indisponível');
     var tId = String(tournamentId);
-    return this._callFn('deleteTournament', { tournamentId: tId });
+    var send = permit => this._callFn('deleteTournament',
+      permit ? { tournamentId:tId,contingencyOnline:permit } : { tournamentId:tId });
+    return window.ScoreplaceContingencyUI?.deleteTournament
+      ? window.ScoreplaceContingencyUI.deleteTournament(tId,send) : send();
   },
 
   async loadAllTournaments(opts) {

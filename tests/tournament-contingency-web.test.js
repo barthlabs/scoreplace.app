@@ -124,5 +124,29 @@ const ready = () => ({ revision:1, pending:[], cursorAcknowledged:0,
   assert.equal(record.pending.length,0);
   assert.equal(record.activeSession,null);
   assert.deepEqual(record.preparedState,{finished:true},'encerramento libera a cópia, mantendo os recibos do servidor');
-  console.log('✓ Modo Quadra: fila local, repetição de UUID, retomada e recusa sem fallback no writer online');
+  record = ready();
+  online = false;
+  let deletes=0;
+  const send = async permit=>{assert.equal(permit.sessionId,record.activeSession.credential.sessionId);deletes++;};
+  await assert.rejects(finishing.deleteTournament('torneio',send),/delete-offline-pending/);
+  assert.equal(deletes,0);
+  online = true;
+  await assert.rejects(finishing.deleteTournament('torneio',async permit=>{
+    await send(permit);
+    throw new Error('network-error');
+  }),/network-error/);
+  assert.equal(record.preparedState.deletionPending,true);
+  assert.equal(await finishing.submit('torneio','j1',{s1:6,s2:2}),false);
+  const recovered = createTournamentContingencyWeb(options);
+  await assert.rejects(recovered.deleteTournament('torneio',async ()=>{
+    throw Object.assign(Error('recusa'),{code:'functions/failed-precondition'});
+  }),/recusa/);
+  assert.equal(record.preparedState.deletionPending,false);
+  await recovered.deleteTournament('torneio',async permit=>{
+    await send(permit);
+    return {deleted:true};
+  });
+  assert.equal(record.activeSession,null);
+  assert.equal(recovered.projection('torneio'),null);
+  console.log('✓ Modo Offline: fila local, replay idempotente e exclusão online retomável');
 })().catch(error=>{ console.error(error);process.exitCode=1; });

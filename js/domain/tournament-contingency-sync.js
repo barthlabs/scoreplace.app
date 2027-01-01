@@ -47,7 +47,7 @@
       let retryDelay = debounceMs;
       try {
         let record = await store.get(job.uid,job.id);
-        if (!current(job)) return;
+        if (!current(job) || record?.preparedState?.deletionPending) return;
         if (record?.pending.length || record?.blockedReason) {
           status(job,'sync-pending',record.preparedState?.active?.generatedAt);
           return;

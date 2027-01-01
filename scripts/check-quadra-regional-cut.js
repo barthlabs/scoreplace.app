@@ -16,22 +16,25 @@ const modes = ['v2','v3'];
 function verifyCentralPublication(requirement = read('.backend-requerido-modo-quadra.json')) {
   const mainFns = autodrawExports(fs.readFileSync(path.join(root,'functions/index.js'),'utf8'));
   const autoFns = autodrawExports(fs.readFileSync(path.join(root,'functions-autodraw/index.js'),'utf8'));
-  assert.equal(command('git',['rev-parse','HEAD:functions']).trim(),requirement.mainTree);
+  assert.equal(command('git',['rev-parse','HEAD:functions']).trim(),requirement.mainDeleteTree || requirement.mainTree);
   const main = read('.backend-publicado-main-funcoes.json');
   const mainReceipt = {...main,entries:Object.fromEntries(Object.entries(main.entries)
     .map(([name,entry])=>[name,{...entry,backendCommit:entry.backendTree}]))};
-  const mainScope = {schema:1,backendCommit:requirement.mainTree,functions:requirement.protectedMain};
+  const mainScopes = requirement.mainDeleteTree
+    ? [{schema:1,backendCommit:requirement.mainTree,functions:requirement.protectedMain.filter(name=>name!=='deleteTournament')},
+      {schema:1,backendCommit:requirement.mainDeleteTree,functions:['deleteTournament']}]
+    : [{schema:1,backendCommit:requirement.mainTree,functions:requirement.protectedMain}];
   const target = read('.backend-requerido-autodraw-delta.json');
   const autoReceipt = read('.backend-publicado-autodraw-funcoes.json');
   for (const [scope, receipt, commit, names] of [
-    [mainScope,mainReceipt,requirement.mainTree,mainFns],
+    ...mainScopes.map(scope=>[scope,mainReceipt,scope.backendCommit,mainFns]),
     [target,autoReceipt,requirement.sourceCommit,autoFns]
   ]) {
     const proof = checkTargetedPublication(scope,receipt,commit,names);
     assert(proof.ok,proof.reason);
   }
   return Object.fromEntries([
-    ...mainScope.functions.map(name=>[name,mainReceipt.entries[name]]),
+    ...requirement.protectedMain.map(name=>[name,mainReceipt.entries[name]]),
     ...target.functions.map(name=>[name,autoReceipt.entries[name]])
   ]);
 }

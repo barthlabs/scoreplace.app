@@ -7858,10 +7858,16 @@ exports.deleteTournament = onCall(
     const ref = db.collection("tournaments").doc(tournamentId);
     const deleted = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
-      if (!snap.exists) return false;
-      if (!_isTournamentOrgCaller(snap.data(), callerUid)) {
+      const permit = request.data?.contingencyOnline;
+      if (snap.exists && !_isTournamentOrgCaller(snap.data(), callerUid)) {
         throw new HttpsError("permission-denied", "só o organizador pode apagar o torneio");
       }
+      if (permit) {
+        const { deleteReserved } = require("./offline-tournament-delete");
+        await deleteReserved(tx, db, ref, snap.data(), callerUid, permit, HttpsError);
+        return true;
+      }
+      if (!snap.exists) return false;
       await _assertTournamentDeletable(tx, db, tournamentId);
       tx.delete(ref);
       return true;

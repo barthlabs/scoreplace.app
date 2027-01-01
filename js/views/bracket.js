@@ -7765,7 +7765,7 @@ window._endMatchOnCourt = function (tId, matchId, button, endWholeBlock) {
   var contingency = window.ScoreplaceContingencyUI;
   if (contingency?.localActive(String(tId))) {
     return Promise.resolve(blockMode ? false : contingency.court(String(tId),String(matchId),{writer:'end',action:'release'}))
-      .then(function (saved) { if (!saved) throw new Error('Operação indisponível no Modo Quadra.'); return saved; })
+      .then(function (saved) { if (!saved) throw new Error(window._t('contingency.unavailableAction')); return saved; })
       .finally(function () { if (button && button.isConnected) { button.disabled = false; button.removeAttribute('aria-busy'); } });
   }
   return window._callCF('endMatchOnCourt', {

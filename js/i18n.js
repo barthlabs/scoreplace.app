@@ -216,4 +216,16 @@
       });
     }
   };
+  window._offlineModeMessage = function (message, details) {
+    var messages = {
+      'delete-offline-pending': 'deleteBlocked',
+      'delete-offline-unconfirmed': 'deletionPending',
+      'delete-offline-started': 'deleteStarted',
+      'delete-offline-billing': 'deleteBilling',
+      'delete-offline-reservation': 'deleteReservation'
+    };
+    var key = Object.hasOwn(messages,details?.reason) ? messages[details.reason] : null;
+    return key ? window._t('contingency.' + key) :
+      String(message || '').replace(/Modo Quadra/g, 'Modo Offline').replace(/Court Mode/g, 'Offline Mode');
+  };
 })();

@@ -22,8 +22,19 @@ async function test(browserType) {
   try {
     const context = await browser.newContext();
     const origin = 'https://quadra.test/';
-    await context.route(origin+'**',route => route.fulfill({status:200,contentType:'text/html',
-      body:'<!doctype html><header class="topbar">ScorePlace</header><main></main>'}));
+    let probe = 'invalid', probeCount = 0;
+    let releaseProbe;
+    await context.route(origin+'**',async route => {
+      if (new URL(route.request().url()).pathname === '/version.txt') {
+        probeCount++;
+        if (probe === 'failed') return route.abort();
+        if (probe === 'held') await new Promise(resolve=>{releaseProbe=resolve;});
+        await route.fulfill({status:200,body:probe === 'invalid' ? 'captive portal' : '3.1.10'}).catch(()=>{});
+        return;
+      }
+      return route.fulfill({status:200,contentType:'text/html',
+        body:'<!doctype html><header class="topbar">ScorePlace</header><main></main>'});
+    });
     const page = await context.newPage();
     const source = ['js/domain/tournament-contingency-db.js','js/domain/tournament-contingency-sync.js',
       'js/domain/tournament-contingency-web.js','js/views/tournament-contingency-protocol.js',
@@ -65,7 +76,11 @@ async function test(browserType) {
           if (name==='prepareTournamentContingency') return {data:{
             ok:true,sessionId:data.sessionId,deviceId:data.deviceId,baseVersion:data.baseVersion,cursor:0
           }};
-          if (name==='replayTournamentOfflineScore') return {data:{ok:true,seq:data.envelope.seq}};
+          if (name==='replayTournamentOfflineScore') {
+            if (window.deferReplay) await new Promise(resolve=>{window.finishReplay=resolve;});
+            if (window.conflictReplay) throw Object.assign(new Error('mudou'),{details:{reason:'match-conflict'}});
+            return {data:{ok:true,seq:data.envelope.seq}};
+          }
           throw Error('rota inesperada');
         };
       });
@@ -108,7 +123,50 @@ async function test(browserType) {
     await page.evaluate(() => window.changeAccount('org'));
     await page.waitForFunction(() => ScoreplaceContingencyUI.projection('fixture')?.matches[0].scoreP1 === 6);
     assert.match(await page.locator('.sp-contingency-status').textContent(),/contingency.count:1/);
-    console.log('✓ '+browserType.name()+': faixa Modo Quadra, flag desligada, contingência, armazenamento e reabertura');
+    const notice = page.locator('.sp-contingency-status');
+    await page.evaluate(()=>{window.deferReplay=true;});
+    probe = 'ok';
+    await page.evaluate(()=>dispatchEvent(new Event('online')));
+    await page.waitForFunction(()=>typeof window.finishReplay === 'function');
+    assert.match(await notice.textContent(),/contingency.pending/);
+    assert.doesNotMatch(await notice.textContent(),/contingency.offline/);
+    assert.equal(await page.evaluate(()=>ScoreplaceContingencyUI.tvLabel('fixture')),'contingency.pending');
+    await page.evaluate(()=>{window.deferReplay=false;window.finishReplay();});
+    await page.waitForFunction(()=>!ScoreplaceContingencyUI.localActive('fixture'));
+    assert.equal(await page.evaluate(()=>ScoreplaceContingencyUI.armed('fixture')),true);
+
+    probe = 'held';
+    await page.evaluate(()=>dispatchEvent(new Event('focus')));
+    await expectProbe();
+    await page.evaluate(()=>dispatchEvent(new Event('offline')));
+    const finish = releaseProbe;
+    releaseProbe = null;
+    finish();
+    await page.waitForFunction(()=>document.querySelector('.sp-contingency-status').dataset.state==='offline');
+    assert.equal(await page.evaluate(()=>ScoreplaceContingencyUI.armed('fixture')),true);
+
+    await page.evaluate(async ()=>{
+      window.conflictReplay=true;
+      await ScoreplaceContingencyUI.submit('fixture','j1',{s1:9,s2:7});
+    });
+    probe = 'ok';
+    await page.evaluate(()=>dispatchEvent(new Event('online')));
+    await page.waitForFunction(()=>document.querySelector('.sp-contingency-status').dataset.state==='conflict');
+    assert.doesNotMatch(await notice.textContent(),/contingency.offline/);
+    assert.equal(await page.evaluate(()=>ScoreplaceContingencyUI.projection('fixture').matches[0].scoreP1),9);
+    assert.equal(await page.evaluate(()=>ScoreplaceContingencyUI.tvLabel('fixture')),'contingency.conflict');
+
+    probe = 'failed';
+    const before = probeCount;
+    await page.evaluate(()=>dispatchEvent(new Event('focus')));
+    await page.waitForFunction(()=>document.querySelector('.sp-contingency-status').textContent.includes('contingency.offline'));
+    assert(probeCount >= before+2,'a queda é detectada sem evento offline');
+
+    async function expectProbe() {
+      for (let attempt=0; attempt<100 && !releaseProbe; attempt++) await new Promise(resolve=>setTimeout(resolve,20));
+      assert.equal(typeof releaseProbe,'function');
+    }
+    console.log('✓ '+browserType.name()+': reconexão, sincronização, conflito, nova queda e ping vencido');
   } finally { await browser.close(); }
 }
 
