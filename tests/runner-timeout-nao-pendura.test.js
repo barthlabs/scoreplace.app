@@ -12,7 +12,7 @@ const vm = require('vm');
 const EventEmitter = require('events');
 const ROOT = path.join(__dirname, '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'tests', 'run-unit.js'), 'utf8');
-const ini = SRC.indexOf('function roda(rel) {');
+const ini = SRC.indexOf('function roda(');
 const fim = SRC.indexOf('\nasync function pool', ini);
 let pass = 0, fail = 0;
 function ok(c, m) { if (c) pass++; else { fail++; console.error('  ✗ ' + m); } }
@@ -47,6 +47,32 @@ ok(ini !== -1 && fim > ini, 'encontrou a função roda real');
     'filho sem close reprova a suíte, não deixa a promessa pendurada');
   ok(kill.includes('-424242:SIGTERM'), 'timeout encerra o GRUPO do filho, não só o pai');
   ok(saida.join('').includes('tempo limite de'), 'falha deixa diagnóstico explícito de timeout');
+
+  const erroDePorta = 'Error: Could not start Firestore Emulator, port taken.';
+  async function simularExecucoes(steps) {
+    let chamadas = 0;
+    sb.failed.length = 0;
+    sb.spawn = function () {
+      const step = steps[chamadas++];
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      queueMicrotask(() => {
+        child.stdout.emit('data', step.output);
+        child.emit('close', step.code);
+      });
+      return child;
+    };
+    await sb.roda('emulador.test.js');
+    return { chamadas, falhas:sb.failed.length };
+  }
+
+  const recuperado = await simularExecucoes([{output:erroDePorta,code:1}, {output:'suíte executada',code:0}]);
+  ok(recuperado.chamadas === 2 && recuperado.falhas === 0, 'porta ocupada repete uma vez e exige que a suíte passe');
+  const duasColisoes = await simularExecucoes([{output:erroDePorta,code:1}, {output:erroDePorta,code:1}]);
+  ok(duasColisoes.chamadas === 2 && duasColisoes.falhas === 1, 'segunda colisão reprova a suíte');
+  const erroDepoisDeIniciar = await simularExecucoes([{output:'Running script: teste.js\n' + erroDePorta,code:1}]);
+  ok(erroDepoisDeIniciar.chamadas === 1 && erroDepoisDeIniciar.falhas === 1, 'erro depois de iniciar o teste não é repetido');
   console.log((fail ? '❌' : '✅') + ' runner-timeout-nao-pendura: ' + pass + ' asserções, ' + fail + ' falha(s)');
   process.exit(fail ? 1 : 0);
 })();
