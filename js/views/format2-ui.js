@@ -1812,7 +1812,7 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
     var showRankingShortcut = !cfg.teamCompetition?.enabled && cfg.parceria !== 'super_eight';
     if (showRankingShortcut) {
       structureControls += _sec('Ranking por rodadas sucessivas',
-        '<p style="font-size:.78rem;color:var(--text-muted);margin:0 0 8px;">Agende o primeiro sorteio e repita no intervalo escolhido com os inscritos ativos. O dia do sorteio é independente do dia dos jogos.</p>' +
+        '<p style="font-size:.78rem;color:var(--text-muted);margin:0 0 8px;">Agende sorteios com os inscritos ativos e deixe os jogos a combinar entre eles. Essa opção usa rodadas sucessivas na fase classificatória. O horário do sorteio é independente do horário dos jogos.</p>' +
         (_classifLocked ? '' : '<button type="button" class="btn btn-secondary btn-sm" data-allow-auto-scroll onclick="window._f2SetRecurringRanking()">Configurar sorteio recorrente</button>'));
     }
     var showGroupFormation = !hasRecurringDraw && !S.recurringRankingSelected;
@@ -2697,8 +2697,17 @@ if (typeof window !== 'undefined' && !window._spCor) window._spCor = function (c
       window.showNotification?.('Sorteio recorrente', 'A grade já publicada protege o modo de agendamento deste torneio.', 'warning');
       return;
     }
-    window._setEstimatedScheduleMode?.('participants');
     var cfg = S.cfg;
+    var changesAgenda = schedule?.mode === 'organizer';
+    var replacesGroups = cfg.grupos > 1 || cfg.groupFormation || cfg.classificationSchedule ||
+      cfg.groupCategoryRules?.length || cfg.rotationCategoryRules?.length || window.FORMAT2.isGroupRotation(cfg.parceria);
+    if (changesAgenda || replacesGroups) {
+      var changes = ['Usar rodadas sucessivas com sorteio automático na fase classificatória?'];
+      if (changesAgenda) changes.push('A agenda vai mudar para Participantes combinam.');
+      if (replacesGroups) changes.push('A formação de grupos preenchida nesta ficha será substituída.');
+      if (!window.confirm(changes.join('\n\n'))) return;
+    }
+    window._setEstimatedScheduleMode?.('participants');
     cfg.grupos = 1;
     delete cfg.groupFormation;
     delete cfg.classificationSchedule;

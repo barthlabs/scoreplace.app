@@ -37,6 +37,9 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
       document.getElementById('tourn-start-time').value = '08:00';
       document.getElementById('tourn-end-date').value = '2026-11-21';
       document.getElementById('tourn-end-time').value = '19:00';
+      for (const id of ['tourn-start-time', 'tourn-end-time']) {
+        document.getElementById(id).dispatchEvent(new Event('change', { bubbles: true }));
+      }
       window._renderEstimatedGameHours(true);
       window._setEstimatedScheduleMode('organizer');
       const hours = window._readEstimatedGameHours();
@@ -50,7 +53,7 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
     });
     expect(state.hours.mode).toBe('organizer');
     expect(state.hours.days[0]).toMatchObject({ day:'2026-11-21', startTime:'08:00' });
-    expect(state.dayInputs).toBe(0);
+    expect(state.dayInputs).toBe(1);
     expect(state.modeBeforeDates).toBe(true);
     expect(state.elimination).toBe(false);
     expect(state.rounds).toBe(7);
@@ -62,6 +65,8 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
     await expect(page.locator('#estimated-games-mode-participants')).toHaveClass(/is-active/);
     await expect(page.locator('#estimated-games-mode-organizer')).not.toHaveClass(/is-active/);
     await expect(page.locator('#f2-config-mount')).not.toContainText('Pontos de quem folga');
+    await page.evaluate(() => window.ScoreplaceFormOverview.back(document.getElementById('form-create-tournament')));
+    await page.getByRole('button', {name:/^Inscrições/}).click();
     await page.locator('#waitlist-config-section > label').click();
     await expect(page.locator('#waitlist-config-fields')).toBeVisible();
     await expect(page.locator('#waitlist-capacity')).toHaveValue('4');
@@ -97,7 +102,18 @@ test.describe('Formato da partida por FASE (create/edit)', () => {
   test('ranking semanal é configurado em Formato e fases e aparece na Agenda', async ({ page }) => {
     await abrirFormDeTorneio(page);
     await page.getByRole('button', {name:/^Formato e fases/}).click();
-    await page.getByRole('button', {name:'Configurar sorteio recorrente'}).click();
+    await page.getByRole('button', {name:'Organizador agenda', exact:true}).click();
+    const shortcut = page.getByRole('button', {name:'Configurar sorteio recorrente'});
+    const cancellation = page.waitForEvent('dialog').then(async (dialog) => {
+      const message = dialog.message();
+      await dialog.dismiss();
+      return message;
+    });
+    await shortcut.click();
+    expect(await cancellation).toContain('A agenda vai mudar para Participantes combinam.');
+    await expect(page.getByRole('button', {name:'Organizador agenda', exact:true})).toHaveAttribute('aria-pressed','true');
+    page.once('dialog', (dialog) => dialog.accept());
+    await shortcut.click();
     const inputDate = page.locator('#f2-sched-date');
     await inputDate.fill('2027-01-03');
     await inputDate.dispatchEvent('change');

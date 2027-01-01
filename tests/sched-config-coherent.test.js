@@ -130,7 +130,18 @@ const coerente = function (s) { return !(s.n > 1 && !(parseInt(s.iv, 10) >= 1));
   const box = {innerHTML:''};
   W._f2MountInForm(box,'Beach Tennis',cfg,{id:'ranking-semanal'});
   ok(box.innerHTML.includes('Configurar sorteio recorrente'),'sorteio recorrente pode ser escolhido explicitamente');
+  let confirmation;
+  W.confirm = function (message) {
+    confirmation = message;
+    return false;
+  };
   W._f2SetRecurringRanking();
+  ok(confirmation.includes('A formação de grupos') && W._f2GetConfig().parceria === 'rotation_groups' &&
+    W._f2GetConfig().grupos === 2 && W._f2GetConfig().rodadas.modo === 'todos',
+    'cancelar a troca mantém a formação de grupos preenchida');
+  W.confirm = function () { return true; };
+  W._f2SetRecurringRanking();
+  delete W.confirm;
   ok(W._f2GetConfig().rodadas.drawIntervalDays === 7,'atalho sugere repetição semanal');
   W._f2SchedDate('2027-01-03');
   W._f2SchedTime('20:00');
