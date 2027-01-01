@@ -3,12 +3,28 @@
 
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const { transformSync } = require('esbuild');
 const { verifyCurrentReceipt } = require('./check-tournament-contingency-writers');
 const admin = require('../functions/node_modules/firebase-admin');
 
 const PROJECT = 'scoreplace-app';
 const SITE = 'https://scoreplace.app';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function verifyPublishedUI(downloaded, source) {
+  assert(/SP_CONTINGENCY_WEB_CAPABILITIES\s*=\s*Object\.freeze\(\{\s*enabled:true,\s*wo:true,\s*roster:true,\s*operations:true/.test(source),
+    'As quatro capacidades precisam estar habilitadas na fonte aprovada.');
+  if (downloaded === source) return;
+  // A cópia do Hosting usa as mesmas opções do minificador em vite.config.mjs.
+  const compiled = transformSync(source,{
+    minifyWhitespace:true,minifySyntax:true,minifyIdentifiers:false,legalComments:'none',loader:'js'
+  }).code;
+  assert.equal(createHash('sha256').update(downloaded).digest('hex'),
+    createHash('sha256').update(compiled).digest('hex'),
+    'A interface servida difere do pacote web aprovado.');
+}
 
 async function currentWeb(version) {
   const read = async resource => {
@@ -20,8 +36,8 @@ async function currentWeb(version) {
     read('/version.txt'),read('/js/views/tournament-contingency-ui.js?v=' + version),read('/sw.js')
   ]);
   assert.equal(deployed.trim(),version,'A versão web esperada ainda não está no ar.');
-  assert(/SP_CONTINGENCY_WEB_CAPABILITIES = Object\.freeze\(\{ enabled:true, wo:true, roster:true, operations:true/.test(ui),
-    'As quatro capacidades ainda não aparecem no pacote web publicado.');
+  const source = readFileSync(path.join(__dirname,'..','js','views','tournament-contingency-ui.js'),'utf8');
+  verifyPublishedUI(ui,source);
   assert(sw.includes("CACHE_NAME = 'scoreplace-v" + version + "'"),'Service worker de outra versão.');
 }
 
@@ -69,4 +85,4 @@ if (require.main === module) {
   main().catch(error=>{ console.error(error.message); process.exitCode=1; });
 }
 
-module.exports = {setAvailability};
+module.exports = {setAvailability,verifyPublishedUI};

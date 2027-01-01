@@ -3,6 +3,18 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const protocol = require('../js/views/tournament-contingency-protocol');
 const { createTournamentContingencyWeb } = require('../js/domain/tournament-contingency-web');
+const { verifyPublishedUI } = require('../scripts/set-tournament-contingency-availability');
+const { transformSync } = require('esbuild');
+const uiSource = 'const SP_CONTINGENCY_WEB_CAPABILITIES = Object.freeze({ enabled:true, wo:true, roster:true, operations:true });';
+const packed = transformSync(uiSource,{
+  minifyWhitespace:true,minifySyntax:true,minifyIdentifiers:false,legalComments:'none',loader:'js'
+}).code;
+assert.match(packed,/enabled:!0/);
+verifyPublishedUI(packed,uiSource);
+verifyPublishedUI(uiSource,uiSource);
+assert.throws(()=>verifyPublishedUI(packed.replace('enabled:!0','enabled:!1'),uiSource),/interface servida difere/);
+assert.throws(()=>verifyPublishedUI(packed,uiSource.replace('enabled:true','enabled:false')),/quatro capacidades/);
+
 
 let uid = 'org', online = false, record = null, changeFailure = null, mode = 'normal';
 let sent = [], initialOnline = 0, requestedCanonical = 0;
