@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "backendTree": "4a9b9f53f1516a7e7bfa979aedc59cae5e619fcf",
+  "backendTree": "c3bc70f434f6e0dfd323bd6598f3666fd4eb5990",
   "functions": [
     "setTournamentPresence",
     "editCanonicalTournamentSlot",

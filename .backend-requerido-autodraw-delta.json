@@ -1,9 +1,29 @@
 {
   "schema": 1,
-  "backendCommit": "9e04eca05d0c4d7c687ffa368faed931ce1e41d0",
-  "scopeNote": "W.O. isolado por partida com escolha de atleta ou dupla. Mantém os recibos anteriores das demais funções.",
+  "backendCommit": "9a229071c92a6675de4d2fe4ff0f71f8a062ee49",
+  "scopeNote": "Trava de aparelho, gravação da contingência e proteção de ciclo do torneio. Preserva os demais recibos.",
   "functions": [
-    "applyTournamentWO"
+    "applyMatchResult",
+    "applyQueuedResult",
+    "applyTournamentWO",
+    "assignMatchCourt",
+    "setTournamentPresenceWithWOSubstitution",
+    "getTournamentContingencyPackage",
+    "prepareTournamentContingency",
+    "recoverTournamentContingency",
+    "replayTournamentOfflineScore",
+    "regularizeTournamentContingency",
+    "startTournament",
+    "finishTournament",
+    "resolvePendingDraw",
+    "advanceTournamentPhase",
+    "createTournament",
+    "autoDraw",
+    "drawRound",
+    "generateExtraTournamentRound",
+    "runEnrollmentSlotsDraw",
+    "updateTournamentConfiguration",
+    "endMatchOnCourt"
   ],
   "requiredReceipts": [
     {
@@ -11,18 +31,13 @@
       "functions": [
         "acceptLigaSubstitutionInvite",
         "addTournamentPlaceholders",
-        "advanceTournamentPhase",
         "applyCategoryCommunicationMarkers",
         "applyDrawPollResult",
         "applyEnrollmentAssignments",
         "applyLigaGroupWO",
-        "applyMatchResult",
         "applyMonarchGroupWO",
-        "applyQueuedResult",
         "assignCompetitionTeams",
-        "assignMatchCourt",
         "autoAssignTournamentCategories",
-        "autoDraw",
         "autoDrawReconcile",
         "cancelDrawPreparation",
         "cancelLigaSubstitutionInvites",
@@ -40,12 +55,8 @@
         "deliverScoreNotification",
         "dissolveIncompleteTeams",
         "drainTournamentWaitlists",
-        "drawRound",
-        "endMatchOnCourt",
         "fillLigaGuest",
-        "finishTournament",
         "formLatePair",
-        "generateExtraTournamentRound",
         "getPendingInitialDraw",
         "healOrphanTournamentMatchLabels",
         "importExternalOfficialDraw",
@@ -69,14 +80,12 @@
         "resetTournamentCheckIn",
         "resetTournamentToEnrollment",
         "resolveParticipantMerge",
-        "resolvePendingDraw",
         "resolvePendingLateBye",
         "resolvePhaseInactives",
         "resolveProfileTournamentCategoryChange",
         "resolveWOSubstitutionChoice",
         "revertLigaGroupWO",
         "revertMonarchGroupWO",
-        "runEnrollmentSlotsDraw",
         "setDefaultTournamentScoring",
         "setDrawBalanceChoice",
         "setDrawPreparationSuspension",
@@ -89,23 +98,14 @@
         "setTournamentCategoryConfig",
         "setTournamentEnrollmentStatus",
         "setTournamentFlyerPrefs",
-        "setTournamentPresenceWithWOSubstitution",
         "setTournamentWOAbsence",
         "splitLatePair",
         "splitTournamentParticipant",
-        "startTournament",
         "substituteLigaGroupDirect",
         "syncProfileTournamentCategory",
         "undoInferredTournamentCategoryMerge",
         "undoTournamentCategoryMerge",
-        "undoTournamentParticipantMerge",
-        "updateTournamentConfiguration"
-      ]
-    },
-    {
-      "backendCommit": "1f5a9817dcf4e8c05173a00fb1b5318af8b8a773",
-      "functions": [
-        "createTournament"
+        "undoTournamentParticipantMerge"
       ]
     }
   ]

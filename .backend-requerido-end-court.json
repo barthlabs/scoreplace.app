@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-  "scopeNote": "Corte Super 8: atualizar endMatchOnCourt e suas portas regionais com a fonte atual do autodraw.",
+  "backendCommit": "9a229071c92a6675de4d2fe4ff0f71f8a062ee49",
+  "scopeNote": "Conserva o contrato público e valida as novas portas centrais e regionais do Modo Quadra.",
   "functions": [
     "endMatchOnCourt"
   ]
