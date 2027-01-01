@@ -4,7 +4,13 @@
   "functions": [
     "setTournamentPresence",
     "editCanonicalTournamentSlot",
-    "deleteTournament"
+    "deleteTournament",
+    "deleteAccount",
+    "sweepAbandonedTournaments",
+    "confirmEmailMerge",
+    "mergePhoneAccount",
+    "autoMergeOnProfileUpdate",
+    "scheduledAutoMergeCleanup"
   ],
   "requiredReceipts": [
     {
@@ -15,8 +21,6 @@
         "reconcileOwnTrophies",
         "backfillAllUserTrophies",
         "scheduledTrophyCheck",
-        "confirmEmailMerge",
-        "mergePhoneAccount",
         "desfazerFusao",
         "syncDiscoveryFeed"
       ]
