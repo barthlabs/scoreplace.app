@@ -11,8 +11,11 @@ function refuse(HttpsError, reason, message) {
 function hasPlayed(value) {
   if (Array.isArray(value)) return value.some(hasPlayed);
   if (!value || Object.getPrototypeOf(value) !== Object.prototype) return false;
+  const scoredSets = Array.isArray(value.sets) && value.sets.some(set=>
+    Number(set?.s1 ?? set?.p1 ?? set?.scoreP1) > 0 || Number(set?.s2 ?? set?.p2 ?? set?.scoreP2) > 0);
   if (!value.isBye && !value.isSitOut && (value.courtCalledAt || value.startedAt || value.resultAt ||
-      value.winner || value.wo || value.pendingResult || Number(value.scoreP1) > 0 || Number(value.scoreP2) > 0)) return true;
+      value.winner || value.wo || value.pendingResult || Number(value.scoreP1) > 0 || Number(value.scoreP2) > 0 ||
+      Number(value.tbP1) > 0 || Number(value.tbP2) > 0 || scoredSets)) return true;
   return Object.values(value).some(hasPlayed);
 }
 
@@ -46,7 +49,7 @@ async function deleteReserved(tx, db, ref, tournament, uid, permit, HttpsError) 
     refuse(HttpsError,'delete-offline-reservation','Atualize a chave antes de confirmar a exclusão.');
   }
   const inline = [tournament.matches,tournament.groups,tournament.rounds,tournament.monarchGroups,
-    tournament.phaseRounds,tournament.bracket,tournament.thirdPlaceMatch];
+    tournament.phaseRounds,tournament.rodadas,tournament.bracket,tournament.thirdPlaceMatch];
   if (inline.some(hasPlayed) || matches.docs.some(doc=>hasPlayed(doc.data())) || groups.docs.some(doc=>hasPlayed(doc.data()))) {
     refuse(HttpsError,'delete-offline-started','O torneio já teve atividade de jogo.');
   }

@@ -249,6 +249,8 @@ function eq(a, b, m) { ok(a === b, m + ' — esperado ' + JSON.stringify(b) + ',
   const run=(tournament=owner,actor=uid,auth=permit)=>deleteReserved(tx,db,ref,tournament,actor,auth,HttpsError);
   const reason=name=>error=>error.details?.reason===name;
   await assert.rejects(run({...owner,tournamentStarted:1}),reason('delete-offline-started'));
+  await assert.rejects(run({...owner,_nPartes:{matches:2}}),reason('delete-offline-reservation'));
+  await assert.rejects(run({...owner,rodadas:[{jogos:[{sets:[{s1:6,s2:4}]}]}]}),reason('delete-offline-started'));
   collections.matches[0].jogo.scoreP1=6;
   await assert.rejects(run(),reason('delete-offline-started'));
   collections.matches[0].jogo.scoreP1=0;
