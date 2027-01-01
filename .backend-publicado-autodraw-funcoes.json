@@ -56,8 +56,8 @@
       "mode": "only"
     },
     "autoDrawReconcile": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:18:48.098Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:08:48.871Z",
       "result": "success",
       "mode": "only"
     },
@@ -302,8 +302,8 @@
       "mode": "only"
     },
     "applyDrawPollResult": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:16:23.784Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:08:48.871Z",
       "result": "success",
       "mode": "only"
     },
@@ -524,8 +524,8 @@
       "mode": "only"
     },
     "resolvePhaseInactives": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:24:02.362Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:08:48.871Z",
       "result": "success",
       "mode": "only"
     },
@@ -536,8 +536,8 @@
       "mode": "only"
     },
     "resolveWOSubstitutionChoice": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:24:00.787Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:08:48.871Z",
       "result": "success",
       "mode": "only"
     },
@@ -572,8 +572,8 @@
       "mode": "only"
     },
     "setPhasePromotion": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:25:30.665Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:08:48.871Z",
       "result": "success",
       "mode": "only"
     },
@@ -590,8 +590,8 @@
       "mode": "only"
     },
     "setTournamentWOAbsence": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:25:36.345Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:08:48.871Z",
       "result": "success",
       "mode": "only"
     },
@@ -710,8 +710,8 @@
       "mode": "only"
     },
     "importExternalOfficialDraw": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:20:34.403Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:08:48.871Z",
       "result": "success",
       "mode": "only"
     },
