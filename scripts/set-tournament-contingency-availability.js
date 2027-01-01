@@ -55,7 +55,7 @@ async function main() {
   let writerProof = null;
   if (enabled) {
     assert(/^\d+\.\d+\.\d+$/.test(version),'Versão web inválida.');
-    require('./check-quadra-regional-cut').verifyCentralPublication();
+    require('./check-quadra-regional-cut').verifyLiveCentral();
     await currentWeb(version);
     writerProof = createHash('sha256').update(JSON.stringify(verifyCurrentReceipt())).digest('hex');
   }

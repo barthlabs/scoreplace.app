@@ -62,7 +62,9 @@ function main() {
     'functions', 'list', '--project', 'scoreplace-app', '--regions', 'us-central1',
     '--v2', '--format=json',
   ], { cwd: root, encoding: 'utf8', timeout: 180000 }));
-  const errors = validateCallables(gate.normal, live).concat(checkPhaseTieOperations());
+  const quadra = fs.existsSync(path.join(root,'.backend-requerido-modo-quadra.json'));
+  const required = quadra ? require('./check-quadra-regional-cut').verifyLiveCentral() : gate.normal;
+  const errors = validateCallables(required, live).concat(checkPhaseTieOperations());
   if (errors.length) {
     for (const error of errors) console.error('✗ ' + error);
     console.error('  Confira o deploy direcionado e sincronize o recibo regional antes do preflight.');

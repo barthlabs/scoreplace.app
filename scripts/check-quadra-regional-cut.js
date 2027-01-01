@@ -30,7 +30,26 @@ function verifyCentralPublication(requirement = read('.backend-requerido-modo-qu
     const proof = checkTargetedPublication(scope,receipt,commit,names);
     assert(proof.ok,proof.reason);
   }
-  return {...mainReceipt.entries,...autoReceipt.entries};
+  return Object.fromEntries([
+    ...mainScope.functions.map(name=>[name,mainReceipt.entries[name]]),
+    ...target.functions.map(name=>[name,autoReceipt.entries[name]])
+  ]);
+}
+
+function verifyLiveCentral() {
+  const entries = verifyCentralPublication();
+  const live = JSON.parse(command('gcloud',['functions','list','--project','scoreplace-app','--regions','us-central1',
+    '--v2','--format=json(name,state,buildConfig.entryPoint,updateTime)']));
+  const byName = new Map(live.map(row=>[row.name?.split('/').at(-1),row]));
+  return Object.entries(entries).map(([name,receipt])=>{
+    const row = byName.get(name);
+    const deployedAt = Date.parse(receipt.deployedAt);
+    const updatedAt = Date.parse(row?.updateTime);
+    assert(row?.state==='ACTIVE' && row.buildConfig?.entryPoint===name &&
+      updatedAt >= deployedAt - 30*60*1000 && updatedAt <= deployedAt + 5000,
+      'Função em produção diverge do recibo de publicação: '+name);
+    return {name,updateTime:row.updateTime};
+  });
 }
 
 function manifests() {
@@ -76,7 +95,7 @@ async function main(mode) {
   assert(['--local','--live'].includes(mode),'Use --local ou --live.');
   const {rows,commit} = manifests();
   if (mode==='--live') {
-    verifyCentralPublication();
+    verifyLiveCentral();
     await verifyServedRows(rows);
     const protectedRows = verifyFleet(commit);
     const byKey=new Map(protectedRows.map(row=>[row.name+'/'+row.region,row]));
@@ -93,4 +112,4 @@ if (require.main===module) main(process.argv[2]).catch(error=>{
   console.error('✗ Gate regional do Modo Quadra: '+error.message);
   process.exitCode=1;
 });
-module.exports={manifests,verifyCentralPublication};
+module.exports={manifests,verifyCentralPublication,verifyLiveCentral};
