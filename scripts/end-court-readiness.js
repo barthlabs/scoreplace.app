@@ -9,6 +9,8 @@ const backendRequire = createRequire(path.join(root, 'functions-autodraw', 'pack
 const { initializeApp, applicationDefault, getApps } = backendRequire('firebase-admin/app');
 const { getFirestore, FieldValue } = backendRequire('firebase-admin/firestore');
 const { autodrawExports } = require('./backend-publication-core');
+const { nextDocument } = require('./end-court-cut-state');
+const { verifyServedRows } = require('./check-tournament-contingency-writers');
 const { buildReadyDocument } = require('./end-court-readiness-core');
 const { digestForCommit } = require('./central-source-digest');
 const { sourceDescriptor, sourceDigest } = require('./operation-source-digest');
@@ -24,19 +26,35 @@ function safeRepoFile(relative) {
 }
 
 async function main() {
-  const [mode, manifestArg, ...extra] = process.argv.slice(2);
-  if (mode === '--invalidate' && !manifestArg && extra.length === 0) {
-    if (!getApps().length) initializeApp({ credential:applicationDefault(), projectId:'scoreplace-app' });
-    const ref = getFirestore().collection('operationRuntimeCapabilities').doc('endMatchOnCourt');
-    await ref.set({ ready:false, invalidatedAt:FieldValue.serverTimestamp() }, { merge:true });
-    console.log('✓ readiness de endMatchOnCourt invalidada antes da publicação');
-    return;
-  }
-  if (mode !== '--ready' || !manifestArg || extra.length !== 0) {
-    throw new Error('uso: end-court-readiness.js --invalidate | --ready <manifestoRequerido>');
+  const [mode, manifestArg, cutId, ...extra] = process.argv.slice(2);
+  const maintenance = ['--invalidate','--cancel-cut','--close-cut'].includes(mode);
+  if (extra.length || (maintenance && (cutId || (mode !== '--invalidate' && !manifestArg))) ||
+      (!maintenance && (mode !== '--ready' || !manifestArg))) {
+    throw new Error('uso: --invalidate [UUID] | --ready manifesto [UUID] | --cancel-cut UUID | --close-cut UUID');
   }
 
-  // Todas as fontes e receipts são validados antes da inicialização/escrita no Firestore.
+  if (!getApps().length) initializeApp({ credential:applicationDefault(), projectId:'scoreplace-app' });
+  const db = getFirestore();
+  const ref = db.collection('operationRuntimeCapabilities').doc('endMatchOnCourt');
+  const before = maintenance ? null : await ref.get();
+  async function update(action, id, ready) {
+    return db.runTransaction(async tx => {
+      const snapshot = await tx.get(ref);
+      if (before) {
+        const unchanged = before.exists === snapshot.exists &&
+          (!before.exists || snapshot.updateTime.isEqual(before.updateTime));
+        if (!unchanged) throw new Error('Readiness alterada durante a verificação.');
+      }
+      const next = nextDocument(snapshot.data() || {},action,id,ready,FieldValue.serverTimestamp());
+      if (next) tx.set(ref,next);
+    });
+  }
+  if (maintenance) {
+    await update(mode.slice(2),manifestArg);
+    console.log('✓ readiness indisponível para encerramento em bloco');
+    return;
+  }
+
   const requiredManifest = readJson(safeRepoFile(manifestArg));
   const sourceCommit = requiredManifest.backendCommit;
   const receipt = readJson(path.join(root, '.backend-publicado-autodraw-funcoes.json'));
@@ -48,12 +66,17 @@ async function main() {
   const regionalDigest = sourceDigest('endMatchOnCourt', sourceCommit,
     sourceDescriptor('functions-autodraw', sourceCommit, true));
   const centralSourceDigest = digestForCommit(sourceCommit, root);
+  const publicConfigs = cutId ? {
+    v2:readJson(path.join(root,'operation-regions.json')),
+    v3:readJson(path.join(root,'operation-regions-v3.json'))
+  } : undefined;
   const ready = buildReadyDocument({ requiredManifest, receipt, exportedNames, regionalManifests,
-    sourceDigest:regionalDigest, centralSourceDigest });
-
-  if (!getApps().length) initializeApp({ credential:applicationDefault(), projectId:'scoreplace-app' });
-  const ref = getFirestore().collection('operationRuntimeCapabilities').doc('endMatchOnCourt');
-  await ref.set({ ...ready, updatedAt:FieldValue.serverTimestamp() }, { merge:true });
+    sourceDigest:regionalDigest, centralSourceDigest, publicConfigs });
+  if (cutId) {
+    const rows = [...regionalManifests.v2,...regionalManifests.v3].filter(row=>row.target==='endMatchOnCourt');
+    await verifyServedRows(rows);
+  }
+  await update('ready',cutId,ready);
   console.log('✓ readiness habilitada depois de verificar receipt e oito portas v2/v3');
 }
 

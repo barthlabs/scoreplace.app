@@ -272,6 +272,10 @@ validar_configuracao_regional_local() {
     echo "✗ configuração v3 ausente ou divergente do commit — abortando."
     return 1
   fi
+  if [[ -f .backend-requerido-modo-quadra.json ]]; then
+    node scripts/check-quadra-regional-cut.js --local
+    return $?
+  fi
   # Placar, chamada e controle usam seus cortes dirigidos; as revisões servidas
   # são conferidas abaixo, inclusive a rota de recuperação.
   node scripts/check-operation-regions-mixed.js v2 --require-court-control-refresh || return 1
@@ -283,6 +287,10 @@ validar_configuracao_regional_local() {
 
 verificar_contingencia_regional() {
   cd "$RAIZ"
+  if [[ -f .backend-requerido-modo-quadra.json ]]; then
+    node scripts/check-quadra-regional-cut.js --live
+    return $?
+  fi
   scripts/deploy-operation-regions.sh --check-v2-live || return 1
   scripts/deploy-operation-regions.sh --check-v3 || return 1
   scripts/deploy-operation-regions.sh --check-legacy-gate-live || return 1
@@ -299,6 +307,7 @@ const files = [
   'operation-regions.json',
   'operation-regions-v3.json'
 ];
+if (fs.existsSync('.backend-requerido-modo-quadra.json')) files.push('.backend-requerido-modo-quadra.json');
 try {
   const hash = crypto.createHash('sha256');
   for (const file of files) {

@@ -1,5 +1,6 @@
 'use strict';
 
+const { digest } = require('../functions-autodraw/court-readiness-digests');
 const { checkTargetedPublication } = require('./backend-publication-core');
 
 const REQUIRED_FUNCTIONS = Object.freeze([
@@ -43,8 +44,26 @@ function regionalRows(rows, version, sourceCommit, sourceDigest) {
   return targetRows;
 }
 
+function compatibleContract(regionalManifests, publicConfigs, sourceCommit, sourceDigest) {
+  const contracts = Object.keys(REGIONS).map(version => {
+    const rows = regionalRows(regionalManifests[version], version, sourceCommit, sourceDigest);
+    const config = publicConfigs[version]?.services?.[rows[0].name];
+    if (!digest(config?.digest) || !digest(config?.centralSourceDigest) || rows.some(row =>
+      row.url !== config.urls?.[row.region] || row.compat?.source !== config.digest ||
+      row.compat?.central !== config.centralSourceDigest)) {
+      throw new Error('Contrato de cliente diverge das revisões servidas: ' + version);
+    }
+    return {sourceDigest:config.digest,centralSourceDigest:config.centralSourceDigest};
+  });
+  if (contracts[0].sourceDigest !== contracts[1].sourceDigest ||
+      contracts[0].centralSourceDigest !== contracts[1].centralSourceDigest) {
+    throw new Error('Contratos v2 e v3 divergem');
+  }
+  return contracts[0];
+}
+
 function buildReadyDocument({ requiredManifest, receipt, exportedNames, regionalManifests,
-  sourceDigest, centralSourceDigest }) {
+  sourceDigest, centralSourceDigest, publicConfigs }) {
   validateFunctionSet(requiredManifest);
   const sourceCommit = requiredManifest.backendCommit;
   if (!/^[a-f0-9]{40}$/.test(sourceCommit || '') ||
@@ -63,8 +82,12 @@ function buildReadyDocument({ requiredManifest, receipt, exportedNames, regional
   if (regions.length !== expectedUnion.length || expectedUnion.some(region => !regions.includes(region))) {
     throw new Error('cobertura de regiões não confere');
   }
-  return { ready:true, sourceDigest, centralSourceDigest, sourceCommit,
+  const protocol = publicConfigs
+    ? { ...compatibleContract(regionalManifests,publicConfigs,sourceCommit,sourceDigest),
+      writerSourceDigest:sourceDigest,writerCentralSourceDigest:centralSourceDigest }
+    : {sourceDigest,centralSourceDigest};
+  return { ready:true, ...protocol, sourceCommit,
     verifiedVersions:['v2', 'v3'], regions };
 }
 
-module.exports = { REQUIRED_FUNCTIONS, REGIONS, validateFunctionSet, regionalRows, buildReadyDocument };
+module.exports = { REQUIRED_FUNCTIONS, REGIONS, validateFunctionSet, regionalRows, compatibleContract, buildReadyDocument };

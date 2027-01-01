@@ -5,7 +5,6 @@ const protocol = require('./vendor/tournament-contingency-protocol');
 const receipts = require('./operation-receipt-core');
 
 const FLAG = '_meta/tournamentContingency';
-const HANDOFF_MS = 15 * 60 * 1000;
 const START_MS = 72 * 60 * 60 * 1000;
 const HASH = /^[a-f0-9]{64}$/;
 const ROOT_ID = /^[A-Za-z0-9_-]{1,180}$/;
@@ -120,9 +119,7 @@ function makePrepare({ db, HttpsError, readTournament, proveBase, now = Date.now
       const { ref, existing } = await readBinding(tx,db,tournamentId,uid,HttpsError);
       const identical = existing && existing.sessionId === sessionId && existing.deviceId === deviceId &&
         sameDigest(existing.proofHash,proofHash) && existing.handoffUntil === null;
-      const handoff = existing && existing.sessionId === sessionId && existing.proofHash === null &&
-        now() < existing.handoffUntil;
-      if (existing && !identical && !handoff) {
+      if (existing && !identical) {
         fail(HttpsError,'failed-precondition','device-reserved','Este torneio já está reservado para outro aparelho.');
       }
       if (identical && existing.baseVersion === input.baseVersion && now() < (existing.startPermitUntil || 0)) {
@@ -168,11 +165,12 @@ function makeRecovery({ db, HttpsError, administratorUid, now = Date.now }) {
       if (!existing || existing.sessionId !== sessionId) {
         fail(HttpsError,'failed-precondition','invalid-session','A reserva atual mudou.');
       }
-      const at = now(), until = at + HANDOFF_MS;
-      tx.update(ref,{ deviceId:null, proofHash:null, handoffUntil:until });
+      if (existing.handoffUntil !== null) return { ok:true, frozenAt:existing.handoffUntil };
+      const at = now();
+      tx.update(ref,{ deviceId:null, proofHash:null, handoffUntil:at });
       tx.create(audit,{ schema:1, tournamentId, ownerUid, sessionId, previousDeviceId:existing.deviceId,
-        cursor:existing.cursor, action:'handoff', actorUid:administratorUid, reason, at:new Date(at) });
-      return { ok:true, handoffUntil:until };
+        cursor:existing.cursor, action:'freeze', actorUid:administratorUid, reason, at:new Date(at) });
+      return { ok:true, frozenAt:at };
     });
   };
 }

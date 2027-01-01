@@ -7,6 +7,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { execFile, execFileSync } = require('node:child_process');
 const { promisify } = require('node:util');
+const { randomUUID } = require('node:crypto');
 const { sourceDescriptor, sourceDigest } = require('./operation-source-digest');
 const { candidateDecision, checkServed, servedRevisionName } = require('./check-served-operation-revision');
 const gate = require('./check-tournament-contingency-writers');
@@ -140,7 +141,8 @@ async function transition(item,from,to) {
   const started=Date.now();
   while (Date.now()-started<90000) {
     const next=await describe(item);
-    if (servedRevisionName(next)===to) return;
+    const current=next.status?.traffic;
+    if (current?.length && servedRevisionName(next)===to) return;
     await new Promise(resolve=>setTimeout(resolve,1800));
   }
   throw new Error('Tráfego ainda sem confirmação: '+key(item));
@@ -158,8 +160,86 @@ async function verify(item) {
   assert([401,403].includes(response.status) && /^unauthenticated$/i.test(body.error?.status || ''),'Sonda anônima inválida: '+key(item));
 }
 
+function publishRegionalManifests(snapshot) {
+  for (const version of ['v2','v3']) {
+    const file=path.join(root,'.claude/tmp/operation-regions-manifest-'+version+'.json');
+    const matches = new Map(snapshot.items.map(item=>[key(item),item]));
+    const rows = read(file).map(row=>{
+      const item=matches.get(key(row));
+      if (!item) return row;
+      return {...row, ...item.staged, commit:snapshot.commit, sourceDigest:item.digest,
+        compat:item.compat, env:{SP_SOURCE_DIGEST:item.digest,SP_OPERATION_REGION:item.region}};
+    });
+    write(file,rows);
+  }
+}
+
+async function withReadinessCut({snapshot,persist,close,deploy,promote,open,confirmed,rollback}) {
+  if (snapshot.closeRequired) {
+    await close();
+    snapshot.closeRequired = false;
+    persist();
+  }
+  const started=Date.now();
+  await deploy();
+  await promote();
+  assert(Date.now()-started < 15*60*1000,'Janela do encerramento em bloco excedida.');
+  snapshot.closeRequired = true;
+  persist();
+  try {
+    await open();
+    await confirmed();
+  } catch (error) {
+    await close();
+    snapshot.closeRequired = false;
+    persist();
+    await rollback();
+    throw error;
+  }
+  snapshot.closeRequired = false;
+  persist();
+}
+
+async function finishEndCourtCut(snapshot,group) {
+  assert(process.env.GOOGLE_APPLICATION_CREDENTIALS,'Credencial oficial de publicação exigida.');
+  snapshot.cutId ||= randomUUID();
+  const persist=()=>write(checkpoint,snapshot);
+  persist();
+  const readiness = (...args)=>run(process.execPath,['scripts/end-court-readiness.js',...args],
+    {cwd:root,timeout:5*60*1000});
+  await withReadinessCut({
+    snapshot,persist,close:()=>readiness('--close-cut',snapshot.cutId),
+    async deploy() {
+      const file=read(path.join(root,'.backend-requerido-end-court.json'));
+      assert.equal(file.backendCommit,snapshot.commit,'Fonte central não corresponde ao corte.');
+      const receipt=read(path.join(root,'.backend-publicado-autodraw-funcoes.json'));
+      if (receipt.entries.endMatchOnCourt?.backendCommit===snapshot.commit) {
+        await readiness('--invalidate',snapshot.cutId);
+        return;
+      }
+      const {stdout,stderr}=await run('bash',['scripts/deploy-functions.sh','autodraw','--only','endMatchOnCourt'],
+        {cwd:root,env:{...process.env,SP_END_COURT_CUT_ID:snapshot.cutId},timeout:12*60*1000,maxBuffer:8*1024*1024});
+      process.stdout.write(stdout);
+      process.stderr.write(stderr);
+    },
+    async promote() {
+      await batch(group,async item=>{
+        await transition(item,item.original,item.staged.revision);
+        await verify(item);
+      });
+      publishRegionalManifests(snapshot);
+    },
+    open:()=>readiness('--ready','.backend-requerido-end-court.json',snapshot.cutId),
+    rollback:()=>batch(group,item=>transition(item,item.staged.revision,item.original)),
+    async confirmed() {
+      await batch(group,verify);
+      checkRoutes(snapshot);
+    }
+  });
+}
+
 async function main(mode) {
-  assert(['--stage','--promote-other','--promote-end-court','--rollback-end-court','--verify'].includes(mode),'Modo regional inválido.');
+  assert(['--stage','--promote-other','--promote-end-court-cut','--verify'].includes(mode),'Modo regional inválido.');
   const {commit}=gate.currentSources();
   const snapshot=fs.existsSync(checkpoint) ? read(checkpoint) : await capture(commit);
   assert.equal(snapshot.commit,commit,'Retome no commit exato.');
@@ -183,24 +263,27 @@ async function main(mode) {
   if (mode==='--verify') {
     await batch(snapshot.items,verify);
     checkRoutes(snapshot);
+    publishRegionalManifests(snapshot);
     return;
   }
   const group=snapshot.items.filter(item=>(item.target==='endMatchOnCourt') === (mode!=='--promote-other'));
-  const rollback=mode==='--rollback-end-court';
+  if (mode==='--promote-end-court-cut') {
+    await finishEndCourtCut(snapshot,group);
+    return;
+  }
+  assert(!snapshot.closeRequired,'Confirme o fechamento da readiness antes de alterar o tráfego.');
   const promoted=[];
   try {
     await batch(group,async item=>{
       promoted.push(item);
-      await transition(item,rollback ? item.staged.revision : item.original,rollback ? item.original : item.staged.revision);
-      if (!rollback) await verify(item);
+      await transition(item,item.original,item.staged.revision);
+      await verify(item);
       console.log('✓ tráfego confirmado '+key(item));
     });
     checkRoutes(snapshot);
   } catch (error) {
-    if (!rollback) {
-      for (const item of promoted.reverse()) {
-        await transition(item,item.staged.revision,item.original).catch(failure=>console.error(failure.message));
-      }
+    for (const item of promoted.reverse()) {
+      await transition(item,item.staged.revision,item.original).catch(failure=>console.error(failure.message));
     }
     throw error;
   }
@@ -217,4 +300,4 @@ if (require.main===module) {
     if (held) fs.rmSync(lock,{recursive:true,force:true});
   });
 }
-module.exports={compatibility};
+module.exports={compatibility,withReadinessCut};

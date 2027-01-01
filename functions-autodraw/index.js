@@ -61,6 +61,7 @@ const _phaseGridPlan = require('./vendor/phase-grid-plan.js');
 const _monarchCourtSeries = require('./monarch-court-series.js');
 const _monarchSeriesGroup = require('./vendor/monarch-series-group.js');
 const _courtCapabilityDigest = require('./court-capability-digest.js');
+const _courtReadinessDigests = require('./court-readiness-digests');
 const ScoreplaceRefereeRoster = require('./vendor/referee-roster.js');
 const _tvResultVisibility = require('./vendor/tv-result-visibility.js');
 const _isConfirmedTournamentReferee = (t, uid) =>
@@ -6123,8 +6124,7 @@ exports.endMatchOnCourt = onCall({ invoker: 'public' }, async (request) => {
     if (needsReadiness) {
       let centralDigest = '';
       try { centralDigest = _courtCapabilityDigest.digestFor(__dirname); } catch (_) {}
-      if (readiness.ready !== true || readiness.centralSourceDigest !== centralDigest ||
-          (process.env.SP_SOURCE_DIGEST && readiness.sourceDigest !== process.env.SP_SOURCE_DIGEST)) {
+      if (!_courtReadinessDigests.readyForExecution(readiness, centralDigest, process.env.SP_SOURCE_DIGEST)) {
         throw new HttpsError('failed-precondition', 'Operação em bloco indisponível durante atualização das quadras. Atualize a tela mais tarde.');
       }
     }

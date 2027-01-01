@@ -103,7 +103,6 @@ async function check(name, source, begin, end, options) {
   assert.equal(probeWithCompatibility.sourceDigest,'old-probe-digest');
   assert.equal(probeWithCompatibility.writerSourceDigest,'test-digest');
   const endGate = section(auto,'exports.endMatchOnCourt = onCall','// ─── Atribuições da análise');
-  assert.match(endGate,/readiness\.centralSourceDigest !== centralDigest/);
-  assert.match(endGate,/readiness\.sourceDigest !== process\.env\.SP_SOURCE_DIGEST/);
+  assert.match(endGate,/readyForExecution\(readiness, centralDigest, process\.env\.SP_SOURCE_DIGEST\)/);
   console.log('✓ sondas autenticadas e sem escrita para presença, W.O., placar e quadra');
 })().catch(e => { console.error(e); process.exitCode = 1; });

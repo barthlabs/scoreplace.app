@@ -28,7 +28,8 @@ function requiredRows(config, manifest, region) {
     const matches = manifest.filter(row => row.name === name && row.region === region);
     const row = matches[0], service = config.services[name];
     if (matches.length !== 1 || !row || row.url !== service.urls[region] ||
-        row.sourceDigest !== service.digest || !/^[a-f0-9]{64}$/.test(row.sourceDigest) ||
+        (row.compat?.source || row.sourceDigest) !== service.digest || !/^[a-f0-9]{64}$/.test(row.sourceDigest) ||
+        (row.compat && row.compat.central !== service.centralSourceDigest) ||
         !row.image?.includes('@sha256:') || !row.revision) {
       throw new Error('Manifesto principal divergente: ' + name + '/' + region);
     }

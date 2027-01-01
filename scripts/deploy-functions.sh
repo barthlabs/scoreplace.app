@@ -289,7 +289,9 @@ do_autodraw() {
     node "$ROOT/functions-autodraw/test-tournament-summary-reconcile.js" \
       || die "autodraw: reconciliação do resumo falhou — NÃO publicar gatilhos de resumo"
     if [[ "$DRY" != 1 && ",$targets," == *,functions:endMatchOnCourt,* ]]; then
-      node "$ROOT/scripts/end-court-readiness.js" --invalidate \
+      local cut_args=()
+      if [[ -n "${SP_END_COURT_CUT_ID:-}" ]]; then cut_args=("$SP_END_COURT_CUT_ID"); fi
+      node "$ROOT/scripts/end-court-readiness.js" --invalidate "${cut_args[@]}" \
         || die "endMatchOnCourt: não foi possível invalidar readiness antes do deploy"
     fi
   fi

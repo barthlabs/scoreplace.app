@@ -117,24 +117,13 @@ async function token() {
   assert.equal((await reserveRef.get()).data().cursor,1);
   assert.equal((await organizerRef.get()).data().sessionId,winner.data.sessionId);
   assert(!JSON.stringify(firstReceipt.data()).includes(winner.data.sessionProof));
-  const administratorUid = 'admin-contingency-fixture';
-  const recover = service.makeRecovery({ db, HttpsError, administratorUid, now:() => now });
-  const recoveryData = { tournamentId:tid, sessionId:winner.data.sessionId, reason:'Aparelho perdido no ensaio sintético' };
-  await assert.rejects(recover({ auth:{uid}, data:recoveryData }),errorReason('permission-denied','administrator-required'));
-  await recover({ auth:{uid:administratorUid}, data:recoveryData });
-  assert.equal((await reserveRef.get()).data().proofHash,null);
-  assert.equal((await call('replayTournamentOfflineScore',intent)).error?.details?.reason,'invalid-session');
-  const handoff = { ...winner, data:{...winner.data, deviceId:randomUUID(), sessionProof:'6'.repeat(64)} };
-  assert.equal((await prepare(handoff)).cursor,1);
-  await assert.rejects(prepare(winner),errorReason('failed-precondition','device-reserved'));
-  assert.equal((await organizerRef.get()).data().sessionId,winner.data.sessionId);
   for (const [seq,member] of [[2,1],[3,null]]) {
     const game = woMatch('j'+seq);
     const matchDecision = { side:0, member, memberIdentity:member === null ? null : woLineup[0][member],
       rosterRev:0, lineup:woLineup };
     const command = {
-      tournamentId:tid, sessionProof:handoff.data.sessionProof,
-      contingencyEnvelope:{ schemaVersion:1, sessionId:handoff.data.sessionId, deviceId:handoff.data.deviceId,
+      tournamentId:tid, sessionProof:winner.data.sessionProof,
+      contingencyEnvelope:{ schemaVersion:1, sessionId:winner.data.sessionId, deviceId:winner.data.deviceId,
         seq, operationId:randomUUID(), type:'match-wo', matchId:game.id,
         payload:{matchDecision},
         precondition:core.projectPrecondition(game,woLineup.map(side=>side.map(identity=>({identity})))) }
@@ -151,8 +140,8 @@ async function token() {
   }
   const beforeFinish = (await tournament.get()).data();
   const finish = {
-    tournamentId:tid, sessionProof:handoff.data.sessionProof,
-    contingencyEnvelope:{schemaVersion:1, sessionId:handoff.data.sessionId, deviceId:handoff.data.deviceId,
+    tournamentId:tid, sessionProof:winner.data.sessionProof,
+    contingencyEnvelope:{schemaVersion:1, sessionId:winner.data.sessionId, deviceId:winner.data.deviceId,
       seq:4, operationId:randomUUID(), type:'finish', matchId:tid, payload:{},
       precondition:{status:beforeFinish.status,phaseIndex:Number(beforeFinish.currentPhaseIndex || 0)}}
   };
@@ -164,7 +153,7 @@ async function token() {
   assert.equal((await tournament.get()).data()?.status,'finished');
   assert.equal((await reserveRef.get()).exists,false);
   assert.equal((await organizerRef.get()).exists,false);
-  assert.equal((await db.doc('offlineTournamentArchives/'+handoff.data.sessionId).get()).data()?.cursor,4);
+  assert.equal((await db.doc('offlineTournamentArchives/'+winner.data.sessionId).get()).data()?.cursor,4);
   const cleared = await call('deleteTournament',{tournamentId:tid});
   assert.equal(cleared.result?.deleted,true,JSON.stringify(cleared));
   assert.equal((await tournament.get()).exists,false);
@@ -239,6 +228,27 @@ async function token() {
   const latest = await call('getTournamentContingencyPackage',{tournamentId:preparedId});
   assert.equal(latest.result?.tournament?.matches?.[0]?.court,'Quadra 1');
   assert.notEqual(latest.result?.baseVersion,refreshed.result.baseVersion);
+  const administratorUid = 'admin-contingency-fixture';
+  const recovery = service.makeRecovery({ db, HttpsError, administratorUid, now:() => now });
+  const recoveryData = { tournamentId:preparedId,sessionId,reason:'Perda de aparelho no ensaio' };
+  await assert.rejects(recovery({auth:{uid},data:recoveryData}),errorReason('permission-denied','administrator-required'));
+  const freezeRequest = {auth:{uid:administratorUid},data:recoveryData};
+  assert.equal((await recovery(freezeRequest)).frozenAt,now);
+  assert.equal((await recovery(freezeRequest)).frozenAt,now);
+  await assert.rejects(recovery({...freezeRequest,data:{...recoveryData,sessionId:randomUUID()}}),
+    errorReason('failed-precondition','invalid-session'));
+  const frozen = (await service.lockRef(db,preparedId).get()).data();
+  assert.equal(frozen.proofHash,null);
+  assert.equal(frozen.handoffUntil,now);
+  const audit = await db.collection('offlineTournamentRecoveryAudit').where('tournamentId','==',preparedId).get();
+  assert.equal(audit.size,1);
+  assert.equal(audit.docs[0].data().action,'freeze');
+  const credentials = {tournamentId:preparedId,sessionId,deviceId,sessionProof,baseVersion:latest.result.baseVersion};
+  for (const device of [credentials,{...credentials,deviceId:randomUUID(),sessionProof:'6'.repeat(64)}]) {
+    assert.equal((await call('prepareTournamentContingency',device)).error?.details?.reason,'device-reserved');
+  }
+  assert.equal((await call('setTournamentPresence',presence)).error?.details?.reason,'invalid-session');
+  assert.equal((await organizerRef.get()).data()?.tournamentId,preparedId);
   await config.delete();
   const unavailable = await call('getTournamentContingencyPackage',{tournamentId:preparedId});
   assert.equal(unavailable.error?.details?.reason,'contingency-disabled');
@@ -246,7 +256,7 @@ async function token() {
     const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim();
     assert.equal(git('status','--porcelain'),'','Registre o candidato antes de carimbar o ensaio.');
     writeFileSync('.claude/tmp/tournament-contingency-emu.json',
-      JSON.stringify({commit:git('rev-parse','HEAD'),regionalDenied:true,drainAfterPause:true})+'\n',{mode:0o600});
+      JSON.stringify({commit:git('rev-parse','HEAD'),regionalDenied:true,drainAfterPause:true,freezeKeepsExclusiveDevice:true})+'\n',{mode:0o600});
   }
   console.log('✓ Modo Quadra: uma reserva, recusa regional, drenagem, liberação e repetição sem duplicação');
 })().catch(error => { console.error(error); process.exitCode = 1; });

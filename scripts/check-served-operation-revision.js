@@ -27,6 +27,10 @@ function checkServed(service, revision, row) {
   if (env.SP_SOURCE_DIGEST !== row.sourceDigest || env.SP_OPERATION_REGION !== row.region) {
     throw new Error('Fonte ou região servida divergente');
   }
+  if (row.compat && (env.SP_OPERATION_COMPAT_DIGEST !== row.compat.source ||
+      env.SP_OPERATION_COMPAT_CENTRAL_DIGEST !== row.compat.central)) {
+    throw new Error('Identificador de compatibilidade servido divergente');
+  }
   if (revision.metadata?.annotations?.['run.googleapis.com/base-images']) throw new Error('Atualização automática da imagem');
   if (!/^https:\/\//.test(row.url) || service.status?.url !== row.url) throw new Error('URL pública divergente');
   return name;

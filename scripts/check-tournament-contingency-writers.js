@@ -4,7 +4,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFile, execFileSync } = require('node:child_process');
+const { promisify } = require('node:util');
+const run = promisify(execFile);
 const { sourceDescriptor, sourceDigest } = require('./operation-source-digest');
 const { checkServed, servedRevisionName } = require('./check-served-operation-revision');
 
@@ -59,6 +61,7 @@ function currentSources(expectedCommit) {
   command('git',['merge-base','--is-ancestor',commit,'HEAD']);
   assert.equal(evidence.regionalDenied,true,'A recusa do escritor regional ainda precisa ser comprovada.');
   assert.equal(evidence.drainAfterPause,true,'A drenagem após pausar o armamento ainda precisa ser comprovada.');
+  assert.equal(evidence.freezeKeepsExclusiveDevice,true,'A exclusividade após congelamento precisa ser comprovada.');
   return {commit,evidence};
 }
 
@@ -83,6 +86,22 @@ function withoutRoute(service,item) {
 
 function serviceInventory() {
   return cloud(['run','services','list','--platform=managed','--filter',serviceFilter]);
+}
+
+async function verifyServedRows(rows) {
+  async function describe(kind,name,region) {
+    const {stdout} = await run('gcloud',['run',kind,'describe',name,'--region',region,
+      '--project',PROJECT,'--format=json'],{cwd:ROOT,maxBuffer:16*1024*1024,timeout:30000});
+    return JSON.parse(stdout);
+  }
+  for (let i=0;i<rows.length;i+=6) {
+    await Promise.all(rows.slice(i,i+6).map(async row=>{
+      const [service,revision] = await Promise.all([
+        describe('services',row.name,row.region),describe('revisions',row.revision,row.region)
+      ]);
+      checkServed(service,revision,row);
+    }));
+  }
 }
 
 function verifyFleet(commit) {
@@ -135,4 +154,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = {candidate,cloud,command,currentSources,expectedKeys,serviceInventory,verifyCurrentReceipt,withoutRoute};
+module.exports = {candidate,cloud,command,currentSources,expectedKeys,serviceInventory,verifyCurrentReceipt,verifyFleet,verifyServedRows,withoutRoute};

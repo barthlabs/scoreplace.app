@@ -18,9 +18,9 @@ async function main() {
   const v2 = require(path.join(root,'operation-regions.json'));
   const v3 = require(path.join(root,'operation-regions-v3.json'));
   const services = [v2.services && v2.services['sp-op-end-court-v2'], v3.services && v3.services['sp-op-end-court-v3']];
-  if (capability.ready !== true ||
-      capability.sourceDigest !== regionalDigest || capability.centralSourceDigest !== centralDigest ||
-      services.some(service => !service || service.digest !== regionalDigest || service.centralSourceDigest !== centralDigest)) {
+  const {readyForExecution} = require('../functions-autodraw/court-readiness-digests');
+  if (!readyForExecution(capability,centralDigest,regionalDigest) || services.some(service => !service ||
+      service.digest !== capability.sourceDigest || service.centralSourceDigest !== capability.centralSourceDigest)) {
     throw new Error('endMatchOnCourt não está pronto para a nova tela; deploy central, refresh v2/v3 e os dois digests precisam coincidir.');
   }
   console.log('✓ readiness e digests central/regional coincidem');
