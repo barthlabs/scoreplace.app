@@ -2761,7 +2761,7 @@ try {
 } catch (e) { /* fallback explícito cobre git indisponível/antigo */ }
 new Set(gitLocalFallback.concat(gitLocalVars)).forEach((name) => { delete ambienteFilho[name]; });
 
-function roda(rel) {
+function roda(rel, repetiuPorta = false) {
   return new Promise((resolve) => {
     // `detached` cria grupo próprio: timeout mata também emulator/browser que a suíte deixou.
     const p = spawn(process.execPath, [path.join(ROOT, rel)], { cwd: ROOT, detached: true, env: ambienteFilho });
@@ -2787,6 +2787,16 @@ function roda(rel) {
     p.stdout.on('data', (d) => { saida += d; });
     p.stderr.on('data', (d) => { saida += d; });
     p.on('close', (code) => {
+      // A CLI pode perder uma porta local entre o probe e o bind. Só refaz a
+      // inicialização se o script da suíte ainda não chegou a ser executado.
+      if (!terminou && !repetiuPorta && code !== 0 && !saida.includes('Running script:') &&
+          /Could not start Firestore Emulator, port taken\./.test(saida)) {
+        terminou = true;
+        clearTimeout(prazo);
+        console.log('↻ ' + rel + ' — porta do Firestore ocupada antes do teste; nova tentativa.');
+        resolve(roda(rel, true));
+        return;
+      }
       /* A saída sai INTEIRA e de uma vez, na ordem em que a suíte terminou. Interleavar
        * linha a linha (o que `stdio:'inherit'` faria em paralelo) misturaria a saída de 8
        * suítes e tornaria ilegível justamente o que se lê quando algo falha. */
