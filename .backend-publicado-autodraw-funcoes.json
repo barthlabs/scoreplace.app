@@ -176,8 +176,8 @@
       "mode": "only"
     },
     "closeRound": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:20:29.409Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:07:06.355Z",
       "result": "success",
       "mode": "only"
     },
@@ -212,8 +212,8 @@
       "mode": "only"
     },
     "closePhaseLeagueRound": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:18:41.306Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:07:06.355Z",
       "result": "success",
       "mode": "only"
     },
@@ -314,8 +314,8 @@
       "mode": "only"
     },
     "applyLigaGroupWO": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:16:23.784Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:07:06.355Z",
       "result": "success",
       "mode": "only"
     },
@@ -422,8 +422,8 @@
       "mode": "only"
     },
     "manageWOClaim": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:22:07.332Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:07:06.355Z",
       "result": "success",
       "mode": "only"
     },
@@ -452,8 +452,8 @@
       "mode": "only"
     },
     "reconcileBracket": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:22:07.332Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:07:06.355Z",
       "result": "success",
       "mode": "only"
     },
@@ -542,8 +542,8 @@
       "mode": "only"
     },
     "revertLigaGroupWO": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:24:00.787Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:07:06.355Z",
       "result": "success",
       "mode": "only"
     },
@@ -638,14 +638,14 @@
       "mode": "only"
     },
     "applyMonarchGroupWO": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:18:48.098Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:07:06.355Z",
       "result": "success",
       "mode": "only"
     },
     "revertMonarchGroupWO": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:24:00.787Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:07:06.355Z",
       "result": "success",
       "mode": "only"
     },
@@ -716,8 +716,8 @@
       "mode": "only"
     },
     "saveTournamentEditorDraft": {
-      "backendCommit": "e62f61a1e365fa64a7a479c2aaca9e31c757ff1b",
-      "deployedAt": "2026-12-10T00:33:10.084Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:07:06.355Z",
       "result": "success",
       "mode": "only"
     },
@@ -734,8 +734,8 @@
       "mode": "only"
     },
     "refreshPhaseTies": {
-      "backendCommit": "ef3f19e6e1f4e18160086cfd0fe4a17301fe497d",
-      "deployedAt": "2026-12-29T04:22:14.218Z",
+      "backendCommit": "cb32f5da90b404bf68a57e66bc65b3e4e0e32a11",
+      "deployedAt": "2027-01-01T14:07:06.355Z",
       "result": "success",
       "mode": "only"
     },
