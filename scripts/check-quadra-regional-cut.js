@@ -3,6 +3,7 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { checkTargetedPublication, autodrawExports } = require('./backend-publication-core');
 const path = require('node:path');
 const { candidate, currentSources, command, verifyFleet, verifyServedRows } =
   require('./check-tournament-contingency-writers');
@@ -11,6 +12,26 @@ const { sourceDescriptor, sourceDigest } = require('./operation-source-digest');
 const root = path.resolve(__dirname,'..');
 const read = file => JSON.parse(fs.readFileSync(path.join(root,file),'utf8'));
 const modes = ['v2','v3'];
+
+function verifyCentralPublication(requirement = read('.backend-requerido-modo-quadra.json')) {
+  const mainFns = autodrawExports(fs.readFileSync(path.join(root,'functions/index.js'),'utf8'));
+  const autoFns = autodrawExports(fs.readFileSync(path.join(root,'functions-autodraw/index.js'),'utf8'));
+  assert.equal(command('git',['rev-parse','HEAD:functions']).trim(),requirement.mainTree);
+  const main = read('.backend-publicado-main-funcoes.json');
+  const mainReceipt = {...main,entries:Object.fromEntries(Object.entries(main.entries)
+    .map(([name,entry])=>[name,{...entry,backendCommit:entry.backendTree}]))};
+  const mainScope = {schema:1,backendCommit:requirement.mainTree,functions:requirement.protectedMain};
+  const target = read('.backend-requerido-autodraw-delta.json');
+  const autoReceipt = read('.backend-publicado-autodraw-funcoes.json');
+  for (const [scope, receipt, commit, names] of [
+    [mainScope,mainReceipt,requirement.mainTree,mainFns],
+    [target,autoReceipt,requirement.sourceCommit,autoFns]
+  ]) {
+    const proof = checkTargetedPublication(scope,receipt,commit,names);
+    assert(proof.ok,proof.reason);
+  }
+  return {...mainReceipt.entries,...autoReceipt.entries};
+}
 
 function manifests() {
   const requirement = read('.backend-requerido-modo-quadra.json');
@@ -55,6 +76,7 @@ async function main(mode) {
   assert(['--local','--live'].includes(mode),'Use --local ou --live.');
   const {rows,commit} = manifests();
   if (mode==='--live') {
+    verifyCentralPublication();
     await verifyServedRows(rows);
     const protectedRows = verifyFleet(commit);
     const byKey=new Map(protectedRows.map(row=>[row.name+'/'+row.region,row]));
@@ -71,4 +93,4 @@ if (require.main===module) main(process.argv[2]).catch(error=>{
   console.error('✗ Gate regional do Modo Quadra: '+error.message);
   process.exitCode=1;
 });
-module.exports={manifests};
+module.exports={manifests,verifyCentralPublication};
